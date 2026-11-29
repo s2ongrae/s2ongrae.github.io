@@ -1019,6 +1019,36 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
   all.items.forEach(x => { seen[x.source] = (seen[x.source] || 0) + 1; });
   ok(seen.pi1 >= 1 && seen.pi2 >= 1 && seen.portal >= 1 && seen.vooy >= 1, 'source 별로 셀 수 있다(pi1·pi2·portal·vooy)');
 
+  // ①'' 2026-11-29 — 키투(`keyring2`)가 마스터 키로 `@전체 [키투] …`·`@pi1 [키투 보고 / 오더 답장] …` 를 보내면
+  //       지금까지 `source: portal`(레이 님 말)로 남았다. 머리 이름표로 발신자를 가린다.
+  {
+    const lab = (txt, extra) => post(Object.assign({action: 'queue_enqueue', key: K9, type: 'claude_prompt',
+      workspace: 'content-hub', source: 'portal',
+      payload: {prompt: txt, mode: 'ask', kind: 'chat', target: 'portal'}}, extra || {}));
+    r = lab('@전체 [키투] 못산템 조합안 공유드립니다');
+    ok(col(last(), 'source') === 'keyring2', '`@전체 [키투] …` 는 키투 말로 남는다(레이 님 말이 아니다)');
+    r = lab('@pi1 [키투 보고 / 오더 답장] 조사 보고드립니다');
+    ok(col(last(), 'source') === 'keyring2', '`@pi1 [키투 보고 / …]` 도 키투 말로 남는다');
+    r = lab('@pi1 [키투 | 크리에이터샵 실무 체크리스트]');
+    ok(col(last(), 'source') === 'keyring2', '`@pi1 [키투 | …]` 도 키투 말로 남는다');
+    r = lab('[키투 보고] 블로그 임시저장 현황');
+    ok(col(last(), 'source') === 'keyring2', '머리부터 `[키투 보고]` 도 그대로 키투 말로');
+    r = lab('【뷔투 작업 보고】블로그·숏폼 정리');
+    ok(col(last(), 'source') === 'vooy2', '`【뷔투 …】` 는 뷔투 말로 남는다');
+    r = lab('[공지] 내일 10시 회의');
+    ok(col(last(), 'source') === 'portal', '모르는 이름표(공지)는 레이 님 말 그대로');
+    r = lab('[전체] 다들 확인해줘');
+    ok(col(last(), 'source') === 'portal', '`[전체]` 는 사람 하나를 가리키지 않으므로 portal');
+    r = lab('@피원 이거 왜이래?');
+    ok(col(last(), 'source') === 'portal', '이름표 없이 멘션만 있으면 레이 님 말 그대로');
+    r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'content-hub',
+      payload: {prompt: '[키투 보고] 열쇠 없이 보낸 글', mode: 'ask', kind: 'chat', target: 'portal'}});
+    ok(col(last(), 'source') === 'keyring2', 'source 를 아예 빼먹어도 이름표로 키투 말이 된다');
+    r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'content-hub',
+      payload: {prompt: '내용은 그대로', mode: 'ask', kind: 'chat', target: 'portal'}, source: 'keyring2'});
+    ok(col(last(), 'source') === 'keyring2', '이름표(source)를 직접 실어 보내는 길도 그대로 된다(키투에게 안내하는 길)');
+  }
+
   // ⑤ 대용량 — 매칭이 드문 target 도 행마다 qqItem_ 을 만들지 않는다 (2026-11-25 타임아웃 수정)
   {
     const mk = (id, payload, status) => {
@@ -1919,15 +1949,17 @@ console.log('\n23) 🩹 어제 실측 회귀 3건 — TIMEOUT_REVIEW 닫기 · �
   ok(swA.applied === 1 && col('Q-f2', 'status') === 'DONE' && col('Q-f2', 'error') === '', 'apply 하면 닫고 에러 문구를 지운다');
   ok(col('Q-f4', 'status') === 'TIMEOUT_REVIEW', '노트북이 집은 건 정리에서도 그대로');
 
-  // ③ 출처 오기 — 명시한 source 가 portal 이어도 그 비서의 이름표로 시작하는 답장이면 그 비서
+  // ③ 출처 오기 — 명시한 source 가 portal 이어도 머리 이름표가 그 비서면 그 비서 (2026-11-27 → 2026-11-29 넓힘)
   const m1 = enq('portal', chat('portal', '[키투 보고] 레이 님, 재알림 확인했습니다. 현재 로그인 대기 상태입니다.', { reply_to: 'Q-f5' }));
   ok(m1.ok === true && m1.item.source === 'keyring2', "source:'portal' 로 와도 [키투 …] 로 시작하고 원글이 키투 앞이면 키투의 말로 기록한다");
   const m2 = enq('portal', chat('keyring2', '키투야 상황 어때?', { reply_to: 'Q-f5' }));
   ok(m2.item.source === 'portal', '진짜 레이 님 말(이름표 없음)은 그대로 portal');
   const m3 = enq('portal', chat('portal', '[뷔투 보고] 다른 비서 이름표', { reply_to: 'Q-f5' }));
-  ok(m3.item.source === 'portal', '원글을 받은 비서(키투)와 다른 이름표는 인정하지 않는다');
+  // 2026-11-29 정책 변경: 답장 원글의 주인과 달라도 **머리에 붙은 이름표가 발신자**다(이름표는 팀이 쓰는 발신 서명).
+  //  원글 주인으로만 가르면 `@전체 [키투] …`(원글 target=all) 처럼 정작 키투 글이 portal 로 남는다 — 레이 님 실측 15:18.
+  ok(m3.item.source === 'vooy2', '머리 이름표가 발신자다 — 원글 주인(키투)과 달라도 뷔투 말로 남는다');
   const m4 = enq('portal', chat('portal', '[키투 보고] 원글 없는 말'));
-  ok(m4.item.source === 'portal', 'reply_to 가 없으면 이름표만으로는 바꾸지 않는다');
+  ok(m4.item.source === 'keyring2', 'reply_to 가 없어도 머리 이름표가 있으면 그 비서 말로 남는다');
   const m5 = enq('cue', chat('portal', '[키투 보고] 큐가 쓴 말', { reply_to: 'Q-f5' }));
   ok(m5.item.source === 'cue', '명시한 source 가 비서면 그대로(이름표로 덮지 않는다)');
   ok(post({ action: 'queue_list', key: KT, limit: 5 }).items.some(x => x.id === m1.item.id && x.source === 'keyring2'), '목록에도 키투로 보인다');

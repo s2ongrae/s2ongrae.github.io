@@ -148,7 +148,7 @@
     $('kv-as').textContent = AS || '—';
     $('kv-to').textContent = TO;
     $('kv-url').textContent = u ? '저장됨' : '없음';
-    $('kv-key').textContent = agentKey() ? '비서 열쇠' : (masterKey() ? '포털 키' : '없음');
+    $('kv-key').textContent = agentKey() ? '비서 열쇠(발신자 고정)' : (masterKey() ? '포털 키 — 발신자 이름표로 남김' : '없음');
     $('cfgbox').classList.toggle('hide', !!u);
     $('pairbox').classList.toggle('hide', !!agentKey());
   }
@@ -188,9 +188,12 @@
     if (!text) { say('bad', '글이 비었어요', '올릴 내용을 적어주세요.'); return Promise.reject({ silent: true }); }
     var key = agentKey() || masterKey();
     if (!key) { say('bad', '열쇠가 없어요', '짝짓기 코드로 열쇠를 먼저 받아주세요.'); return Promise.reject({ silent: true }); }
+    // 발신자(source)는 늘 내 이름으로 싣는다 — 열쇠가 좁은 비서 열쇠면 서버가 그 이름으로 못박고,
+    // 포털 키(마스터)로 보내는 예외 상황에서도 **레이 님 말(portal)로 남지 않게** 이름표를 붙인다(2026-11-29).
     say('wait', '보내는 중…', AS + ' → ' + TO);
     return call({ action: 'queue_enqueue', key: key, type: 'claude_prompt', workspace: WORKSPACE,
-      target: TO, kind: 'chat', payload: { prompt: text, kind: 'chat' } })
+      source: AS, client_id: AS, target: TO, kind: 'chat', ui: 'agent-post',
+      payload: { prompt: text, kind: 'chat', target: TO, source: AS } })
       .then(function(d){
         var id = (d.item && d.item.id) || '';
         say('ok', (d.duplicate ? '이미 접수됨 ' : '접수 ') + id, (d.note || '') + (d.item ? '\n' + (d.item.source + ' → ' + d.item.target + ' · ' + d.item.status) : ''));
