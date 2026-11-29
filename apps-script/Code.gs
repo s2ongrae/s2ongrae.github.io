@@ -35,7 +35,7 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-11-29.agentkey1';
+const SERVER_VERSION = '2026-11-29.agentkey2';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3088,19 +3088,46 @@ const QQ_AI_REPORT_RE = /(?:^|\n)[ \t]*(?:1[.)][ \t]*)?프로젝트[ \t]*[:：]|
  * 누가 낸 오더인가(source) — 비서가 source 를 빼먹어 '내 말(portal)'이 되는 일을 막는다(2026-11-26).
  *  ① 답장에 replied_by(비서 id)가 있으면 **무조건** 그 비서 — source:'portal' 이 명시돼 있어도.
  *  ② source/client_id/payload.source 를 명시했으면 그대로(포털 UI 는 항상 source:'portal').
+ *  ②' 본문 머리에 그 비서의 이름표(`[키투]`·`@전체 [키투]`·`[키투 보고 / 오더 답장]`)가 있으면 그 비서 (2026-11-29).
+ *     마스터 키로 쏘는 비서(키투)는 이 이름표만이 자기를 밝히는 표시다 — 지금까지 portal(레이 님)로 남았다.
  *  ③ source 가 없고 reply_to 가 있으면 원글의 target 이 비서일 때 그 비서의 답장으로 본다
  *     (AI 보고 모양의 글이거나, 원글이 비서 앞으로 온 것이면).
  *  ④ 그래도 모르면 portal(사용자).
  */
+/** 본문 머리 이름표 — `[키투]`·`【뷔투 …】`, 앞에 `@전체`·`@pi1` 같은 멘션이 붙어도 읽는다. */
+const QQ_LEAD_LABEL_RE = /^\s*(?:@[A-Za-z0-9가-힣_\-]{1,12}\s*)*[【\[]\s*([^\]】\s·:：\/]{1,12})/;
+/** 이름표 글자 — 없으면 ''. */
+function qqLeadLabel_(text) {
+  const m = QQ_LEAD_LABEL_RE.exec(String(text == null ? '' : text));
+  return m ? String(m[1] || '').trim().toLowerCase() : '';
+}
+/** 그 비서를 가리키는 이름들 — 사용자 확정 별칭(키투 …) · @이름 · id. */
+function qqNamesOf_(id) {
+  const t = String(id == null ? '' : id).trim().toLowerCase();
+  if (!t) return [];
+  const names = (QQ_SECONDARY[t] || []).map(function (n) { return String(n).toLowerCase(); });
+  Object.keys(QQ_TARGET_NAMES).forEach(function (n) { if (QQ_TARGET_NAMES[n] === t) names.push(String(n).toLowerCase()); });
+  names.push(t);
+  return names;
+}
 /** 본문이 `[키투 보고]`·`【뷔투 …】` 처럼 그 비서의 이름표로 시작하는가 (이름·별칭·id). */
 function qqSelfLabeled_(text, id) {
-  const m = /^\s*[【\[]\s*([^\]】\s·:：\/]{1,12})/.exec(String(text == null ? '' : text));
-  if (!m) return false;
-  const label = m[1].toLowerCase();
-  const names = (QQ_SECONDARY[id] || []).slice();
-  Object.keys(QQ_TARGET_NAMES).forEach(function (n) { if (QQ_TARGET_NAMES[n] === id) names.push(n); });
-  names.push(id);
-  return names.some(function (n) { return String(n).toLowerCase() === label; });
+  const label = qqLeadLabel_(text);
+  if (!label) return false;
+  return qqNamesOf_(id).indexOf(label) >= 0;
+}
+/** 머리 이름표가 가리키는 비서 id — 모르는 이름표(공지·확인 …)면 ''. */
+function qqLeadLabelAi_(text) {
+  const label = qqLeadLabel_(text);
+  if (!label) return '';
+  const ids = [];
+  QQ_TARGETS.forEach(function (x) { if (x !== 'all' && x !== 'notebook') ids.push(x); });
+  Object.keys(QQ_SECONDARY).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+  try { agentRoster_().forEach(function (a) { const x = String(a.id); if (ids.indexOf(x) < 0) ids.push(x); }); } catch (err) { /* 명부가 없어도 기본 이름으로 */ }
+  for (let i = 0; i < ids.length; i++) {
+    if (qqNamesOf_(ids[i]).indexOf(label) >= 0) return String(ids[i]).toLowerCase();
+  }
+  return '';
 }
 function qqSourceFor_(body, ctx) {
   const b = isObj(body) ? body : {};
@@ -3116,12 +3143,17 @@ function qqSourceFor_(body, ctx) {
     viaPortal = true;
   }
   const replyTo = String(b.reply_to || (isObj(b.payload) && b.payload.reply_to) || '').trim();
+  const rep = String(b.summary || (isObj(b.payload) && b.payload.prompt) || '');
+  // 2026-11-29 — 본문 머리에 비서 이름표가 있으면 그 비서(답장 여부와 상관없이).
+  //  키투(`keyring2`)는 비서 열쇠가 없어 마스터 키로 쏘고 source 를 비우는데, `@전체 [키투] …`·`@pi1 [키투 보고 / 오더 답장] …`
+  //  같은 이름표만이 자기를 밝히는 표시다. 예전 규칙은 머리가 곧바로 `[` 일 때만 읽어 이 모양들을 다 놓쳤다.
+  const lead = qqLeadLabelAi_(rep);
+  if (lead) return lead;
   if (replyTo && ctx) {
     let row = null;
     try { row = qqFindRow_(ctx, replyTo); } catch (err) { row = null; }
     const t = row ? qqRowTarget_(row) : '';
     if (qqIsAiId_(t)) {
-      const rep = String(b.summary || (isObj(b.payload) && b.payload.prompt) || '');
       if (viaPortal) { if (qqSelfLabeled_(rep, t)) return t; }
       else if (!rep.trim() || QQ_AI_REPORT_RE.test(rep)) return t;
     }

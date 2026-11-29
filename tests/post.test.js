@@ -141,8 +141,21 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(!r2.box.localStorage.getItem('portal_agent_key_keyring'), '그때 저장된 열쇠는 지워진다');
   }
 
-  console.log('7) 서버 주소가 없으면 서버를 부르지 않는다');
+  console.log('6-4) 포털 키(마스터)만 있는 기기라도 발신자 이름표(source)를 실어 보낸다 — 레이 님 말(portal)로 남지 않게');
   {
+    const master = 'P'.repeat(20) + 'q'.repeat(44);
+    const r = runPage('#as=keyring2&to=portal&t=[키투] 못산템 조사 보고', { portal_server_url: URL0, portal_server_key: master },
+      { ok: true, item: { id: 'Q-9', source: 'keyring2', target: 'portal', status: 'DONE' } });
+    await new Promise(res => setTimeout(res, 30));
+    const b = r.calls[0].body;
+    ok(b.key === master, '저장된 포털 키를 쓴다(비서 열쇠가 없는 기기)');
+    ok(b.source === 'keyring2' && b.client_id === 'keyring2' && b.payload.source === 'keyring2',
+      'source·client_id·payload.source 를 내 이름으로 싣는다');
+    ok(b.ui === 'agent-post', '포털 화면이 아니라 비서 발신함임을 밝힌다');
+    ok(/^접수 Q-9/.test(r.els.status.textContent), '접수 결과가 화면에 남는다');
+  }
+
+  console.log('7) 서버 주소가 없으면 서버를 부르지 않는다');  {
     const r = runPage('#as=keyring&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
     await new Promise(res => setTimeout(res, 30));
     ok(r.calls.length === 0, '주소가 없으면 fetch 하지 않는다');
