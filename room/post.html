@@ -80,7 +80,7 @@
 
   <div class="mini">
     주소로 바로 쓰기: <code>…/room/post.html#as=keyring&amp;to=portal&amp;t=보고 내용</code><br>
-    줄바꿈은 <code>%0A</code>, <code>%</code>는 <code>%25</code>로 적으면 그대로 살아납니다. <code>&amp;t=</code> 뒤는 전부 글로 봅니다.<br>
+    줄바꿈은 <code>%0A</code>, <code>%</code>는 <code>%25</code>로 적으면 그대로 살아납니다(주소로 만들며 인코딩해도 됩니다). <code>&amp;t=</code> 뒤는 전부 글로 봅니다.<br>
     짝짓기: <code>#as=keyring&amp;pair=123456</code> · 서버 주소를 처음 넣을 때: <code>&amp;u=…/exec</code>
   </div>
 </main>
@@ -110,10 +110,14 @@
     });
     return o;
   }
-  /* 글은 최소한만 되돌린다 — %0A/%0D(줄바꿈), %25(%). 나머지 %xx 는 글자 그대로 둔다. */
+  /* 글은 두 가지로 들어온다 — ① 그대로 쓴 글 ② 브라우저가 URL 로 만들며 %xx 로 인코딩한 글.
+     %xx 가 보이면 인코딩된 것으로 보고 통째로 풀고, 아니면 %0A(줄바꿈)·%25(%) 만 살린다. */
   function deText(s){
-    return String(s == null ? '' : s)
-      .replace(/%0[dD]/g, '\n').replace(/%0[aA]/g, '\n').replace(/%25/g, '%');
+    var v = String(s == null ? '' : s);
+    if (/%[0-9A-Fa-f]{2}/.test(v)) {
+      try { return decodeURIComponent(v); } catch(e) { /* 떨어진 % — 아래로 */ }
+    }
+    return v.replace(/%0[dD]/g, '\n').replace(/%0[aA]/g, '\n').replace(/%25/g, '%');
   }
 
   var Q = parse(location.hash), QQ = parse(location.search);

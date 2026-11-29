@@ -78,6 +78,16 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(/^OK /.test(r.els.status.attrs['data-result'] || ''), 'data-result 에도 결과가 남는다');
   }
 
+  console.log('3-2) 브라우저가 %xx 로 인코딩해 와도 글이 그대로 살아난다');
+  {
+    const enc = encodeURIComponent('[시험] 키링 보고\n1) 프로젝트: 포털 발신');
+    const r = runPage('#as=keyring&to=portal&t=' + enc, { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, item: { id: 'Q-3', source: 'keyring', target: 'portal', status: 'DONE' } });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls[0].body.payload.prompt === '[시험] 키링 보고\n1) 프로젝트: 포털 발신',
+      '인코딩된 글은 통째로 풀린다(화면에 %5B… 로 남지 않는다)');
+  }
+
   console.log('4) 짝짓기 — 코드를 열쇠로 바꿔 이 브라우저에만 둔다');
   {
     const r = runPage('#as=keyring&pair=123456', { portal_server_url: URL0 }, { ok: true, as: 'keyring', token: TK });
