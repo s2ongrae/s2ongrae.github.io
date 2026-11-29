@@ -8,6 +8,10 @@
 //
 //  처음 설정:  createSecretKey() 를 한 번 실행 → 실행 로그의 키를 복사
 //  키가 새면:  rotateSecretKey() 로 교체 (모든 기기에서 새 키 재입력)
+//
+//  2026-11-29 — 🔑 비서 발신 키(agent_key): 브라우저만 있는 비서(키링)는 지시문에 64자 시크릿 키를
+//   넣을 수 없다(플랫폼 보안 필터가 '시크릿 유출'로 원천 차단). 그래서 비서마다 **오더 접수·내 확인만**
+//   되는 열쇠를 따로 발급한다. 발급·폐기는 포털(사람)만 하고, 브라우저에는 짝짓기 코드(6자리)로 심는다.
 //  ※ 서비스(+) 에서 Tasks API 가 추가돼 있어야 해요 (식별자: Tasks)
 // ═══════════════════════════════════════════════════════════════
 
@@ -31,7 +35,7 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-11-27.brief11';
+const SERVER_VERSION = '2026-11-29.agentkey1';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -39,9 +43,18 @@ function doGet(e) {
   if (GET_ACTIONS.indexOf(action) < 0) {
     return out({ ok: false, code: 'read_only', error: 'GET 으로는 읽기만 할 수 있어요: ' + GET_ACTIONS.join(' · ') });
   }
-  if (!checkKey(p.key)) {
+  // 2026-11-29 — 비서 발신 키도 받는다(오더 접수·내 확인만). 판정은 authOfKey_ 한 곳.
+  const auth = authOfKey_(p.key);
+  if (!auth) {
     Utilities.sleep(300);
     return out({ ok: false, error: 'unauthorized' });
+  }
+  if (auth.scope === 'agent') {
+    if (!AGENT_ALLOWED[action]) {
+      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
+    }
+    if (action === 'queue_list' || action === 'queue_head') p.target = auth.id;
+    if (action === 'queue_inbox') p.as = auth.id;
   }
   try {
     switch (action) {
@@ -72,9 +85,39 @@ function doPost(e) {
   if (!isObj(body) || typeof body.action !== 'string') {
     return out({ ok: false, error: '잘못된 요청이에요.' });
   }
-  if (!checkKey(body.key)) {
+  // 2026-11-29 — 짝짓기 코드 교환은 열쇠가 없다. 코드(6자리·10분·1회용)가 곧 증표다.
+  //  이 문은 **비서 발신 키를 만드는 일만** 한다 — 오더·메모·일정·승인과 무관하다.
+  if (body.action === 'pair_redeem') {
+    try { return out(pairRedeem_(body)); }
+    catch (err) {
+      const res = { ok: false, error: String((err && err.message) || err) };
+      if (err && err.code) res.code = String(err.code);
+      return out(res);
+    }
+  }
+  // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
+  const auth = authOfKey_(body.key);
+  if (!auth) {
     Utilities.sleep(300);
     return out({ ok: false, error: 'unauthorized' });
+  }
+  if (auth.scope === 'agent') {
+    if (!AGENT_ALLOWED[body.action]) {
+      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
+    }
+    if (body.action === 'queue_enqueue') {
+      // 실행 오더는 사람 몫 — 비서 열쇠로는 대화(chat)·승인 요청(approval)만 올린다.
+      const t = String(body.type || '').trim();
+      const k = qqLow_((isObj(body.payload) && body.payload.kind) || body.kind || '');
+      if (t !== 'claude_prompt' || !AGENT_CHAT_KINDS[k]) {
+        return out({ ok: false, code: 'scope', error: '비서 발신 키로는 대화·승인 요청만 올릴 수 있어요(실행 오더는 사람 몫).' });
+      }
+      if (!agentPostOk_(auth.id)) {
+        return out({ ok: false, code: 'rate_limited', error: '너무 잦아요 — 10분에 ' + AGENT_POST_MAX + '건까지예요. 잠시 뒤 다시 보내주세요.' });
+      }
+      body.kind = k;                       // 봉투 바깥에도 못박는다(qqEnvelopeOf_ 가 payload 로 옮긴다)
+    }
+    body = agentPin_(body, auth.id);
   }
   try {
     switch (body.action) {
@@ -115,6 +158,10 @@ function doPost(e) {
       case 'agent_save':        return out(agentSave_(body));     // 👥 참여 비서 명부(추가·이름 변경·제거)
       case 'file_upload':       return out(queueFileUpload_(body)); // 📎 파일·이미지 공유 — Drive 에 올리고 id 만 받는다
       case 'file_get':          return out(queueFileGet_(body));    // 📎 공유한 파일 다시 받기(화면이 blob 으로 그린다)
+      case 'pair_code':         return out(pairCode_(body));         // 🔑 짝짓기 코드(사람만)
+      case 'agent_key_mint':    return out(agentKeyMintApi_(body));  // 🔑 비서 발신 키 발급(사람만)
+      case 'agent_key_list':    return out(agentKeyList_());         // 🔑 발급 현황(원문 없음)
+      case 'agent_key_revoke':  return out(agentKeyRevoke_(body));   // 🔑 폐기(사람만)
       default:                  return out({ ok: false, error: '알 수 없는 요청이에요.' });
     }
   } catch (err) {
@@ -158,6 +205,173 @@ function rotateSecretKey() {
   const key = newKey();
   PropertiesService.getScriptProperties().setProperty('SECRET_KEY', key);
   Logger.log('새 비밀 키 (모든 기기에서 다시 입력해야 해요):\n' + key);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🔑 비서 발신 키 (에이전트 전용 · 큐 발신만) — 2026-11-29
+//
+//  왜: 키링·키투처럼 **브라우저 작업자로만** HTTP 를 하는 비서는 지시문에 64자 시크릿 키를 넣는 순간
+//      플랫폼 보안 필터에 '시크릿 유출'로 막혀 실행 자체가 안 된다(11/29 실측). 그래서 비서마다
+//      **권한을 좁힌 열쇠**를 따로 준다. 마스터 키를 나눠 주는 것보다 안전하다(지금은 9명이 마스터 키를 쥐고 있다).
+//
+//  권한(AGENT_ALLOWED) — 오더 접수·내 받은편지함·내 오더 완료·반응·내 목록·ping 만.
+//   · 메모·캘린더·할 일·승인·삭제·웹훅·명부·파일은 **열리지 않는다**.
+//   · 발신자(source)는 키에 묶인 비서 id 로 고정 — 남의 이름으로 말할 수 없다.
+//   · 실행 오더(content_render·mode:edit 등)는 못 낸다. 대화(chat)·승인 요청(approval)만.
+//   · 10분에 40건까지(정상 보고 하루 48건보다 넉넉하다).
+//  저장: 원문이 아니라 **SHA-256 해시**만 ScriptProperties 에 둔다(AGENT_KEYS_JSON).
+//        원문은 발급 응답에 한 번만 나온다 — 잃으면 다시 발급(rotate)하면 된다.
+//  심는 길: 포털(사람)이 pair_code 로 6자리 코드를 만들어 비서에게 주면, 브라우저가
+//        `pair_redeem` 으로 코드를 열쇠로 바꿔 자기 저장소에만 둔다 — 지시문에는 코드만 지나간다.
+// ═══════════════════════════════════════════════════════════════
+const AGENT_KEY_PROP = 'AGENT_KEYS_JSON';        // { keyring: { keys: [{h, at, note}] } }
+const AGENT_KEY_PREFIX = 'kr-';                  // 비서 발신 키 앞자리(마스터 키 64자와 모양이 다르다)
+const AGENT_KEY_MAX_PER_AGENT = 3;               // 한 비서가 쓰는 브라우저 수만큼(재발급은 앞에 쌓인다)
+const AGENT_POST_MAX = 40;                       // 10분에 접수할 수 있는 대화 수
+const AGENT_POST_WIN_SEC = 600;
+const PAIR_TTL_SEC = 600;                        // 짝짓기 코드 10분
+const PAIR_TRY_MAX = 12;                         // 10분에 12번까지(6자리 100만 가지 → 실질 불가능)
+// 비서 발신 키로 열 수 있는 액션 — 여기 없으면 scope 거절.
+const AGENT_ALLOWED = {
+  ping: 1, queue_enqueue: 1, queue_inbox: 1, queue_done: 1, queue_react: 1,
+  queue_claim: 1, queue_list: 1, queue_head: 1, agents_get: 1, usage_report: 1
+};
+// 그중에도 '대화'만 — 실행 오더는 사람 몫.
+const AGENT_CHAT_KINDS = { chat: 1, approval: 1 };
+
+function agentTokenHash_(t) {
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t == null ? '' : t), Utilities.Charset.UTF_8);
+  let s = '';
+  for (let i = 0; i < d.length; i++) s += ('0' + ((d[i] + 256) % 256).toString(16)).slice(-2);
+  return s;
+}
+function agentKeysAll_() {
+  try {
+    const raw = String(PropertiesService.getScriptProperties().getProperty(AGENT_KEY_PROP) || '').trim();
+    const m = raw ? JSON.parse(raw) : {};
+    return isObj(m) ? m : {};
+  } catch (err) { return {}; }
+}
+function agentKeysPut_(m) {
+  PropertiesService.getScriptProperties().setProperty(AGENT_KEY_PROP, JSON.stringify(m || {}));
+}
+/** 키 하나를 만든다 — 원문을 돌려주고 저장은 해시만. */
+function agentKeyMint_(as, note) {
+  const id = qqLow_(as);
+  const token = AGENT_KEY_PREFIX + newKey().slice(0, 40);
+  const all = agentKeysAll_();
+  const rec = isObj(all[id]) ? all[id] : {};
+  const keys = (Array.isArray(rec.keys) ? rec.keys : []).filter(function (x) { return isObj(x) && x.h; });
+  keys.unshift({ h: agentTokenHash_(token), at: new Date().toISOString(), note: clip(note, 20) });
+  all[id] = { keys: keys.slice(0, AGENT_KEY_MAX_PER_AGENT) };
+  agentKeysPut_(all);
+  return token;
+}
+/** 들어온 열쇠가 무엇인가 — {scope:'master'|'agent', id} 아니면 null. */
+function authOfKey_(k) {
+  const s = String(k == null ? '' : k);
+  if (!s) return null;
+  if (checkKey(s)) return { scope: 'master', id: 'portal' };
+  if (s.indexOf(AGENT_KEY_PREFIX) !== 0) return null;
+  const h = agentTokenHash_(s);
+  const all = agentKeysAll_();
+  const ids = Object.keys(all);
+  for (let i = 0; i < ids.length; i++) {
+    const rec = all[ids[i]] || {};
+    const keys = Array.isArray(rec.keys) ? rec.keys : [];
+    for (let j = 0; j < keys.length; j++) {
+      if (safeEqual(String((keys[j] && keys[j].h) || ''), h)) {
+        // 마지막 사용 시각은 캐시에만 — 속성 쓰기 횟수를 아낀다(원문·해시는 다시 쓰지 않는다).
+        try { CacheService.getScriptCache().put('agkey_last_' + ids[i], new Date().toISOString(), 86400); } catch (err) { /* 진단용 */ }
+        return { scope: 'agent', id: ids[i] };
+      }
+    }
+  }
+  return null;
+}
+/** 비서 발신 키로 보낸 요청 — 발신자·대상을 그 비서로 못박고, 실행 오더는 막는다. */
+function agentPin_(body, id) {
+  const b = isObj(body) ? body : {};
+  b.source = id;
+  delete b.client_id;                 // 발신자 위조 자리(2026-11-26 규칙) 봉인
+  delete b.replied_by;
+  if (isObj(b.payload)) { b.payload.source = id; delete b.payload.replied_by; }
+  const a = String(b.action || '');
+  if (a === 'queue_inbox' || a === 'queue_done' || a === 'queue_react' || a === 'queue_claim' || a === 'usage_report') b.as = id;
+  if (a === 'queue_list' || a === 'queue_head') b.target = id;
+  return b;
+}
+/** 10분 창 접수 수 — 넘으면 false. */
+function agentPostOk_(id) {
+  try {
+    const c = CacheService.getScriptCache(), k = 'ag_post_' + id;
+    const n = Number(c.get(k) || 0) || 0;
+    if (n >= AGENT_POST_MAX) return false;
+    c.put(k, String(n + 1), AGENT_POST_WIN_SEC);
+    return true;
+  } catch (err) { return true; }
+}
+/** 6자리 짝짓기 코드 — 사람(마스터 키)만 만들 수 있다. */
+function pairCode_(body) {
+  const as = qqLow_(body && body.as);
+  if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 비서 id 를 넣어주세요(영소문자·숫자·_·- 12자).');
+  const hex = String(Utilities.getUuid() || '').replace(/-/g, '').slice(0, 12);
+  let n = parseInt(hex, 16);
+  if (!isFinite(n) || n < 0) n = Math.floor(Math.random() * 1000000);
+  const code = String(n % 1000000).padStart(6, '0');
+  CacheService.getScriptCache().put('pair_' + code, JSON.stringify({ as: as, at: new Date().toISOString() }), PAIR_TTL_SEC);
+  return { ok: true, as: as, code: code, expires_in: PAIR_TTL_SEC,
+    note: '이 코드를 비서에게 주면 브라우저가 열쇠로 바꿔 저장합니다(10분·1회용).' };
+}
+/** 코드 → 비서 발신 키. 열쇠가 없는 유일한 문 — 코드가 곧 증표다. */
+function pairRedeem_(body) {
+  const c = CacheService.getScriptCache();
+  const tries = Number(c.get('pair_try') || 0) || 0;
+  if (tries >= PAIR_TRY_MAX) throw qqErr_('rate_limited', '짝짓기 시도가 너무 많아요 — 10분 뒤에 다시 해주세요.');
+  c.put('pair_try', String(tries + 1), PAIR_TTL_SEC);
+  const as = qqLow_(body && body.as);
+  const code = String((body && body.code) || '').replace(/\D/g, '').slice(0, 6);
+  if (!/^\d{6}$/.test(code)) throw qqErr_('bad_request', '짝짓기 코드는 6자리 숫자예요.');
+  if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 내 비서 id 를 넣어주세요.');
+  const raw = String(c.get('pair_' + code) || '');
+  if (!raw || raw === 'USED') throw qqErr_('code', '코드가 맞지 않거나 시간이 지났어요(10분 안에 한 번만).');
+  let rec = null;
+  try { rec = JSON.parse(raw); } catch (err) { rec = null; }
+  if (!rec || qqLow_(rec.as) !== as) throw qqErr_('code', '코드가 맞지 않아요.');
+  c.put('pair_' + code, 'USED', 60);          // 한 번만 — 같은 코드 재사용 금지
+  const token = agentKeyMint_(as, 'pair');
+  return { ok: true, as: as, token: token,
+    note: '이 열쇠는 오더 접수·내 확인만 됩니다. 브라우저 저장소에만 두고 지시문·채팅에 쓰지 마세요.' };
+}
+/** 발급 현황 — 열쇠 원문·해시는 돌려주지 않는다. */
+function agentKeyList_() {
+  const all = agentKeysAll_();
+  const c = CacheService.getScriptCache();
+  const out_ = Object.keys(all).map(function (id) {
+    const rec = all[id] || {};
+    const keys = Array.isArray(rec.keys) ? rec.keys : [];
+    return { id: id, keys: keys.length,
+      created_at: keys.length ? String(keys[keys.length - 1].at || '') : '',   // 가장 오래된 것 = 처음 발급
+      last_used: String(c.get('agkey_last_' + id) || '') };
+  });
+  return { ok: true, agents: out_, note: '열쇠 원문은 발급 때 한 번만 나옵니다. 잃으면 agent_key_mint 로 다시 발급(앞의 것이 밀려남).' };
+}
+/** 폐기 — 그 비서의 모든 발신 키를 지운다. */
+function agentKeyRevoke_(body) {
+  const as = qqLow_(body && body.as);
+  if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 비서 id 를 넣어주세요.');
+  const all = agentKeysAll_();
+  const had = Array.isArray((all[as] || {}).keys) ? all[as].keys.length : 0;
+  delete all[as];
+  agentKeysPut_(all);
+  return { ok: true, as: as, revoked: had };
+}
+/** 발급 API — 사람(마스터 키)만. */
+function agentKeyMintApi_(body) {
+  const as = qqLow_(body && body.as);
+  if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 비서 id 를 넣어주세요(portal 제외).');
+  const token = agentKeyMint_(as, (body && body.note) || 'manual');
+  return { ok: true, as: as, token: token, note: '이 열쇠는 지금 한 번만 보입니다 — 비서 브라우저 저장소에만 두세요.' };
 }
 
 // ── 입력 검사 도우미 ────────────────────────────────

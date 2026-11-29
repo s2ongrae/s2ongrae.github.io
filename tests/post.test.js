@@ -1,0 +1,128 @@
+// 📮 비서 발신함(room/post.html) — 브라우저만 있는 비서가 시크릿 키 평문 없이 올리는 창구(2026-11-29)
+//  · 공개 저장소에 서버 주소·열쇠가 박히지 않았는지
+//  · 주소의 #as·#to·#t 를 읽고, 저장소의 열쇠로 queue_enqueue 한 번만 부르는지
+//  · 짝짓기(pair_redeem) → 열쇠를 브라우저 저장소에만 남기는지
+//  · 그 밖의 action(메모·일정·승인·삭제)은 아예 부르지 않는지 (권한은 서버가 막지만 화면도 좁게)
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..'), FILE = path.join(ROOT, 'room', 'post.html');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ❌', m); } };
+const html = fs.readFileSync(FILE, 'utf8');
+const code = (html.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+
+console.log('1) 공개 저장소에 남으면 안 되는 것');
+ok(code.length > 1000, '스크립트가 있다');
+ok(!/AKfycb[0-9A-Za-z_-]{20,}/.test(html), 'Apps Script 실행 주소가 박혀 있지 않다');
+ok(!/AIza[0-9A-Za-z_-]{20,}/.test(html), '구글 API 키가 박혀 있지 않다');
+ok(!/[0-9a-f]{64}/.test(html), '64자리 시크릿 키 모양이 없다');
+ok(/portal_server_url/.test(code) && /portal_agent_key_/.test(code), '주소·열쇠는 브라우저 저장소에서 읽는다');
+ok(/noindex/.test(html), '검색에 노출되지 않는다(noindex)');
+
+console.log('2) 부르는 곳 — 오더 접수·짝짓기뿐');
+{
+  const actions = [...code.matchAll(/action:\s*'([a-z_]+)'/g)].map(m => m[1]);
+  ok(actions.length > 0 && actions.every(a => ['queue_enqueue', 'pair_redeem'].indexOf(a) >= 0),
+    'action 은 queue_enqueue · pair_redeem 둘뿐 (' + Array.from(new Set(actions)).join(',') + ')');
+  ok(!/saveMemos|queue_decide|approval_decide|createEvent|deleteEvent|webhook_set|agent_save|queue_done/.test(code),
+    '메모·일정·승인·삭제·웹훅·명부·완료 처리는 부르지 않는다');
+  ok(/Content-Type'\s*:\s*'text\/plain'/.test(code), 'GAS 웹앱과 같은 방식(text/plain + JSON)으로 보낸다');
+}
+
+// ── 가짜 브라우저에서 실제로 돌려 본다 ──
+function runPage(hash, store, reply) {
+  const els = {}, calls = [];
+  const mkEl = id => (els[id] = els[id] || {
+    id: id, textContent: '', value: '', className: '', disabled: false, title: '',
+    attrs: {}, classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener(ev, fn) { this['on' + ev] = fn; }, setAttribute(k, v) { this.attrs[k] = v; }
+  });
+  const sandbox = {
+    console: { log() {}, error() {} },
+    localStorage: {
+      _m: Object.assign({}, store || {}),
+      getItem(k) { return this._m[k] === undefined ? null : this._m[k]; },
+      setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; }
+    },
+    location: { hash: hash || '', search: '' },
+    document: {
+      title: '', getElementById: mkEl,
+      addEventListener() {}, querySelector() { return null; }
+    },
+    fetch(url, opts) {
+      const body = JSON.parse(opts.body);
+      calls.push({ url, body });
+      return Promise.resolve({ text: () => Promise.resolve(JSON.stringify(reply || { ok: false, error: 'x' })) });
+    },
+    setTimeout, clearTimeout, Promise
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: 'post.html' });
+  return { els, calls, box: sandbox };
+}
+
+const URL0 = 'https://script.google.com/macros/s/AAA/exec';
+const TK = 'kr-' + 'a'.repeat(40);
+
+(async () => {
+  console.log('3) 보내기 — #as · #to · #t 를 읽어 오더를 접수한다');
+  {
+    const r = runPage('#as=keyring&to=portal&t=키링 보고%0A둘째 줄', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, item: { id: 'Q-1', source: 'keyring', target: 'portal', status: 'DONE' } });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 1 && r.calls[0].body.action === 'queue_enqueue', 'queue_enqueue 한 번');
+    const b = r.calls[0].body;
+    ok(b.key === TK, '저장된 비서 열쇠를 쓴다(마스터 키가 아니라)');
+    ok(b.target === 'portal' && b.kind === 'chat' && b.type === 'claude_prompt', '대화(chat)로 portal 앞에');
+    ok(b.payload.prompt === '키링 보고\n둘째 줄', '#t 의 %0A 는 줄바꿈으로 살아난다');
+    ok(/^접수 Q-1/.test(r.els.status.textContent), '화면에 "접수 Q-1" 이 남는다(브라우저 작업자가 읽는 자리)');
+    ok(/^OK /.test(r.els.status.attrs['data-result'] || ''), 'data-result 에도 결과가 남는다');
+  }
+
+  console.log('4) 짝짓기 — 코드를 열쇠로 바꿔 이 브라우저에만 둔다');
+  {
+    const r = runPage('#as=keyring&pair=123456', { portal_server_url: URL0 }, { ok: true, as: 'keyring', token: TK });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 1 && r.calls[0].body.action === 'pair_redeem', 'pair_redeem 한 번');
+    ok(r.calls[0].body.code === '123456' && r.calls[0].body.as === 'keyring', '코드·비서 id 를 보낸다');
+    ok(r.box.localStorage.getItem('portal_agent_key_keyring') === TK, '받은 열쇠는 브라우저 저장소에만 남는다');
+    ok(JSON.stringify(r.calls[0].body).indexOf('portal_server_key') < 0, '마스터 키를 보내지 않는다');
+    ok(/열쇠 준비됨/.test(r.els.status.textContent), '화면에 "열쇠 준비됨"');
+  }
+
+  console.log('5) 서버 주소는 처음 한 번만 넘기면 저장된다');
+  {
+    const r = runPage('#as=keyring&u=' + encodeURIComponent(URL0) + '&t=안녕', { ['portal_agent_key_keyring']: TK },
+      { ok: true, item: { id: 'Q-2', source: 'keyring', target: 'portal', status: 'DONE' } });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.box.localStorage.getItem('portal_server_url') === URL0, '#u 주소를 저장소에 넣는다');
+    ok(r.calls.length === 1 && r.calls[0].url === URL0, '저장한 주소로 보낸다');
+  }
+
+  console.log('6) 열쇠가 없으면 보내지 않는다');
+  {
+    const r = runPage('#as=keyring&t=안녕', { portal_server_url: URL0 }, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 0, '열쇠도 코드도 없으면 서버를 부르지 않는다');
+    ok(/열쇠 필요/.test(r.els.status.textContent), '"열쇠 필요" 안내');
+  }
+
+  console.log('7) 서버 주소가 없으면 서버를 부르지 않는다');
+  {
+    const r = runPage('#as=keyring&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 0, '주소가 없으면 fetch 하지 않는다');
+    ok(/서버 주소가 없어요/.test(r.els.status.textContent), '"서버 주소가 없어요" 안내');
+  }
+
+  console.log('8) 실패는 숨기지 않는다');
+  {
+    const r = runPage('#as=keyring&t=안녕', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: false, code: 'scope', error: '이 키로는 할 수 없어요' });
+    await new Promise(res => setTimeout(res, 30));
+    ok(/scope/.test(r.els.status.textContent), '실패 코드를 화면에 그대로 보여준다');
+    ok(/^ERR /.test(r.els.status.attrs['data-result'] || ''), 'data-result 에 ERR');
+  }
+
+  console.log(`\n비서 발신함(post.html) 테스트: ${pass}건 통과, ${fail}건 실패`);
+  process.exit(fail ? 1 : 0);
+})();
