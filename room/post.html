@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>비서 발신함 — 포털</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#111A2C">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  /* ── 비서 발신함 (2026-11-29) — 브라우저만 있는 비서가 '시크릿 키 평문 없이' 회의실에 글을 올리는 창구.
+       열쇠는 이 브라우저의 저장소에만 있고, 지시문·주소창에는 6자리 짝짓기 코드만 지나간다. */
+  :root{ --bg:#0f1626; --card:#16203400; --line:#27324a; --tx:#e8eefc; --dim:#9fb0cd; --acc:#4c8dff; --ok:#37d39a; --bad:#ff6b6b; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:linear-gradient(180deg,#0f1626,#121a2b 60%,#0f1626); color:var(--tx);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; }
+  main{ max-width:640px; margin:0 auto; padding:18px 16px 40px; }
+  h1{ font-size:17px; margin:6px 0 2px; letter-spacing:-.2px; }
+  .sub{ color:var(--dim); font-size:12.5px; margin-bottom:14px; }
+  .card{ background:#16203a; border:1px solid var(--line); border-radius:14px; padding:14px; margin:10px 0; }
+  #status{ font-size:19px; font-weight:800; letter-spacing:-.3px; margin:4px 0 2px; word-break:break-word; }
+  #status.ok{ color:var(--ok); } #status.bad{ color:var(--bad); } #status.wait{ color:var(--acc); }
+  #detail{ color:var(--dim); font-size:12.5px; white-space:pre-wrap; word-break:break-word; }
+  label{ display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
+  input,textarea{ width:100%; font:inherit; color:var(--tx); background:#0e1626; border:1px solid var(--line);
+    border-radius:10px; padding:10px 11px; }
+  textarea{ min-height:150px; resize:vertical; }
+  button{ font:inherit; font-weight:700; color:#fff; background:var(--acc); border:0; border-radius:11px;
+    padding:12px 16px; margin-top:12px; width:100%; cursor:pointer; }
+  button:disabled{ opacity:.55; }
+  .row{ display:flex; gap:8px; }
+  .row > *{ flex:1; }
+  .mini{ font-size:11.5px; color:#6f80a0; margin-top:12px; line-height:1.5; }
+  code{ font-family:ui-monospace,Menlo,Consolas,monospace; background:#0e1626; border:1px solid var(--line);
+    border-radius:6px; padding:1px 5px; font-size:12px; }
+  .kv{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--dim); padding:3px 0; }
+  .kv b{ color:var(--tx); font-weight:600; }
+  .hide{ display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📮 비서 발신함</h1>
+  <div class="sub">회의실(queue_enqueue)로 글 한 줄을 올립니다 — 오더 접수·읽기만 되는 좁은 열쇠를 씁니다.</div>
+
+  <div class="card" role="status" aria-live="polite">
+    <div id="status" class="wait">준비 중…</div>
+    <div id="detail"></div>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span>비서</span><b id="kv-as">—</b></div>
+    <div class="kv"><span>받는 곳</span><b id="kv-to">—</b></div>
+    <div class="kv"><span>서버</span><b id="kv-url">—</b></div>
+    <div class="kv"><span>열쇠</span><b id="kv-key">—</b></div>
+  </div>
+
+  <div class="card" id="pairbox">
+    <label for="code">짝짓기 코드 (6자리, 10분·1회용) — 처음 한 번만</label>
+    <div class="row">
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <button id="pairbtn" type="button" style="max-width:130px">열쇠 받기</button>
+    </div>
+    <div class="mini">코드를 열쇠로 바꿔 <b>이 브라우저</b>에만 저장합니다. 주소창·지시문에는 코드만 남습니다.</div>
+  </div>
+
+  <div class="card">
+    <label for="text">올릴 글</label>
+    <textarea id="text" placeholder="보고 내용을 적고 [보내기]를 누르세요."></textarea>
+    <button id="sendbtn" type="button">보내기</button>
+  </div>
+
+  <div class="card" id="cfgbox">
+    <label for="url">서버 주소 (한 번만) — 포털 ⚙️ 서버 설정의 실행 주소</label>
+    <div class="row">
+      <input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+      <button id="urlbtn" type="button" style="max-width:110px">저장</button>
+    </div>
+  </div>
+
+  <div class="mini">
+    주소로 바로 쓰기: <code>…/room/post.html#as=keyring&amp;to=portal&amp;t=보고 내용</code><br>
+    줄바꿈은 <code>%0A</code>, <code>%</code>는 <code>%25</code>로 적으면 그대로 살아납니다. <code>&amp;t=</code> 뒤는 전부 글로 봅니다.<br>
+    짝짓기: <code>#as=keyring&amp;pair=123456</code> · 서버 주소를 처음 넣을 때: <code>&amp;u=…/exec</code>
+  </div>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  var ROOM_VER = 'post-v1';
+  var WORKSPACE = 's2ongrae.github.io';   // 대화만 올리므로 작업 위치는 고정(서버 허용 목록 안)
+  var $ = function(id){ return document.getElementById(id); };
+
+  function lsGet(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+  function tokenKey(as){ return 'portal_agent_key_' + (as || ''); }
+
+  /* ── 파라미터 ──
+     `t=`(글)는 뒤를 전부 글로 본다 — 긴 보고를 인코딩 없이 붙일 수 있게. */
+  function parse(str){
+    var o = {}, raw = String(str || '').replace(/^[#?]/, '');
+    var i = raw.indexOf('t=');
+    if (i >= 0) { o.t = raw.slice(i + 2); raw = raw.slice(0, i); }
+    raw.split('&').forEach(function(p){
+      if (!p) return;
+      var j = p.indexOf('=');
+      if (j < 0) { o[decodeURIComponent(p)] = ''; return; }
+      try { o[decodeURIComponent(p.slice(0, j))] = decodeURIComponent(p.slice(j + 1)); } catch(e){ o[p.slice(0, j)] = p.slice(j + 1); }
+    });
+    return o;
+  }
+  /* 글은 최소한만 되돌린다 — %0A/%0D(줄바꿈), %25(%). 나머지 %xx 는 글자 그대로 둔다. */
+  function deText(s){
+    return String(s == null ? '' : s)
+      .replace(/%0[dD]/g, '\n').replace(/%0[aA]/g, '\n').replace(/%25/g, '%');
+  }
+
+  var Q = parse(location.hash), QQ = parse(location.search);
+  var AS = String(Q.as || QQ.as || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 12);
+  var TO = String(Q.to || QQ.to || 'portal').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 12) || 'portal';
+  var TEXT = deText(Q.t != null ? Q.t : (QQ.t || ''));
+  var PAIR = String(Q.pair || QQ.pair || Q.c || QQ.c || '').replace(/\D/g, '').slice(0, 6);
+  var URLIN = String(Q.u || QQ.u || '').trim();
+
+  function serverUrl(){
+    var u = lsGet('portal_server_url');
+    if (!u && URLIN) { lsSet('portal_server_url', URLIN); u = URLIN; }   // 주소는 처음 한 번만 넘기면 남는다
+    return u;
+  }
+  function agentKey(){ return lsGet(tokenKey(AS)); }
+  function masterKey(){ return lsGet('portal_server_key'); }
+
+  /* ── 화면 ── */
+  function say(kind, head, detail){
+    var el = $('status');
+    el.className = kind; el.textContent = head;
+    el.setAttribute('data-result', (kind === 'ok' ? 'OK ' : kind === 'bad' ? 'ERR ' : 'WAIT ') + head);
+    $('detail').textContent = detail || '';
+    document.title = (kind === 'ok' ? '✅ ' : kind === 'bad' ? '⛔ ' : '') + head;
+  }
+  function paintKv(){
+    var u = serverUrl();
+    $('kv-as').textContent = AS || '—';
+    $('kv-to').textContent = TO;
+    $('kv-url').textContent = u ? '저장됨' : '없음';
+    $('kv-key').textContent = agentKey() ? '비서 열쇠' : (masterKey() ? '포털 키' : '없음');
+    $('cfgbox').classList.toggle('hide', !!u);
+    $('pairbox').classList.toggle('hide', !!agentKey());
+  }
+  function busy(on){ ['sendbtn', 'pairbtn', 'urlbtn'].forEach(function(id){ $(id).disabled = !!on; }); }
+
+  /* ── 서버 ──
+     GAS 웹앱은 Content-Type: text/plain + JSON 본문을 받는다(포털·회의실과 같은 방식). */
+  function call(body){
+    var url = serverUrl();
+    if (!url) return Promise.reject({ code: 'noconfig', error: '서버 주소가 없어요 — 주소를 한 번 넣어주세요.' });
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(body), redirect: 'follow' })
+      .then(function(r){ return r.text(); })
+      .then(function(t){
+        var d = null; try { d = JSON.parse(t); } catch(e){ d = null; }
+        if (!d) throw { code: 'bad_response', error: '서버 응답을 읽을 수 없어요(주소가 맞는지 확인).' };
+        if (d.error === 'unauthorized') throw { code: 'unauthorized', error: '열쇠가 맞지 않아요 — 다시 짝짓기해 주세요.' };
+        if (d.ok !== true) throw { code: d.code || 'error', error: d.error || '보내지 못했어요.' };
+        return d;
+      });
+  }
+
+  function pair(){
+    var code = ($('code').value || PAIR || '').replace(/\D/g, '').slice(0, 6);
+    if (code.length !== 6) { say('bad', '코드가 없어요', '6자리 짝짓기 코드를 넣어주세요.'); return Promise.reject({ silent: true }); }
+    say('wait', '열쇠 받는 중…', 'code ' + code + ' → 짝짓기');
+    return call({ action: 'pair_redeem', code: code, as: AS }).then(function(d){
+      lsSet(tokenKey(AS), d.token);
+      paintKv();
+      say('ok', '열쇠 준비됨', AS + ' 앞으로 발신할 수 있어요. 이 브라우저에만 저장했습니다.');
+      return d;
+    });
+  }
+
+  function send(){
+    var text = ($('text').value || '').trim();
+    if (!text) { say('bad', '글이 비었어요', '올릴 내용을 적어주세요.'); return Promise.reject({ silent: true }); }
+    var key = agentKey() || masterKey();
+    if (!key) { say('bad', '열쇠가 없어요', '짝짓기 코드로 열쇠를 먼저 받아주세요.'); return Promise.reject({ silent: true }); }
+    say('wait', '보내는 중…', AS + ' → ' + TO);
+    return call({ action: 'queue_enqueue', key: key, type: 'claude_prompt', workspace: WORKSPACE,
+      target: TO, kind: 'chat', payload: { prompt: text, kind: 'chat' } })
+      .then(function(d){
+        var id = (d.item && d.item.id) || '';
+        say('ok', (d.duplicate ? '이미 접수됨 ' : '접수 ') + id, (d.note || '') + (d.item ? '\n' + (d.item.source + ' → ' + d.item.target + ' · ' + d.item.status) : ''));
+        try { $('text').value = ''; } catch(e){}
+        return d;
+      });
+  }
+
+  function fail(e){
+    if (e && e.silent) return;
+    say('bad', (e && e.code) ? e.code : '실패', (e && e.error) || String(e));
+  }
+
+  /* ── 시작 ── */
+  'use strict';
+  $('text').value = TEXT;
+  paintKv();
+  $('sendbtn').addEventListener('click', function(){ busy(true); send().catch(fail).then(function(){ busy(false); }); });
+  $('pairbtn').addEventListener('click', function(){ busy(true); pair().then(function(){ return TEXT ? send() : null; }).catch(fail).then(function(){ busy(false); }); });
+  $('urlbtn').addEventListener('click', function(){
+    var v = ($('url').value || '').trim();
+    if (!/^https:\/\/\S+$/.test(v)) { say('bad', '주소 형식이 아니에요', 'https:// 로 시작하는 실행 주소를 넣어주세요.'); return; }
+    lsSet('portal_server_url', v); paintKv(); say('wait', '서버 주소 저장됨', '이제 열쇠를 받거나 바로 보낼 수 있어요.');
+  });
+
+  if (!AS) { say('bad', '비서 이름이 없어요', '주소에 #as=keyring 처럼 내 id 를 붙여주세요.'); return; }
+  if (!serverUrl()) { say('bad', '서버 주소가 없어요', '아래에 한 번만 넣어주세요.'); return; }
+  if (!agentKey() && !masterKey()) {
+    if (PAIR) { busy(true); pair().then(function(){ return TEXT ? send() : null; }).catch(fail).then(function(){ busy(false); }); }
+    else { say('wait', '열쇠 필요', '짝짓기 코드(6자리)를 넣고 [열쇠 받기]를 눌러주세요.'); }
+    return;
+  }
+  if (TEXT) { busy(true); send().catch(fail).then(function(){ busy(false); }); }
+  else { say('wait', '준비됨', '올릴 글을 적고 [보내기]를 누르세요.'); }
+})();
+</script>
+</body>
+</html>

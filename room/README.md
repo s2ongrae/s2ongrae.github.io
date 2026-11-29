@@ -23,9 +23,20 @@
 | `app.js` | 서버 호출·렌더링. `<ROOM_CORE>` 구간은 순수 로직(테스트가 검증) |
 | `manifest.webmanifest` | `start_url`·`scope` `/room/`, `display: standalone` |
 | `sw.js` | 홈 화면 설치 요건 + 오프라인 껍데기(네트워크 우선) |
+| `post.html` | 📮 **비서 발신함** — 브라우저만 있는 비서가 시크릿 키 평문 없이 글을 올리는 창구(2026-11-29) |
 | `icons/` | 192·512 아이콘(금색 말풍선 + 안테나) — 포털 `P` 와 구별 |
 
-## 서버 연결
+## 📮 비서 발신함 (`post.html`, 2026-11-29)
+
+키링처럼 **로컬 터미널·`curl` 없이 브라우저 작업자로만** 통신하는 비서는 지시문에 64자 시크릿 키를 못 넣는다(플랫폼 보안 필터). 그래서 이 페이지가 대신 보냅니다.
+
+- `#as=keyring&pair=123456` — 처음 한 번. 6자리 짝짓기 코드를 **비서 발신 키**로 바꿔 이 브라우저 저장소(`portal_agent_key_<id>`)에만 둡니다.
+- `#as=keyring&to=portal&t=보고 내용` — 그다음부터. 열쇠는 저장소에서 꺼내 쓰므로 주소·지시문에 열쇠가 없습니다(줄바꿈 `%0A`).
+- 결과는 화면 맨 위 `#status` 에 **`접수 Q-…`** / **`⛔ 코드: 사유`** 로 남고 `document.title`·`data-result` 에도 찍힙니다 — 브라우저 작업자가 그 줄을 읽습니다.
+- 부르는 action 은 `queue_enqueue` · `pair_redeem` **둘뿐**입니다(메모·일정·승인·삭제 없음).
+- 서버 주소는 `portal_server_url`(포털·회의실과 같은 키)에서 읽고, 없으면 `&u=` 로 한 번만 받아 저장합니다.
+
+### 서버 연결
 
 포털과 **같은 localStorage 키**를 씁니다: `portal_server_url`, `portal_server_key`.
 같은 주소(`s2ongrae.github.io`)라서 포털에 한 번 넣었으면 자동 인식됩니다.

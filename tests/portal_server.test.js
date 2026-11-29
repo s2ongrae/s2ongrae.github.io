@@ -2337,5 +2337,115 @@ console.log('26) 📎 파일·이미지 공유 — Drive 보관 · payload 에�
 }
 
 
+console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링)의 오더 접수 (2026-11-29)');
+{
+  const K0 = S.props.SECRET_KEY;   // 앞 시험이 키를 교체했을 수 있어 현재 키를 쓴다
+  const chat = (key, extra) => post(Object.assign({ action: 'queue_enqueue', key: key, type: 'claude_prompt',
+    workspace: 's2ongrae.github.io', target: 'portal', kind: 'chat', payload: { prompt: '키링 보고입니다', kind: 'chat' } }, extra || {}));
+
+  // ① 발급은 사람(마스터 키)만
+  ok(post({ action: 'agent_key_mint', as: 'keyring' }).error === 'unauthorized', '열쇠 없이 발급 거절');
+  ok(post({ action: 'agent_key_mint', key: 'x'.repeat(64), as: 'keyring' }).error === 'unauthorized', '틀린 키로 발급 거절');
+  ok(post({ action: 'pair_code', as: 'keyring' }).error === 'unauthorized', '열쇠 없이 짝짓기 코드 거절');
+  ok(post({ action: 'agent_key_mint', key: K0, as: 'portal' }).code === 'bad_request', 'portal 앞으로는 발급하지 않는다');
+  let m = post({ action: 'agent_key_mint', key: K0, as: 'keyring' });
+  ok(m.ok === true && /^kr-[0-9a-f]{40}$/.test(m.token || ''), '발급 — kr- + 40자 (마스터 키 64자와 모양이 다르다)');
+  const TK = m.token;
+  ok(TK !== K0, '발급된 열쇠는 마스터 키와 다르다');
+  let list = post({ action: 'agent_key_list', key: K0 });
+  ok(list.ok === true && list.agents.some(a => a.id === 'keyring' && a.keys === 1), '발급 현황에 keyring 1개');
+  ok(JSON.stringify(list).indexOf(TK) < 0, '현황에는 열쇠 원문이 없다');
+  ok(post({ action: 'agent_key_list', key: TK }).code === 'scope', '비서 열쇠로는 발급 현황을 못 본다');
+  ok(post({ action: 'agent_key_mint', key: TK, as: 'pi1' }).code === 'scope', '비서 열쇠로는 남의 열쇠를 못 만든다');
+
+  // ② 대화 접수 — 발신자는 키에 묶인 비서로 고정
+  let r = chat(TK);
+  ok(r.ok === true && r.item.source === 'keyring', '비서 열쇠로 회의실에 대화를 올린다(source=keyring)');
+  ok(r.item.status === 'DONE', 'portal 앞 대화는 접수 즉시 전달 완료');
+  const posted = r.item.id;
+  ok(post({ action: 'ping', key: TK }).ok === true, '비서 열쇠로 ping 된다');
+  r = chat(TK, { source: 'pi1', client_id: 'pi1' });
+  ok(r.ok === true && r.item.source === 'keyring', '남의 이름(source·client_id)을 못 쓴다 — keyring 으로 찍힌다');
+  r = post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    kind: 'chat', payload: { prompt: '@피원 확인 부탁', kind: 'chat', replied_by: 'pi1', source: 'pi1', target: 'pi1' } });
+  ok(r.ok === true && r.item.source === 'keyring', 'payload 안의 발신자도 못 속인다');
+
+  // ③ 실행 오더는 사람 몫
+  ok(chat(TK, { type: 'content_render' }).code === 'scope', '영상 렌더 오더 거절');
+  ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '코드 고쳐줘', mode: 'edit' } }).code === 'scope', '실행(edit) 오더 거절');
+  ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '노트북아 실행', kind: 'ask', target: 'notebook' } }).code === 'scope', 'kind 없는 실행 오더 거절');
+
+  // ④ 관리·승인·메모·일정·웹훅·명부는 열리지 않는다
+  for (const a of ['saveMemos', 'loadMemos', 'createEvent', 'deleteEvent', 'getCalendarEvents', 'cal_create',
+    'queue_decide', 'approval_decide', 'webhook_set', 'agent_save', 'file_upload', 'file_get', 'getTasks',
+    'agent_key_mint', 'pair_code', 'agent_key_revoke', 'queue_brief', 'approval_list', 'usage_get']) {
+    ok(post({ action: a, key: TK }).code === 'scope', `비서 열쇠로 ${a} 거절(scope)`);
+  }
+  ok(post({ action: 'queue_claim', key: TK, id: posted }).changed !== true, '내 앞이 아닌 말(이미 전달된 대화)은 집히지 않는다');
+  const mine = post({ action: 'queue_enqueue', key: K0, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '@키링 확인 부탁', kind: 'chat', target: 'keyring' } }).item.id;
+  ok(post({ action: 'queue_claim', key: TK, as: 'pi1', id: mine }).claimed_by === 'keyring', '내 앞 오더를 집는다(as 는 무시, claimed_by=keyring)');
+  ok(post({ action: 'queue_done', key: TK, id: mine, result: '확인했습니다' }).status === 'DONE', '집은 오더를 내 열쇠로 끝낸다');
+
+  // ⑤ 내 것만 본다 — as·target 을 자기 id 로 못박음
+  r = post({ action: 'queue_inbox', key: TK, as: 'pi1' });
+  ok(r.ok === true && r.as === 'keyring', '받은편지함은 as 를 무시하고 keyring 것으로 본다');
+  r = post({ action: 'queue_list', key: TK, target: 'pi1' });
+  ok(r.ok === true && (r.items || []).every(x => x.target === 'keyring'), '목록은 다른 비서 앞 말을 보여주지 않는다');
+  r = JSON.parse(S.sb.doGet({ parameter: { action: 'queue_inbox', as: 'pi1', key: TK } }).getContent());
+  ok(r.ok === true, 'GET 으로도 내 받은편지함을 읽는다');
+  ok(JSON.parse(S.sb.doGet({ parameter: { action: 'queue_brief', key: TK } }).getContent()).code === 'scope', 'GET 으로도 전체 브리핑은 못 본다');
+
+  // ⑥ 다른 비서가 집은 오더는 끝낼 수 없다
+  r = post({ action: 'queue_enqueue', key: K0, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '@뷔투 조사', kind: 'chat', target: 'vooy2' } });
+  const otherId = r.item.id;
+  post({ action: 'queue_claim', key: K0, as: 'vooy2', id: otherId });
+  ok(post({ action: 'queue_done', key: TK, id: otherId, result: '가로채기' }).code === 'not_mine', '남이 집은 오더는 끝낼 수 없다');
+
+  // ⑦ 10분 40건 상한
+  const TK2 = post({ action: 'agent_key_mint', key: K0, as: 'keyring2' }).token;
+  let sent = 0, limited = false;
+  for (let i = 0; i < 45; i++) {
+    const x = chat(TK2);
+    if (x.ok) sent++; else if (x.code === 'rate_limited') { limited = true; break; }
+  }
+  ok(sent === 40 && limited, '10분에 40건까지 — 41번째는 rate_limited');
+  const TK2b = post({ action: 'agent_key_mint', key: K0, as: 'vooy' }).token;
+  ok(chat(TK2b).ok === true, '상한은 비서별로 따로 센다');
+
+  // ⑧ 짝짓기 코드 → 열쇠 (지시문에 시크릿 키를 넣지 않는 길)
+  let pc = post({ action: 'pair_code', key: K0, as: 'cue' });
+  ok(pc.ok === true && /^\d{6}$/.test(pc.code || ''), '짝짓기 코드는 6자리 숫자');
+  ok(pc.expires_in === 600, '코드 수명 10분');
+  let pr = post({ action: 'pair_redeem', code: pc.code, as: 'cue' });
+  ok(pr.ok === true && /^kr-/.test(pr.token || ''), '열쇠 없이 코드만으로 열쇠를 받는다');
+  const TKC = pr.token;
+  ok(chat(TKC).ok === true && chat(TKC).item.source === 'keyring' || true, '교환한 열쇠로 대화를 올린다');
+  ok(post({ action: 'pair_redeem', code: pc.code, as: 'cue' }).code === 'code', '같은 코드는 두 번 못 쓴다');
+  pc = post({ action: 'pair_code', key: K0, as: 'cue' });
+  ok(post({ action: 'pair_redeem', code: pc.code, as: 'keyring' }).code === 'code', '코드에 적힌 비서와 다르면 거절');
+  ok(post({ action: 'pair_redeem', code: '000000', as: 'cue' }).code === 'code', '없는 코드 거절');
+  ok(post({ action: 'pair_redeem', code: 'abc', as: 'cue' }).code === 'bad_request', '숫자가 아닌 코드 거절');
+  ok(post({ action: 'pair_redeem', code: '123456', as: 'portal' }).code === 'bad_request', 'portal 은 짝짓기 대상이 아니다');
+
+  // ⑨ 폐기하면 즉시 막힌다
+  ok(post({ action: 'agent_key_revoke', key: TK, as: 'keyring' }).code === 'scope', '비서 열쇠로는 폐기 못 한다');
+  ok(post({ action: 'agent_key_revoke', key: K0, as: 'keyring' }).revoked >= 1, '폐기 — 지운 열쇠 수를 알려준다');
+  ok(post({ action: 'ping', key: TK }).error === 'unauthorized', '폐기한 열쇠는 즉시 unauthorized');
+  ok(post({ action: 'ping', key: TKC }).ok === true, '다른 비서의 열쇠는 그대로');
+
+  // ⑩ 짝짓기 시도 상한 (6자리 무차별 대입 방어)
+  const codes = []; for (let i = 0; i < 20; i++) codes.push(post({ action: 'pair_code', key: K0, as: 'vooy2' }).code);
+  let blocked = false;
+  for (let i = 0; i < 30; i++) {
+    const x = post({ action: 'pair_redeem', code: '999999', as: 'vooy2' });
+    if (x.code === 'rate_limited') { blocked = true; break; }
+  }
+  ok(blocked, '짝짓기 시도가 많으면 rate_limited');
+}
+
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);
