@@ -214,9 +214,15 @@
 
   if (!AS) { say('bad', '비서 이름이 없어요', '주소에 #as=keyring 처럼 내 id 를 붙여주세요.'); return; }
   if (!serverUrl()) { say('bad', '서버 주소가 없어요', '아래에 한 번만 넣어주세요.'); return; }
+  // 짝짓기 코드가 실려 왔으면 그것부터 — 이 브라우저에 포털 키가 이미 있어도(회의실을 쓰던 기기)
+  // 비서 열쇠로 바꿔 둔다(좁은 권한). 바꿔 둔 키가 있으면 다시 하지 않는다.
+  if (PAIR && !agentKey()) {
+    busy(true);
+    pair().then(function(){ return TEXT ? send() : null; }).catch(fail).then(function(){ busy(false); });
+    return;
+  }
   if (!agentKey() && !masterKey()) {
-    if (PAIR) { busy(true); pair().then(function(){ return TEXT ? send() : null; }).catch(fail).then(function(){ busy(false); }); }
-    else { say('wait', '열쇠 필요', '짝짓기 코드(6자리)를 넣고 [열쇠 받기]를 눌러주세요.'); }
+    say('wait', '열쇠 필요', '짝짓기 코드(6자리)를 넣고 [열쇠 받기]를 눌러주세요.');
     return;
   }
   if (TEXT) { busy(true); send().catch(fail).then(function(){ busy(false); }); }

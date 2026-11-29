@@ -106,6 +106,17 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(/열쇠 필요/.test(r.els.status.textContent), '"열쇠 필요" 안내');
   }
 
+  console.log('6-2) 포털 키가 있는 기기라도 짝짓기 코드가 오면 비서 열쇠로 바꾼다');
+  {
+    const r = runPage('#as=keyring&pair=654321&t=안녕', { portal_server_url: URL0, portal_server_key: 'P'.repeat(20) + 'q'.repeat(44) },
+      { ok: true, as: 'keyring', token: TK });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 2 && r.calls[0].body.action === 'pair_redeem' && r.calls[1].body.action === 'queue_enqueue',
+      '짝짓기 → 바로 보내기 순서로 돈다');
+    ok(r.calls[1].body.key === TK, '짝짓기 뒤에는 넓은 포털 키가 아니라 비서 열쇠로 보낸다');
+    ok(r.box.localStorage.getItem('portal_agent_key_keyring') === TK, '열쇠가 저장된다');
+  }
+
   console.log('7) 서버 주소가 없으면 서버를 부르지 않는다');
   {
     const r = runPage('#as=keyring&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
