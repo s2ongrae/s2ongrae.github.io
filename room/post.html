@@ -201,6 +201,8 @@
 
   function fail(e){
     if (e && e.silent) return;
+    // 열쇠가 폐기·만료됐으면 지워 둔다 — 다음에 '열쇠 필요'로 보이고, 짝짓기 코드를 받으면 다시 잡힌다.
+    if (e && e.code === 'unauthorized' && AS) { try { localStorage.removeItem(tokenKey(AS)); } catch(_){} paintKv(); }
     say('bad', (e && e.code) ? e.code : '실패', (e && e.error) || String(e));
   }
 
@@ -218,9 +220,9 @@
 
   if (!AS) { say('bad', '비서 이름이 없어요', '주소에 #as=keyring 처럼 내 id 를 붙여주세요.'); return; }
   if (!serverUrl()) { say('bad', '서버 주소가 없어요', '아래에 한 번만 넣어주세요.'); return; }
-  // 짝짓기 코드가 실려 왔으면 그것부터 — 이 브라우저에 포털 키가 이미 있어도(회의실을 쓰던 기기)
-  // 비서 열쇠로 바꿔 둔다(좁은 권한). 바꿔 둔 키가 있으면 다시 하지 않는다.
-  if (PAIR && !agentKey()) {
+  // 짝짓기 코드가 실려 왔으면 그것부터 — 이 브라우저에 포털 키나 예전 열쇠가 있어도
+  // 새 열쇠로 바꿔 둔다(코드는 1회용이라 사람이 줬을 때만 온다. 폐기·만료 뒤 다시 잡는 길이기도 하다).
+  if (PAIR) {
     busy(true);
     pair().then(function(){ return TEXT ? send() : null; }).catch(fail).then(function(){ busy(false); });
     return;

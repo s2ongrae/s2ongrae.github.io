@@ -127,6 +127,20 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(r.box.localStorage.getItem('portal_agent_key_keyring') === TK, '열쇠가 저장된다');
   }
 
+  console.log('6-3) 예전 열쇠가 폐기·만료되면 지우고, 새 코드로 다시 잡는다');
+  {
+    const r = runPage('#as=keyring&pair=111222', { portal_server_url: URL0, ['portal_agent_key_keyring']: 'kr-' + 'b'.repeat(40) },
+      { ok: true, as: 'keyring', token: TK });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 1 && r.calls[0].body.action === 'pair_redeem', '코드가 오면 예전 열쇠가 있어도 다시 짝짓기한다');
+    ok(r.box.localStorage.getItem('portal_agent_key_keyring') === TK, '새 열쇠로 바뀐다');
+    const r2 = runPage('#as=keyring&t=안녕', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: false, error: 'unauthorized' });
+    await new Promise(res => setTimeout(res, 30));
+    ok(/unauthorized/.test(r2.els.status.textContent), '폐기된 열쇠는 unauthorized 로 보인다');
+    ok(!r2.box.localStorage.getItem('portal_agent_key_keyring'), '그때 저장된 열쇠는 지워진다');
+  }
+
   console.log('7) 서버 주소가 없으면 서버를 부르지 않는다');
   {
     const r = runPage('#as=keyring&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
