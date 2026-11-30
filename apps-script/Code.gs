@@ -35,7 +35,7 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-11-29.agentkey2';
+const SERVER_VERSION = '2026-11-30.atall1';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2755,7 +2755,10 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   '③주기 확인 비서는 매 주기 GET queue_inbox?as=<내 id> 한 번만 읽고, count 가 0 이면 아무 말도 하지 마세요("확인했습니다·변경 없음" 같은 현황 글도 보내지 마세요 — 침묵이 정답). ' +
   '④오래 걸리는 일은 queue_claim 으로 집지 마세요 — 20분 넘게 신호가 없으면 노트북 워커가 "응답 없음"으로 격리해요. 🔧 반응만 남기고, 끝나면 reply_to 로 답하세요. ' +
   '⑥답장이 필요 없는 알림은 payload.notice:true 로 보내세요(접수 순간 닫히고 받는 비서에게 한 번 갑니다). @전체 공지도 접수 순간 닫혀요. 보고서 협업 필요 줄에 이름을 쓰면 그 비서 앞으로 협업 요청이 자동으로 만들어져요 — 받으면 👀 후 진행, 아니면 🙅. ' +
-  '⑤레이 님 승인이 필요한 일(돈·결제·외부 발행·계정·로그인·삭제·개인정보·배포)은 회의실에만 queue_enqueue {type:"claude_prompt", payload:{kind:"approval", title:"<한 줄>", prompt:"<무엇을·왜·안 하면 어떻게>", risk:"<돈|외부 발행|…>"}} 로 요청하세요 — 텔레그램·슬랙·카톡 등 다른 앱으로 보내지 마세요. 결정(✅ 승인·⏸ 보류·🚫 거절)은 reply_to 답장으로 가고, 승인 전에는 실행하지 마세요.';
+  '⑤레이 님 승인이 필요한 일(돈·결제·외부 발행·계정·로그인·삭제·개인정보·배포)은 회의실에만 queue_enqueue {type:"claude_prompt", payload:{kind:"approval", title:"<한 줄>", prompt:"<무엇을·왜·안 하면 어떻게>", risk:"<돈|외부 발행|…>"}} 로 요청하세요 — 텔레그램·슬랙·카톡 등 다른 앱으로 보내지 마세요. 결정(✅ 승인·⏸ 보류·🚫 거절)은 reply_to 답장으로 가고, 승인 전에는 실행하지 마세요. ' +
+  // 2026-11-30 — 레이 님 지시(피원 요청 Q-20261130-134533-br68): `@전체`에 다 같이 달려들지 말고
+  //  역할을 나눠 움직인다. 채팅 공지만으로는 묻히므로 규칙 문구에 영구로 박아 둔다(서버는 문맥을 몰라 자동으로 막지 않는다).
+  '⑦@전체·@all 요청은 즉시 개별 착수 금지 — 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧) 확인 뒤 담당자만 실행하세요(다 같이 달려들면 같은 일을 여러 번 하게 됩니다).';
 function qqStripWorkerNote_(s) {
   return String(s == null ? '' : s).replace(QQ_WORKER_NOTE_RE, '').trim();
 }
@@ -2985,7 +2988,8 @@ function queueInbox(body) {
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     items: items, report_rule: QQ_REPORT_RULE, delivered_mark: true,
     how: '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
-      '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요.' };
+      '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
+      '@전체·@all 요청은 즉시 착수하지 말고 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧)을 확인한 뒤 담당자만 실행하세요.' };
 }
 
 function queueWebhookLast() {
