@@ -1547,6 +1547,8 @@ console.log('19) ✅ 완료 보고 — answered · report_rule · needs_report (
 
   // ② 규칙은 저장되는 프롬프트를 건드리지 않고 **응답**으로 나간다(승인 해시·다른 화면이 안 바뀌게)
   ok(/보고/.test(rep.report_rule || '') && /reply_to/.test(rep.report_rule || ''), 'queue_enqueue 응답에 보고 규칙이 실린다');
+  // 2026-11-30 — @전체 중복 착수 금지(레이 님 지시 · 피원 요청). 새 비서도 응답만 보고 바로 읽는다.
+  ok(/@전체·@all 요청은 즉시 개별 착수 금지/.test(rep.report_rule || '') && /총괄\(pi1\)/.test(rep.report_rule || '') && /선점/.test(rep.report_rule || ''), 'report_rule 에 @전체 중복 착수 금지 규칙이 있다(2026-11-30)');
   const claimed = post({ action: 'queue_claim', key: KR, as: 'keyring', id: 'Q-p2' });
   ok(claimed.ok === true && /보고/.test(claimed.report_rule || ''), 'queue_claim 응답에도 보고 규칙(집은 비서가 바로 읽게)');
   ok(String(claimed.item.summary || '').indexOf('[보고 규칙]') < 0, '저장된 본문에는 규칙 문구가 섞이지 않는다');
@@ -1657,7 +1659,7 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   let ib = post({ action: 'queue_inbox', key: KB, as: 'vooy2' });
   const ids = ib.items.map(x => x.id);
   ok(ib.ok === true && ib.count === 3 && ids.indexOf('Q-b6') >= 0 && ids.indexOf('Q-b8') >= 0, '뷔투 받은편지함 = 뷔투 앞 2(원글·레이의 재질문) + @전체 1');
-  ok(/reply_to/.test(ib.how || '') && /보고/.test(ib.report_rule || ''), '답하는 법·보고 규칙을 같이 준다');
+  ok(/reply_to/.test(ib.how || '') && /보고/.test(ib.report_rule || '') && /즉시 착수하지 말고/.test(ib.how || ''), '답하는 법·보고 규칙을 같이 준다(@전체 중복 착수 금지 포함)');
   enq('vooy2', chat('portal', '태그 규칙 지킬게요 — 다음 보고부터 협업 줄에 이름 넣습니다', { reply_to: 'Q-b8' }));
   ib = post({ action: 'queue_inbox', key: KB, as: 'vooy2' });
   ok(ib.count === 1 && ib.items.every(x => x.id !== 'Q-b8' && x.id !== 'Q-b6'), '답한 말은 빠지고, @전체 말은 첫 전달 뒤 다시 보이지 않는다(한 번만) — 내 앞 재질문만 남는다');
