@@ -977,7 +977,7 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
     payload: {prompt: '@피원 확인', mode: 'ask', kind: 'chat', target: 'pi1', source: 'cue'}});
   ok(col(last(), 'source') === 'cue', 'payload.source 만 있어도 발신자(cue)로 남는다');
   r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
-    payload: {prompt: '안녕', mode: 'ask', kind: 'chat', source: 'BAD SPACE!'}});
+    payload: {prompt: '안녕', mode: 'ask', kind: 'chat', target: 'portal', source: 'BAD SPACE!'}});
   ok(col(last(), 'source') === 'portal', 'payload.source 가 규칙에 안 맞으면 portal');
   r = post({action: 'queue_enqueue', key: K9, type: 'git_pull', workspace: 'gaegyebu', source: 'pi1', payload: {source: 'cue'}});
   ok(col(last(), 'source') === 'pi1', '최상위 source 가 있으면 그것이 먼저(payload.source 는 fallback)');
@@ -1295,6 +1295,7 @@ console.log('17) 🔓 GET 읽기 · queue_claim/done · mentions·reply_to · �
     return row;
   };
   S.addSheet(SHEET3, { 'Command_Queue': [HEAD3.slice(0),
+    mkRow3('Q-k0', 'portal', { prompt: '@키링 예약 사이트 열어 둔 거 확인', mode: 'ask', kind: 'chat', target: 'keyring' }),
     mkRow3('Q-k1', 'portal', { prompt: '@키링 12월 3일 KTX 예약해줘', mode: 'ask', kind: 'chat', target: 'keyring' }),
     mkRow3('Q-k2', 'portal', { prompt: '@큐 이 가격 맞는지 팩트체크해줘', mode: 'ask', kind: 'chat', target: 'cue' }),
     mkRow3('Q-k3', 'portal', { prompt: '제목 고쳐줘', mode: 'edit', target: 'keyring' }, 'WAITING_APPROVAL', { risk_level: 'HIGH', approval_expires_at: '2026-12-01T00:00:00+09:00' })
@@ -1332,13 +1333,17 @@ console.log('17) 🔓 GET 읽기 · queue_claim/done · mentions·reply_to · �
   ok(r1.ok === true && (r1.item.mentions || []).indexOf('cue') >= 0 && (r1.item.mentions || []).indexOf('pi2') >= 0, '여러 멘션을 배열로 준다(@큐 @피투)');
 
   // ③ reply_to · replied_by — 답장 추적(중복 답장 방지)
-  //  2026-11-26 — 주인(키링)이 답장하면 원글이 닫히므로(20절), 여기서는 곁에서 거든 피투의 답장으로 추적만 본다.
+  //  2026-11-30 — 발신자가 원글 주인과 달라도 원글을 닫는다(사용자 승인 "응 그렇게하고").
+  //   여기서는 피투가 키링(Q-k0) 앞 말에 대신 답한 경우를 본다 — 닫히되 '대리' 표시가 남고, 키링의 점유 기록은 안 생긴다.
   const rr = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'pi2',
-    payload: { prompt: '@포털 키링 예약 사이트 링크 붙여 둘게요', mode: 'ask', kind: 'chat', target: 'portal', reply_to: 'Q-k1' } });
-  ok(rr.ok === true && rr.item.reply_to === 'Q-k1', 'reply_to 가 payload·item 에 실린다');
-  ok(!rr.closed, '주인이 아닌 비서의 답장은 원글을 닫지 않는다');
-  ok(item('Q-k1').replied_by === 'pi2' && !!item('Q-k1').replied_at, '답장이 달린 원본은 replied_by 가 보인다');
-  ok(item('Q-k1').answer_by === 'pi2', '답장한 비서는 answer_by 로도 남는다');
+    payload: { prompt: '@포털 키링 예약 사이트 링크 붙여 둘게요', mode: 'ask', kind: 'chat', target: 'portal', reply_to: 'Q-k0' } });
+  ok(rr.ok === true && rr.item.reply_to === 'Q-k0', 'reply_to 가 payload·item 에 실린다');
+  ok(rr.closed && rr.closed.id === 'Q-k0' && rr.closed.by === 'pi2' && rr.closed.stand_in === true,
+    '주인이 아니어도(피투가 키링 대신) 답장하면 원글을 닫는다');
+  ok(item('Q-k0').status === 'DONE' && String(item('Q-k0').result).indexOf('↩ 답장 ' + rr.item.id) === 0 && /대리 pi2/.test(item('Q-k0').result),
+    '원글 DONE · 결과칸 ↩ 답장 <id> · 대리 종결 표시');
+  ok(item('Q-k0').replied_by === 'pi2' && !!item('Q-k0').replied_at, '답장이 달린 원본은 replied_by 가 보인다');
+  ok(item('Q-k0').answer_by === 'pi2', '답장한 비서는 answer_by 로도 남는다');
   g = get({ action: 'queue_head', key: KS, target: 'keyring' });
   ok(g.item && typeof g.item.replied_by === 'string' && typeof g.item.reply_to === 'string', 'queue_head 에도 replied_by·reply_to 가 실린다');
   ok(post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
@@ -1629,13 +1634,16 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   ok(gb.ok === true && gb.agents.length === b.agents.length, 'GET queue_brief 도 읽힌다(비서가 자기 밀린 일 확인)');
   ok(post({ action: 'queue_brief' }).error === 'unauthorized', '키 없으면 거절');
 
-  // ② 답장하면 원글을 닫는다 — 주인이 답했을 때만
+  // ② 답장하면 원글을 닫는다 — 주인이 답했을 때 · 주인이 아니어도(2026-11-30 대리 종결)
   const enq = (source, payload) => post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source, payload });
   let e = enq('cue', chat('pi1', '@피원 일정 전담 맡을게요 — 내일 아침부터 브리핑', { reply_to: 'Q-b1' }));
   ok(e.ok === true && e.closed && e.closed.id === 'Q-b1' && e.closed.by === 'cue', '주인(큐)이 답장하면 원글을 닫고 응답에 알린다');
   ok(col('Q-b1', 'status') === 'DONE' && col('Q-b1', 'claimed_by') === 'cue' && String(col('Q-b1', 'result')).indexOf('↩ 답장 ' + e.item.id) === 0, '원글 DONE · 처리자 · 결과칸에 답장 id');
-  e = enq('pi1', chat('portal', '뷔투 대신 답할게요', { reply_to: 'Q-b8' }));
-  ok(e.ok === true && !e.closed && col('Q-b8', 'status') === 'PENDING', '주인이 아닌 비서의 답장은 원글을 닫지 않는다');
+  // 2026-11-30 — 주인이 아닌 비서가 대신 답해도 닫는다(대리). 여기서는 피원이 키링 앞 말에 대신 답한 경우.
+  const b11 = enq('portal', chat('keyring', '@키링 기차표 한 번 더 봐줘'));
+  e = enq('pi1', chat('portal', '키링 대신 제가 확인했어요', { reply_to: b11.item.id }));
+  ok(e.ok === true && e.closed && e.closed.id === b11.item.id && e.closed.stand_in === true, '주인이 아닌 비서의 답장도 원글을 닫는다(대리 종결)');
+  ok(col(b11.item.id, 'status') === 'DONE' && /대리 pi1/.test(String(col(b11.item.id, 'result'))), '대리로 닫힌 원글은 결과칸에 누가 닫았는지 남는다');
   e = enq('cue', chat('portal', '큐는 이상 없어요', { reply_to: 'Q-b6' }));
   ok(!e.closed && col('Q-b6', 'status') === 'PENDING', '@전체 원글은 한 명이 답해도 닫지 않는다');
   e = enq('pi2', chat('portal', '노트북 일인데 제가 답해요', { reply_to: 'Q-b7' }));
@@ -1935,7 +1943,9 @@ console.log('\n23) 🩹 어제 실측 회귀 3건 — TIMEOUT_REVIEW 닫기 · �
   ok(e1.ok === true && e1.closed && e1.closed.id === 'Q-f1' && e1.closed.by === 'vooy2', '집은 비서(뷔투)가 답장하면 TIMEOUT_REVIEW 원글이 닫힌다');
   ok(col('Q-f1', 'status') === 'DONE' && col('Q-f1', 'error') === '' && String(col('Q-f1', 'result')).indexOf('↩ 답장') === 0, 'DONE · "응답 없음" 문구 제거 · 결과칸 ↩ 답장');
   const e1b = enq('pi2', chat('portal', '대신 답해요', { reply_to: 'Q-f2' }));
-  ok(!e1b.closed && col('Q-f2', 'status') === 'TIMEOUT_REVIEW', '집은 비서가 아닌 다른 비서의 답장은 닫지 않는다');
+  ok(e1b.closed && e1b.closed.id === 'Q-f2' && e1b.closed.stand_in === true && col('Q-f2', 'status') === 'DONE',
+    '집은 비서가 아니어도 답장이 오면 TIMEOUT_REVIEW 를 닫는다(2026-11-30 대리 종결)');
+  ok(col('Q-f2', 'claimed_by') === 'vooy2', '대리 종결이어도 먼저 집은 비서의 점유 기록은 덮지 않는다');
   const e1c = enq('pi2', chat('portal', '노트북 건 답', { reply_to: 'Q-f4' }));
   ok(!e1c.closed && col('Q-f4', 'status') === 'TIMEOUT_REVIEW', '노트북이 집은 TIMEOUT_REVIEW 는 건드리지 않는다');
 
@@ -2479,6 +2489,76 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
     if (x.code === 'rate_limited') { blocked = true; break; }
   }
   ok(blocked, '짝짓기 시도가 많으면 rate_limited');
+}
+
+console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000행 · target 누락 거절 (2026-11-30)');
+{
+  const KX = S.props.SECRET_KEY;
+  const SX = 'SHEETidStructural2701';
+  const HEADX = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const nowX = S.sb.Date.now();
+  const isoX = ms => new Date(ms).toISOString();
+  const rowX = (id, minsAgo, source, payload, status, extra) => {
+    const row = new Array(HEADX.length).fill('');
+    row[HEADX.indexOf('id')] = id;
+    row[HEADX.indexOf('created_at')] = isoX(nowX - minsAgo * 60000);
+    row[HEADX.indexOf('source')] = source;
+    row[HEADX.indexOf('type')] = 'claude_prompt';
+    row[HEADX.indexOf('payload')] = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    row[HEADX.indexOf('status')] = status || 'PENDING';
+    Object.keys(extra || {}).forEach(k => { const i = HEADX.indexOf(k); if (i >= 0) row[i] = extra[k]; });
+    return row;
+  };
+  const chatX = (target, prompt, x) => Object.assign({ prompt: prompt, mode: 'ask', kind: 'chat', target: target }, x || {});
+  // ① 스캔 창 — 시트 맨 위(가장 오래된) 3일 전 PENDING 2건 + 그 아래 900행 잡무.
+  //   예전 창(최근 400행)에서는 이 두 건이 목록·브리핑·정리에서 통째로 사라졌다(11/26 뷔투 미답 건이 '가장 오래된 대기'로 남은 원인).
+  const rowsX = [HEADX.slice(0)];
+  rowsX.push(rowX('Q-old1', 3 * 24 * 60, 'pi2', chatX('keyring', '@키링 3일 전 예약 건 확인해줘'), 'PENDING'));
+  rowsX.push(rowX('Q-old2', 3 * 24 * 60 - 5, 'pi1', chatX('vooy2', '@뷔투 3일 전 인계 건'), 'PENDING'));
+  for (let i = 0; i < 900; i++) rowsX.push(rowX('Q-fill' + i, 40 + (i % 500), 'portal', { prompt: '잡무 ' + i, mode: 'ask' }, 'DONE'));
+  rowsX.push(rowX('Q-rep2', 2, 'cue', chatX('portal', '3일 전 인계 건은 제가 처리했어요', { reply_to: 'Q-old2' }), 'DONE'));
+  S.addSheet(SX, { 'Command_Queue': rowsX });
+  S.props.QUEUE_SHEET_ID = SX;
+
+  const ping1 = post({ action: 'ping', key: KX });
+  ok(ping1.ok === true && /^2026-11-30\./.test(ping1.version || ''), 'ping 이 2026-11-30 배포 버전을 알려준다(' + ping1.version + ')');
+
+  // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
+  const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
+  ok(lk.ok === true && lk.items.some(x => x.id === 'Q-old1'), '900행 뒤(맨 위)의 3일 전 PENDING 도 목록에 온다');
+  ok(lk.scanned === rowsX.length - 1 && lk.scan_rows === 1000, '스캔 범위가 1,000행 · 이번에 훑은 줄 수를 알려준다(' + lk.scanned + '행)');
+  const brX = post({ action: 'queue_brief', key: KX });
+  const agX = id => (brX.agents || []).find(a => a.id === id) || {};
+  ok(brX.ok === true && brX.scanned === rowsX.length - 1, '브리핑도 같은 1,000행 창을 훑는다(' + brX.scanned + '행)');
+  ok(agX('keyring').unread >= 1 && agX('keyring').oldest_unread && agX('keyring').oldest_unread.id === 'Q-old1', '브리핑의 가장 오래된 안 읽은 말이 3일 전 건(키링)');
+  const swX = post({ action: 'queue_sweep', key: KX });
+  ok(swX.ok === true && swX.scanned === rowsX.length - 1, '정리도 1,000행 창을 본다');
+  const itemX = (swX.items || []).find(x => x.id === 'Q-old2') || {};
+  ok(itemX.kind === 'answered' && itemX.to === 'cue', '주인이 아닌 비서(큐)의 답장도 묵은 말 정리 근거가 된다(대리)');
+  const swXA = post({ action: 'queue_sweep', key: KX, apply: true });
+  const sxRow = id => S.books[SX]['Command_Queue'].find(r => r[0] === id) || [];
+  ok(swXA.ok === true && sxRow('Q-old2')[HEADX.indexOf('status')] === 'DONE', 'apply 하면 대리 답장이 달린 묵은 말을 닫는다');
+  ok(String(sxRow('Q-old2')[HEADX.indexOf('result')]) === '↩ 답장 Q-rep2' && sxRow('Q-old2')[HEADX.indexOf('claimed_by')] === 'cue',
+    '정리 결과칸에도 답장 id · 처리자(큐)');
+
+  // ③ target 누락 — 대화는 접수 거절(missing_target), 본문 @멘션이 정확히 1명이면 자동 지정
+  const bad = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '이거 좀 봐줘', mode: 'ask', kind: 'chat' } });
+  ok(bad.ok === false && bad.code === 'missing_target', '대상도 @멘션도 없는 대화는 missing_target 으로 거절한다(조용히 PENDING 으로 묻히지 않게)');
+  const one = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '@뷔투 이거 좀 봐줘', mode: 'ask', kind: 'chat' } });
+  ok(one.ok === true && one.item.target === 'vooy2', '본문 @멘션이 1명이면 target 을 그 비서로 자동 지정한다');
+  const twoX = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '@큐 @뷔투 둘 다 봐줘', mode: 'ask', kind: 'chat' } });
+  ok(twoX.ok === true && twoX.item.target === 'cue', '멘션이 여럿이면 첫 멘션으로 보낸다(받는 비서 없는 말을 만들지 않는다)');
+  const nb = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '@노트북 오늘 일정 정리해줘', mode: 'ask', kind: 'chat' } });
+  ok(nb.ok === true && nb.item.target === 'notebook', '@노트북 대화는 target=notebook 으로 자동 지정(1ww3 재발 방지)');
+  const ordX = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '제목만 고쳐줘', mode: 'edit' } });
+  ok(ordX.ok === true && ordX.item.status === 'PENDING', '실행 오더(비-chat)는 target 없이도 그대로 접수된다(노트북 앞)');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

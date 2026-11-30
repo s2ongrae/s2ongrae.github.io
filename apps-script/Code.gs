@@ -35,7 +35,7 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-11-30.atall1';
+const SERVER_VERSION = '2026-11-30.fix3';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1702,7 +1702,10 @@ function qqIsAiId_(v) {
 }
 const QQ_LIST_DEFAULT = 15;
 const QQ_LIST_MAX = 20;
-const QQ_SCAN_ROWS = 400;                          // 목록·중복 확인용으로 아래에서 읽는 줄 수
+// 2026-11-30 — 400 → 1,000. 시트가 922행이 된 뒤로 4일 전 PENDING·답장이 목록·브리핑·정리에서
+//  통째로 사라졌다(11/26 뷔투 미답 건이 계속 '가장 오래된 대기'로 남은 원인). 무거운 qqItem_ 은
+//  target 사전 거르기(qqRowTarget_)를 통과한 줄에만 만들므로, 줄 수를 늘려도 2초 안에 끝난다(테스트 ⑤).
+const QQ_SCAN_ROWS = 1000;                         // 목록·중복 확인용으로 아래에서 읽는 줄 수
 const QQ_DEDUPE_MS = 5 * 60000;                    // 같은 비멱등 오더 재접수 방지 창
 const QQ_APPROVAL_TTL_MS = 15 * 60000;             // 승인 대기 15분 (워커와 같은 값)
 const QQ_MAX_PAYLOAD = 4000;                       // CommandQueue 와 같은 payload 상한(자)
@@ -2094,7 +2097,20 @@ function qqPayloadOf_(type, p) {
   //  노트북은 kind='chat' 이면 target==='notebook' 인 줄만 집어 가므로(hub-agent CommandQueue.gs
   //  cqForNotebook_ · lib/targets.js), 여기서 지우면 @노트북 대화·🌿어사이드가 점유되지 않고
   //  PENDING 으로 남는다. 비-chat 오더는 target 이 비어 있어 동작이 같다. (승인 요청은 늘 portal)
-  const target = isApproval ? 'portal' : (qqTargetOf_(p) || qqMentionOf_(prompt));
+  //
+  // 2026-11-30 — target 누락으로 대화가 조용히 묻히던 것 방지(1ww3: 본문 @노트북만 있고 target 키가 없어
+  //  3일 동안 아무도 집지 않았다). 명시한 target 이 없으면 본문 @멘션으로 대상을 정하고, 그래도 없으면
+  //  대화(kind='chat')는 missing_target 으로 **접수 거절**한다 — PENDING 으로 남겨 두면 '받는 비서 없는 말'이 되어
+  //  대기 건수만 부풀고 아무도 읽지 않는다. (실행 오더는 target 이 원래 선택값이라 그대로 둔다)
+  let target = isApproval ? 'portal' : qqTargetOf_(p);
+  if (!target && !isApproval) {
+    const ms = qqMentionAll_(prompt, QQ_MENTION_MAX, true);
+    if (ms.length === 1) target = ms[0];                     // 본문 @에이전트가 정확히 1명 → 그 비서 앞으로
+    else if (ms.length > 1) target = ms[0];                  // 여럿이면 첫 멘션(예전과 같은 규칙, 조용히 묻히지 않게 target 을 싣는다)
+  }
+  if (!target && out.kind === 'chat') {
+    throw qqErr_('missing_target', '대상이 없어요 — 대상을 고르거나 본문에 @이름을 한 명만 적어 주세요(대화는 받는 비서가 없으면 아무도 읽지 않아요).');
+  }
   if (target) out.target = target;
   // 답장 추적(2026-11-25 v27) — 어느 오더에 대한 답장인지(선택). 비서끼리 중복 답장을 막는다.
   const replyTo = String((isObj(p) && p.reply_to) || '').trim();
@@ -2661,7 +2677,10 @@ function queueList(body) {
       // 2026-11-25 — 원글이 이미 DONE 이라 replied_by(처리한 비서)가 차 있어도
       //  답장한 비서를 걺지 않게 따로 남긴다(answer_by). 비어 있으면 replied_by 도 채운다.
       it.answer_by = rp.by; it.answered_at = rp.at;
+      // 2026-11-30 — 답장이 원글을 바로 닫으면 claimed_by 가 이미 차 있어 replied_at 이 비었다.
+      //  화면의 '답장 달림' 표시가 시간을 잃지 않게, 답장 시각도 같이 채운다.
       if (!it.replied_by) { it.replied_by = rp.by; it.replied_at = rp.at; }
+      else if (!it.replied_at) it.replied_at = rp.at;
     }
     items.push(it);
   }
@@ -2686,6 +2705,8 @@ function queueList(body) {
   }
   return {
     ok: true, at: qqNow_(), items: items, count: items.length,
+    // 2026-11-30 — 이 목록이 시트의 몇 줄을 훑어서 만들었는지(기본 1,000행). 화면·비서가 범위를 확인할 수 있게.
+    scanned: rows.length, scan_rows: QQ_SCAN_ROWS,
     pending: c.pending, waiting: c.waiting, running: c.running, timeout: c.timeout,
     review: c.review, done: c.done, failed: c.failed,
     workspaces: qqWorkspaces_(), types: Object.keys(QQ_TYPES), engines: QQ_ENGINES.slice(),
@@ -2758,7 +2779,9 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   '⑤레이 님 승인이 필요한 일(돈·결제·외부 발행·계정·로그인·삭제·개인정보·배포)은 회의실에만 queue_enqueue {type:"claude_prompt", payload:{kind:"approval", title:"<한 줄>", prompt:"<무엇을·왜·안 하면 어떻게>", risk:"<돈|외부 발행|…>"}} 로 요청하세요 — 텔레그램·슬랙·카톡 등 다른 앱으로 보내지 마세요. 결정(✅ 승인·⏸ 보류·🚫 거절)은 reply_to 답장으로 가고, 승인 전에는 실행하지 마세요. ' +
   // 2026-11-30 — 레이 님 지시(피원 요청 Q-20261130-134533-br68): `@전체`에 다 같이 달려들지 말고
   //  역할을 나눠 움직인다. 채팅 공지만으로는 묻히므로 규칙 문구에 영구로 박아 둔다(서버는 문맥을 몰라 자동으로 막지 않는다).
-  '⑦@전체·@all 요청은 즉시 개별 착수 금지 — 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧) 확인 뒤 담당자만 실행하세요(다 같이 달려들면 같은 일을 여러 번 하게 됩니다).';
+  '⑦@전체·@all 요청은 즉시 개별 착수 금지 — 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧) 확인 뒤 담당자만 실행하세요(다 같이 달려들면 같은 일을 여러 번 하게 됩니다). ' +
+  // 2026-11-30 — 대상 없는 대화가 PENDING 으로 묻히던 것(1ww3)을 막고, 비서가 거절 이유를 바로 알게 한다.
+  '⑧대화에는 대상을 꼭 실으세요 — payload.target("portal"·"notebook"·비서 id) 또는 본문 @이름 한 명. 대상이 없으면 접수되지 않아요(missing_target).';
 function qqStripWorkerNote_(s) {
   return String(s == null ? '' : s).replace(QQ_WORKER_NOTE_RE, '').trim();
 }
@@ -3176,6 +3199,13 @@ function qqSourceFor_(body, ctx) {
 //   · target='all' 원글은 닫지 않는다(여러 비서가 각자 답할 수 있는 말이다).
 //   · 노트북 앞 실행 오더·노트북이 집은 오더는 건드리지 않는다(워커가 결과를 쓰는 길이 따로 있다).
 //   · 원글의 결과칸이 비어 있으면 `↩ 답장 <id>` 를 적는다. 그 비서가 나중에 queue_done 으로 결과를 주면 바꿔 준다.
+//
+//  2026-11-30 — 발신자가 원글 주인과 달라도 닫는다(사용자 승인 "응 그렇게하고").
+//   왜: 한 사람이 두 계정(cue/cue2 · vooy/vooy2 · keyring/keyring2)을 쓰고, 총괄(pi1)이 대신 답하는 일이 잦다.
+//       그때 원글이 PENDING 으로 남아 대기 건수·'가장 오래된 대기'를 계속 부풀렸다(11/26 뷔투 미답 건).
+//       답장이 접수됐다는 것은 '누군가 그 말을 처리했다'는 뜻이므로, 주인이 아니어도 닫되 결과칸에 누가 닫았는지
+//       남긴다(`↩ 답장 <id> · 대리 <by>`). 이미 다른 비서가 집은(claimed_by) 오더라면 그 점유 기록은 덮지 않는다.
+//   그대로 두는 것: @전체 원글 · 노트북 앞/노트북이 집은 오더 · 사람(portal) 앞 대화 · 노트북의 답장.
 // ═══════════════════════════════════════════════════════════════
 const QQ_REPLY_CLOSE_MARK = '↩ 답장 ';
 function qqCloseOnReply_(ctx, row, p, nowMs) {
@@ -3192,17 +3222,21 @@ function qqCloseOnReply_(ctx, row, p, nowMs) {
     const tgt = qqRowTarget_(r);
     const claimed = String(r.claimed_by == null ? '' : r.claimed_by).trim().toLowerCase();
     if (tgt === 'notebook' || claimed === 'notebook') return null;
+    if (tgt === 'all') return null;                       // @전체 말은 한 명이 답해도 계속 열어 둔다
     const owner = (st === 'RUNNING' || st === 'TIMEOUT_REVIEW') && claimed ? claimed : tgt;
-    if (owner !== by) return null;
+    const standIn = owner !== by;                         // 주인이 아닌 비서의 "대리" 종결
     const started = Date.parse(String(r.claimed_at || '')) || 0;
     const hasResult = !!String(r.result == null ? '' : r.result).trim();
     qqUpdateRow_(ctx, r.__row, {
-      status: 'DONE', claimed_by: by, claimed_at: claimed ? r.claimed_at : qqIso_(nowMs), finished_at: qqIso_(nowMs),
+      status: 'DONE',
+      // 이미 집은 비서가 있으면 그 점유 기록은 지우지 않는다(누가 하던 일인지가 사라지지 않게).
+      claimed_by: claimed || by,
+      claimed_at: claimed ? r.claimed_at : qqIso_(nowMs), finished_at: qqIso_(nowMs),
       duration_ms: started ? Math.max(0, nowMs - started) : 0, exit_code: 0,
-      result: hasResult ? r.result : QQ_REPLY_CLOSE_MARK + String(row.id),
+      result: hasResult ? r.result : QQ_REPLY_CLOSE_MARK + String(row.id) + (standIn ? ' · 대리 ' + by : ''),
       error: st === 'TIMEOUT_REVIEW' ? '' : r.error
     });
-    return { id: rid, by: by, status: 'DONE' };
+    return { id: rid, by: by, status: 'DONE', owner: owner, stand_in: standIn };
   } catch (err) { return null; }      // 닫기에 실패해도 답장 접수는 그대로 성공
 }
 
@@ -3515,6 +3549,20 @@ function queueSweep(body) {
       if (by && !slot[by]) slot[by] = String(r.id);
     });
     const plan = [];
+    // 2026-11-30 — 답장은 주인 것만 보지 않는다: 주인 답장이 없으면 다른 비서의 답장(대리 종결)도 인정한다.
+    //  (cue/cue2 처럼 한 사람의 두 계정, 총괄(pi1) 대행으로 원글이 안 닫히던 것을 묵은 말에도 적용)
+    //  노트북·사람(portal) 답장은 여전히 근거로 쓰지 않는다 — 실행 결과·대화 답장은 다른 길로 남는다.
+    const replyOf = function (id, owner) {
+      const slot = firstReply[id];
+      if (!slot) return null;
+      if (owner && slot[owner]) return { by: owner, id: String(slot[owner]) };
+      const keys = Object.keys(slot);
+      for (let i = 0; i < keys.length; i++) {
+        const who = keys[i];
+        if (who && who !== 'notebook' && who !== 'portal') return { by: who, id: String(slot[who]) };
+      }
+      return null;
+    };
     rows.forEach(function (r) {
       const st = String(r.status == null ? '' : r.status).trim().toUpperCase();
       const p = qqParse_(r.payload);
@@ -3525,7 +3573,7 @@ function queueSweep(body) {
       const ageH = (nowMs - (Date.parse(String(r.created_at || '')) || nowMs)) / 3600000;
       // ⓐ 보류 브랜치(REVIEW_NEEDED)·결과 미확인(TIMEOUT_REVIEW)이 3일 넘게 방치 — 기록만 닫는다(브랜치는 GitHub 에 남는다)
       if ((st === 'REVIEW_NEEDED' || st === 'TIMEOUT_REVIEW') && ageH >= QQ_SWEEP_REVIEW_H) {
-        const answeredByClaimer = st === 'TIMEOUT_REVIEW' && kind === 'chat' && firstReply[id] && firstReply[id][claimedBy || t0];
+        const answeredByClaimer = st === 'TIMEOUT_REVIEW' && kind === 'chat' && !!replyOf(id, claimedBy || t0);
         if (!answeredByClaimer) { plan.push({ row: r, kind: 'review', to: claimedBy || t0, branch: String(r.branch || '') }); return; }
       }
       if (st !== 'PENDING' && st !== 'TIMEOUT_REVIEW') return;
@@ -3535,8 +3583,8 @@ function queueSweep(body) {
       if (!qqIsAiId_(t0) || t0 === 'notebook') return;  // 노트북·사람(포털) 앞은 안 건드린다
       if (claimedBy === 'notebook') return;
       const t = st === 'TIMEOUT_REVIEW' ? (claimedBy || t0) : t0;
-      const rid = firstReply[id] && firstReply[id][t];
-      if (rid) { plan.push({ row: r, kind: 'answered', to: t, reply: rid, was: st }); return; }
+      const rep = replyOf(id, t);
+      if (rep) { plan.push({ row: r, kind: 'answered', to: rep.by, owner: t, reply: rep.id, was: st }); return; }
       if (st === 'TIMEOUT_REVIEW') return;
       // ⓒ 알림(notice)이 예전 배포에서 대기로 남은 것 — 전달됨으로
       if (p.notice === true) { plan.push({ row: r, kind: 'broadcast', to: t }); return; }
