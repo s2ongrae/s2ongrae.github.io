@@ -69,7 +69,7 @@
 - **실측(2026-11-26 17시)**: 최근 400행 대기 45건 중 절반이 '답장은 했는데 `queue_done` 안 찍은' 원글이었다(큐 4/8 · 큐투 3/4 · 피투 5/8 · 뷔투 2/7). 피원은 응답 중간값 3분, 큐·피투는 13시간. 부이↔피원 사이에 내용 없는 "확인했어요 / 수신 완료" 왕복이 20초에 5번.
 - **맨 위 `#brief-card`(📋 오늘 브리핑)**: 서버 `queue_brief` 한 번으로 비서 9명(`BRIEF_ORDER` = 피원·피투·큐·큐투·부이·뷔투·키링·키투·노트북, 순서 고정)마다 안 읽음 · 답만 함 · 실행 중 · 오늘 처리 · 실패 · 보낸 말(확인만 N) · 가장 오래 안 읽은 말(누가·언제·무슨 말) · 마지막 활동 · 깨우는 방식(⚡ 즉시 웹훅 / ⏱ 주기 확인 / 🖥️ 워커) · 마지막 확인. 색 = 2시간 넘은 안 읽음·실패 빨강 / 밀림 노랑 / 초록(`briefLevel`). 줄을 누르면 회의실 필터가 그 비서(`briefPick` → `ordFilterSet`). 1분 캐시(`BRIEF_TTL`), `bootData`·관제 ⟳ 에서 읽는다.
   - 예전 배포(queue_brief 모름)면 `briefFromItems(ORD_ITEMS)` 로 어림하고 안내줄에 **어림이라고 밝힌다**. 숫자를 지어내지 않는다.
-- **↩ 답장하면 원글을 닫는다(`qqCloseOnReply_`)**: `reply_to` 를 단 비서가 그 원글의 주인(PENDING=target, RUNNING=claimed_by)이면 원글을 `DONE`·`claimed_by`·결과칸 `↩ 답장 <id>` 로 닫는다. `@전체` 원글·노트북 앞/노트북이 집은 오더·사람(portal)의 답장은 닫지 않는다. 그 뒤 `queue_done` 으로 결과를 주면 그 결과로 바꿔 준다(`QQ_REPLY_CLOSE_MARK` 로 시작할 때만). `queue_enqueue` 응답에 `closed:{id,by}`.
+- **↩ 답장하면 원글을 닫는다(`qqCloseOnReply_`)**: `reply_to` 를 단 비서의 말이 오면 원글을 `DONE`·결과칸 `↩ 답장 <id>` 로 닫는다. **2026-11-30 부터 발신자가 원글 주인(PENDING=target, RUNNING=claimed_by)과 달라도 닫는다** — 한 사람이 두 계정(cue/cue2·vooy/vooy2·keyring/keyring2)을 쓰고 총괄(pi1)이 대신 답하는 일이 잦아, 주인만 인정하면 원글이 PENDING 으로 남아 대기 건수·'가장 오래된 대기'를 계속 부풀렸다(11/26 뷔투 미답 건). 주인이 아닌 비서가 닫으면 결과칸에 `↩ 답장 <id> · 대리 <by>` 로 누가 닫았는지 남기고, 이미 다른 비서가 집은 오더면 그 `claimed_by` 점유 기록은 덮지 않는다. `@전체` 원글·노트북 앞/노트북이 집은 오더·사람(portal)의 답장·노트북의 답장은 그대로 두거나 닫지 않는다. 그 뒤 `queue_done` 으로 결과를 주면 그 결과로 바꿔 준다(`QQ_REPLY_CLOSE_MARK` 로 시작할 때만). `queue_enqueue` 응답에 `closed:{id,by,owner,stand_in}`.
 - **📥 주기 확인형 비서(키링·키투·부이·뷔투 — 웹훅 없음, 5~30분 주기)**: `queue_inbox {as, since?}`(POST·GET) = **지금 처리할 말만**(내 앞·@전체 PENDING 중 내가 아직 답 안 한 것 + 내가 집고 안 끝낸 것), `count`·`replied_open`·`cast`·답하는 법(`how`). **내 앞 말은 답하거나 닫힐 때까지 계속, @전체·본문 @멘션·협업 줄로만 부른 말은 내가 마지막 확인한 뒤 온 것만 한 번**(경계는 `<` — 같은 초에 온 말을 놓치지 않는다). 비서가 자기 앞을 읽으면(`queue_inbox`·`queue_head target`·`queue_list target`·`queue_claim`) **마지막 확인 시각**을 CacheService(`qq_check_log_v1`, 6시간)에 남기고 브리핑이 보여 준다 — 확인이 꾸준한데 밀리면 '느린 것', 확인도 끊기면 '멈춘 것'. 주기 자체는 각 비서 플랫폼 설정이라 포털이 바꿀 수 없다.
 - **👀 이모지 반응(2026-11-26, 사용자 "이모지로 확인했나만 표시하면 토큰 안 먹잖아")**: 확인 답장("확인했어요")은 글 쓰는 토큰 + 시트 한 줄 + 받은 비서의 재답장 연쇄가 든다. `queue_react {as,id,emoji}`(POST) 한 번이면 끝 — 회의실 글이 안 쌓이고 웹훅으로 아무도 안 깨운다.
   · 종류: ✓ 전달됨(**서버가 자동** — `queue_inbox` 로 가져간 순간, 비서 수정 없음) · 👀 접수 · 🔧 진행 중(**반응만** — 2026-11-27 부터 `RUNNING` 으로 집지 않는다) · ✅ 완료·🙅 내 일 아님(내 앞 말이면 `DONE`, 결과칸 `✅ 완료`/`🙅 내 일 아님`). 별칭 `seen·working·done·na`. `@전체`·본문 `@멘션`·노트북 앞 오더는 **반응만 남고 상태는 안 바뀐다**. `queue_claim` 도 🔧 을 같이 남긴다. **지금 비서들이 쓰는 `queue_list?target=내id` 읽기에도** 내 앞 PENDING 말에 ✓ 가 자동으로 찍힌다(비서 수정 없이 효과 — 포털·폰 앱은 target 을 안 써서 영향 없음, `target=portal` 은 제외).
@@ -77,7 +77,8 @@
   · **✓ 는 '읽음'이라고 쓰지 않는다** — 가져간 것만 확실하고 이해했는지는 서버가 모른다(화면 문구·테스트가 지킨다).
   · 화면: 말풍선 밑 칩(`ordReactHtml` · 폰 앱 `roomReactHtml` — 비서마다 가장 앞선 반응 하나, ✅>🙅>🔧>👀>✓), 대기 말풍선이 "가져갔어요(✓ 전달됨) — 아직 접수 전"/"접수했어요(👀)"로 실제 상태를 말한다. 브리핑 `안 읽음`은 **미전달 / 전달됨 / 접수** 로 갈리고(`undelivered·delivered·seen`), 빨강은 **미전달 2시간 초과**(`oldest_undelivered`)만 — 가져갔거나 접수한 말은 방치가 아니다. `pickup_med_min` = 오늘 온 말에 처음 반응하기까지 걸린 중간값(근거 없으면 `null` — 지어내지 않는다).
   · 테스트: `portal_server` **21)절**(입력 검사·효과·주인 판정·자동 전달됨·탭 비생성·22칸 불변·브리핑 3분류) · `portal_integration` **AI)절**(칩·이스케이프·대기 문구·서명·브리핑) · `room` **N-3)절**(포털과 `RX_RANK`·`RX_TXT` 일치 대조).
-- **🧹 묵은 대화 정리 `queue_sweep`(2026-11-26, 사용자 "정리해줘")**: POST 전용. **기본은 미리보기**(`apply:true` 일 때만 쓴다 — `'no'`·`1` 같은 값은 미리보기). 안전한 두 갈래만: ① `answered` = 받는 비서가 이미 `reply_to` 로 답한 PENDING 대화 → `DONE`(결과칸 `↩ 답장 <id>`) ② `stale` = 대화인데 `min_age_hours`(기본 12, **6~168 로 묶임**)가 넘도록 받는 비서가 접수(👀·🔧)한 적 없는 말 → **`EXPIRED`**(실행 안 했으니 DONE 이라 쓰지 않는다, 사유는 `error` 에 `🧹 정리: …`). 안 건드리는 것: 실행 오더(비-chat)·`@전체`·노트북 앞·사람(포털) 앞·승인 대기·접수한 말. `limit`(기본 30·최대 60)건씩 — 남으면 `remaining`(30초 제한 방어). 적용하면 Audit_Log 에 한 줄. 테스트: `portal_server` **22)절**.
+- **🧹 묵은 대화 정리 `queue_sweep`(2026-11-26, 사용자 "정리해줘")**: POST 전용. **기본은 미리보기**(`apply:true` 일 때만 쓴다 — `'no'`·`1` 같은 값은 미리보기). 안전한 두 갈래만: ① `answered` = 그 원글에 `reply_to` 답장이 달린 PENDING 대화 → `DONE`(결과칸 `↩ 답장 <id>`) — **2026-11-30 부터 주인 답장이 먼저, 없으면 다른 비서의 답장(대리)도 인정**(노트북·사람 답장은 근거로 쓰지 않는다) ② `stale` = 대화인데 `min_age_hours`(기본 12, **6~168 로 묶임**)가 넘도록 받는 비서가 접수(👀·🔧)한 적 없는 말 → **`EXPIRED`**(실행 안 했으니 DONE 이라 쓰지 않는다, 사유는 `error` 에 `🧹 정리: …`). 안 건드리는 것: 실행 오더(비-chat)·`@전체`·노트북 앞·사람(포털) 앞·승인 대기·접수한 말. `limit`(기본 30·최대 60)건씩 — 남으면 `remaining`(30초 제한 방어). 적용하면 Audit_Log 에 한 줄. 테스트: `portal_server` **22)절**·**27)절**.
+  · **스캔 범위**: `QQ_SCAN_ROWS` = 1,000행(2026-11-30). 응답의 `scanned` 로 실제로 훑은 줄 수를 알려 준다 — 시트가 922행이 되던 11/27~30 에 400행 밖의 PENDING 이 정리·브리핑에서 사라졌다.
 - **🤝 유기적 협업·숫자 정리(2026-11-27 오후, 사용자 "애들이 유기적으로 소통·업무하게 · 무거운 건 날려 · 브리핑 이슈 원인 파악")** — 라이브 큐 520줄 실측으로 잡은 원인과 처리:
   · **@전체 열린 말 8 / 안 읽음 부풀림**: `@전체` 공지·규칙 공지·결정 알림이 영원히 대기로 남았다 → `qqDeliveredOnly_` 가 `target='all'` 과 **`payload.notice:true`** 대화도 접수 순간 DONE. `queue_inbox` 는 DONE 이어도 **@전체·내 앞 알림·본문 멘션**을 마지막 확인 뒤 온 것만 한 번(cast) 준다(이미 닫힌 내 일감은 알림일 때만). 결정 알림(`approval_decide` 답장)은 notice + **이름(@뷔투)** + 제목 앞 @멘션 제거.
   · **협업 지목 25건 중 7건만 이어받음**: `qqCollabTasks_` — 비서가 낸 대화의 '협업 필요' 줄 이름마다 **그 비서 앞 `[협업 요청 · 자동]` 자식 줄**(reply_to=원 보고·`collab:true`·최대 3명·노트북/자기/이미 대상 제외·본문에 그 꼬리표가 있으면 다시 안 퍼뜨림). 원 보고 웹훅은 그 비서를 **중복으로 안 깨우고**(`qqFireWebhooks_` skip), 받은편지함도 원 보고 멘션을 중복으로 안 준다(`myCollabParents`). `queue_enqueue` 응답 `collab:[{id,to}]`.
@@ -133,7 +134,7 @@
 - **명부 서버 공유(2026-11-25, v27)**: `agents_get`/`agent_save` — 드라이브 `김성래포털/포털_비서목록.json`.
   `＋추가`·`🗑 빼기` 가 서버에 오르고, 앱을 열 때 `agentServerGet()` 이 합친다(id 같으면 `at` 최신 이름이 이김).
   빼기는 `removed:[{id, at}]` 로 **뺀 시각**까지 남겨 다른 기기에서도 다시 그려지지 않는다(최근 50건).
-  **자동 합류**: `queue_list.sources_seen`(최근 400행의 발신자, portal 제외)에 처음 보이는 비서는 `agentAutoJoin` 이 참여자로 넣고 서버에도 올린다 — `cue2`·`keyring2` 처럼 나중에 붙는 부계정 비서도 어느 폰에서든 `@멘션` 된다. 이름·담당은 `agentAutoInfo` 가, 마크는 `markInfo` 가 베이스에서 추론한다.
+  **자동 합류**: `queue_list.sources_seen`(최근 1,000행의 발신자, portal 제외)에 처음 보이는 비서는 `agentAutoJoin` 이 참여자로 넣고 서버에도 올린다 — `cue2`·`keyring2` 처럼 나중에 붙는 부계정 비서도 어느 폰에서든 `@멘션` 된다. 이름·담당은 `agentAutoInfo` 가, 마크는 `markInfo` 가 베이스에서 추론한다.
   `queue_list.targets`·`sources`·`usage_get.ids` 는 기본 목록 + 명부의 추가 비서 id 를 함께 준다(새 비서도 바로 필터·멘션에 잡힌다).
   기본 참여자(예약 id)는 서버 파일에 쌓지 않는다(화면 `AGENT_SEED`·서버 `AG_BUILTINS` 가 진짜). 예전 배포면 `AG_SRV=false` 로 조용히 이 기기 명부만 쓴다.
 - **@멘션 → 대상**: 칩을 누르지 않고 본문에 `@큐`·`@키링`·`@부이2` 라고 써도 그 비서 앞으로 간다(`ordTargetFromText`, 서버도 `qqMentionOf_` 로 한 번 더).
@@ -163,9 +164,10 @@
   답장이 달린 원글에 `answer_by`/`answered_at` 을 붙인다. 새 대화가 PENDING 으로 쌓이지 않는다.
 - **서버(Code.gs)**: `queue_list` 가 `source·kind·target` 을 돌려주고 `chat:true`·`targets`·`sources` 를 알린다.
   `queue_enqueue` 는 `source`(화이트리스트+규칙)와 `payload.kind/target` 을 기록한다. `queue_list target=pi1|pi2` = 내 멘션만.
+  **`target` 누락 방지(2026-11-30)**: 명시한 `target` 이 없으면 본문 `@멘션` 으로 대상을 정하고(정확히 1명이면 그 비서, 여럿이면 첫 멘션), 그래도 없으면 **대화(`kind:'chat'`)는 `missing_target` 으로 접수 거절**한다 — 받는 비서가 없는 말을 PENDING 으로 남기면 대기만 부풀고 아무도 읽지 않는다(`1ww3`: 본문 `@노트북` 만 있고 `target` 키가 없어 3일 미점유). 실행 오더(비-chat)·승인 요청은 종전대로.
   **`target` 필터 성능(2026-11-25, v26)**: 행마다 `qqItem_`(payload 파싱 + 가림 정규식 + 스크립트 속성 읽기 4~5회)을 만들면
   400행에서 실측 **57초** → GAS 30초 타임아웃. 그래서 `queueList` 는 이제 `qqRowTarget_(r)` 로 **payload 문자열에서 `"target"` 만 싸게 보고**
-  매칭(또는 `all`) 행에만 `qqItem_` 을 만든다. 값의 최종 판정은 늘 `qqItem_`(스캔 상한 `QQ_SCAN_ROWS` 400행). `target` 없는 줄 = `notebook`.
+  매칭(또는 `all`) 행에만 `qqItem_` 을 만든다. 값의 최종 판정은 늘 `qqItem_`(스캔 상한 `QQ_SCAN_ROWS` **1,000행** — 2026-11-30 에 400 에서 올렸다. 시트가 922행이 되면서 4일 전 PENDING 이 목록·브리핑·정리에서 통째로 사라졌다). `target` 없는 줄 = `notebook`. `queue_list` 응답에 `scanned`(이번에 훑은 줄 수)·`scan_rows`(상한)가 실린다.
   `agent_beat target=pi1|pi2` → `agent_status.pi1/pi2`. 새 액션 `usage_get`/`usage_set`/`usage_report`/`agents_get`/`agent_save`.
 - **사용량 자동 보고(2026-11-25, v27)**: 외부 비서는 `{"action":"usage_report","key":…,"id":"cue","pct":42,"note":"리서치 대기","status":"ok"}` **한 번**으로 자기 줄만 바꾼다(upsert).
   `pct` 대신 `remain`(+`total`)도 받고, `note`(40자)·`status` 는 **보낸 칸만** 바뀐다(안 보내면 이전 값, 빈 문자열이면 지움). 다른 비서 줄은 건드리지 않는다.
@@ -189,7 +191,7 @@
   `queue_done {as,id,status:DONE|FAILED,result?,error?,duration_ms?}` → 집은 사람만 결과를 쓴다(남의 것·승인 대기·이미 끝난 것 거절). 결과는 `qqMask_`·500자.
   잠금은 포털 스크립트 잠금이라 노트북 워커와 별개다 — 그래서 claim 은 쓰기 직전에 다시 읽어 PENDING 인지 확인한다.
 - **멘션·답장 추적(2026-11-25, v27)**: `qqItem_` 이 `mentions`(본문·대상에서 뽑은 id 배열, 최대 6)·`reply_to`·`replied_by` 를 준다.
-  `queue_enqueue` payload 에 `reply_to:'Q-…'` 를 실으면 그 오더에 답장한 것으로 기록되고, 원본 항목에는 `queue_list` 가 `replied_by`(답장한 source)·`replied_at` 을 붙인다(최근 400행 기준, payload 문자열만 싸게 본다).
+  `queue_enqueue` payload 에 `reply_to:'Q-…'` 를 실으면 그 오더에 답장한 것으로 기록되고, 원본 항목에는 `queue_list` 가 `replied_by`(답장한 source)·`replied_at` 을 붙인다(최근 1,000행 기준, payload 문자열만 싸게 본다).
 - **담당(duty) 노출(2026-11-25, v28)**: 서버 `AG_BUILTINS` 가 기본 6명의 이름·이모지·담당을 갖고, `agentRoster_()`(60초 캐시)가 기본+추가 비서를 합쳐 준다.
   `agents_get.items[].duty`, `usage_get.duties`, `queue_list.duties` 로 **어느 비서든 남의 역할을 바로 조회**한다. 추가 비서는 `agent_save` 의 `items[].duty`(60자)로 넣고, 담당을 안 보내면 이전 값을 지우지 않는다.
 - **외부 비서 실시간 깨우기 — 인바운드 웹훅(2026-11-25, v34)**: `queue_enqueue` 가 접수에 성공한 **직후** 등록된 외부 비서(큐·큐투 …)의
@@ -238,7 +240,7 @@
 - **죽은 CSS 정리(2026-11-26)**: 카톡 타임라인으로 바뀌며 쓰이지 않게 된 옛 오더 카드 스타일(`.ord-compose`·`.ord-item`/`.st-*`·`.ord-ic`·`.ord-main`·`.ord-line`·`.ord-type`·`.ord-text`)을 지웠다.
   `.mt-*`·`.w-*` 는 클래스 이름을 코드가 조합해 만들므로(`mt-${cls}`) 지금도 살아 있다.
 - **✅ 완료 보고·지연·보고누락 (2026-11-26, 사용자 "애들이 처리했으면 했다고 결과보고를 안 하는 놈이 있다")**: 끝난 오더에 「보고」가 있는지를 화면이 한 곳에서 판정한다.
-  · **보고** = 그 오더에 달린 후속 말(`reply_to` = 오더 id) 또는 결과 글(`result`/`error`). 서버 `queue_list` 는 항목마다 `answered:true/false` 를 준다(최근 400행의 `reply_to` 스캔, `answer_by`·`answered_at` 은 그대로).
+  · **보고** = 그 오더에 달린 후속 말(`reply_to` = 오더 id) 또는 결과 글(`result`/`error`). 서버 `queue_list` 는 항목마다 `answered:true/false` 를 준다(최근 1,000행의 `reply_to` 스캔, `answer_by`·`answered_at` 은 그대로).
   · 상태(`ordReportState`·`roomReportState`) = `ok`(후속 보고 있음) · `auto`(결과 글이 보고 역할) · `miss`(끝났는데 둘 다 없음) · `''`(대상 아님: `git_pull`·`toss_sync` 같은 기계 작업, 답장 자신, 순수 답장). 결과가 12자 미만('완료')이면 보고로 보지 않는다(`ORD_REPORT_MIN`·`ROOM_REPORT_MIN`).
   · 배지(`ordReportChip`·`roomReportChip`) = `완료·보고됨` · `완료·보고누락`(빨강) · `지연(15분+)`(차례·실행이 15분 넘음 — 답장만 남기고 `queue_done` 을 안 찍은 줄이 여기서 보인다). 머리말 `#ord-count` 에 `보고누락 N`.
   · 보고누락 말에는 **경고 카드**(`data-report-missing`)를 그리고 `📣 결과 보고 요청` 버튼이 입력칸에 요청 말을 **채우기만** 한다(`ordAskReport`, 자동 전송 없음). 결과·보고가 있는 말에는 카드를 만들지 않는다(중복 없음).
@@ -246,7 +248,7 @@
 - **보고 규칙은 저장되는 프롬프트에 붙이지 않는다(2026-11-26)**: `Code.gs` 의 `QQ_REPORT_RULE` 을 `queue_enqueue`·`queue_claim`·`queue_done` **응답**과 웹훅 본문(`report_rule`)에 실어 준다. 프롬프트에 붙이면 승인 해시·중복 판정·다른 화면 본문이 다 바뀌고 토큰도 늘어난다. `queue_done` 은 결과가 비었을 때 `needs_report:true` + `hint` 를 돌려준다(비서가 한 줄이라도 남기게).
 - **💬 스레드 (2026-11-26)**: `ordThreadRoot`(reply_to 사슬을 거슬러 첫 말) · `ordThreadItems`(첫 말 + 이어진 답장 전부, 오래된 것 먼저) · `ordThreadBtn`(이어진 말 2개 이상일 때만 `💬 스레드 N`). 누르면 `#ord-thread` 모달(overlay)에 그 대화만 그린다 — `ordThreadRow` 는 id 없이 그려 타임라인의 `#chat-*` 와 겹치지 않고, `↗ 타임라인에서`(ordThreadJump)·`↩ 답장` 버튼이 있다. 회의실 PWA 는 `roomThreadRoot`·`roomThreadItems` + `#thread` 시트.
 - **🔎 역할·키워드 히스토리 (2026-11-26)**: `#ord-q` 검색칸(`ordSearchInput`)은 말·결과·오류·오더 id·대상에서 공백으로 나눈 낱말을 모두 만족하는 말만 남긴다. 비서 칩은 **그 비서와 얽힌 말**(보냄·받음·명시된 대상·처리·답장·멘션)을 보여준다(`ordSenderMatches` 확장 — 대상 칸이 빈 옛 줄은 '노트북'으로 읽지만 그걸로 치면 모든 글이 노트북 것이 되므로 **명시된 대상만** 본다). 나(portal)에게 온 말은 '내가 한 말'이 아니라서 `portal` 칩에는 안 들어간다. 라벨은 `레이 님`(포털 아님).
-- 테스트: `portal_server` 14)절(발신·대상·대화·멘션 필터·**대용량 target 필터 사전 거르기 500행**) · 15)절(사용량·pi 비트) · **16)절(명부·부분 사용량 보고·sources_seen·@이름 대상)** · **17)절(GET 읽기·claim/done·mentions·reply_to·duty)** · **18)절(협업 필요 자동 멘션·source 보정·봉투 필드 승계·긴 글 자르기 없음)** · `portal_integration` **V)절**(회의실·말풍선·필터·전송·사용량·비서 추가·XSS) · **W)절(큐·부이·키링 기본·배지·서버 명부 공유·자동 합류·빼기 전파)** · **X)절(닉네임·이모지 머리·부계정 자동 이름·담당 표시)** · **10)절(외부 비서 웹훅 — 발사 조건·무한루프·본문 규격·실패 격리)** · **19)절(answered·report_rule·needs_report)** · `portal_integration` **AF)절(스레드·비서별·키워드 히스토리)** · **AG)절(완료 보고 배지·필터·보고 요청)** · `room` **N-2)절(같은 규칙 + 검색·답장·스레드 계약)**.
+- 테스트: `portal_server` 14)절(발신·대상·대화·멘션 필터·**대용량 target 필터 사전 거르기 500행**) · 15)절(사용량·pi 비트) · **16)절(명부·부분 사용량 보고·sources_seen·@이름 대상)** · **17)절(GET 읽기·claim/done·mentions·reply_to·duty)** · **18)절(협업 필요 자동 멘션·source 보정·봉투 필드 승계·긴 글 자르기 없음)** · `portal_integration` **V)절**(회의실·말풍선·필터·전송·사용량·비서 추가·XSS) · **W)절(큐·부이·키링 기본·배지·서버 명부 공유·자동 합류·빼기 전파)** · **X)절(닉네임·이모지 머리·부계정 자동 이름·담당 표시)** · **10)절(외부 비서 웹훅 — 발사 조건·무한루프·본문 규격·실패 격리)** · **19)절(answered·report_rule·needs_report)** · `portal_integration` **AF)절(스레드·비서별·키워드 히스토리)** · **AG)절(완료 보고 배지·필터·보고 요청)** · `room` **N-2)절(같은 규칙 + 검색·답장·스레드 계약)** · **27)절(구조 3건 — 발신자가 달라도 원글 닫기·1,000행 스캔·`missing_target` 거절)**.
 
 ## 🤖 노트북 오더함 (2026-11-15)
 
