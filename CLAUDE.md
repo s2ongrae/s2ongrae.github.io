@@ -24,6 +24,7 @@
 - `index.html`: 헤더(가계부·보험관리툴·사전진단툴·콘텐츠 허브·스마트스토어 링크 — 폰에서는 아이콘만, ⚙️ 서버, 상태등 3개) / 할 일(목록 탭, 추가, 완료, 삭제) / 캘린더(월 보기, 날짜 클릭 → 일정 보기·추가·삭제) / 메모(추가·편집·색상·고정·삭제) / 🤖 노트북 오더함(오더 접수·승인/거절·결과 타임라인).
 - 서버 호출은 `serverCall(action, payload)` 하나로 통일(모든 요청에 키). 할 일·캘린더용 `post()` 는 예외 대신 `{ok:false, code:'noconfig'|'unauthorized'}` 를 돌려준다.
 - 서버 설정이 없으면 서버 요청을 보내지 않고 이 기기 메모만 보여준다.
+- 🔐 서버 인증: 사람은 **구글 원클릭 로그인**(`gis_login` → 3일 무료체험 → 관리자 승인 → 12시간 서명 세션)으로, 비서·자동화는 예전 64자 비밀 키로 들어온다. 판정 규칙은 `apps-script/GisAuth.gs`(순수 모듈 — Node 시험과 GAS 가 같은 파일을 쓴다), 설계·발급 절차는 `docs/GOOGLE_GIS_AUTH_SPEC.md`, 명단은 Drive `김성래포털/포털_인증.json`. `tests/gis_auth.test.js`·`tests/gis_server.test.js` 가 지킨다.
 
 ## 사전진단툴 (`prediag/index.html` → https://s2ongrae.github.io/prediag/)
 

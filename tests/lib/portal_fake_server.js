@@ -31,6 +31,8 @@ module.exports = function makePortalServer(){
   const ROOT=new FakeFolder('',null), props={}; let lockBusy=false;
   const fetchCalls=[]; let fetchFail=false;   // 웹훅 호출 기록 / 실패 주입 스위치
   const cacheStore=new Map();                   // CacheService(웹훅 발사 결과 기록)
+  // 2026-12-01 — 구글 로그인 시험용: id_token → tokeninfo 응답, 응답 코드. 실제 네트워크는 부르지 않는다.
+  const tokeninfo={}; let fetchCode=200;
   // 스프레드시트 (queue_status 읽기 · 오더함 쓰기 시험용. rows 배열을 그대로 들여다보고 고친다)
   const books={};   // id -> { 탭이름: rows[][] }
   class FakeSheet{
@@ -80,7 +82,13 @@ module.exports = function makePortalServer(){
       remove:(id,tid)=>{taskStore[id]=(taskStore[id]||[]).filter(t=>t.id!==tid);} } };
   const sb={ console, Logger:{log(){}}, Session:{getScriptTimeZone:()=>'Asia/Seoul'}, CalendarApp:{getDefaultCalendar:()=>calendar}, Tasks, SpreadsheetApp,
     // 외부 비서 웹훅(2026-11-25) — 실제 네트워크 대신 호출을 기록한다. 요청 url·opts 를 그대로 남긴다.
-    UrlFetchApp:{ fetch:(url,opts)=>{ if(fetchFail) throw new Error('webhook down'); fetchCalls.push({url:url,opts:opts||{}}); return {getResponseCode:()=>200}; } },
+    UrlFetchApp:{ fetch:(url,opts)=>{ if(fetchFail) throw new Error('webhook down'); fetchCalls.push({url:url,opts:opts||{}});
+        //  토큰확인(tokeninfo)은 등록해 둔 응답을 돌려준다. 등록이 없으면 구글이 거절한 모양(200 + error).
+        let text='';
+        const m=/[?&]id_token=([^&]*)/.exec(String(url));
+        if(m){ const tok=decodeURIComponent(m[1]);
+          text=JSON.stringify(tokeninfo[tok] || { error:'invalid_token' }); }
+        return {getResponseCode:()=>fetchCode, getContentText:()=>text}; } },
     DriveApp:{getFoldersByName:n=>ROOT._it(ROOT.folders.filter(f=>f.name===n)),createFolder:n=>ROOT.createFolder(n),
       getFileById:id=>allFiles().find(f=>f.id===id)||null},
     MimeType:{PLAIN_TEXT:'t'}, PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]===undefined?null:props[k],setProperty:(k,v)=>{props[k]=v;}})},
@@ -89,7 +97,8 @@ module.exports = function makePortalServer(){
     Utilities:{ sleep(){ sb.__sleeps++; }, getUuid:()=>nodeCrypto.randomUUID(),
       DigestAlgorithm:{SHA_256:'SHA_256'}, Charset:{UTF_8:'UTF_8'},
       computeDigest:(alg,s)=>Array.from(nodeCrypto.createHash('sha256').update(String(s==null?'':s),'utf8').digest()),
-      base64EncodeWebSafe:s=>Buffer.from(String(s==null?'':s),'utf8').toString('base64').replace(/\+/g,'-').replace(/\//g,'_'),
+      computeHmacSha256Signature:(v,k)=>Array.from(nodeCrypto.createHmac('sha256',String(k==null?'':k)).update(String(v==null?'':v),'utf8').digest()),
+      base64EncodeWebSafe:d=>{ const b=Array.isArray(d)?Buffer.from(d):(Buffer.isBuffer(d)?d:Buffer.from(String(d==null?'':d),'utf8')); return b.toString('base64').replace(/\+/g,'-').replace(/\//g,'_'); },
       base64Encode:d=>{ const b=Array.isArray(d)?Buffer.from(d):(Buffer.isBuffer(d)?d:Buffer.from(String(d==null?'':d),'utf8')); return b.toString('base64'); },
       base64Decode:s=>{ const b=Buffer.from(String(s==null?'':s),'base64'); if(!b.length) throw new Error('bad base64'); return Array.from(b); },
       newBlob:(data,type,name)=>new FakeBlob(data,type,name),
@@ -99,10 +108,13 @@ module.exports = function makePortalServer(){
           .replace('HHmmss',p(x.getUTCHours())+p(x.getUTCMinutes())+p(x.getUTCSeconds())).replace('HH',p(x.getUTCHours())).replace('mm',p(x.getUTCMinutes()));} },
     ContentService:{MimeType:{JSON:'j'},createTextOutput:t=>({_t:t,setMimeType(){return this;},getContent(){return this._t;}})},
     __sleeps:0, Date:class extends Date{constructor(...a){if(a.length)super(...a);else super(CLOCK);} static now(){return CLOCK;}} };
-  vm.createContext(sb); vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..','.build','portal_gs.js'),'utf8'), sb);
+  vm.createContext(sb);
+  require('./load_gis.js').loadInto(sb);                        // 🔐 순수 인증 모듈(GAS 와 같은 전역 범위)
+  vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..','.build','portal_gs.js'),'utf8'), sb);
   const KEY='P'.repeat(20)+'q'.repeat(44); props.SECRET_KEY=KEY;
   const post = body => JSON.parse(sb.doPost({postData:{contents: typeof body==='string'?body:JSON.stringify(body)}}).getContent());
   const memoFile = ()=>{ const r=ROOT.folders.find(f=>f.name==='김성래포털'); return r&&r.files.find(f=>f.name==='포털_메모.json'); };
   return { post, KEY, ROOT, props, sb, events, taskStore, memoFile, books, fetchCalls, setFetchFail:b=>{fetchFail=!!b;}, addSheet:(id,tabs)=>{books[id]=tabs;},
+    addTokeninfo:(tok,info)=>{tokeninfo[tok]=info;}, setFetchCode:c=>{fetchCode=Number(c)||0;},
     tick:ms=>{CLOCK+=ms;}, setLock:b=>{lockBusy=b;}, doGet:()=>JSON.parse(sb.doGet({}).getContent()), run:c=>vm.runInContext(c,sb) };
 };
