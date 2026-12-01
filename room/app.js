@@ -1852,7 +1852,7 @@ function roomFilesHtml(it){
     $('lock-ico').textContent = v.tone === 'blocked' ? '🚫' : (v.tone === 'trial' || v.tone === 'active' ? '⏳' : '🔒');
     $('lock-t').textContent = v.badge || '이용 권한 확인';
     let msg = (window.GisClient ? window.GisClient.notice(v) : (v.message || '')) || '';
-    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '회의실은 관리자 계정으로 열려요.';
+    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '회의실은 지금 관리자 계정만 볼 수 있어요.';
     $('lock-msg').textContent = msg;
     box.classList.add('on');
   }

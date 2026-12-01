@@ -140,6 +140,7 @@ async function main() {
   ['login-gate', 'gsi-btn', 'gate-key', 'gate-url', 'auth-lock', 'auth-users-wrap', 'auth-users-list', 'access-chip']
     .forEach(id => ok(new RegExp('id="' + id + '"').test(html), `#${id} 요소 있음`));
   ok(/<details class="gate-key" id="gate-key">/.test(html), "관리자 키는 '접힌 토글'(details) — 폴백");
+  ok(/id="gate-url"[^>]*onchange="gateAuthConfig\(\)"/.test(html), '주소를 넣고 Enter/포커스 아웃하면 바로 설정을 읽는다');
   ok(/body\.key = PORTAL_KEY/.test(html) && /body\.session = PORTAL_SESSION/.test(html), '키가 있으면 키, 없으면 세션으로 보낸다');
   ok(!/action: action, key: PORTAL_KEY/.test(html), '예전처럼 세션 없는 요청에 키를 박아 넣지 않는다(둘 중 하나)');
   ok(/function serverConfigured\(\)\{ return !!\(PORTAL_URL && \(PORTAL_KEY \|\| PORTAL_SESSION\)\)/.test(html),
@@ -244,7 +245,7 @@ async function main() {
   await new Promise(r => setTimeout(r, 40));
   ok(D.els('auth-lock').classList.contains('on'), '체험 계정은 안내(잠금) 화면을 본다');
   ok(/무료체험 3일 남음/.test(D.els('lock-title').textContent), '남은 날(D-day)을 제목에 그린다');
-  ok(/관리자 승인 뒤에 열려요/.test(D.els('lock-msg').textContent), '왜 안 열리는지 안내한다');
+  ok(/관리자만 볼 수 있어요/.test(D.els('lock-msg').textContent), '왜 안 열리는지 안내한다');
   ok(D.els('access-chip').hidden === false && /3일 남음/.test(D.els('access-chip').textContent), '상단 배지에도 D-day');
   ok(/acc-chip trial/.test(D.els('access-chip').className), '체험 배지는 trial 색(관리자와 구분)');
   D.run('openSettings()');

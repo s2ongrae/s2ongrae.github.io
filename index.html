@@ -1570,7 +1570,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
     <div class="gate-t" id="gate-title">🔐 포털 들어가기</div>
     <p class="gate-p">구글 계정으로 한 번에 들어와요. 관리자는 아래 <b>관리자 키로 로그인</b>을 펼쳐 64자 키를 넣을 수도 있어요.</p>
-    <div class="ff" id="gate-url-wrap"><label>Apps Script 웹 앱 주소</label><input id="gate-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
+    <div class="ff" id="gate-url-wrap"><label>Apps Script 웹 앱 주소</label><input id="gate-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false" onchange="gateAuthConfig()"></div>
     <div class="gate-gsi" id="gsi-btn"></div>
     <div class="gate-msg" id="gate-msg"></div>
     <details class="gate-key" id="gate-key">
@@ -5792,13 +5792,16 @@ function lockShow(v){
   if(t) t.textContent = v.badge || '이용 권한 확인';
   if(m){
     let msg = (window.GisClient ? window.GisClient.notice(v) : (v.message || '')) || '';
-    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '이 포털 화면은 관리자 승인 뒤에 열려요.';
+    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '이 포털 화면은 지금 관리자만 볼 수 있어요.';
     m.textContent = msg;
   }
   box.classList.add('on');
 }
 function lockHide(){ const box = document.getElementById('auth-lock'); if(box) box.classList.remove('on'); }
-function lockRecheck(){ refreshAccess(true); }
+async function lockRecheck(){
+  const v = await refreshAccess(true);
+  if(v && v.dataScope === 'all'){ sync('다시 열렸어요 ✓', 2500); bootData(); refreshQueueStatus(true); }
+}
 function lockKeyLogin(){ lockHide(); openGate('관리자 키로 들어가려면 아래 \'관리자 키로 로그인\'을 펼쳐 주세요.'); }
 function lockLogout(){ sessionDrop(); lockHide(); openGate(); }
 
@@ -5822,7 +5825,7 @@ async function gateAuthConfig(){
   const url = String((el && el.value) || PORTAL_URL || '').trim();
   const btn = document.getElementById('gsi-btn');
   if(btn) btn.textContent = '';
-  if(!url){ setMsgEl('gate-msg', '서버 주소를 먼저 넣어 주세요 — 한 번만 넣으면 이 기기에 저장돼요.', true); return; }
+  if(!url){ setMsgEl('gate-msg', '서버 주소를 넣고 Enter 를 눌러 주세요 — 한 번만 넣으면 이 기기에 저장돼요.', true); return; }
   if(!/^https:\/\/script\.google\.com\/(?:a\/[^\/]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){
     setMsgEl('gate-msg', '웹 앱 주소 형식이 아니에요 (https://script.google.com/macros/s/…/exec)', true); return;
   }
