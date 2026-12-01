@@ -2523,7 +2523,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-11-30\./.test(ping1.version || ''), 'ping 이 2026-11-30 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-01\./.test(ping1.version || ''), 'ping 이 2026-12-01 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2559,6 +2559,125 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   const ordX = post({ action: 'queue_enqueue', key: KX, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
     payload: { prompt: '제목만 고쳐줘', mode: 'edit' } });
   ok(ordX.ok === true && ordX.item.status === 'PENDING', '실행 오더(비-chat)는 target 없이도 그대로 접수된다(노트북 앞)');
+}
+
+console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue · queue_react · queue_done (2026-12-01)');
+{
+  const KG = S.props.SECRET_KEY;                 // 사람(마스터 64자) 키 — 앞 시험이 바꿨을 수 있어 현재 값
+  const SG = 'SHEETidAgentGet2801';
+  const HEADG = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SG, { 'Command_Queue': [HEADG.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SG;
+  const get = q => JSON.parse(S.sb.doGet({ parameter: q }).getContent());
+  const col = n => HEADG.indexOf(n);
+  const sheetRows = () => S.books[SG]['Command_Queue'].filter((r, i) => i > 0 && String(r[0] == null ? '' : r[0]).trim());
+  const findRow = id => sheetRows().find(r => r[0] === id) || [];
+  const payOf = id => { try { return JSON.parse(findRow(id)[col('payload')] || '{}'); } catch (e) { return {}; } };
+  const TK = post({ action: 'agent_key_mint', key: KG, as: 'keyring' }).token;
+  const mkOrder = target => post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    source: 'portal', payload: { prompt: '@' + target + ' 확인 부탁', kind: 'chat', target: target } }).item.id;
+  ok(/^kr-/.test(TK || ''), '시험용 비서 열새 발급(keyring)');
+
+  // ① 비서 열새 — GET 으로도 오더를 접수한다(정문은 여전히 POST)
+  let g = get({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    kind: 'chat', target: 'portal', prompt: '키링 GET 보고입니다' });
+  ok(g.ok === true && g.item && g.item.source === 'keyring', 'GET 으로도 비서 열새로 회의실에 대화를 올린다(source=keyring)');
+  ok(g.item.status === 'DONE', '포털 앞 대화는 GET 접수도 즉시 전달 완료');
+  const firstId = g.item.id;
+  ok(findRow(firstId)[col('source')] === 'keyring', '시트에도 keyring 으로 책힌다');
+  ok(payOf(firstId).prompt === '키링 GET 보고입니다' && payOf(firstId).kind === 'chat', '본문·kind 가 payload 에 그대로 실린다');
+
+  // ② 쿼리로 발신자를 못 속인다 — source 는 키에 묶인 비서로 고정
+  g = get({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    kind: 'chat', target: 'portal', prompt: '사칭 시도', source: 'pi1', client_id: 'pi1', replied_by: 'pi1' });
+  ok(g.ok === true && g.item.source === 'keyring', '쿼리에 source·client_id·replied_by 를 넣어도 keyring 으로 책힌다');
+  ok(payOf(g.item.id).source === undefined && findRow(g.item.id)[col('source')] === 'keyring',
+    'payload 는 서버가 다시 만들어 source 칸 자체가 없다(발신자 위조 불가)');
+
+  // ③ 생략 기본값 — type=claude_prompt · target=portal · summary 를 본문으로
+  g = get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', kind: 'chat', summary: '요약만 보낸다' });
+  ok(g.ok === true && g.item.type === 'claude_prompt' && g.item.target === 'portal', 'type 생략 → claude_prompt · target 생략 → portal');
+  ok(payOf(g.item.id).prompt === '요약만 보낸다', 'prompt 가 없으면 summary 를 본문으로 쓴다');
+
+  // ④ 승인 요청(kind=approval) — 제목은 승인함 제목으로, 대상은 포털
+  g = get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', kind: 'approval',
+    title: 'KTX 예약 승인', prompt: '12월 3일 KTX 예약해도 될까요?' });
+  ok(g.ok === true && g.item.kind === 'approval' && g.item.target === 'portal', 'kind=approval 은 포털 앞 승인 요청으로 접수된다');
+  ok(payOf(g.item.id).title === 'KTX 예약 승인', 'title 이 승인함 제목으로 실린다');
+
+  // ⑤ reply_to — 답장으로 묶이고 원글을 닫는다
+  g = get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal',
+    prompt: '답장입니다', reply_to: firstId });
+  ok(g.ok === true && payOf(g.item.id).reply_to === firstId, 'reply_to 가 실려 답장으로 묶인다');
+
+  // ⑥ 실행 오더·잘못된 입력은 GET 으로도 그대로 막힌다
+  ok(get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', type: 'content_render', kind: 'chat' }).code === 'scope',
+    'GET 으로도 영상 렌더 오더는 거절(scope)');
+  ok(get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', kind: 'ask', prompt: '코드 고쳐줘' }).code === 'scope',
+    'GET 으로도 kind=ask(실행) 는 거절');
+  ok(get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', prompt: 'kind 없음' }).code === 'scope',
+    'GET 으로도 kind 없는 실행 오더는 거절');
+  ok(get({ action: 'queue_enqueue', key: TK, kind: 'chat', prompt: '작업 위치 없음' }).code === 'workspace',
+    '작업 위치가 없으면 workspace 로 거절(POST 와 같은 규칙)');
+  ok(get({ action: 'queue_enqueue', key: TK, workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal' }).code === 'bad_request',
+    '본문이 비면 bad_request');
+  ok(get({ action: 'queue_enqueue', key: TK, type: 'content_render' }).code === 'scope' &&
+    get({ action: 'queue_react', key: TK, id: '', emoji: '' }).ok === false, '잘못된 입력은 각 액션 함수가 그대로 판정한다');
+
+  // ⑦ queue_react — as 는 키에 묶인 비서로 강제
+  const order1 = mkOrder('keyring');
+  g = get({ action: 'queue_react', key: TK, id: order1, emoji: '👀', as: 'pi1' });
+  ok(g.ok === true && g.as === 'keyring' && g.emoji === '👀' && g.added === true, 'GET 반응 — as 를 무시하고 keyring 이름으로 남는다');
+  g = get({ action: 'queue_react', key: TK, id: order1, emoji: 'seen' });
+  ok(g.ok === true && g.emoji === '👀' && g.added === false, 'emoji 이름(seen)도 받고 같은 반응은 한 번만');
+  ok(get({ action: 'queue_react', key: TK, id: order1, emoji: '🔥' }).code === 'bad_request', '허용 밖 이모지는 거절');
+  ok(get({ action: 'queue_react', key: TK, id: 'Q-없는오더', emoji: '👀' }).code === 'not_found', '없는 오더에 대한 반응은 not_found');
+  g = get({ action: 'queue_react', key: TK, id: order1, emoji: '✅' });
+  ok(g.ok === true && g.effect === 'closed' && g.status === 'DONE', '✅ 반응은 내 오더를 닫는다');
+
+  // ⑧ queue_done — as 는 키에 묶인 비서로 강제
+  const order2 = mkOrder('keyring');
+  g = get({ action: 'queue_done', key: TK, id: order2, as: 'pi1' });
+  ok(g.ok === true && g.status === 'DONE' && g.item.claimed_by === 'keyring', 'GET 완료 — as 를 무시하고 keyring 이 끝낸다');
+  ok(g.needs_report === true, '결과 없이 끝내면 보고 누락을 알려준다(POST 와 같은 응답)');
+  ok(get({ action: 'queue_done', key: TK, id: '' }).code === 'bad_request', 'id 없는 완료는 거절');
+  const TKv = post({ action: 'agent_key_mint', key: KG, as: 'vooy' }).token;
+  const order3 = mkOrder('keyring');
+  post({ action: 'queue_claim', key: KG, as: 'keyring', id: order3 });
+  ok(get({ action: 'queue_done', key: TKv, id: order3 }).code === 'not_mine', '다른 비서 열새로는 남이 집은 오더를 못 끝낸다');
+  ok(get({ action: 'queue_react', key: TKv, id: order3, emoji: '✅' }).ok === true, '반응은 남이 집은 오더에도 남길 수 있다(기존 규칙 그대로)');
+
+  // ⑨ 사람(마스터 64자) 키 — GET 쓰기는 여전히 금지
+  const before = sheetRows().length;
+  for (const a of ['queue_enqueue', 'queue_react', 'queue_done']) {
+    const r0 = get({ action: a, key: KG, id: order2, emoji: '👀', kind: 'chat', prompt: '사람 키로 GET 쓰기',
+      workspace: 's2ongrae.github.io', target: 'portal' });
+    ok(r0.ok === false && r0.code === 'read_only', '포털(마스터) 키로 GET ' + a + ' 은 read_only');
+  }
+  ok(sheetRows().length === before, '거절된 GET 쓰기는 시트를 바꾸지 않는다');
+
+  // ⑩ 열새 없음·모르는 열새·비서가 못 여는 액션
+  ok(get({ action: 'queue_enqueue', key: '', workspace: 's2ongrae.github.io', kind: 'chat', prompt: '키 없음' }).error === 'unauthorized',
+    '열새 없이 GET 쓰기는 unauthorized');
+  ok(get({ action: 'queue_done', key: 'kr-' + 'a'.repeat(40), id: order2 }).error === 'unauthorized', '모르는 비서 열새는 unauthorized');
+  ok(get({ action: 'queue_brief', key: TK }).code === 'scope', '비서 열새로 GET 전체 브리핑은 거절(scope)');
+  ok(get({ action: 'saveMemos', key: TK, baseRev: 0, memos: [] }).code === 'read_only', '비서 열새로 GET 메모 저장은 거절(read_only)');
+  ok(get({ action: 'queue_decide', key: TK, id: order3, decision: 'approve' }).code === 'read_only', '비서 열새로 GET 승인/거절은 거절');
+  ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
+  ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
+  const pingG = get({ action: 'ping', key: TK });
+  ok(pingG.ok === true && /^2026-12-01\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-01 배포 버전을 알려준다(' + pingG.version + ')');
+
+  // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
+  const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
+  let sentG = 0, limitedG = false;
+  for (let i = 0; i < 43; i++) {
+    const x = get({ action: 'queue_enqueue', key: TKr, workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal', prompt: 'GET 상한 ' + i });
+    if (x.ok) sentG++; else if (x.code === 'rate_limited') { limitedG = true; break; }
+  }
+  ok(sentG === 40 && limitedG, 'GET 접수도 10분에 40건까지 — 41번째는 rate_limited');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

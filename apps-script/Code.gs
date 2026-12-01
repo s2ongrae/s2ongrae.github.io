@@ -26,21 +26,30 @@ const TZ            = 'Asia/Seoul';
 const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple', 'mc-white'];
 
 // ── 진입점 ─────────────────────────────────────────
-//  · POST: 모든 액션(쓰기 포함). 본문에 key.
+//  · POST: 모든 액션(쓰기 포함). 본문에 key.  ← **이쪽이 정문**이다.
 //  · GET : **읽기 전용 몇 개만**(2026-11-25 v27 — 큐·키링처럼 가볍게 훑는 비서용).
 //          `?action=queue_list&target=keyring&limit=5&key=…` 처럼 쓴다.
 //          쓰기 액션은 GET 으로 절대 받지 않는다(링크 미리보기·로그에 키가 남는 위험을 줄이기 위해
 //          읽기만 열고, 키는 여전히 64자 전체 비교다).
 //          `?action=queue_head` 는 **최신 1건의 id·시각·대상만** 돌려주는 초경량 확인용이다.
+//          예외는 **비서 발신 키(kr-) 하나**뿐이다(2026-12-01) — 아래 GET_WRITE_ACTIONS 3종.
+//          64자 마스터 키(사람)는 예전 그대로 GET 쓰기 0건이다.
+//          2026-12-01 — 키링처럼 브라우저·플랫폼만 있는 비서는 `POST` 가 발신 전 자동 확인에
+//          막혀(11/29·12/1 실측) 회의실에 말을 못 걸고 사람이 복붙해야 했다. 그래서 **비서 열쇠에 한해**
+//          오더 접수·반응·완료 3종을 GET 폴백으로도 연다. 판정·발신자 고정은 POST 와 **같은 함수**를 탄다.
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
+// GET 으로도 열리는 쓰기 — 비서 발신 키(scope:'agent')만. 마스터 키는 여기 있어도 거절된다(read_only).
+const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-11-30.fix3';
+const SERVER_VERSION = '2026-12-01.agentget';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
   if (!action) return out({ ok: false, error: 'POST로만 사용할 수 있어요.' });
-  if (GET_ACTIONS.indexOf(action) < 0) {
+  // 2026-12-01 — 쓰기 3종은 **비서 발신 키만** 통과시킨다(아래에서 scope 를 보고 다시 가린다).
+  const getWrite = GET_WRITE_ACTIONS.indexOf(action) >= 0;
+  if (!getWrite && GET_ACTIONS.indexOf(action) < 0) {
     return out({ ok: false, code: 'read_only', error: 'GET 으로는 읽기만 할 수 있어요: ' + GET_ACTIONS.join(' · ') });
   }
   // 2026-11-29 — 비서 발신 키도 받는다(오더 접수·내 확인만). 판정은 authOfKey_ 한 곳.
@@ -55,8 +64,25 @@ function doGet(e) {
     }
     if (action === 'queue_list' || action === 'queue_head') p.target = auth.id;
     if (action === 'queue_inbox') p.as = auth.id;
+  } else if (getWrite) {
+    // 64자 마스터 키(사람)는 GET 쓰기를 계속 금지한다 — 링크 미리보기·방문 기록에 키가 남는 위험은 그대로다.
+    return out({ ok: false, code: 'read_only',
+      error: 'GET 으로 쓰기는 안 돼요 — 쓰기는 POST 로 보내주세요(비서 발신 키만 GET 폴백을 씁니다).' });
   }
   try {
+    if (getWrite) {
+      // 비서 열쇠의 GET 폴백 — POST 와 **같은 함수**로 넘긴다(판정·발신자 고정도 같은 곳에서).
+      //  GET 은 URL 길이 제한이 있어 긴 글은 잘리므로, 정문은 여전히 POST 다.
+      const ab = agentGetBody_(action, p);
+      if (action === 'queue_enqueue') {
+        const bad = agentEnqueueGuard_(ab, auth.id);
+        if (bad) return out(bad);
+      }
+      const body = agentPin_(ab, auth.id);
+      if (action === 'queue_enqueue') return out(queueEnqueue(body));
+      if (action === 'queue_react')   return out(queueReact(body));
+      return out(queueDone(body));
+    }
     switch (action) {
       case 'ping':         return out({ ok: true, at: new Date().toISOString(), version: SERVER_VERSION });
       case 'queue_status': return out(queueStatus());
@@ -106,16 +132,8 @@ function doPost(e) {
       return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
     }
     if (body.action === 'queue_enqueue') {
-      // 실행 오더는 사람 몫 — 비서 열쇠로는 대화(chat)·승인 요청(approval)만 올린다.
-      const t = String(body.type || '').trim();
-      const k = qqLow_((isObj(body.payload) && body.payload.kind) || body.kind || '');
-      if (t !== 'claude_prompt' || !AGENT_CHAT_KINDS[k]) {
-        return out({ ok: false, code: 'scope', error: '비서 발신 키로는 대화·승인 요청만 올릴 수 있어요(실행 오더는 사람 몫).' });
-      }
-      if (!agentPostOk_(auth.id)) {
-        return out({ ok: false, code: 'rate_limited', error: '너무 잦아요 — 10분에 ' + AGENT_POST_MAX + '건까지예요. 잠시 뒤 다시 보내주세요.' });
-      }
-      body.kind = k;                       // 봉투 바깥에도 못박는다(qqEnvelopeOf_ 가 payload 로 옮긴다)
+      const bad = agentEnqueueGuard_(body, auth.id);   // 실행 오더 금지 · 10분 40건
+      if (bad) return out(bad);
     }
     body = agentPin_(body, auth.id);
   }
@@ -310,6 +328,53 @@ function agentPostOk_(id) {
     c.put(k, String(n + 1), AGENT_POST_WIN_SEC);
     return true;
   } catch (err) { return true; }
+}
+/**
+ * 비서 발신 키의 queue_enqueue 몫을 지킨다 — 통과하면 null, 막으면 응답 본문.
+ *  · 실행 오더(content_render·mode:edit 등)는 사람 몫이다 — 대화(chat)·승인 요청(approval)만.
+ *  · 10분에 AGENT_POST_MAX 건. (POST·GET 어느 쪽으로 들어와도 같은 규칙을 탄다 — 2026-12-01)
+ */
+function agentEnqueueGuard_(body, id) {
+  const t = String((body && body.type) || '').trim();
+  const k = qqLow_((isObj(body && body.payload) && body.payload.kind) || (body && body.kind) || '');
+  if (t !== 'claude_prompt' || !AGENT_CHAT_KINDS[k]) {
+    return { ok: false, code: 'scope', error: '비서 발신 키로는 대화·승인 요청만 올릴 수 있어요(실행 오더는 사람 몫).' };
+  }
+  if (!agentPostOk_(id)) {
+    return { ok: false, code: 'rate_limited', error: '너무 잦아요 — 10분에 ' + AGENT_POST_MAX + '건까지예요. 잠시 뒤 다시 보내주세요.' };
+  }
+  body.kind = k;                      // 봉투 바깥에도 못박는다(qqEnvelopeOf_ 가 payload 로 옮긴다)
+  return null;
+}
+/**
+ * GET 쿼리 → POST 본문과 같은 모양 (2026-12-01 · 비서 열쇠의 GET 폴백 3종만).
+ *  받는 칸은 queueEnqueue·queueReact·queueDone 이 이미 받는 것과 같게 맞춘다:
+ *   queue_enqueue — type(기본 claude_prompt) · target(기본 portal) · prompt(없으면 summary) ·
+ *                   kind · title · reply_to · workspace
+ *   queue_react   — id · emoji       queue_done — id
+ *  · source 는 여기서 넣지 않는다 — agentPin_ 이 auth.id 로 못박는다(쿼리로 남의 이름을 못 쓴다).
+ *  · mode·engine·payload 원문은 열지 않는다(실행 오더·임의 봉투가 GET 으로 새지 않게).
+ */
+function agentGetBody_(action, p) {
+  const q = isObj(p) ? p : {};
+  const str = function (v) { return String(v == null ? '' : v).trim(); };
+  const b = { action: String(action) };
+  if (action === 'queue_enqueue') {
+    b.type = str(q.type) || 'claude_prompt';
+    const pl = {};
+    const prompt = str(q.prompt) || String(q.summary == null ? '' : q.summary);   // summary 만 보낸 창구도 있다
+    if (prompt !== '') pl.prompt = prompt;
+    if (str(q.kind))  { pl.kind  = str(q.kind);  b.kind  = str(q.kind); }   // 봉투 바깥에도(예전 창구와 같은 규칙)
+    if (str(q.title)) pl.title = String(q.title);
+    if (Object.keys(pl).length) b.payload = pl;
+    b.target = str(q.target) || 'portal';          // 대화는 기본이 회의실(포털) 앞
+    if (str(q.reply_to))  b.reply_to  = str(q.reply_to);
+    if (str(q.workspace)) b.workspace = str(q.workspace);
+    return b;
+  }
+  b.id = str(q.id);
+  if (action === 'queue_react') b.emoji = str(q.emoji);
+  return b;
 }
 /** 6자리 짝짓기 코드 — 사람(마스터 키)만 만들 수 있다. */
 function pairCode_(body) {
