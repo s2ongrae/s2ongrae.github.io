@@ -23,10 +23,19 @@ const { ESLint } = require('eslint'); const globals = require('globals');
   console.log('정의 안 된 이름·중복 선언:', errs.length ? '❌\n  ' + errs.slice(0, 10).map(m => `줄 ${m.line}: ${m.message}`).join('\n  ') : '✅ 없음'); if (errs.length) bad++;
   const dead = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'deadcode.js'), path.join(ROOT, 'index.html')], { encoding: 'utf8' }));
   console.log('죽은 함수:', dead.length ? '⚠️ ' + dead.join(', ') + ' (끊긴 기능인지 먼저 확인)' : '✅ 없음');
-  const gs = path.join(BUILD, 'code_gs_check.js'); fs.writeFileSync(gs, gsText);
-  const g = spawnSync(process.execPath, ['--check', gs], { encoding: 'utf8' });
-  console.log('Code.gs 문법:', g.status === 0 ? '✅' : '❌ ' + g.stderr.split('\n').slice(0, 3).join(' ')); if (g.status !== 0) bad++;
-  const leak = /AKfycb[0-9A-Za-z_-]{20,}|AIza[0-9A-Za-z_-]{20,}/.test(html + gsText);
+  // 서버 코드(apps-script/*.gs) 문법 — 2026-12-01 추가: GisAuth.gs 처럼 파일이 늘어도 같이 본다.
+  const gsDir = path.join(ROOT, 'apps-script');
+  const gsFiles = fs.readdirSync(gsDir).filter(n => n.endsWith('.gs')).sort();
+  let gsBad = [];
+  for (const name of gsFiles) {
+    const tmp = path.join(BUILD, 'check_' + name.replace(/\.gs$/, '') + '.js');
+    fs.writeFileSync(tmp, fs.readFileSync(path.join(gsDir, name), 'utf8'));
+    const g = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
+    if (g.status !== 0) { gsBad.push(name + ' ' + g.stderr.split('\n').slice(0, 2).join(' ')); bad++; }
+  }
+  console.log('서버 코드 문법(' + gsFiles.join('·') + '):', gsBad.length ? '❌ ' + gsBad.join(' / ') : '✅');
+  const gsAll = gsFiles.map(n => fs.readFileSync(path.join(gsDir, n), 'utf8')).join('\n');
+  const leak = /AKfycb[0-9A-Za-z_-]{20,}|AIza[0-9A-Za-z_-]{20,}/.test(html + gsAll);
   console.log('서버 주소·API 키 하드코딩(공개 저장소):', leak ? '❌ 있음' : '✅ 없음'); if (leak) bad++;
   process.exit(bad ? 1 : 0);
 })();

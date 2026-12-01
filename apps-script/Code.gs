@@ -2,6 +2,8 @@
 // 김성래 포털 — Google Apps Script 서버 (보안 강화판)
 //
 //  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문으로 전달)
+//    예외 4개 — ⑴ 짝짓기 코드 교환(pair_redeem), ⑵⑶⑷ 구글 원클릭 로그인(auth_config·gis_login·gis_session,
+//    2026-12-01 — 구글이 서명한 ID 토큰이 증표다. 설계는 docs/GOOGLE_GIS_AUTH_SPEC.md)
 //  · doGet 은 데이터를 주지 않음 (안내 문구만)
 //  · 캘린더·Tasks·메모 모두 키 없이는 읽기/쓰기/삭제 불가
 //  · 메모 저장은 개정번호(rev) 확인 + 잠금 + 줄어듦 방지 + 하루 1회 자동 백업
@@ -42,7 +44,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-01.agentget';
+const SERVER_VERSION = '2026-12-01.gisauth';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -121,6 +123,22 @@ function doPost(e) {
       return out(res);
     }
   }
+  // 2026-12-01 — 🔐 구글 원클릭 로그인(GIS)은 열쇠가 없다. 구글이 서명한 ID 토큰이 곧 증표다(검증은 서버에서).
+  //  · auth_config : 로그인 화면이 클라이언트 ID·체험 일수를 먼저 읽는다(공개 값)
+  //  · gis_login   : ID 토큰 검증 → 첫 로그인이면 3일 체험 → 서명 세션
+  //  · gis_session : 세션 토큰 확인(형식·서명·만료)
+  //  이 세 문은 여전히 **신원까지**다 — 메모·일정·큐는 예전처럼 64자 비밀 키를 요구한다(기존 길 그대로).
+  if (body.action === 'auth_config' || body.action === 'gis_login' || body.action === 'gis_session') {
+    try {
+      if (body.action === 'auth_config') return out(gisAuthConfig_());
+      if (body.action === 'gis_session') return out(gisSession_(body));
+      return out(gisLogin_(body));
+    } catch (err) {
+      const res = { ok: false, error: String((err && err.message) || err) };
+      if (err && err.code) res.code = String(err.code);
+      return out(res);
+    }
+  }
   // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
   const auth = authOfKey_(body.key);
   if (!auth) {
@@ -180,6 +198,9 @@ function doPost(e) {
       case 'agent_key_mint':    return out(agentKeyMintApi_(body));  // 🔑 비서 발신 키 발급(사람만)
       case 'agent_key_list':    return out(agentKeyList_());         // 🔑 발급 현황(원문 없음)
       case 'agent_key_revoke':  return out(agentKeyRevoke_(body));   // 🔑 폐기(사람만)
+      case 'auth_users_list':    return out(authUsersList(body));     // 🔐 구글 로그인 명단(사람만)
+      case 'auth_user_set':      return out(authUserSet(body));       // 🔐 정식 승인·체험 연장·정지(사람만)
+      case 'auth_session_reset': return out(authSessionReset());      // 🔐 세션 서명 키 교체(사람만)
       default:                  return out({ ok: false, error: '알 수 없는 요청이에요.' });
     }
   } catch (err) {
@@ -4470,4 +4491,286 @@ function queueFileGet_(body) {
     m: String(blob.getContentType() || '').toLowerCase(),
     data: Utilities.base64Encode(bytes)
   };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🔐 구글 원클릭 로그인(GIS) · 3일 무료체험 · 관리자 승인 — 2026-12-01
+//
+//  설계·발급 절차·보안 체크리스트: docs/GOOGLE_GIS_AUTH_SPEC.md
+//  순수 판정 로직: apps-script/GisAuth.gs (네트워크·드라이브·시계를 모르는 모듈 — 그대로 시험한다)
+//
+//  왜: 포털·/room/·앞으로의 보험관리툴(insurance-pro)은 지금 **64자 비밀 키 하나**를 나눠 쓰고 있다.
+//      사람이 쓰는 화면에는 구글 계정으로 한 번에 들어오고, 처음 온 사람에게는 3일 체험을 주고,
+//      돈을 낸 사람만 관리자가 정식으로 열어 주는 문이 필요하다.
+//
+//  문 3개(열쇠 없이 열린다 — 구글이 서명한 ID 토큰이 증표다)
+//   · auth_config : 로그인 화면이 클라이언트 ID·체험 일수를 먼저 읽는다(비밀 아님 — 브라우저에 어차피 내려간다)
+//   · gis_login   : ID 토큰 → tokeninfo 검증(email_verified·aud·iss·exp) → 첫 로그인이면 3일 체험 → 서명 세션
+//   · gis_session : 세션 토큰 확인(형식·서명·만료)
+//  관리자 문 3개(비밀 키 = 사람만. 비서 발신 키로는 열리지 않는다)
+//   · auth_users_list · auth_user_set · auth_session_reset
+//
+//  저장: 드라이브 「김성래포털/포털_인증.json」 (메모와 같은 방식 — 잠금·rev)
+//    { version:1, rev:n, updated_at, users: { "<email>": {...} } }
+//  설정(스크립트 속성 — 코드·문서에 값이 없다)
+//    GOOGLE_OAUTH_CLIENT_ID : 구글 클라우드 콘솔의 OAuth 클라이언트 ID. **없으면 GIS 로그인은 '설정 필요'로 조용히 닫힌다.**
+//    AUTH_SESSION_SECRET    : 세션 서명 키(64자). 첫 로그인 때 자동 생성. auth_session_reset 으로 교체.
+//    AUTH_ADMIN_EMAILS      : **관리자 이메일(쉼표 구분)** — 레이 님 계정. 없으면 관리자 없이 체험만 돈다.
+//                             (공개 저장소라 코드·문서·시험에 실제 이메일을 쓰지 않는다 — privacy-guard)
+//
+//  ⚠️ 기존 시크릿 키 로그인은 **그대로** 둔다. GIS 는 추가된 문이고, 비서·자동화·노트북은 예전 길로 계속 돈다.
+//  ⚠️ 이번 단계에서 세션 토큰은 **신원·자격 증표**까지다 — 데이터 액션(메모·일정·큐)은 아직 64자 키를 요구한다.
+//     데이터까지 세션으로 열려면 스펙 §8 '2단계'의 범위 제한 표를 먼저 정한다(보험관리툴과 함께).
+// ═══════════════════════════════════════════════════════════════
+const GIS_PROP_CLIENT_ID   = 'GOOGLE_OAUTH_CLIENT_ID';   // 웹 애플리케이션 OAuth 클라이언트 ID
+const GIS_PROP_SESSION_SEC = 'AUTH_SESSION_SECRET';      // 세션 서명 키(원문은 속성에만)
+const GIS_PROP_ADMIN_MAIL  = 'AUTH_ADMIN_EMAILS';        // 관리자 추가(쉼표)
+// 관리자 이메일 — 코드에 쓰지 않는다(이 저장소는 공개다: tools/privacy-guard.js 가 이메일을 막는다).
+//   AUTH_ADMIN_EMAILS 속성(쉼표 구분)에 레이 님 구글 계정을 넣는다. 비어 있으면 관리자 없이 trial 만 돈다.
+const GIS_ADMIN_EMAILS = [];
+const GIS_TRIAL_DAYS   = 3;                              // 첫 로그인 무료체험
+const AUTH_FILE        = '포털_인증.json';
+const AUTH_MAX_USERS   = 500;                            // 명단 상한(파일 한 개로 감당하는 크기)
+const GIS_TOKENINFO    = 'https://oauth2.googleapis.com/tokeninfo?id_token=';
+const GIS_LOGIN_WIN_SEC = 600;                           // 로그인 시도 제한 창(10분)
+const GIS_LOGIN_MAX     = 60;                            // 창 안에서 60번까지
+const GIS_CLAIM_CACHE_SEC = 21600;                       // 검증 결과 6시간 캐시(tokeninfo 호출 아끼기)
+const GIS_TOKEN_MAX_LEN = 4096;                           // ID 토큰 길이 상한
+
+function authErr_(code, msg) {
+  const e = new Error(msg || String(code || 'error'));
+  e.code = code;
+  return e;
+}
+/** 관리자 이메일 — 속성(AUTH_ADMIN_EMAILS, 쉼표) + 상수(비어 있음). 속성을 못 읽어도 로그인은 계속 돈다. */
+function gisAdminEmails_() {
+  const out = GIS_ADMIN_EMAILS.slice(0);
+  try {
+    const extra = String(PropertiesService.getScriptProperties().getProperty(GIS_PROP_ADMIN_MAIL) || '');
+    extra.split(',').forEach(function (e) {
+      const n = GisAuth.normEmail(e);
+      if (n && out.indexOf(n) < 0) out.push(n);
+    });
+  } catch (e) { /* 진단용 — 기본 관리자로 계속 */ }
+  return out;
+}
+/** 세션 서명 키 — 없으면 make 일 때만 새로 만든다(읽기 요청이 속성을 쓰지 않게). */
+function gisSessionSecret_(make) {
+  const props = PropertiesService.getScriptProperties();
+  let s = String(props.getProperty(GIS_PROP_SESSION_SEC) || '');
+  if (s.length >= 32) return s;
+  if (!make) return '';
+  s = newKey();
+  props.setProperty(GIS_PROP_SESSION_SEC, s);
+  return s;
+}
+/** GisAuth 인스턴스 — GAS 의 도구(시계·HMAC·속성)를 끼워 준다. 판정은 전부 모듈 안에서. */
+function gisAuth_(make) {
+  return GisAuth.create({
+    clientId: String(PropertiesService.getScriptProperties().getProperty(GIS_PROP_CLIENT_ID) || ''),
+    sessionSecret: gisSessionSecret_(!!make),
+    adminEmails: gisAdminEmails_(),
+    trialDays: GIS_TRIAL_DAYS,
+    now: function () { return Date.now(); },
+    hmac: function (msg, secret) {
+      // base64url — padding(=)은 떼어 낸다(토큰이 URL·헤더 어디에도 그대로 실릴 수 있게).
+      return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(msg, secret)).replace(/=+$/, '');
+    }
+  });
+}
+// ── 저장소 (드라이브 JSON — 메모와 같은 폴더·같은 방식) ─────────────
+function authStore_() {
+  const root = getRoot();
+  const files = root.getFilesByName(AUTH_FILE);
+  if (files.hasNext()) return files.next();
+  return root.createFile(AUTH_FILE, JSON.stringify({ version: 1, rev: 0, users: {} }), MimeType.PLAIN_TEXT);
+}
+function authRead_() {
+  const file = authStore_();
+  const txt = file.getBlob().getDataAsString();
+  let d = null;
+  try { d = JSON.parse(txt || ''); } catch (e) { d = null; }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) {
+    //  비어 있는 새 파일이 아니라면 손상으로 보고 멈춘다(빈 명단으로 덮어써 체험·승인 기록을 날리지 않게).
+    if (txt && txt.trim().length > 2) throw authErr_('store_error', '인증 명단 파일을 읽을 수 없어요 — 드라이브의 백업을 확인해 주세요.');
+    d = {};
+  }
+  if (!d.users || typeof d.users !== 'object' || Array.isArray(d.users)) d.users = {};
+  d.rev = Number(d.rev) || 0;
+  return d;
+}
+function authWrite_(d) {
+  d.version = 1;
+  d.rev = (Number(d.rev) || 0) + 1;
+  d.updated_at = new Date().toISOString();
+  const text = JSON.stringify(d);
+  if (text.length > 4 * 1024 * 1024) throw authErr_('too_large', '인증 명단이 너무 커요 — 오래된 계정을 정리해 주세요.');
+  authStore_().setContent(text);
+}
+/** 읽고-고치고-쓰기를 한 번에(동시 로그인·승인이 서로 덮어쓰지 않게). */
+function authLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw authErr_('busy', '지금 다른 로그인이 처리 중이에요 — 잠시 후 다시 시도해 주세요.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+/** 로그인 시도 제한 — tokeninfo 남용을 막는다(캐시를 못 쓰면 막지 않는다: 로그인을 세우는 쪽이 더 나쁘다). */
+function gisRateLimit_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const key = 'gis_login_n';
+    const n = Number(cache.get(key) || 0) + 1;
+    if (n > GIS_LOGIN_MAX) throw authErr_('too_many', '로그인 시도가 너무 많아요 — 잠시 후 다시 시도해 주세요.');
+    cache.put(key, String(n), GIS_LOGIN_WIN_SEC);
+  } catch (e) {
+    if (e && e.code === 'too_many') throw e;
+  }
+}
+/**
+ * ID 토큰 → 구글 tokeninfo 검증 → 판정. 토큰 원문은 캐시에 남기지 않는다(해시로만 키를 만든다).
+ *  · 200 이 아니면 invalid_token · 응답이 error 면 invalid_token · 판정은 GisAuth.checkTokenInfo.
+ */
+function gisTokenInfo_(idToken, auth) {
+  const token = String(idToken || '').trim();
+  if (!/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/.test(token)) {
+    throw authErr_('invalid_token', '구글 로그인 토큰 형식이 올바르지 않아요.');
+  }
+  let info = null;
+  const ck = 'gis_claim_' + agentTokenHash_(token);
+  try {
+    const raw = CacheService.getScriptCache().get(ck);
+    if (raw) info = JSON.parse(raw);
+  } catch (e) { info = null; }
+  if (!info) {
+    let res;
+    try {
+      res = UrlFetchApp.fetch(GIS_TOKENINFO + encodeURIComponent(token), { muteHttpExceptions: true });
+    } catch (e) {
+      throw authErr_('verify_failed', '구글 로그인 확인 서버에 연결하지 못했어요 — 잠시 후 다시 시도해 주세요.');
+    }
+    const code = Number(res && res.getResponseCode ? res.getResponseCode() : 0);
+    if (code !== 200) throw authErr_('invalid_token', '구글 로그인을 확인하지 못했어요 — 다시 로그인해 주세요.');
+    let text = '';
+    try { text = String(res && res.getContentText ? res.getContentText() : ''); } catch (e) { text = ''; }
+    if (text.length > 8192) throw authErr_('verify_failed', '구글 로그인 응답이 너무 커요.');
+    try { info = JSON.parse(text); } catch (e) { throw authErr_('verify_failed', '구글 로그인 응답을 읽지 못했어요.'); }
+    if (!info || info.error || info.error_description) {
+      throw authErr_('invalid_token', '구글 로그인을 확인하지 못했어요 — 다시 로그인해 주세요.');
+    }
+    try { CacheService.getScriptCache().put(ck, JSON.stringify(info), GIS_CLAIM_CACHE_SEC); } catch (e) { /* 캐시 실패는 무시 */ }
+  }
+  const chk = auth.checkTokenInfo(info, Date.now());
+  if (!chk.ok) throw authErr_(chk.code, chk.message);
+  return chk;
+}
+/**
+ * 🔓 auth_config — 로그인 화면이 먼저 읽는 설정(열쇠 없음). 클라이언트 ID 는 공개 값이다(브라우저로 내려간다).
+ *  관리자 이메일·서명 키·명단은 절대 싣지 않는다.
+ */
+function gisAuthConfig_() {
+  const cid = String(PropertiesService.getScriptProperties().getProperty(GIS_PROP_CLIENT_ID) || '').trim();
+  return {
+    ok: true,
+    gis: {
+      ready: !!cid,
+      client_id: cid,
+      reason: cid ? '' : 'client_id_missing',
+      message: cid ? '' : '구글 로그인이 아직 설정되지 않았어요 — 관리자가 구글 OAuth 클라이언트 ID를 넣어야 해요.'
+    },
+    trial_days: GIS_TRIAL_DAYS,
+    session_hours: Math.round(GisAuth.SESSION_TTL_SEC / 3600),
+    // 관리자 이메일이 설정됐는지 — 값(이메일)은 절대 싣지 않고 '있음/없음'만 알린다.
+    admin_configured: gisAdminEmails_().length > 0,
+    admin_hint: gisAdminEmails_().length ? '' : '관리자 이메일이 아직 없어요 — 스크립트 속성 AUTH_ADMIN_EMAILS 에 레이 님 구글 계정을 넣어 주세요.'
+  };
+}
+/**
+ * 🔓 gis_login — { credential } (GIS One Tap 의 response.credential, 없으면 id_token/token).
+ *  첫 로그인: 3일 체험(관리자는 정식·무제한) · 다시 로그인: 마지막 로그인만 갱신.
+ *  만료·정지에는 세션을 만들지 않고 상태를 돌려준다(화면이 안내를 그린다).
+ */
+function gisLogin_(body) {
+  const auth = gisAuth_(true);
+  const ready = auth.ready();
+  if (!ready.ok) return { ok: false, code: ready.code, reason: ready.reason, error: ready.message };
+  const token = String((body && (body.credential || body.id_token || body.token)) || '').trim();
+  if (!token) throw authErr_('bad_request', '구글 로그인 토큰이 없어요.');
+  if (token.length > GIS_TOKEN_MAX_LEN) throw authErr_('bad_request', '구글 로그인 토큰이 너무 길어요.');
+  gisRateLimit_();
+  const ident = gisTokenInfo_(token, auth).identity;
+  return authLock_(function () {
+    const d = authRead_();
+    const cur = d.users[ident.email] || null;
+    if (cur && String(cur.sub || '') && String(cur.sub) !== ident.sub) {
+      // 같은 이메일인데 구글 계정 식별자가 다르다 — 자동으로 합치지 않는다(체험 재사용·계정 탈취 방지).
+      throw authErr_('account_conflict', '이 이메일이 다른 구글 계정에 연결돼 있어요 — 관리자에게 알려 주세요.');
+    }
+    if (!cur && Object.keys(d.users).length >= AUTH_MAX_USERS) {
+      throw authErr_('too_many_users', '등록할 수 있는 사용자 수를 넘었어요 — 관리자에게 알려 주세요.');
+    }
+    const res = auth.resolveLogin(cur, ident, Date.now());
+    d.users[ident.email] = res.user;
+    authWrite_(d);                                        // 마지막 로그인 시각·이름만 갱신(권한은 모듈이 판정)
+    const access = auth.publicUser(res.user, Date.now());
+    if (res.access.status === 'blocked') {
+      return { ok: false, code: 'blocked', error: auth.describe(res.access).message, access: access };
+    }
+    const s = auth.issueSession(res.user, Date.now());
+    if (!s.ok) return { ok: false, code: s.code, error: s.message, access: access };
+    return { ok: true, token: s.token, exp: s.exp, is_new: res.isNew, access: access };
+  });
+}
+/**
+ * 🔓 gis_session — { token } 세션 확인. 서명이 맞아도 **명단을 다시 읽어** 지금 권한을 판정한다
+ *  (정지·기간 만료가 세션 수명보다 먼저 반영되게).
+ */
+function gisSession_(body) {
+  const token = String((body && (body.token || body.session)) || '').trim();
+  if (!token) throw authErr_('bad_request', '세션 토큰이 없어요.');
+  const auth = gisAuth_(false);
+  const r = auth.readSession(token, Date.now());
+  if (!r.ok) return { ok: false, code: r.code, error: r.message };
+  const d = authRead_();
+  const user = d.users[r.email] || null;
+  if (!user) return { ok: false, code: 'not_registered', error: '등록되지 않은 계정이에요 — 다시 로그인해 주세요.' };
+  return { ok: true, email: r.email, exp: r.exp, access: auth.publicUser(user, Date.now()) };
+}
+/** 🔐 인증 명단(비밀 키 = 사람만). 이메일·상태·남은 날짜 — sub(구글 식별자)는 싣지 않는다. */
+function authUsersList(body) {
+  const d = authRead_();
+  const auth = gisAuth_(false);
+  const users = Object.keys(d.users)
+    .map(function (k) { return auth.publicUser(d.users[k], Date.now()); })
+    .filter(function (u) { return !!u; });
+  users.sort(function (a, b) {
+    if (a.is_admin !== b.is_admin) return a.is_admin ? -1 : 1;      // 관리자를 맨 위에
+    return String(b.created_at).localeCompare(String(a.created_at));  // 최근 가입 순
+  });
+  const lim = Math.max(1, Math.min(200, Number((body && body.limit) || 100) || 100));
+  return { ok: true, at: new Date().toISOString(), rev: d.rev, count: users.length, users: users.slice(0, lim) };
+}
+/**
+ * 🔐 auth_user_set — { email, plan:'active'|'trial'|'blocked', until?, days?, note? }
+ *  · active + until(YYYY-MM-DD 또는 ISO) → 그때까지 / until 없음 → 무제한
+ *  · trial + days → 지금부터 다시 체험 / blocked → 정지
+ */
+function authUserSet(body) {
+  const email = GisAuth.normEmail(body && body.email);
+  if (!email) throw authErr_('bad_request', 'email 을 넣어 주세요.');
+  return authLock_(function () {
+    const d = authRead_();
+    const auth = gisAuth_(false);
+    const res = auth.setPlan(d.users[email], {
+      plan: body && body.plan, until: body && body.until, days: body && body.days, note: body && body.note, by: 'portal'
+    }, Date.now());
+    if (!res.ok) throw authErr_(res.code, res.message);
+    d.users[email] = res.user;
+    authWrite_(d);
+    return { ok: true, at: new Date().toISOString(), rev: d.rev, user: auth.publicUser(res.user, Date.now()) };
+  });
+}
+/** 🔐 auth_session_reset — 세션 서명 키 교체. 모든 기기가 다시 구글 로그인한다(명단·권한은 그대로). */
+function authSessionReset() {
+  PropertiesService.getScriptProperties().setProperty(GIS_PROP_SESSION_SEC, newKey());
+  return { ok: true, at: new Date().toISOString(),
+    note: '세션 서명 키를 바꿨어요 — 모든 기기가 다시 구글 로그인해야 합니다(등록·권한은 그대로예요).' };
 }
