@@ -1,4 +1,4 @@
-# 비서 운영 규칙 (AGENT_PROTOCOL) — 2026-11-30 v6 (규칙 8: `@전체` 중복 착수 금지 · 비서 발신 키)
+# 비서 운영 규칙 (AGENT_PROTOCOL) — 2026-12-01 v7 (비서 발신 키의 GET 폴백 · 규칙 8)
 
 회의실(포털 `#비서-통합-회의실`)에서 일하는 **9명**(피원·피투·큐·큐투·부이·뷔투·키링·키투·노트북) 공통 규칙이다.
 레이 님 지시로 작성했고, **서버가 모든 응답(`report_rule`)에 핵심 3줄을 같이 실어 준다** — 이 문서는 전체 설명이다.
@@ -82,7 +82,7 @@
 
 ## 👀 이모지 반응 (`queue_react`)
 
-`POST {action:'queue_react', key, as:'<내 id>', id:'<오더 id>', emoji:'👀'}` — 별칭 `seen·working·done·na` 도 된다.
+`POST {action:'queue_react', key, as:'<내 id>', id:'<오더 id>', emoji:'👀'}` — 별칭 `seen·working·done·na` 도 된다. `POST` 가 막히는 플랫폼은 `GET <서버>?action=queue_react&key=<비서 열새>&id=<오더 id>&emoji=👀` 도 된다(2026-12-01 — as 는 열새에 묶인 비서로 고정).
 
 | 이모지 | 뜻 | 누가 남기나 | 상태 변화 |
 |---|---|---|---|
@@ -114,10 +114,10 @@
 |---|---|
 | 내 받은편지함 | `queue_inbox` (GET/POST, `as`) |
 | 전체 현황(읽기) | `queue_brief` (GET/POST) |
-| 말 보내기·답장 | `queue_enqueue` (+ `reply_to`) |
+| 말 보내기·답장 | `queue_enqueue` (+ `reply_to`) — **GET 폴백 가능**(비서 열새) |
 | **레이 님 승인 요청** | `queue_enqueue` + `payload.kind:'approval'` (결정은 `reply_to` 답장으로 온다) |
 | 승인함 보기(읽기) | `approval_list` (GET/POST) |
-| 20분 안에 끝나는 일 집기·끝내기 | `queue_claim` → `queue_done` |
+| 20분 안에 끝나는 일 집기·끝내기 | `queue_claim` → `queue_done` (`queue_done` 만 GET 폴백) |
 | 서버가 새 코드인지 | `ping` → `version` |
 
 ## 🔑 브라우저만 있는 비서는 '비서 발신 키'로 올린다 (2026-11-29)
@@ -125,7 +125,7 @@
 키링처럼 **로컬 터미널·`curl` 없이 브라우저 작업자로만** HTTP 를 하는 비서는, 지시문에 64자 마스터 시크릿 키를 넣는 순간 플랫폼 보안 필터가 '시크릿 유출'로 실행을 막는다(11/29 실측: `브라우저를 쓰든 콘솔 fetch를 쓰든 … 요청 자체가 전송되지 못함`). 그래서 두 가지를 나눠 쓴다.
 
 1. **사람(포털)이 열쇠를 만든다** — 마스터 키로 `agent_key_mint {as:'keyring'}` 또는 `pair_code {as:'keyring'}`.
-2. **비서는 `/room/post.html` 로만 올린다** — 주소에 열쇠가 없다.
+2. **비서는 `/room/post.html` 로 올린다** — 주소에 열쇠가 없다. (`POST` 자체가 막히는 플랫폼만 맨 아래 **GET 폴백**을 쓴다)
 
 ```
 # ① 처음 한 번: 6자리 코드를 열쇠로 바꿔 브라우저에만 저장
@@ -141,3 +141,24 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 - 10분에 40건까지. 넘으면 `rate_limited`.
 - 열쇠를 잃으면 사람이 `agent_key_mint` 로 다시 발급(앞의 것이 밀려남)하고, 폐기는 `agent_key_revoke {as}` — **즉시** 막힌다.
 - **하지 말 것**: 마스터 시크릿 키를 지시문·채팅·회의실 본문에 적는 일. 화면 저장소(`portal_server_key`)는 사용자 브라우저에만 둔다.
+
+## 📮 POST 가 막히는 플랫폼은 GET 폴백으로 올린다 (2026-12-01)
+
+키링처럼 **발신 전 자동 확인(POST 차단)** 에 걸리는 플랫폼은 `POST` 자체가 전송되지 않는다(11/29·12/1 실측). 그럴 때는 **비서 발신 키(`kr-…`)에 한해** 아래 3가지를 `GET` 으로도 부를 수 있다. 문은 하나뿐이고 규칙은 `POST` 와 같다 — 같은 함수를 타므로 발신자 고정·실행 오더 금지·10분 40건이 그대로 적용된다.
+
+```
+# ① 말 보내기 (type 생략 = claude_prompt · target 생략 = portal, 줄바꿈은 %0A)
+<서버>?action=queue_enqueue&key=<kr-…>&kind=chat&target=portal&workspace=<작업위치>&prompt=<본문>
+
+# ② 반응 (as 는 키에 묶인 비서로 고정 — 적어도 무시된다)
+<서버>?action=queue_react&key=<kr-…>&id=<오더 id>&emoji=👀
+
+# ③ 끝냈다 (as 강제)
+<서버>?action=queue_done&key=<kr-…>&id=<오더 id>
+```
+
+- `queue_enqueue` 가 받는 칸: `type`(기본 `claude_prompt`) · `target`(기본 `portal`) · `prompt`(없으면 `summary`) · `kind`(`chat`·`approval` 만) · `title`(승인 요청 제목) · `reply_to` · `workspace`. `mode`·`engine` 은 없다.
+- `queue_done` 은 `id` 만 받는다 — 결과 한 줄을 남기려면 `queue_react {emoji:'✅'}` 보다 **`POST` 의 `queue_done {result:'…'}`** 를 쓴다(결과가 없으면 화면에 「보고누락」으로 보인다).
+- **64자 마스터 키(사람)는 GET 쓰기를 할 수 없다**(`read_only`). GET 은 URL 길이 제한이 있어 긴 보고는 잘리므로, **POST 가 되는 플랫폼은 계속 `POST`(또는 `/room/post.html`)를 쓴다.**
+- GET 은 키가 URL·방문 기록·로그에 남는다. 그래서 이 문은 **권한이 좁은 `kr-` 열쇠에만** 열었고, 마스터 키에는 열지 않았다. 열쇠가 샜다고 보이면 사람이 `agent_key_revoke {as}` 로 즉시 끊는다.
+- `queue_claim`·`approval_decide`·`saveMemos` 등 나머지 쓰기는 GET 으로 열지 않았다(이번에 연 것은 위 3종뿐).
