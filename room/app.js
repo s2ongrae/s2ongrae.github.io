@@ -2,7 +2,8 @@
    💬 AI 비서 회의실 — 전용 PWA (room/app.js)
    · 포털 회의실과 **같은 큐**(Apps Script Command_Queue)를 카톡처럼 씁니다.
    · 읽기: queue_list · usage_get · queue_status / 쓰기: queue_enqueue(kind:'chat')
-   · 인증: 포털과 같은 localStorage 키 (portal_server_url · portal_server_key)
+   · 인증: 포털과 같은 localStorage 키 (portal_server_url) + 64자 키(portal_server_key) 또는
+     구글 로그인 세션(portal_session·12시간) — auth-client.js 가 auth_config·gis_login·gis_session 을 맡는다
    · 이 파일의 <ROOM_CORE> 구간은 순수 함수예요 — tests/room.test.js 가 뽑아 검증합니다.
    ═══════════════════════════════════════════════════════════ */
 'use strict';
@@ -990,6 +991,9 @@ function roomFilesHtml(it){
     wss: [], ws: lsGet('room_ws')
   };
   let pinned = true, toastTimer = null;
+  // 🔐 구글 로그인 권한(배지·잠금 화면용) — 마지막으로 서버가 준 판정. auth-client.js 가 계산한다.
+  let ACC = (window.GisClient && window.GisClient.cached) ? window.GisClient.cached() : null;
+  let GATE_BUSY = false;
   /* 🔎 히스토리 필터 · ↩ 답장 · 💬 스레드 (2026-11-26) */
   const F = {who: 'all', st: 'all', q: ''};     // 비서 · 상태 · 키워드
   const ROOM_FILT_ST = {all: '전체', live: '진행', miss: '보고누락', wait: '승인', done: '끝남'};
@@ -1003,18 +1007,29 @@ function roomFilesHtml(it){
   function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e) {} }
   function serverUrl(){ return lsGet('portal_server_url').trim(); }
   function serverKey(){ return lsGet('portal_server_key').trim(); }
-  function configured(){ return !!(serverUrl() && serverKey()); }
+  // 🔐 구글 로그인 세션(12시간) — 64자 키가 없는 기기(새 폰)는 이 증표로 들어온다. 판정은 서버가 한다.
+  function serverSession(){ return lsGet('portal_session').trim(); }
+  function configured(){ return !!(serverUrl() && (serverKey() || serverSession())); }
 
   /* ── 서버 ── */
+  /** key 또는 session 중 **하나**를 실어 보낸다 — 키가 있으면 예전 길 그대로(키가 이긴다). */
   async function apiRaw(url, key, action, body){
+    const payload = Object.assign({}, body || {}, {action: action});
+    if(key) payload.key = key; else payload.session = serverSession();
     const r = await fetch(url, {
       method: 'POST',
       headers: {'Content-Type': 'text/plain'},
-      body: JSON.stringify(Object.assign({}, body || {}, {action: action, key: key}))
+      body: JSON.stringify(payload)
     });
     let d;
     try { d = await r.json(); } catch(_) { throw new Error('서버 응답을 읽을 수 없어요'); }
     if(d && d.error === 'unauthorized'){ const e = new Error('비밀 키가 맞지 않아요'); e.code = 'unauthorized'; throw e; }
+    // 🔐 세션이 살아 있어도 명단 판정이 먼저다 — 정지·만료는 그 자리에서 화면을 잠근다
+    if(d && !d.ok && d.access && (d.code === 'expired' || d.code === 'blocked')) accApply(d.access);
+    if(d && d.code === 'bad_signature') sessionDrop();
+    if(d && (d.code === 'trial_limited' || d.code === 'session_scope')){
+      const e = new Error(d.error || '이 화면은 아직 열리지 않았어요'); e.code = d.code; throw e;
+    }
     return d;
   }
   function api(action, body){
@@ -1805,6 +1820,108 @@ function roomFilesHtml(it){
     }catch(_){}
   }
 
+  /* ── 🔐 구글 로그인 · 권한 (2026-12-01) ──────────────────────
+     · 클라이언트 ID·이메일은 코드에 없다 — 서버 auth_config 가 준다(auth-client.js)
+     · 64자 키는 그대로: 키가 있으면 예전 길로 들어가고 세션은 쓰지 않는다
+     · 회의실 데이터는 전부 레이 님 것 → 서버(SESSION_SCOPE 'owner')가 관리자 역할에만 연다 */
+  function accSay(id, t, bad){
+    const el = $(id);
+    if(el){ el.textContent = t || ''; el.style.color = bad ? 'var(--bad)' : 'var(--sub)'; }
+  }
+  function accApply(a){
+    ACC = (window.GisClient && window.GisClient.save) ? window.GisClient.save(a) : null;
+    renderAcc();
+    return ACC;
+  }
+  function renderAcc(){
+    const chip = $('acc');
+    if(!chip) return;
+    if(!ACC || !ACC.badge || serverKey()){ chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.className = 'lchip ' + String(ACC.tone || '');
+    chip.textContent = (ACC.isAdmin ? '🛡️ ' : (ACC.tone === 'trial' ? '⏳ ' : '🔐 ')) + ACC.badge;
+    chip.title = ACC.message || ACC.label || '로그인 상태';
+  }
+  function sessionDrop(){
+    if(window.GisClient) window.GisClient.clearSession();
+    ACC = null; renderAcc();
+  }
+  function accLockShow(v){
+    const box = $('lock');
+    if(!box || !v) return;
+    $('lock-ico').textContent = v.tone === 'blocked' ? '🚫' : (v.tone === 'trial' || v.tone === 'active' ? '⏳' : '🔒');
+    $('lock-t').textContent = v.badge || '이용 권한 확인';
+    let msg = (window.GisClient ? window.GisClient.notice(v) : (v.message || '')) || '';
+    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '회의실은 관리자 계정으로 열려요.';
+    $('lock-msg').textContent = msg;
+    box.classList.add('on');
+  }
+  function accLockHide(){ const box = $('lock'); if(box) box.classList.remove('on'); }
+  /** 회의실 데이터를 지금 읽어도 되는가 — 세션이 있고 판정이 'all' 이 아니면 안 된다 */
+  function accessOk(){ return !serverSession() || !ACC || ACC.dataScope === 'all'; }
+  /** 로그인 시트에 구글 버튼을 그린다 — 실패하면 관리자 키 칸을 펼친다(폴백) */
+  async function gateGis(){
+    const btn = $('gsi-btn');
+    if(btn) btn.textContent = '';
+    if(GATE_BUSY) return;
+    const url = serverUrl();
+    if(!url){
+      accSay('g-msg', '서버 주소를 먼저 넣어 주세요 — 아래 관리자 키 칸에서 함께 넣을 수 있어요.', true);
+      const kf0 = $('kfall'); if(kf0) kf0.open = true;
+      return;
+    }
+    if(!window.GisClient){ accSay('g-msg', '로그인 도우미를 못 불러왔어요 — 관리자 키로 연결해 주세요.', true); return; }
+    GATE_BUSY = true;
+    try{
+      accSay('g-msg', '구글 로그인 준비 중…');
+      const cfg = await window.GisClient.config(url);
+      const g = window.GisClient.gis(cfg);
+      if(!g.ready){
+        accSay('g-msg', g.message || '구글 로그인이 아직 설정되지 않았어요 — 관리자 키로 연결해 주세요.', true);
+        const kf = $('kfall'); if(kf) kf.open = true;
+        return;
+      }
+      await window.GisClient.ensure();
+      const r = window.GisClient.render(btn, cfg, gateCredential);
+      accSay('g-msg', r.ok ? '' : (r.message || ''), !r.ok);
+    } catch(e){ accSay('g-msg', '서버에 닿지 못했어요 — 주소를 확인해 주세요', true); }
+    finally { GATE_BUSY = false; }
+  }
+  /** 구글 버튼 → ID 토큰 → 서버 검증 → 세션 */
+  async function gateCredential(cred, code){
+    if(code === 'cancelled'){ accSay('g-msg', '구글 로그인을 취소했어요.'); return; }
+    if(!cred){ accSay('g-msg', '구글 로그인을 받지 못했어요 — 다시 시도해 주세요.', true); return; }
+    accSay('g-msg', '구글 계정을 확인하는 중…');
+    let r = null;
+    try { r = await window.GisClient.login(serverUrl(), cred); }
+    catch(e){ accSay('g-msg', '로그인 확인에 실패했어요 — 잠시 뒤 다시 시도해 주세요.', true); return; }
+    if(r && r.ok && r.token){
+      window.GisClient.saveSession(r.token, r.access);
+      const v = accApply(r.access);
+      closeSheet();
+      if(v && v.dataScope === 'all'){ toast('로그인했어요 ✓'); S.painted = false; await load('full'); }
+      return;
+    }
+    if(r && r.access && (r.code === 'expired' || r.code === 'blocked')){ accLockShow(accApply(r.access)); closeSheet(); return; }
+    accSay('g-msg', (r && r.error) || '구글 로그인을 확인하지 못했어요', true);
+  }
+  /** 첫 화면 — 세션이 있으면 서버에 지금 권한을 다시 묻는다(정지·만료가 즉시 반영) */
+  async function authBoot(){
+    renderAcc();
+    if(serverKey() || !serverSession() || !window.GisClient) return;
+    try{
+      const r = await window.GisClient.check(serverUrl(), serverSession());
+      if(r && r.access){
+        const v = accApply(r.access);
+        if(v && v.dataScope !== 'all') accLockShow(v); else accLockHide();
+        return;
+      }
+      if(r && (r.code === 'bad_signature' || r.code === 'bad_token' || r.code === 'expired' || r.code === 'not_registered')){
+        sessionDrop(); accLockHide();
+      }
+    } catch(e){ /* 연결 실패 — 캐시 배지를 그대로 둔다 */ }
+  }
+
   /* ── 설정 시트 ── */
   function openSheet(){
     const u = $('s-url'), k = $('s-key');
@@ -1812,8 +1929,12 @@ function roomFilesHtml(it){
     k.value = '';
     k.placeholder = serverKey() ? '(저장돼 있어요 — 바꿀 때만 입력)' : '포털 시크릿 키 (32자 이상)';
     $('s-msg').textContent = '';
+    accSay('g-msg', '');
+    const btn = $('gsi-btn'); if(btn) btn.textContent = '';
     $('sheet').classList.add('on');
+    const kf = $('kfall'); if(kf && !serverUrl()) kf.open = true;   // 주소가 없으면 관리자 키 칸을 펼친다
     setTimeout(() => { try { (serverUrl() ? k : u).focus(); } catch(e) {} }, 60);
+    if(serverUrl()) setTimeout(gateGis, 0);          // 주소가 있으면 구글 버튼을 바로 그린다
   }
   function closeSheet(){ $('sheet').classList.remove('on'); }
   async function saveSheet(){
@@ -1833,6 +1954,7 @@ function roomFilesHtml(it){
       lsSet('portal_server_url', url);
       lsSet('portal_server_key', key);
       closeSheet();
+      accLockHide(); renderAcc();
       S.err = '';
       hideStrip();
       toast('연결됐어요 ✓');
@@ -1863,6 +1985,7 @@ function roomFilesHtml(it){
   async function load(kind){
     if(S.busy) return;
     if(!configured()){ S.err = ''; renderHead(); renderFeed(true); return; }
+    if(!accessOk()){ S.err = ''; renderHead(); renderFeed(true); return; }   // 🔐 정지·만료·체험 계정은 데이터를 안 부른다
     S.busy = true;
     $('refresh').classList.add('spin');
     try{
@@ -2075,6 +2198,10 @@ function roomFilesHtml(it){
     $('sheet-bg').onclick = closeSheet;
     $('s-cancel').onclick = closeSheet;
     $('s-save').onclick = saveSheet;
+    // 🔐 권한 화면 — 다시 확인 · 관리자 키 · 로그아웃
+    if($('lock-recheck')) $('lock-recheck').onclick = () => { accLockHide(); authBoot().then(() => { if(accessOk()) load('full'); }); };
+    if($('lock-key')) $('lock-key').onclick = () => { accLockHide(); openSheet(); };
+    if($('lock-out')) $('lock-out').onclick = () => { sessionDrop(); accLockHide(); openSheet(); };
     $('s-key').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); saveSheet(); } });
     document.addEventListener('keydown', e => {
       if(e.key !== 'Escape') return;
@@ -2110,7 +2237,7 @@ function roomFilesHtml(it){
       setTimeout(openSheet, 450);
       return;
     }
-    load('full');
+    authBoot().then(() => { if(accessOk()) load('full'); });   // 🔐 세션 판정 뒤에 읽는다(정지·만료는 잠금 화면)
   }
 
   /* Service Worker — 홈 화면 앱 설치용. 네트워크 우선이라 예전 화면이 남지 않아요. */

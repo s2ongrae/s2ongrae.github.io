@@ -21,6 +21,14 @@ const { ESLint } = require('eslint'); const globals = require('globals');
   const [res] = await eslint.lintText(js, { filePath: f });
   const errs = res.messages.filter(m => m.severity === 2);
   console.log('정의 안 된 이름·중복 선언:', errs.length ? '❌\n  ' + errs.slice(0, 10).map(m => `줄 ${m.line}: ${m.message}`).join('\n  ') : '✅ 없음'); if (errs.length) bad++;
+  // 🔐 공용 로그인 도우미(auth-client.js)도 같은 규칙으로 검사한다 — 포털·회의실이 같이 쓰는 파일이라 빠지면 안 된다.
+  const sharedPath = path.join(ROOT, 'auth-client.js');
+  if (fs.existsSync(sharedPath)) {
+    const [sres] = await eslint.lintText(fs.readFileSync(sharedPath, 'utf8'), { filePath: sharedPath });
+    const serrs = sres.messages.filter(m => m.severity === 2);
+    console.log('정의 안 된 이름(auth-client.js):', serrs.length ? '❌\n  ' + serrs.slice(0, 8).map(m => `줄 ${m.line}: ${m.message}`).join('\n  ') : '✅ 없음');
+    if (serrs.length) bad++;
+  }
   const dead = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'deadcode.js'), path.join(ROOT, 'index.html')], { encoding: 'utf8' }));
   console.log('죽은 함수:', dead.length ? '⚠️ ' + dead.join(', ') + ' (끊긴 기능인지 먼저 확인)' : '✅ 없음');
   // 서버 코드(apps-script/*.gs) 문법 — 2026-12-01 추가: GisAuth.gs 처럼 파일이 늘어도 같이 본다.

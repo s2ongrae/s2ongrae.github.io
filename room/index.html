@@ -13,7 +13,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=16">
+<!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="../auth-client.js?v=1"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -23,6 +26,7 @@
   <header class="hd">
     <div class="hd-txt">
       <div class="hd-t"><span class="ttl">💬 AI 비서 회의실</span>
+        <button class="lchip" id="acc" type="button" hidden></button>
         <button class="ppl" id="ppl" type="button" aria-haspopup="dialog" aria-controls="drawer"
           title="편대 9명 · 사용량 · 역할 보기">
           <i class="dot" aria-hidden="true"></i><span id="ppl-t">👥 9명</span>
@@ -116,23 +120,43 @@
   </div>
 </aside>
 
-<!-- 서버 설정 — 포털과 같은 localStorage 키(portal_server_url · portal_server_key)를 씁니다 -->
+<!-- 서버 설정 — 구글 로그인(GIS)이 먼저, 관리자 키는 접힌 토글(폴백). 포털과 같은 localStorage 키를 씁니다 -->
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
   <div class="bg" id="sheet-bg"></div>
   <div class="card">
     <h2 id="sheet-t">⚙️ 서버 연결</h2>
-    <p>포털과 같은 Apps Script 주소·비밀 키를 씁니다. 이미 포털에서 넣었다면 <b>자동으로 인식</b>돼요.
+    <p>구글 계정으로 한 번에 들어와요. 포털과 같은 Apps Script 주소를 씁니다 — 이미 포털에서 넣었다면 <b>자동으로 인식</b>돼요.
       값은 이 기기에만 저장되고 코드에는 들어 있지 않습니다.</p>
-    <label for="s-url">Apps Script 웹 앱 주소</label>
-    <input id="s-url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-      placeholder="https://script.google.com/macros/s/…/exec">
-    <label for="s-key">비밀 키</label>
-    <input id="s-key" type="password" autocomplete="off" spellcheck="false"
-      placeholder="포털 시크릿 키 (32자 이상)">
-    <div class="msg" id="s-msg"></div>
+    <div class="gsi" id="gsi-btn"></div>
+    <div class="msg" id="g-msg"></div>
+    <details class="kfall" id="kfall">
+      <summary>관리자 키로 연결</summary>
+      <label for="s-url">Apps Script 웹 앱 주소</label>
+      <input id="s-url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+        placeholder="https://script.google.com/macros/s/…/exec">
+      <label for="s-key">비밀 키</label>
+      <input id="s-key" type="password" autocomplete="off" spellcheck="false"
+        placeholder="포털 시크릿 키 (32자 이상)">
+      <div class="msg" id="s-msg"></div>
+      <div class="acts"><button type="button" class="ok" id="s-save">연결 테스트 후 저장</button></div>
+    </details>
     <div class="acts">
       <button type="button" id="s-cancel">닫기</button>
-      <button type="button" class="ok" id="s-save">연결 테스트 후 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🔒 권한 화면 — 정지·만료·(비관리자) 체험 안내. 데이터는 지우지 않아요 -->
+<div class="sheet" id="lock" role="dialog" aria-modal="true" aria-labelledby="lock-t">
+  <div class="bg" id="lock-bg"></div>
+  <div class="card lock-card">
+    <div class="lock-ico" id="lock-ico">🔒</div>
+    <h2 id="lock-t">이용 권한 확인</h2>
+    <p class="lock-msg" id="lock-msg"></p>
+    <div class="acts">
+      <button type="button" id="lock-recheck">다시 확인</button>
+      <button type="button" id="lock-key">관리자 키</button>
+      <button type="button" id="lock-out">로그아웃</button>
     </div>
   </div>
 </div>
@@ -149,6 +173,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=15" defer></script>
+<script src="app.js?v=16" defer></script>
 </body>
 </html>

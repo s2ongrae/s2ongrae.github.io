@@ -203,13 +203,15 @@ S.addTokeninfo(jwt(14), claim({ email: ADMIN, sub: 'g-admin' }));
 r = login(jwt(14));
 ok(r.ok === true && r.access.is_admin === true, '키 교체 뒤 다시 로그인은 정상');
 
-console.log('12) 기존 길(64자 비밀 키)은 그대로 — GIS 가 데이터 문을 열지 않는다');
+console.log('12) 기존 길(64자 비밀 키)은 그대로 — 세션은 정해진 자리(session)로만');
 r = post({ action: 'loadMemos', key: K });
 ok(r.ok === true, '비밀 키로 메모 읽기 그대로 동작');
 S.addTokeninfo(jwt(16), claim());
 const sess = login(jwt(16)).token || '';
 r = post({ action: 'loadMemos', token: sess, key: 'v1.' + 'x'.repeat(20) + '.y' });
-ok(r.ok === false && r.error === 'unauthorized', '세션 토큰만으로는 데이터 액션을 열지 않는다(폴백 유지)');
+ok(r.ok === false && r.error === 'unauthorized', '토큰을 token 필드에 넣고 엉뚱한 키를 같이 보내면 그대로 거절(세션은 session 필드 전용)');
+r = post({ action: 'loadMemos', session: sess });
+ok(r.ok === false && r.code === 'trial_limited', 'session 필드라도 허용 범위 밖(개인 데이터·비관리자)은 거절 — 상세는 gis_session 시험');
 r = post({ action: 'ping', key: K });
 ok(r.ok === true && /^2026-12-01\./.test(r.version), 'ping 버전 — 2026-12-01 배포');
 

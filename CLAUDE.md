@@ -13,7 +13,7 @@
 
 ## 작업 규칙 (반드시)
 
-- 수정 후 `npm test` (정적 검사 + 테스트 6종) 가 전부 ✅ 인지 확인한다. 처음이면 `npm install`.
+- 수정 후 `npm test` (정적 검사 + 테스트 13종) 가 전부 ✅ 인지 확인한다. 처음이면 `npm install`.
 - 실패하면 앱 버그인지 테스트 실수인지 먼저 가려서 말한다. 검사를 약하게 만들어 통과시키지 않는다.
 - 새 기능·수정에는 테스트를 같이 추가하고, 가능하면 고치기 전 파일에서 실제로 실패하는지 확인한다.
 - 화면에 넣는 값은 `esc()` 로 (캘린더 초대 제목은 다른 사람이 정할 수 있는 값이다). 메모 색상은 허용 목록(`MEMO_COLORS`)만.
@@ -22,9 +22,12 @@
 ## 구조
 
 - `index.html`: 헤더(가계부·보험관리툴·사전진단툴·콘텐츠 허브·스마트스토어 링크 — 폰에서는 아이콘만, ⚙️ 서버, 상태등 3개) / 할 일(목록 탭, 추가, 완료, 삭제) / 캘린더(월 보기, 날짜 클릭 → 일정 보기·추가·삭제) / 메모(추가·편집·색상·고정·삭제) / 🤖 노트북 오더함(오더 접수·승인/거절·결과 타임라인).
-- 서버 호출은 `serverCall(action, payload)` 하나로 통일(모든 요청에 키). 할 일·캘린더용 `post()` 는 예외 대신 `{ok:false, code:'noconfig'|'unauthorized'}` 를 돌려준다.
-- 서버 설정이 없으면 서버 요청을 보내지 않고 이 기기 메모만 보여준다.
-- 🔐 서버 인증: 사람은 **구글 원클릭 로그인**(`gis_login` → 3일 무료체험 → 관리자 승인 → 12시간 서명 세션)으로, 비서·자동화는 예전 64자 비밀 키로 들어온다. 판정 규칙은 `apps-script/GisAuth.gs`(순수 모듈 — Node 시험과 GAS 가 같은 파일을 쓴다), 설계·발급 절차는 `docs/GOOGLE_GIS_AUTH_SPEC.md`, 명단은 Drive `김성래포털/포털_인증.json`. `tests/gis_auth.test.js`·`tests/gis_server.test.js` 가 지킨다.
+- 서버 호출은 `serverCall(action, payload)` 하나로 통일 — **`key`(64자 키)가 있으면 키, 없으면 `session`(구글 로그인)** 하나만 싣는다. 할 일·캘린더용 `post()` 는 예외 대신 `{ok:false, code:'noconfig'|'unauthorized'|'trial_limited'|'session_scope'}` 를 돌려준다.
+- 서버 설정이 없으면 서버 요청을 보내지 않고 이 기기 메모만 보여준다(로그인 문을 띄운다).
+- 🔐 서버 인증: 사람은 **구글 원클릭 로그인**(`gis_login` → 3일 무료체험 → 관리자 승인 → 12시간 서명 세션)으로, 비서·자동화는 예전 64자 비밀 키로 들어온다. 판정 규칙은 `apps-script/GisAuth.gs`(순수 모듈 — Node 시험과 GAS 가 같은 파일을 쓴다), 설계·발급 절차는 `docs/GOOGLE_GIS_AUTH_SPEC.md`, 명단은 Drive `김성래포털/포털_인증.json`.
+  · 브라우저 쪽 공통 규칙은 **`auth-client.js`** 한 곳(열쇠 없는 세 문·세션 저장·화면 판정·GIS 버튼) — 포털과 `/room/` 이 같이 쓴다. 클라이언트 ID·이메일을 코드에 쓰지 않는다(서버 `auth_config` 만).
+  · **세션으로 여는 데이터 액션은 `Code.gs` 의 `SESSION_SCOPE` 표에 있는 것만.** 표에 없으면 `session_scope`. 개인 데이터(메모·일정·오더)는 **관리자 역할만**(체험 계정에 레이 님 개인정보가 새지 않게) — 사용자별 분리 전까지. 키와 세션이 같이 오면 **키가 이긴다**.
+  · 시험: `tests/gis_auth.test.js` · `tests/gis_server.test.js` · `tests/gis_session.test.js`(권한 범위) · `tests/gis_ui.test.js`(화면·배선). 표를 고치면 세 곳(`Code.gs`·`auth-client.js` `state()`·스펙 §8-1)을 같이 고친다.
 
 ## 사전진단툴 (`prediag/index.html` → https://s2ongrae.github.io/prediag/)
 

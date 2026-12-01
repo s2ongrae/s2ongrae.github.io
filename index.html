@@ -13,6 +13,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="성래포털">
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="auth-client.js?v=1"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -1232,6 +1235,44 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   .brief-card{padding:16px}
   .brief-list{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ── 🔐 로그인·권한 (2026-12-01 GIS UI) ──
+   · 로그인 문: 구글 버튼이 먼저, 관리자 키는 접힌 토글(폴백)
+   · 배지: 체험 남은 날 / 관리자 · 잠금 화면: 정지·만료·(비관리자) 체험 안내 */
+.acc-chip{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:11px;font-weight:700;
+  background:var(--bg);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap}
+.acc-chip[hidden]{display:none}
+.acc-chip:hover{border-color:var(--border2)}
+.acc-chip.admin{background:var(--blue-l);border-color:#DDE3F7;color:var(--blue-d)}
+.acc-chip.trial{background:var(--gold-l);border-color:#FDE7B0;color:#B45309}
+.acc-chip.active{background:var(--green-l);border-color:#BFEBD8;color:var(--green)}
+.acc-chip.expired,.acc-chip.blocked{background:var(--red-l);border-color:#FBD5D5;color:var(--red)}
+.gate-card,.lock-card{background:#fff;border-radius:20px;box-shadow:0 24px 70px rgba(15,23,42,.24);width:100%;max-width:420px;padding:26px;max-height:90vh;overflow-y:auto}
+.gate-t,.lock-t{font-size:17px;font-weight:800;letter-spacing:-.2px}
+.gate-p,.lock-p{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:8px}
+.gate-gsi{display:flex;justify-content:center;min-height:44px;margin:16px 0 6px}
+.gate-msg{font-size:12px;line-height:1.6;color:var(--muted);margin-bottom:8px;min-height:1em}
+.gate-key{margin-top:10px;border-top:1px solid var(--border);padding-top:14px}
+.gate-key summary{font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;list-style:none;user-select:none}
+.gate-key summary::-webkit-details-marker{display:none}
+.gate-key summary::before{content:'▸ ';color:var(--hint)}
+.gate-key[open] summary::before{content:'▾ '}
+.gate-key .kk{margin-top:12px}
+.gate-foot{font-size:11px;color:var(--hint);line-height:1.6;margin-top:14px;border-top:1px solid var(--border);padding-top:12px}
+.lock-card{text-align:center}
+.lock-ico{font-size:34px;line-height:1;margin-bottom:12px}
+.lock-t{margin-top:4px}
+.lock-card .mbtns{justify-content:center;flex-wrap:wrap}
+.usr-row{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:12px}
+.usr-mail{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.usr-st{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--bg);color:var(--muted);white-space:nowrap}
+.usr-st.trial{background:var(--gold-l);color:#B45309}
+.usr-st.active{background:var(--green-l);color:var(--green)}
+.usr-st.expired{background:var(--red-l);color:var(--red)}
+.usr-st.blocked{background:#F5F5F7;color:#8995A8}
+.usr-st.admin{background:var(--blue-l);color:var(--blue-d)}
+.usr-btn{font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;color:var(--text2);white-space:nowrap}
+.usr-btn:hover{border-color:var(--blue);color:var(--blue-d)}
 </style>
 </head>
 <body>
@@ -1249,7 +1290,8 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       </div>
     </div>
     <div class="header-right">
-      <button class="app-link" onclick="openSettings()" title="서버 주소·비밀 키 설정" style="cursor:pointer;font-family:inherit">⚙️ <span>서버</span></button>
+      <button class="acc-chip" id="access-chip" type="button" onclick="accessChipClick()" title="로그인 상태" hidden></button>
+      <button class="app-link" onclick="openSettings()" title="서버 주소·비밀 키 설정">⚙️ <span>서버</span></button>
       <span class="sync-badge" id="sync-txt"></span>
       <span style="font-size:13px;color:var(--muted)" id="today-str"></span>
     </div>
@@ -1523,6 +1565,41 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   </div></div>
 </div>
 
+<!-- 🔐 로그인 문 — 구글 원클릭(GIS)이 먼저, 관리자 키는 접힌 토글(폴백). 2026-12-01 -->
+<div class="overlay" id="login-gate" aria-hidden="true">
+  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="gate-t" id="gate-title">🔐 포털 들어가기</div>
+    <p class="gate-p">구글 계정으로 한 번에 들어와요. 관리자는 아래 <b>관리자 키로 로그인</b>을 펼쳐 64자 키를 넣을 수도 있어요.</p>
+    <div class="ff" id="gate-url-wrap"><label>Apps Script 웹 앱 주소</label><input id="gate-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
+    <div class="gate-gsi" id="gsi-btn"></div>
+    <div class="gate-msg" id="gate-msg"></div>
+    <details class="gate-key" id="gate-key">
+      <summary>관리자 키로 로그인</summary>
+      <div class="ff kk"><label>비밀 키</label><input id="gate-key-input" type="password" autocomplete="new-password" placeholder="createSecretKey() 실행 로그의 64자 키"></div>
+      <div class="gate-msg" id="gate-key-msg"></div>
+      <div class="mbtns">
+        <button class="mbtn-cancel" type="button" onclick="closeGate()">나중에</button>
+        <button class="mbtn-ok" type="button" onclick="gateKeyLogin()">키로 들어가기</button>
+      </div>
+    </details>
+    <div class="gate-foot">주소·키·세션은 <b>이 기기에만</b> 저장돼요. 코드에는 들어 있지 않아요. 구글 로그인은 12시간마다 다시 확인해요.</div>
+  </div>
+</div>
+
+<!-- 🔒 권한 화면 — 정지·만료·（비관리자）체험 안내. 데이터는 지우지 않아요 -->
+<div class="overlay" id="auth-lock" aria-hidden="true">
+  <div class="lock-card" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-ico" id="lock-ico">🔒</div>
+    <div class="lock-t" id="lock-title">이용 권한 확인</div>
+    <p class="lock-p" id="lock-msg"></p>
+    <div class="mbtns">
+      <button class="mbtn-cancel" type="button" onclick="lockRecheck()">다시 확인</button>
+      <button class="mbtn-cancel" type="button" onclick="lockKeyLogin()">관리자 키로 로그인</button>
+      <button class="mbtn-ok" type="button" onclick="lockLogout()">로그아웃</button>
+    </div>
+  </div>
+</div>
+
 <!-- 서버 설정 모달 -->
 <div class="overlay" id="modal-server" onclick="if(event.target===this)closeSettings()">
   <div class="modal"><div class="modal-inner">
@@ -1540,6 +1617,18 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       <div style="display:flex;align-items:center;gap:8px">
         <button class="mbtn-cancel" style="padding:6px 12px" onclick="saveStoreUrl()">이 링크만 저장</button>
         <span id="store-msg" style="font-size:11px;color:var(--muted)"></span>
+      </div>
+    </div>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)" id="auth-users-wrap" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div style="font-size:12px;font-weight:700;color:var(--muted)">🔐 사용자 <span style="font-weight:400">(구글 로그인 · 승인)</span></div>
+        <button class="mbtn-cancel" style="padding:4px 10px" type="button" onclick="authUsersLoad(true)">⟳ 새로고침</button>
+      </div>
+      <div id="auth-users-msg" style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.6"></div>
+      <div id="auth-users-list" style="max-height:260px;overflow:auto"></div>
+      <div style="font-size:11px;color:var(--hint);line-height:1.6;margin-top:8px">
+        정식 승인에서 기간을 비우면 <b>무제한</b>이에요. 결제 확인은 사람이 하고, 메모에 근거를 남겨요.
+        승인·정지는 <b>관리자 계정(구글 로그인) 또는 64자 키</b>로만 돼요.
       </div>
     </div>
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
@@ -1600,7 +1689,10 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 // 서버 주소·비밀 키는 이 기기에만 저장돼요 (코드에는 넣지 않아요) — ⚙️ 서버 설정에서 입력
 let PORTAL_URL = localStorage.getItem('portal_server_url') || '';
 let PORTAL_KEY = localStorage.getItem('portal_server_key') || '';
-function serverConfigured(){ return !!(PORTAL_URL && PORTAL_KEY); }
+// 🔐 구글 로그인 세션(12시간) — 64자 키가 없는 기기(새 폰)는 이 증표로 들어온다. 판정은 서버가 한다.
+let PORTAL_SESSION = (window.GisClient && window.GisClient.session()) || localStorage.getItem('portal_session') || '';
+let ACCESS = (window.GisClient && window.GisClient.cached()) || null;   // 마지막으로 받은 권한(배지·잠금 화면)
+function serverConfigured(){ return !!(PORTAL_URL && (PORTAL_KEY || PORTAL_SESSION)); }
 
 const DAYS=['일','월','화','수','목','금','토'];
 const MONS=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
@@ -1609,14 +1701,23 @@ document.getElementById('today-str').textContent=`${now.getFullYear()}년 ${MONS
 
 async function serverCall(action, payload){
   if(!serverConfigured()){ const e = new Error('서버 설정이 없어요'); e.code = 'noconfig'; throw e; }
+  const body = Object.assign({}, payload, {action: action});
+  if(PORTAL_KEY) body.key = PORTAL_KEY;        // 64자 키(사람) — 있으면 예전 길 그대로
+  else body.session = PORTAL_SESSION;           // 구글 로그인 세션 — 서버의 액션 허용 목록 안에서만 열린다
   const r = await fetch(PORTAL_URL, {
     method: 'POST',
     headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify(Object.assign({}, payload, {action: action, key: PORTAL_KEY}))   // 모든 요청에 비밀 키
+    body: JSON.stringify(body)
   });
   let d;
   try { d = await r.json(); } catch(_) { throw new Error('서버 응답을 읽을 수 없어요'); }
   if(d && d.error === 'unauthorized'){ const e = new Error('비밀 키가 맞지 않아요'); e.code = 'unauthorized'; throw e; }
+  // 🔐 세션이 살아 있어도 명단 판정이 먼저다 — 정지·만료는 그 자리에서 화면을 잠근다
+  if(d && !d.ok && d.access && (d.code === 'expired' || d.code === 'blocked')) handleAccess(d.access);
+  if(d && d.code === 'bad_signature') sessionDrop();          // 서명이 안 맞으면 다시 로그인(세션 지움)
+  if(d && (d.code === 'trial_limited' || d.code === 'session_scope')){
+    const e = new Error(d.error || '이 화면은 아직 열리지 않었어요'); e.code = d.code; throw e;
+  }
   return d;
 }
 // 할 일·캘린더용: 호출하는 쪽이 d.ok 만 보면 되도록 예외 대신 {ok:false,...} 로 돌려줘요
@@ -1626,6 +1727,7 @@ async function post(body){
   catch(e){
     if(e.code === 'noconfig') return {ok:false, error:'서버 설정이 필요해요 (⚙️)', code:'noconfig'};
     if(e.code === 'unauthorized'){ sync('비밀 키 오류 — ⚙️ 설정', 4000); return {ok:false, error:'비밀 키가 맞지 않아요 (⚙️ 설정)', code:'unauthorized'}; }
+    if(e.code === 'trial_limited' || e.code === 'session_scope') return {ok:false, error:e.message || '아직 열리지 않은 화면이에요', code:e.code};
     return {ok:false, error:'연결 실패'};
   }
 }
@@ -5640,6 +5742,255 @@ function togglePin(id){
 }
 
 // ══════════════════════════════════════════
+// 🔐 구글 로그인(GIS) — 세션으로 들어오기 · 권한 배지 · 잠금 화면 (2026-12-01)
+//  · 클라이언트 ID·이메일은 코드에 없다. 준비 여부·권한은 전부 서버(auth_config·gis_session)가 답한다.
+//  · 64자 키는 그대로 둔다 — 키가 있으면 예전처럼 그 길로 들어가고 세션은 쓰지 않는다.
+//  · 관리자(역할 admin)는 구글 로그인만으로 포털 전체 + 회원 승인 패널을 쓴다.
+// ══════════════════════════════════════════
+function setMsgEl(id, t, bad){
+  const el = document.getElementById(id);
+  if(el){ el.textContent = t || ''; el.style.color = bad ? 'var(--red)' : 'var(--muted)'; }
+}
+/** 서버 access → 이 기기(배지)·화면. 돌려줌: 화면 판정(GisClient.state) */
+function accessApply(a){
+  ACCESS = window.GisClient ? window.GisClient.save(a) : null;
+  renderAccessBadge();
+  return ACCESS;
+}
+function renderAccessBadge(){
+  const chip = document.getElementById('access-chip');
+  if(!chip) return;
+  const v = ACCESS;
+  if(!v || !v.badge || (PORTAL_KEY && !PORTAL_SESSION)){ chip.hidden = true; return; }
+  chip.hidden = false;
+  chip.className = 'acc-chip ' + String(v.tone || '');
+  chip.textContent = (v.isAdmin ? '🛡️ ' : (v.tone === 'trial' ? '⏳ ' : '🔐 ')) + v.badge;
+  chip.title = v.isAdmin ? '관리자 계정으로 로그인했어요 — 눌러서 회원 승인' : (v.message || v.label || '로그인 상태');
+}
+function accessChipClick(){
+  if(ACCESS && ACCESS.canApprove) openAuthUsers();
+  else openSettings();
+}
+/** 세션 지우기(서명 오류·로그아웃) — 배지도 같이 지운다. 64자 키는 남긴다. */
+function sessionDrop(){
+  if(window.GisClient) window.GisClient.clearSession();
+  PORTAL_SESSION = ''; ACCESS = null; renderAccessBadge();
+}
+/** 서버가 준 권한을 화면에 반영 — dataScope 가 'all' 일 때만 포털을 연다 */
+function handleAccess(a){
+  const v = accessApply(a);
+  if(!v) return null;
+  if(v.dataScope === 'locked' || v.dataScope === 'none') lockShow(v);
+  else lockHide();
+  return v;
+}
+function lockShow(v){
+  const box = document.getElementById('auth-lock');
+  if(!box || !v) return;
+  const ico = document.getElementById('lock-ico'), t = document.getElementById('lock-title'), m = document.getElementById('lock-msg');
+  if(ico) ico.textContent = v.tone === 'blocked' ? '🚫' : (v.tone === 'trial' || v.tone === 'active' ? '⏳' : '🔒');
+  if(t) t.textContent = v.badge || '이용 권한 확인';
+  if(m){
+    let msg = (window.GisClient ? window.GisClient.notice(v) : (v.message || '')) || '';
+    if(v.dataScope === 'none') msg = (msg ? msg + ' ' : '') + '이 포털 화면은 관리자 승인 뒤에 열려요.';
+    m.textContent = msg;
+  }
+  box.classList.add('on');
+}
+function lockHide(){ const box = document.getElementById('auth-lock'); if(box) box.classList.remove('on'); }
+function lockRecheck(){ refreshAccess(true); }
+function lockKeyLogin(){ lockHide(); openGate('관리자 키로 들어가려면 아래 \'관리자 키로 로그인\'을 펼쳐 주세요.'); }
+function lockLogout(){ sessionDrop(); lockHide(); openGate(); }
+
+/** 로그인 문 — 주소가 없으면 먼저 받고, 있으면 auth_config 를 읽어 구글 버튼을 그린다 */
+function openGate(msg){
+  const box = document.getElementById('login-gate');
+  if(!box) return;
+  box.classList.add('on');
+  const u = document.getElementById('gate-url'), wrap = document.getElementById('gate-url-wrap'), k = document.getElementById('gate-key-input');
+  if(u) u.value = PORTAL_URL || '';
+  if(wrap) wrap.hidden = !!PORTAL_URL;
+  if(k) k.value = '';
+  setMsgEl('gate-key-msg', '');
+  const g = document.getElementById('gate-msg');
+  if(g){ g.textContent = msg || ''; g.style.color = 'var(--muted)'; }
+  gateAuthConfig();
+}
+function closeGate(){ const box = document.getElementById('login-gate'); if(box) box.classList.remove('on'); }
+async function gateAuthConfig(){
+  const el = document.getElementById('gate-url');
+  const url = String((el && el.value) || PORTAL_URL || '').trim();
+  const btn = document.getElementById('gsi-btn');
+  if(btn) btn.textContent = '';
+  if(!url){ setMsgEl('gate-msg', '서버 주소를 먼저 넣어 주세요 — 한 번만 넣으면 이 기기에 저장돼요.', true); return; }
+  if(!/^https:\/\/script\.google\.com\/(?:a\/[^\/]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){
+    setMsgEl('gate-msg', '웹 앱 주소 형식이 아니에요 (https://script.google.com/macros/s/…/exec)', true); return;
+  }
+  if(!window.GisClient){ setMsgEl('gate-msg', '로그인 도우미(auth-client.js)를 못 불러왔어요 — 관리자 키로 들어와 주세요.', true); return; }
+  setMsgEl('gate-msg', '구글 로그인 준비 중…');
+  let cfg = null;
+  try { cfg = await window.GisClient.config(url); }
+  catch(e){
+    setMsgEl('gate-msg', '서버에 닿지 못했어요 — 주소를 확인해 주세요', true);
+    const w = document.getElementById('gate-url-wrap'); if(w) w.hidden = false;   // 주소를 고칠 수 있게
+    return;
+  }
+  const g = window.GisClient.gis(cfg);
+  if(!g.ready){
+    setMsgEl('gate-msg', g.message || '구글 로그인이 아직 설정되지 않았어요 — 관리자 키로 들어와 주세요.', true);
+    const det = document.getElementById('gate-key'); if(det) det.open = true;
+    return;
+  }
+  PORTAL_URL = url; try { localStorage.setItem('portal_server_url', url); } catch(_) {}
+  const wrap = document.getElementById('gate-url-wrap'); if(wrap) wrap.hidden = true;
+  await window.GisClient.ensure();
+  const r = window.GisClient.render(document.getElementById('gsi-btn'), cfg, gateCredential);
+  setMsgEl('gate-msg', r.ok ? ('처음 오면 ' + (g.trialDays || 3) + '일 무료체험으로 시작해요.') : (r.message || ''), !r.ok);
+}
+/** 구글 버튼 → ID 토큰 → 서버 검증 → 세션 */
+async function gateCredential(cred, code){
+  if(code === 'cancelled'){ setMsgEl('gate-msg', '구글 로그인을 취소했어요.'); return; }
+  if(!cred){ setMsgEl('gate-msg', '구글 로그인을 받지 못했어요 — 다시 시도해 주세요.', true); return; }
+  setMsgEl('gate-msg', '구글 계정을 확인하는 중…');
+  let r = null;
+  try { r = await window.GisClient.login(PORTAL_URL, cred); }
+  catch(e){ setMsgEl('gate-msg', '로그인 확인에 실패했어요 — 잠시 뒤 다시 시도해 주세요.', true); return; }
+  if(r && r.ok && r.token){
+    PORTAL_SESSION = r.token;
+    window.GisClient.saveSession(r.token, r.access);
+    const v = handleAccess(r.access);
+    closeGate();
+    if(v && v.dataScope === 'all'){ sync('로그인했어요 ✓', 3000); bootData(); refreshQueueStatus(true); }
+    return;
+  }
+  if(r && r.access && (r.code === 'expired' || r.code === 'blocked')){ handleAccess(r.access); closeGate(); return; }
+  setMsgEl('gate-msg', (r && r.error) || '구글 로그인을 확인하지 못했어요', true);
+}
+/** 관리자 키(64자) — 예전 길 그대로. 연결 테스트가 통과해야 저장한다 */
+async function gateKeyLogin(){
+  const uEl = document.getElementById('gate-url'), kEl = document.getElementById('gate-key-input');
+  const url = String((uEl && uEl.value) || PORTAL_URL || '').trim();
+  const key = String((kEl && kEl.value) || '').trim() || PORTAL_KEY;
+  if(!/^https:\/\/script\.google\.com\/(?:a\/[^\/]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){ setMsgEl('gate-key-msg', '웹 앱 주소 형식이 아니에요', true); return; }
+  if(key.length < 32){ setMsgEl('gate-key-msg', '비밀 키는 32자 이상이에요', true); return; }
+  setMsgEl('gate-key-msg', '연결 테스트 중…');
+  const prev = {url: PORTAL_URL, key: PORTAL_KEY};
+  PORTAL_URL = url; PORTAL_KEY = key;
+  try{
+    const r = await serverCall('ping', {});
+    if(!r || !r.ok) throw new Error((r && r.error) || '연결 실패');
+    try { localStorage.setItem('portal_server_url', PORTAL_URL); localStorage.setItem('portal_server_key', PORTAL_KEY); } catch(_) {}
+    if(typeof MEMO_BASE !== 'undefined') MEMO_BASE = null;
+    try { localStorage.removeItem('portal_memo_base'); } catch(_) {}
+    closeGate(); lockHide(); renderAccessBadge();
+    sync('연결됐어요 ✓', 3000);
+    bootData(); refreshQueueStatus(true);
+  }catch(e){
+    PORTAL_URL = prev.url; PORTAL_KEY = prev.key;
+    setMsgEl('gate-key-msg', '연결 테스트 실패 — 주소·키를 확인해 주세요', true);
+  }
+}
+/** 화면을 열 때마다 권한을 서버에 다시 묻는다 — 정지·만료가 세션 수명보다 먼저 반영되게 */
+async function refreshAccess(force){
+  if(!PORTAL_SESSION || !PORTAL_URL || !window.GisClient) return null;
+  try{
+    const r = await window.GisClient.check(PORTAL_URL, PORTAL_SESSION);
+    if(r && r.access) return handleAccess(r.access);
+    if(r && (r.code === 'bad_signature' || r.code === 'bad_token' || r.code === 'expired' || r.code === 'not_registered')){
+      sessionDrop(); lockHide();
+      if(force) openGate('세션이 만료됐어요 — 다시 로그인해 주세요.');
+    }
+  }catch(e){ /* 연결 실패 — 캐시 배지를 그대로 둔다 */ }
+  return null;
+}
+/** 서버 없이 이 기기에 있는 것만 — 예전 '연결 전' 화면 그대로 */
+function bootLocalOnly(){
+  loadLocalMemos(); renderMemos();
+  renderOrderNotice('아직 연결 전이에요 — ⚙️ 서버 설정을 하면 오더함이 켜져요');
+  const tl = document.getElementById('task-list');
+  if(tl) tl.innerHTML = '<div class="empty">⚙️ 서버 설정을 해주세요 (위쪽 ⚙️ 서버 버튼)</div>';
+}
+/** 첫 화면의 갈래 — 키(사람) > 세션(구글) > 연결 전(로그인 문) */
+async function bootAuth(){
+  renderAccessBadge();
+  if(!PORTAL_URL && !PORTAL_KEY && !PORTAL_SESSION){ bootLocalOnly(); openGate(); return; }
+  if(!PORTAL_URL){ bootLocalOnly(); openGate('서버 주소가 없어요 — 한 번만 넣어 주세요.'); return; }
+  if(PORTAL_KEY){ bootData(); return; }                 // 64자 키 = 사람 전체. 예전 그대로
+  const v = await refreshAccess();
+  if(v && v.dataScope === 'all'){ bootData(); refreshQueueStatus(true); return; }
+  if(v){ bootLocalOnly(); return; }                     // 잠금·체험 안내는 handleAccess 가 이미 띄웠다
+  if(ACCESS && ACCESS.dataScope === 'all'){ bootData(); return; }   // 확인이 잠깐 실패 — 캐시로 연다
+  bootLocalOnly();
+  openGate('로그인이 필요해요 — 구글 계정으로 들어와 주세요.');
+}
+
+// ══════════════════════════════════════════
+// 🔐 회원 승인 패널(관리자 전용) — auth_users_list · auth_user_set
+//  · 명단에 없는 이메일은 승인할 수 없다(먼저 그 사람이 한 번 구글 로그인해야 생긴다)
+//  · 기간을 비우면 무제한, 날짜를 넣으면 그날 23:59:59(한국)까지
+// ══════════════════════════════════════════
+function openAuthUsers(){
+  openSettings();
+  setTimeout(function(){
+    const w = document.getElementById('auth-users-wrap');
+    if(w && w.scrollIntoView) w.scrollIntoView({block:'start'});
+    authUsersLoad(true);
+  }, 80);
+}
+async function authUsersLoad(fresh){
+  const box = document.getElementById('auth-users-list'), msg = document.getElementById('auth-users-msg');
+  if(!box) return;
+  if(!ACCESS || !ACCESS.canApprove){ box.innerHTML = ''; if(msg) msg.textContent = '관리자만 볼 수 있어요.'; return; }
+  if(!serverConfigured()){ if(msg) msg.textContent = '서버 설정이 필요해요 (⚙️ 서버)'; return; }
+  if(!fresh && box.innerHTML) return;
+  if(msg) msg.textContent = '불러오는 중…';
+  const d = await post({action:'auth_users_list', limit: 100});
+  if(!d || !d.ok){
+    if(msg) msg.textContent = (d && d.error) || '명단을 읽지 못했어요';
+    return;
+  }
+  if(msg) msg.textContent = '사용자 ' + (d.count || 0) + '명 · rev ' + (d.rev || 0) + (d.at ? ' · ' + clockText(d.at) : '');
+  const list = d.users || [];
+  box.innerHTML = list.length ? list.map(authUserRow).join('')
+    : '<div style="font-size:12px;color:var(--hint);padding:8px 0">아직 아무도 구글 로그인하지 않았어요.</div>';
+}
+function authUserRow(u){
+  const st = u.is_admin ? 'admin' : String(u.status || '');
+  const label = u.label || st;
+  const tail = (u.days_left ? ' · ' + u.days_left + '일' : '') + (u.last_login_at ? ' · ' + clockText(u.last_login_at) : '');
+  const mail = esc(u.email);
+  const btns = u.is_admin ? '' :
+    '<button class="usr-btn" type="button" onclick="authUserAct(this)" data-mail="' + mail + '" data-plan="active">승인</button>' +
+    '<button class="usr-btn" type="button" onclick="authUserAct(this)" data-mail="' + mail + '" data-plan="trial">체험</button>' +
+    '<button class="usr-btn" type="button" onclick="authUserAct(this)" data-mail="' + mail + '" data-plan="blocked">정지</button>';
+  return '<div class="usr-row"><span class="usr-mail" title="' + mail + '">' + mail + '</span>' +
+    '<span class="usr-st ' + esc(st) + '">' + esc(label) + esc(tail) + '</span>' + btns + '</div>';
+}
+async function authUserAct(el){
+  const mail = el.getAttribute('data-mail'), plan = el.getAttribute('data-plan');
+  if(!mail || !plan) return;
+  let until = '';
+  if(plan === 'active'){
+    const p = prompt(mail + '\n\n정식 승인 기간 (YYYY-MM-DD)\n비우면 무제한', '');
+    if(p === null) return;
+    until = String(p).trim();
+    if(until && !/^\d{4}-\d{2}-\d{2}$/.test(until)){ alert('날짜는 YYYY-MM-DD 로 넣어 주세요'); return; }
+    if(!confirm(mail + '\n' + (until ? until + ' 까지' : '무제한') + ' 정식 승인할까요?')) return;
+  } else if(plan === 'trial'){
+    if(!confirm(mail + '\n3일 무료체험으로 열까요?')) return;
+  } else if(plan === 'blocked'){
+    if(!confirm(mail + '\n계정을 정지할까요? (데이터는 지우지 않아요)')) return;
+  }
+  const n = prompt('메모 (결제 확인 등 — 비워도 돼요)', '');
+  if(n === null) return;
+  const body = {action:'auth_user_set', email: mail, plan: plan, note: String(n).trim()};
+  if(plan === 'active' && until) body.until = until;
+  const d = await post(body);
+  if(d && d.ok){ sync('처리했어요 ✓', 3000); authUsersLoad(true); }
+  else alert((d && d.error) || '처리하지 못했어요');
+}
+
+// ══════════════════════════════════════════
 // ⚙️ 서버 설정
 // ══════════════════════════════════════════
 function openSettings(){
@@ -5651,6 +6002,10 @@ function openSettings(){
   k.placeholder = PORTAL_KEY ? '(저장돼 있어요 — 바꿀 때만 입력)' : 'createSecretKey() 실행 로그의 64자 키';
   document.getElementById('srv-msg').textContent = '';
   renderCpList();
+  // 🔐 회원 승인 패널은 관리자(역할 admin)에게만 보인다 — 체험·정식 사용자에게는 감춘다
+  const uw = document.getElementById('auth-users-wrap');
+  if(uw) uw.hidden = !(ACCESS && ACCESS.canApprove);
+  if(ACCESS && ACCESS.canApprove) authUsersLoad(false);
   document.getElementById('modal-server').classList.add('on');
 }
 function closeSettings(){ document.getElementById('modal-server').classList.remove('on'); }
@@ -5699,6 +6054,7 @@ async function saveSettings(){
     localStorage.setItem('portal_server_key', PORTAL_KEY);
     MEMO_BASE = null; localStorage.removeItem('portal_memo_base');   // 서버가 바뀌었을 수 있으니 기준 상태 초기화
     closeSettings();
+    lockHide(); renderAccessBadge();
     sync('연결됐어요 ✓', 3000);
     bootData();
     refreshQueueStatus(true);                             // 새 서버로 상태등도 바로 한 번
@@ -5765,13 +6121,8 @@ if(serverConfigured()) agentServerGet().then(() => { renderRoom(); }).catch(() =
 AGENT_DATA = agentCached();                              // 피클이 남긴 마지막 상태
 agentLoad(false).then(() => renderRoom()).catch(() => {});
 refreshQueueStatus();                                     // 캐시가 5분 안이면 서버를 부르지 않아요
-if(serverConfigured()){ bootData(); }
-else {
-  loadLocalMemos(); renderMemos();                        // 서버 없이도 이 기기 메모는 보여요
-  renderOrderNotice('아직 연결 전이에요 — ⚙️ 서버 설정을 하면 오더함이 켜져요');
-  document.getElementById('task-list').innerHTML = '<div class="empty">⚙️ 서버 설정을 해주세요 (위쪽 ⚙️ 서버 버튼)</div>';
-  openSettings();
-}
+// 🔐 첫 화면의 갈래 — 64자 키(사람) → 구글 로그인 세션 → 연결 전(로그인 문). 판정은 서버가 한다.
+bootAuth();
 </script>
 </body>
 </html>
