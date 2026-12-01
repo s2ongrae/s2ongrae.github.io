@@ -2,8 +2,9 @@
 // 김성래 포털 — Google Apps Script 서버 (보안 강화판)
 //
 //  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문으로 전달)
-//    예외 4개 — ⑴ 짝짓기 코드 교환(pair_redeem), ⑵⑶⑷ 구글 원클릭 로그인(auth_config·gis_login·gis_session,
-//    2026-12-01 — 구글이 서명한 ID 토큰이 증표다. 설계는 docs/GOOGLE_GIS_AUTH_SPEC.md)
+//    예외 — ⑴ 짝짓기 코드 교환(pair_redeem), ⑵ 구글 원클릭 로그인(auth_config·gis_login·gis_session),
+//    ⑶ 구글 로그인 세션(session)으로 여는 액션 — 표(SESSION_SCOPE)에 있는 것만(2026-12-01 GIS UI)
+//    설계는 docs/GOOGLE_GIS_AUTH_SPEC.md
 //  · doGet 은 데이터를 주지 않음 (안내 문구만)
 //  · 캘린더·Tasks·메모 모두 키 없이는 읽기/쓰기/삭제 불가
 //  · 메모 저장은 개정번호(rev) 확인 + 잠금 + 줄어듦 방지 + 하루 1회 자동 백업
@@ -44,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-01.gisauth';
+const SERVER_VERSION = '2026-12-01.gisui';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -127,13 +128,23 @@ function doPost(e) {
   //  · auth_config : 로그인 화면이 클라이언트 ID·체험 일수를 먼저 읽는다(공개 값)
   //  · gis_login   : ID 토큰 검증 → 첫 로그인이면 3일 체험 → 서명 세션
   //  · gis_session : 세션 토큰 확인(형식·서명·만료)
-  //  이 세 문은 여전히 **신원까지**다 — 메모·일정·큐는 예전처럼 64자 비밀 키를 요구한다(기존 길 그대로).
+  //  이 세 문은 **신원**까지다. 데이터는 아래 `🔐 세션으로 여는 문`(SESSION_SCOPE)에서 액션별로 연다.
   if (body.action === 'auth_config' || body.action === 'gis_login' || body.action === 'gis_session') {
     try {
       if (body.action === 'auth_config') return out(gisAuthConfig_());
       if (body.action === 'gis_session') return out(gisSession_(body));
       return out(gisLogin_(body));
     } catch (err) {
+      const res = { ok: false, error: String((err && err.message) || err) };
+      if (err && err.code) res.code = String(err.code);
+      return out(res);
+    }
+  }
+  // 2026-12-01 — 🔐 구글 로그인 세션으로 여는 문. **키가 없고 세션만 있을 때**만 탄다(키가 오면 예전 길 그대로).
+  //  액션마다 범위를 미리 못박아 둔 SESSION_SCOPE 안에서만 열리고, 판정은 서버가 매번 다시 한다(명단 재판정).
+  if (!body.key && (body.session || body.session_token)) {
+    try { return out(sessionCall_(body)); }
+    catch (err) {
       const res = { ok: false, error: String((err && err.message) || err) };
       if (err && err.code) res.code = String(err.code);
       return out(res);
@@ -156,57 +167,65 @@ function doPost(e) {
     body = agentPin_(body, auth.id);
   }
   try {
-    switch (body.action) {
-      case 'ping':              return out({ ok: true, version: SERVER_VERSION });
-      case 'getTaskLists':      return out(getTaskLists());
-      case 'getTasks':          return out(getTasks(body.listId));
-      case 'addTask':           return out(addTask(body.listId, body.title, body.notes));
-      case 'completeTask':      return out(completeTask(body.listId, body.taskId));
-      case 'deleteTask':        return out(deleteTask(body.listId, body.taskId));
-      case 'getCalendarEvents': return out(getCalendarEvents(body.ym));
-      case 'createEvent':       return out(createEvent(body));
-      case 'deleteEvent':       return out(deleteCalEvent(body.eventId));
-      case 'cal_list':          return out(calList(body));          // 🗓️ 비서용 일정 조회(큐 전담 — 2026-11-26)
-      case 'cal_create':        return out(calCreate(body));        // 🗓️ 비서용 일정 등록
-      case 'cal_update':        return out(calUpdate(body));        // 🗓️ 비서용 일정 수정(삭제는 없다)
-      case 'loadMemos':         return out(loadMemos());
-      case 'saveMemos':         return out(saveMemos(body));
-      case 'queue_status':      return out(queueStatus());   // 포털 상단 상태등(읽기 전용)
-      case 'agent_status':      return out(agentStatus());        // 🤖 피클이 남긴 작업 상태(읽기 전용)
-      case 'queue_list':        return out(queueList(body));      // 🤖 오더함 — 최근 오더
-      case 'queue_brief':       return out(queueBrief(body));     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
-      case 'queue_inbox':       return out(queueInbox(body));     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
-      case 'queue_react':       return out(queueReact(body));     // 👀 이모지 반응 — 확인 답장 대신(접수·진행 중·완료·내 일 아님)
-      case 'queue_sweep':       return out(queueSweep(body));     // 🧹 묵은 대화 정리 — 기본은 미리보기(apply:true 일 때만 닫는다)
-      case 'approval_list':     return out(approvalList(body));   // 🔔 승인함 — 레이 님이 결정할 것만(읽기)
-      case 'approval_decide':   return out(approvalDecide(body)); // 🔔 승인·보류·거절 → 요청한 비서에게 답장
-      case 'webhook_last':      return out(queueWebhookLast());   // 🔔 웹훅 발사 결과(읽기 전용 — 주소 없음)
-      case 'queue_enqueue':     return out(queueEnqueue(body));   // 🤖 오더함 — 오더 접수
-      case 'webhook_set':       return out(queueWebhookSet(body)); // 🔔 외부 비서 웹훅 주소 등록(ScriptProperties)
-      case 'queue_decide':      return out(queueDecide(body));    // 🤖 오더함 — 승인/거절
-      case 'queue_claim':       return out(queueClaim(body));     // 🤖 외부 비서가 자기 앞 오더를 집어 감
-      case 'queue_done':        return out(queueDone(body));      // 🤖 집어 간 오더의 결과를 남김
-      case 'agent_beat':        return out(agentBeat_(body));      // ⌨️ 노트북 직접작업 상태
-      case 'usage_get':         return out(usageGet());           // 📊 비서 사용량(읽기)
-      case 'usage_set':         return out(usageSet_(body));      // 📊 비서 사용량(남은 % 기록)
-      case 'usage_report':      return out(usageSet_(body));      // 📊 외부 비서의 자기 보고(usage_set 과 같은 곳)
-      case 'agents_get':        return out(agentListGet());       // 👥 참여 비서 명부(읽기)
-      case 'agent_save':        return out(agentSave_(body));     // 👥 참여 비서 명부(추가·이름 변경·제거)
-      case 'file_upload':       return out(queueFileUpload_(body)); // 📎 파일·이미지 공유 — Drive 에 올리고 id 만 받는다
-      case 'file_get':          return out(queueFileGet_(body));    // 📎 공유한 파일 다시 받기(화면이 blob 으로 그린다)
-      case 'pair_code':         return out(pairCode_(body));         // 🔑 짝짓기 코드(사람만)
-      case 'agent_key_mint':    return out(agentKeyMintApi_(body));  // 🔑 비서 발신 키 발급(사람만)
-      case 'agent_key_list':    return out(agentKeyList_());         // 🔑 발급 현황(원문 없음)
-      case 'agent_key_revoke':  return out(agentKeyRevoke_(body));   // 🔑 폐기(사람만)
-      case 'auth_users_list':    return out(authUsersList(body));     // 🔐 구글 로그인 명단(사람만)
-      case 'auth_user_set':      return out(authUserSet(body));       // 🔐 정식 승인·체험 연장·정지(사람만)
-      case 'auth_session_reset': return out(authSessionReset());      // 🔐 세션 서명 키 교체(사람만)
-      default:                  return out({ ok: false, error: '알 수 없는 요청이에요.' });
-    }
+    return out(portalAction_(body));
   } catch (err) {
     const res = { ok: false, error: String((err && err.message) || err) };
     if (err && err.code) res.code = String(err.code);      // 화면이 안내 문구를 고를 때만 씀(비밀값 아님)
     return out(res);
+  }
+}
+
+/**
+ * 액션 하나를 실행한다 — 키 심사(doPost)·세션 심사(sessionCall_)가 끝난 뒤의 **같은 몸통**.
+ *  판정·저장·화면 문구를 두 길이 똑같이 타게 하려고 switch 를 여기 하나만 둔다(복사본을 만들지 않는다).
+ */
+function portalAction_(body) {
+  switch (body.action) {
+    case 'ping':              return { ok: true, version: SERVER_VERSION };
+    case 'getTaskLists':      return getTaskLists();
+    case 'getTasks':          return getTasks(body.listId);
+    case 'addTask':           return addTask(body.listId, body.title, body.notes);
+    case 'completeTask':      return completeTask(body.listId, body.taskId);
+    case 'deleteTask':        return deleteTask(body.listId, body.taskId);
+    case 'getCalendarEvents': return getCalendarEvents(body.ym);
+    case 'createEvent':       return createEvent(body);
+    case 'deleteEvent':       return deleteCalEvent(body.eventId);
+    case 'cal_list':          return calList(body);          // 🗓️ 비서용 일정 조회(큐 전담 — 2026-11-26)
+    case 'cal_create':        return calCreate(body);        // 🗓️ 비서용 일정 등록
+    case 'cal_update':        return calUpdate(body);        // 🗓️ 비서용 일정 수정(삭제는 없다)
+    case 'loadMemos':         return loadMemos();
+    case 'saveMemos':         return saveMemos(body);
+    case 'queue_status':      return queueStatus();   // 포털 상단 상태등(읽기 전용)
+    case 'agent_status':      return agentStatus();        // 🤖 피클이 남긴 작업 상태(읽기 전용)
+    case 'queue_list':        return queueList(body);      // 🤖 오더함 — 최근 오더
+    case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
+    case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
+    case 'queue_react':       return queueReact(body);     // 👀 이모지 반응 — 확인 답장 대신(접수·진행 중·완료·내 일 아님)
+    case 'queue_sweep':       return queueSweep(body);     // 🧹 묵은 대화 정리 — 기본은 미리보기(apply:true 일 때만 닫는다)
+    case 'approval_list':     return approvalList(body);   // 🔔 승인함 — 레이 님이 결정할 것만(읽기)
+    case 'approval_decide':   return approvalDecide(body); // 🔔 승인·보류·거절 → 요청한 비서에게 답장
+    case 'webhook_last':      return queueWebhookLast();   // 🔔 웹훅 발사 결과(읽기 전용 — 주소 없음)
+    case 'queue_enqueue':     return queueEnqueue(body);   // 🤖 오더함 — 오더 접수
+    case 'webhook_set':       return queueWebhookSet(body); // 🔔 외부 비서 웹훅 주소 등록(ScriptProperties)
+    case 'queue_decide':      return queueDecide(body);    // 🤖 오더함 — 승인/거절
+    case 'queue_claim':       return queueClaim(body);     // 🤖 외부 비서가 자기 앞 오더를 집어 감
+    case 'queue_done':        return queueDone(body);      // 🤖 집어 간 오더의 결과를 남김
+    case 'agent_beat':        return agentBeat_(body);      // ⌨️ 노트북 직접작업 상태
+    case 'usage_get':         return usageGet();           // 📊 비서 사용량(읽기)
+    case 'usage_set':         return usageSet_(body);      // 📊 비서 사용량(남은 % 기록)
+    case 'usage_report':      return usageSet_(body);      // 📊 외부 비서의 자기 보고(usage_set 과 같은 곳)
+    case 'agents_get':        return agentListGet();       // 👥 참여 비서 명부(읽기)
+    case 'agent_save':        return agentSave_(body);     // 👥 참여 비서 명부(추가·이름 변경·제거)
+    case 'file_upload':       return queueFileUpload_(body); // 📎 파일·이미지 공유 — Drive 에 올리고 id 만 받는다
+    case 'file_get':          return queueFileGet_(body);    // 📎 공유한 파일 다시 받기(화면이 blob 으로 그린다)
+    case 'pair_code':         return pairCode_(body);         // 🔑 짝짓기 코드(사람만)
+    case 'agent_key_mint':    return agentKeyMintApi_(body);  // 🔑 비서 발신 키 발급(사람만)
+    case 'agent_key_list':    return agentKeyList_();         // 🔑 발급 현황(원문 없음)
+    case 'agent_key_revoke':  return agentKeyRevoke_(body);   // 🔑 폐기(사람만)
+    case 'auth_users_list':    return authUsersList(body);     // 🔐 구글 로그인 명단(사람만)
+    case 'auth_user_set':      return authUserSet(body);       // 🔐 정식 승인·체험 연장·정지(사람만)
+    case 'auth_session_reset': return authSessionReset();      // 🔐 세션 서명 키 교체(사람만 · 세션으로는 안 열린다)
+    default:                  return { ok: false, error: '알 수 없는 요청이에요.' };
   }
 }
 
@@ -4519,8 +4538,11 @@ function queueFileGet_(body) {
 //                             (공개 저장소라 코드·문서·시험에 실제 이메일을 쓰지 않는다 — privacy-guard)
 //
 //  ⚠️ 기존 시크릿 키 로그인은 **그대로** 둔다. GIS 는 추가된 문이고, 비서·자동화·노트북은 예전 길로 계속 돈다.
-//  ⚠️ 이번 단계에서 세션 토큰은 **신원·자격 증표**까지다 — 데이터 액션(메모·일정·큐)은 아직 64자 키를 요구한다.
-//     데이터까지 세션으로 열려면 스펙 §8 '2단계'의 범위 제한 표를 먼저 정한다(보험관리툴과 함께).
+//  ✅ 2026-12-01 — 세션으로 **데이터도 연다**: SESSION_SCOPE 표(아래)에 있는 액션만, 범위 안에서만.
+//     · 관리자 역할 세션 → 포털 전체(메모·일정·할 일·오더·승인·파일·명부) + 회원 명단·승인
+//     · 정식·체험 세션 → 'me' 범위(ping)만 — 포털 데이터는 전부 레이 님 개인 것이라 사용자별 분리 전에는 열지 않는다
+//     · 정지·만료 → 세션이 살아 있어도 매 요청 즉시 거절 · 표에 없는 액션은 64자 키 그대로
+//     · 비서 발신 키(kr-)는 관리 액션 scope 거절 그대로 — 이 표와 무관하다(키 심사가 먼저다)
 // ═══════════════════════════════════════════════════════════════
 const GIS_PROP_CLIENT_ID   = 'GOOGLE_OAUTH_CLIENT_ID';   // 웹 애플리케이션 OAuth 클라이언트 ID
 const GIS_PROP_SESSION_SEC = 'AUTH_SESSION_SECRET';      // 세션 서명 키(원문은 속성에만)
@@ -4536,6 +4558,29 @@ const GIS_LOGIN_WIN_SEC = 600;                           // 로그인 시도 제
 const GIS_LOGIN_MAX     = 60;                            // 창 안에서 60번까지
 const GIS_CLAIM_CACHE_SEC = 21600;                       // 검증 결과 6시간 캐시(tokeninfo 호출 아끼기)
 const GIS_TOKEN_MAX_LEN = 4096;                           // ID 토큰 길이 상한
+
+// ── 🔐 세션으로 여는 액션 — 표에 있는 것만, 범위 안에서만 (2026-12-01 · 스펙 §8 2단계) ──
+//  세션(구글 로그인)으로 데이터를 열 때는 **액션마다 범위를 미리 못박는다**. 표에 없으면 세션이 아니고
+//  `session_scope` 로 거절한다(비서 키 발급·짝짓기·웹훅 주소·세션 키 교체는 여전히 64자 키 = 사람만).
+//   'me'    = 로그인한 사람이면 누구나(관리자·정식·체험). **개인정보가 아닌 것만** — 지금은 ping 뿐.
+//   'owner' = 레이 님 개인 데이터(메모·일정·할 일·오더·승인·파일·사용량·명부) → **관리자 역할만**.
+//             포털의 데이터는 전부 레이 님 한 사람 것이라, 체험 계정에 열면 남의 개인정보가 보인다.
+//             사용자별 분리(스펙 §8 3단계 · 행 소유자 = 이메일)가 되면 이 표만 고쳐 연다.
+//   'admin' = 관리자 액션(회원 명단·승인) → **관리자 역할만**.
+const SESSION_SCOPE = {
+  ping: 'me',
+  loadMemos: 'owner', saveMemos: 'owner',
+  getCalendarEvents: 'owner', cal_list: 'owner', cal_create: 'owner', cal_update: 'owner',
+  createEvent: 'owner', deleteEvent: 'owner',
+  getTaskLists: 'owner', getTasks: 'owner', addTask: 'owner', completeTask: 'owner', deleteTask: 'owner',
+  queue_status: 'owner', agent_status: 'owner', queue_list: 'owner',
+  queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner',
+  queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
+  approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
+  agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',
+  agents_get: 'owner', agent_save: 'owner', file_upload: 'owner', file_get: 'owner',
+  auth_users_list: 'admin', auth_user_set: 'admin'
+};
 
 function authErr_(code, msg) {
   const e = new Error(msg || String(code || 'error'));
@@ -4734,7 +4779,44 @@ function gisSession_(body) {
   if (!user) return { ok: false, code: 'not_registered', error: '등록되지 않은 계정이에요 — 다시 로그인해 주세요.' };
   return { ok: true, email: r.email, exp: r.exp, access: auth.publicUser(user, Date.now()) };
 }
-/** 🔐 인증 명단(비밀 키 = 사람만). 이메일·상태·남은 날짜 — sub(구글 식별자)는 싣지 않는다. */
+/**
+ * 🔐 세션으로 들어온 요청 — 액션 범위(SESSION_SCOPE)를 보고, 서명을 확인하고, **명단을 다시 판정**한 뒤
+ *  키로 들어온 요청과 **같은 몸통**(portalAction_)으로 넘긴다. 판정·저장·문구가 두 길에서 달라지지 않게.
+ *
+ *  거절 순서(중요): ① 표에 없는 액션 → session_scope  ② 서명·만료 → bad_signature/expired
+ *                   ③ 명단에 없음 → not_registered     ④ 정지·만료 → blocked/expired (세션이 살아 있어도)
+ *                   ⑤ 관리자 전용 범위인데 관리자가 아님 → trial_limited
+ *  · 세션 토큰을 돌려주지 않는다(이미 가진 것을 그대로 쓴다) — 세션 연장·재발급은 없다.
+ *  · 키가 함께 오면 이 길을 타지 않는다(doPost 가 먼저 가린다) — 키가 있으면 예전 길 그대로다.
+ */
+function sessionCall_(body) {
+  const token = String((body && (body.session || body.session_token)) || '').trim();
+  const action = String((body && body.action) || '');
+  const scope = SESSION_SCOPE[action] || '';
+  if (!scope) {
+    return { ok: false, code: 'session_scope',
+      error: '이 요청은 구글 로그인으로 열 수 없어요 — 64자 비밀 키가 필요해요.' };
+  }
+  const auth = gisAuth_(false);
+  const r = auth.readSession(token, Date.now());
+  if (!r.ok) return { ok: false, code: r.code, error: r.message };
+  const d = authRead_();
+  const user = d.users[r.email] || null;
+  if (!user) return { ok: false, code: 'not_registered', error: '등록되지 않은 계정이에요 — 다시 구글 로그인해 주세요.' };
+  const access = auth.publicUser(user, Date.now());
+  if (access.status === 'blocked' || access.status === 'expired' || access.allowed !== true) {
+    //  정지·만료는 세션 수명과 무관하게 **지금** 막는다(스펙 §9-11). 화면이 안내를 그릴 수 있게 access 를 같이 준다.
+    return { ok: false, code: access.status === 'blocked' ? 'blocked' : 'expired', error: access.message, access: access };
+  }
+  if (scope !== 'me' && access.is_admin !== true) {
+    return { ok: false, code: 'trial_limited', access: access,
+      error: '아직 열리지 않은 화면이에요 — 관리자 승인 뒤에 쓸 수 있어요.' };
+  }
+  body.__by = r.email;                     // 액션이 '누가 했는지' 기록할 때만 쓴다(승인자 이메일 — 응답엔 안 나간다)
+  //  ⚠️ body.by 는 큐 액션에서 '행위자(비서 id)' 자리라 건드리지 않는다 — 세션 신원은 __by 로만 넘긴다.
+  return portalAction_(body);
+}
+/** 🔐 인증 명단(비밀 키 = 사람만 · 관리자 세션도 이 문으로는 들어온다: SESSION_SCOPE 'admin'). 이메일·상태·남은 날짜 — sub(구글 식별자)는 싣지 않는다. */
 function authUsersList(body) {
   const d = authRead_();
   const auth = gisAuth_(false);
@@ -4760,7 +4842,8 @@ function authUserSet(body) {
     const d = authRead_();
     const auth = gisAuth_(false);
     const res = auth.setPlan(d.users[email], {
-      plan: body && body.plan, until: body && body.until, days: body && body.days, note: body && body.note, by: 'portal'
+      plan: body && body.plan, until: body && body.until, days: body && body.days, note: body && body.note,
+      by: (body && (body.by || body.__by)) || 'portal'   // 세션으로 승인하면 그 구글 계정을 남긴다('누가 열어 줬나')
     }, Date.now());
     if (!res.ok) throw authErr_(res.code, res.message);
     d.users[email] = res.user;

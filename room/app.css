@@ -608,3 +608,28 @@ input,textarea{font:inherit;color:inherit}
   border-radius:10px; border:1px solid var(--line2); background:rgba(255,255,255,.05);
   color:var(--txt); font-size:11px; font-weight:700; text-align:left; cursor:pointer}
 .bub .cfl small{font-weight:600; color:var(--hint)}
+
+/* ── 🔐 구글 로그인 · 권한 (2026-12-01) ──────────────────────
+   · 머리말 배지: 로그인 상태(관리자 · 체험 D-day)
+   · 로그인 시트: 구글 버튼이 먼저, 관리자 키는 접힌 토글(폴백)
+   · 권한 화면: 정지·만료·(비관리자) 체험 안내 — 데이터는 지우지 않는다 */
+.lchip{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; max-width:44vw;
+  padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800; letter-spacing:-.1px;
+  background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.22);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.lchip[hidden]{display:none}
+.lchip.admin{background:rgba(242,193,74,.20); border-color:rgba(242,193,74,.5); color:#FFE9AE}
+.lchip.trial{background:rgba(242,193,74,.16); border-color:rgba(242,193,74,.42); color:#FFE9AE}
+.lchip.expired,.lchip.blocked{background:rgba(214,69,69,.22); border-color:rgba(214,69,69,.55); color:#FFD7D7}
+.card .gsi{display:flex; justify-content:center; min-height:44px; margin:4px 0 2px}
+.kfall{margin-top:10px; border-top:1px solid var(--line); padding-top:12px}
+.kfall summary{font-size:12px; font-weight:800; color:var(--sub); cursor:pointer; list-style:none; user-select:none}
+.kfall summary::-webkit-details-marker{display:none}
+.kfall summary::before{content:'▸ '; color:var(--hint)}
+.kfall[open] summary::before{content:'▾ '}
+.lock-card{text-align:center}
+.lock-ico{font-size:32px; line-height:1; margin-bottom:8px}
+.lock-card .lock-msg{margin:6px 0 0; font-size:12.6px; color:var(--sub); line-height:1.7}
+.lock-card .acts{flex-wrap:wrap}
