@@ -1834,6 +1834,8 @@ function roomFilesHtml(it){
     return ACC;
   }
   function renderAcc(){
+    const lo = $('d-logout');
+    if(lo) lo.hidden = !configured();
     const chip = $('acc');
     if(!chip) return;
     if(!ACC || !ACC.badge || serverKey()){ chip.hidden = true; return; }
@@ -1845,6 +1847,14 @@ function roomFilesHtml(it){
   function sessionDrop(){
     if(window.GisClient) window.GisClient.clearSession();
     ACC = null; renderAcc();
+  }
+  function roomLogout(){
+    sessionDrop();
+    try { localStorage.removeItem('portal_server_key'); } catch(_) {}
+    renderAcc();
+    accLockHide();
+    drawerClose();
+    openSheet();
   }
   function accLockShow(v){
     const box = $('lock');
@@ -2201,7 +2211,8 @@ function roomFilesHtml(it){
     // 🔐 권한 화면 — 다시 확인 · 관리자 키 · 로그아웃
     if($('lock-recheck')) $('lock-recheck').onclick = () => { accLockHide(); authBoot().then(() => { if(accessOk()) load('full'); }); };
     if($('lock-key')) $('lock-key').onclick = () => { accLockHide(); openSheet(); };
-    if($('lock-out')) $('lock-out').onclick = () => { sessionDrop(); accLockHide(); openSheet(); };
+    if($('lock-out')) $('lock-out').onclick = roomLogout;
+    if($('d-logout')) $('d-logout').onclick = roomLogout;
     $('s-key').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); saveSheet(); } });
     document.addEventListener('keydown', e => {
       if(e.key !== 'Escape') return;
