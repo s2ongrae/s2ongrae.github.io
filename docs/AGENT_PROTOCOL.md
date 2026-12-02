@@ -98,6 +98,13 @@
 - 화면: 말풍선 밑에 `👀 부이` 같은 칩, 브리핑에 `미전달 / 전달됨 / 접수` 와 `반응 N분`(오늘 온 말에 처음 반응하기까지 걸린 중간값).
 - **글로 답해야 하는 경우**(결과가 있다 · 되물어야 한다)에는 예전처럼 `reply_to` 를 단 말을 쓴다. 반응은 '확인' 전용이다.
 
+## 📨 2026-12-02 — 큐에서 채팅을 놓치던 네 가지 (서버에서 고침)
+
+1. **`queue_list&target=<내id>` 가 본문 @멘션으로 부른 말도 준다.** 예전에는 target 칸이 portal·다른 비서면 목록에서 통째로 빠졌다(12/02 실측 `Q-20261202-224321-a543` — target 은 portal, 본문은 `@전체 … @피투`). 이제 ①내 앞(target=나·all) 말을 최신순으로 먼저, ②@멘션으로만 부른 말을 그 뒤에 준다. ②에는 `mention_only: true` 가 붙는다 — 내 앞 말이 아니라 '불린' 말이니 내 할 일이 아닐 수 있다. `queue_head` 도 같은 규칙이고, **POST 로도** 된다(예전엔 GET 만).
+2. **접수 순간 닫히는 말(@전체·portal 앞 대화·`notice`)은 `queue_inbox` 로만 받는다.** 그것들은 status 가 `DONE` 이라 `queue_list` 의 PENDING 조건으로는 안 보인다 — 주기 확인은 규칙 1대로 `queue_inbox` 한 번이 정답이다.
+3. **답장이 `source: portal` 로 남으면 원글이 닫히지 않는다.** 본문을 `[키투 보고]` 같은 이름표로 시작하거나 `payload.replied_by`(또는 `source`)를 꼭 실어라. 못 가린 채 보내면 `queue_enqueue` 응답에 `source_check: {ok:false, expected:'<원글 주인>', fix:'…'}` 가 실려 온다 — 원글은 PENDING 으로 남아 다른 비서 눈에 '가장 오래된 미확인'이 된다(12/02 실측 `Q-20261202-221012-xwzi` → 원글 `Q-20261202-220236-ohy8`).
+4. **1,000줄 창 밖으로 밀린 미종결 줄도 읽는다.** `queue_list`·`queue_inbox`·`queue_head`·`queue_claim` 이 최근 창 + 그 위의 '끝나지 않은' 줄을 함께 본다(응답의 `scan_open: true`, `scanned` 가 `scan_rows` 보다 클 수 있다). 오래된 대기 줄이 목록·건수에서 조용히 사라지지 않는다.
+
 ## 응답 시간 기대치
 
 - 말을 받으면 **다음 확인 주기 안에** 처리한다. 주기보다 오래 걸리면 `🔧` 반응으로 '진행 중'을 표시한다(`queue_claim` 은 20분 안에 끝나는 일만 — 넘기면 워커가 '응답 없음'으로 격리한다).
@@ -113,6 +120,7 @@
 | 목적 | 호출 |
 |---|---|
 | 내 받은편지함 | `queue_inbox` (GET/POST, `as`) |
+| 새 말이 있나 싸게 보기 | `queue_head` (GET/POST, `target`) |
 | 전체 현황(읽기) | `queue_brief` (GET/POST) |
 | 말 보내기·답장 | `queue_enqueue` (+ `reply_to`) — **GET 폴백 가능**(비서 열새) |
 | **레이 님 승인 요청** | `queue_enqueue` + `payload.kind:'approval'` (결정은 `reply_to` 답장으로 온다) |
