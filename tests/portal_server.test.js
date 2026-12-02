@@ -2523,7 +2523,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-01\./.test(ping1.version || ''), 'ping 이 2026-12-01 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-02\./.test(ping1.version || ''), 'ping 이 2026-12-02 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2668,7 +2668,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-01\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-01 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-02\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-02 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
@@ -2678,6 +2678,172 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
     if (x.ok) sentG++; else if (x.code === 'rate_limited') { limitedG = true; break; }
   }
   ok(sentG === 40 && limitedG, 'GET 접수도 10분에 40건까지 — 41번째는 rate_limited');
+}
+
+
+console.log('29) 📨 대상 필터가 본문 @멘션으로 부른 말도 준다 — 채팅 놓침(2026-12-02)');
+{
+  const KS = S.props.SECRET_KEY;
+  const get = q => JSON.parse(S.sb.doGet({ parameter: q }).getContent());
+  const SHEETM = 'SHEETidMention001';
+  const HEADM = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const mkRowM = (id, at, source, payload, status) => {
+    const row = new Array(HEADM.length).fill('');
+    row[HEADM.indexOf('id')] = id;
+    row[HEADM.indexOf('created_at')] = at;
+    row[HEADM.indexOf('source')] = source;
+    row[HEADM.indexOf('type')] = 'claude_prompt';
+    row[HEADM.indexOf('payload')] = JSON.stringify(payload);
+    row[HEADM.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  S.addSheet(SHEETM, { 'Command_Queue': [HEADM.slice(0),
+    // 12/02 실측 사례 그대로 — target 은 portal 인데 본문은 @전체·@피투(Q-20261202-224321-a543 모양)
+    mkRowM('Q-m1', '2026-12-02T22:43:21+09:00', 'pi1', { prompt: '[긴급 회의 발제 → @전체] @피투 1/5 먼저 봐줘', mode: 'ask', kind: 'chat', target: 'portal' }),
+    mkRowM('Q-m2', '2026-12-02T22:43:41+09:00', 'pi1', { prompt: '[회의 1/5 → @피투] 아구찜 영상', mode: 'ask', kind: 'chat', target: 'pi2' }),
+    mkRowM('Q-m3', '2026-12-02T22:44:46+09:00', 'pi1', { prompt: '2/5 → @뷔투 25초 대본', mode: 'ask', kind: 'chat', target: 'portal' }),
+    mkRowM('Q-m4', '2026-12-02T22:45:00+09:00', 'pi1', { prompt: '다들 고생했어요', mode: 'ask', kind: 'chat', target: 'cue' }),
+    mkRowM('Q-m5', '2026-12-02T22:46:00+09:00', 'portal', { prompt: '@전체 공지 — 내일 10시 회의', mode: 'ask', kind: 'chat', target: 'all' }, 'DONE'),
+    mkRowM('Q-m6', '2026-12-02T22:47:00+09:00', 'pi1', { prompt: '3/5 → @키투 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'portal' })
+  ] });
+  S.props.QUEUE_SHEET_ID = SHEETM;
+
+  // ① target=pi2 — target 이 portal 이어도 @피투 로 부른 말이 온다
+  let d = post({ action: 'queue_list', key: KS, target: 'pi2', limit: 20 });
+  const ids = d.items.map(x => x.id);
+  ok(ids.indexOf('Q-m1') >= 0, 'target=portal 이어도 본문 @피투 로 부른 말이 목록에 온다(Q-m1)');
+  ok(ids.indexOf('Q-m2') >= 0, '내 앞(target=pi2) 말도 그대로 온다(Q-m2)');
+  ok(ids.indexOf('Q-m3') < 0 && ids.indexOf('Q-m4') < 0 && ids.indexOf('Q-m6') < 0, '나와 상관없는 말은 안 온다');
+  ok(ids.join() === 'Q-m5,Q-m2,Q-m1', '내 앞·@전체 말이 먼저, 멘션으로만 부른 말은 그 뒤(내 일감이 밀리지 않게)');
+  ok(d.items[2].mention_only === true && !d.items[1].mention_only, '멘션으로만 온 줄에만 mention_only 표시');
+  ok(d.mention_filter === true, '이 배포가 멘션까지 대상 필터에 넣는다고 알려준다(배포 확인용)');
+  d = post({ action: 'queue_list', key: KS, target: 'pi2', limit: 1 });
+  ok(d.items.length === 1 && d.items[0].id === 'Q-m5', 'limit 이 작아도 내 앞 말이 먼저 채워진다');
+  d = post({ action: 'queue_list', key: KS, target: 'pi2', limit: 2 });
+  ok(d.items.map(x => x.id).join() === 'Q-m5,Q-m2', '내 앞 말이 멘션 잡담에 밀려 limit 밖으로 나가지 않는다');
+
+  // ② 다른 비서 앞 — 각자 자기 멘션만
+  ok(post({ action: 'queue_list', key: KS, target: 'vooy2', limit: 10 }).items.map(x => x.id).join() === 'Q-m5,Q-m3',
+    'target=vooy2 — @뷔투 로 부른 말이 온다(@전체 공지는 예전처럼 모두에게)');
+  const kr = post({ action: 'queue_list', key: KS, target: 'keyring2', limit: 10 });
+  ok(kr.items.map(x => x.id).join() === 'Q-m5,Q-m6' && kr.items[1].mention_only === true, 'target=keyring2 — @키투 로 부른 말이 온다');
+  ok(get({ action: 'queue_list', key: KS, target: 'cue', limit: 10 }).items.map(x => x.id).join() === 'Q-m5,Q-m4',
+    '겸사겸사 — 자기 앞 말만 있는 비서는 그대로');
+
+  // ③ target 없이 부르면 예전 그대로(포털 화면 몫)
+  d = post({ action: 'queue_list', key: KS, limit: 20 });
+  ok(d.items.length === 6 && d.items.every(x => !x.mention_only), 'target 없이 부르면 전체 목록 그대로(mention_only 없음)');
+
+  // ④ queue_head 도 같은 규칙 — 새 말 확인용
+  let h = get({ action: 'queue_head', key: KS, target: 'pi2' });
+  ok(h.item && h.item.id === 'Q-m5' && h.item.mention_only === false, 'queue_head 는 내 앞·@전체 말을 먼저 준다');
+  // @전체 말이 섞이지 않는 시트에서 '멘션으로만 부른 새 말'·'빈 응답'을 본다
+  const SHEETH = 'SHEETidHead001';
+  S.addSheet(SHEETH, { 'Command_Queue': [HEADM.slice(0),
+    mkRowM('Q-h1', '2026-12-02T22:48:00+09:00', 'pi1', { prompt: '@피투 먼저 봐줘', mode: 'ask', kind: 'chat', target: 'portal' })] });
+  S.props.QUEUE_SHEET_ID = SHEETH;
+  h = get({ action: 'queue_head', key: KS, target: 'pi2' });
+  ok(h.ok === true && h.item && h.item.id === 'Q-h1' && h.item.mention_only === true,
+    'queue_head — 본문 @피투 로 부른 새 말을 찾는다');
+  h = get({ action: 'queue_head', key: KS, target: 'vooy' });
+  ok(h.ok === true && !h.item, '부를 말이 없으면 빈 응답(예전 그대로)');
+  h = post({ action: 'queue_head', key: KS, target: 'pi2' });
+  ok(h.ok === true && h.item && h.item.id === 'Q-h1', 'POST 로도 queue_head 가 된다(GET 에만 있던 구멍)');
+  S.props.QUEUE_SHEET_ID = SHEETM;
+
+  // ⑤ 받은편지함은 예전부터 mentions 를 봤다 — 같은 줄이 양쪽에서 빠지지 않는지
+  const ib = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
+  const ibIds = (ib.items || []).map(x => x.id);
+  ok(ib.ok === true && ibIds.indexOf('Q-m1') >= 0, 'queue_inbox 에도 @피투 로 부른 말이 온다(Q-m1)');
+  ok(ibIds.indexOf('Q-m2') >= 0 && ibIds.indexOf('Q-m3') < 0, 'inbox 도 내 앞 말만 + 내 멘션');
+
+  // ⑥ 무거운 판정은 매칭 줄에만 — 300줄에 @이름이 없으면 qqItem_ 을 거의 만들지 않는다
+  const bulk = [];
+  for (let i = 0; i < 300; i++) bulk.push(mkRowM('Q-mb-' + i, '2026-12-02T10:00:00+09:00', 'portal',
+    { prompt: '잡무 ' + i, mode: 'ask' }, 'DONE'));
+  S.books[SHEETM]['Command_Queue'].splice(1, 0, ...bulk);
+  const orig = S.sb.qqItem_;
+  let calls = 0;
+  S.sb.qqItem_ = function (r) { calls++; return orig(r); };
+  const t0 = Date.now();
+  d = post({ action: 'queue_list', key: KS, target: 'keyring2', limit: 10 });
+  const ms = Date.now() - t0, used = calls;
+  S.sb.qqItem_ = orig;
+  ok(d.items.map(x => x.id).join() === 'Q-m5,Q-m6' && used <= 3, '300줄 중 매칭 줄에만 qqItem_ 을 만든다(호출 ' + used + '회)');
+  ok(ms < 2000, '멘션 판정을 붙여도 2초 안에 끝난다(' + ms + 'ms)');
+}
+
+console.log('30) 🪟 1,000줄 창 밖으로 밀린 대기 줄도 읽는다 (2026-12-02)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHEETW = 'SHEETidWindow001';
+  const HEADW = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const mkRowW = (id, at, source, payload, status, result) => {
+    const row = new Array(HEADW.length).fill('');
+    row[HEADW.indexOf('id')] = id;
+    row[HEADW.indexOf('created_at')] = at;
+    row[HEADW.indexOf('source')] = source;
+    row[HEADW.indexOf('type')] = 'claude_prompt';
+    row[HEADW.indexOf('payload')] = JSON.stringify(payload);
+    row[HEADW.indexOf('status')] = status || 'DONE';
+    if (result) row[HEADW.indexOf('result')] = result;
+    return row;
+  };
+  const rowsW = [HEADW.slice(0),
+    mkRowW('Q-w-old', '2026-11-20T09:00:00+09:00', 'portal', { prompt: '@큐 오래된 대기', mode: 'ask', kind: 'chat', target: 'cue' }, 'PENDING'),
+    Object.assign(mkRowW('Q-w-run', '2026-11-21T09:00:00+09:00', 'pi1', { prompt: '@피투 오래 걸리는 일', mode: 'ask', kind: 'chat', target: 'pi2' }, 'RUNNING'),
+      { [HEADW.indexOf('claimed_by')]: 'pi2', [HEADW.indexOf('claimed_at')]: '2026-11-21T09:00:05+09:00' })];
+  for (let i = 0; i < 1200; i++) rowsW.push(mkRowW('Q-w-' + i, '2026-12-01T09:00:00+09:00', 'portal', { prompt: '지난 대화 ' + i, mode: 'ask' }, 'DONE', '끝'));
+  S.addSheet(SHEETW, { 'Command_Queue': rowsW });
+  S.props.QUEUE_SHEET_ID = SHEETW;
+
+  let d = post({ action: 'queue_list', key: KS, limit: 5 });
+  ok(d.scanned > 1000 && d.scan_open === true, '1,000줄이 넘어도 창 밖 미종결 줄까지 읽는다(scanned ' + d.scanned + ')');
+  ok(d.pending === 1 && d.running === 1, '창 밖 PENDING·RUNNING 이 건수에 잡힌다');
+  ok(d.items.length === 5 && d.items[0].id === 'Q-w-1199', '최근 줄 순서·limit 은 그대로(화면이 흔들리지 않는다)');
+  d = post({ action: 'queue_list', key: KS, target: 'cue', limit: 10 });
+  ok(d.items.some(x => x.id === 'Q-w-old'), '창 밖이어도 target=cue 목록에 오래된 대기 줄이 나온다');
+  const ib = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
+  ok((ib.items || []).some(x => x.id === 'Q-w-run'), '받은편지함에서도 창 밖 진행 중인 내 일이 보인다');
+  const cl = post({ action: 'queue_claim', key: KS, as: 'cue', id: 'Q-w-old' });
+  ok(cl.ok === true && cl.changed === true && cl.item.status === 'RUNNING', '창 밖 대기 줄도 집을 수 있다');
+}
+
+console.log('31) ↩ 답장이 portal 로 남아 원글이 안 닫히면 응답이 알려준다 (2026-12-02)');
+{
+  const KS = S.props.SECRET_KEY;
+  let r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'pi1',
+    payload: { prompt: '[총괄 → @키투] 메리 3번 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'keyring2' } });
+  const parent = r.item.id;
+  ok(r.ok === true && r.item.status === 'PENDING' && !r.source_check, '보통 대화에는 경고가 안 붙는다');
+
+  // 12/02 실측 모양 — 이름표 없는 키투 답장(source:portal, reply_to 있음)
+  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '@피원 키투입니다! 오더 ' + parent + ' 처리했어요', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
+  ok(r.ok === true && r.item.source === 'portal', '이름표 없는 답장은 지금처럼 portal 로 남는다(서버가 임의로 정하지 않는다)');
+  ok(!!r.source_check && r.source_check.ok === false && r.source_check.expected === 'keyring2',
+    '대신 응답 source_check 가 "원글 주인은 keyring2"라고 알려준다');
+  ok(!r.closed, '원글은 닫히지 않는다(레이 님 답장과 구분할 수 없으므로)');
+
+  // 고치는 길 — replied_by(또는 source)를 실어 보낸다
+  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal', replied_by: 'keyring2',
+    payload: { prompt: '@피원 키투입니다! 오더 ' + parent + ' 처리 완료', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
+  ok(r.item.source === 'keyring2', 'replied_by 를 실으면 키투 말로 남는다');
+  ok(!!r.closed && r.closed.id === parent && r.closed.status === 'DONE', '원글이 그 자리에서 닫힌다');
+  ok(!r.source_check, '제대로 가린 답장에는 경고가 안 붙는다');
+
+  // 다른 비서 앞 원글에 레이 님이 직접 답한 경우 — 주인이 비서여도 경고만, 닫지는 않는다
+  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'pi1',
+    payload: { prompt: '[총괄 → @큐] 이번 주 정리 부탁', mode: 'ask', kind: 'chat', target: 'cue' } });
+  const p2 = r.item.id;
+  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { prompt: '이건 내가 직접 볼게', mode: 'ask', kind: 'chat', target: 'cue', reply_to: p2 } });
+  ok(r.ok === true && !!r.source_check && r.source_check.expected === 'cue', '사람 답장도 같은 자리에서 주인을 알려준다');
+  ok(!r.closed, '사람 답장으로 원글을 닫지는 않는다(질문이 사라지면 안 된다)');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

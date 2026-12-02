@@ -138,7 +138,7 @@ function coreTests() {
   ok(!!m, '<ROOM_CORE> 구간 표시가 있음');
   if (!m) return;
   const names = ['ROOM_AGENTS', 'ROOM_CHIPS', 'ROOM_ALIASES', 'roomAgentById', 'roomMentionMap', 'roomTargetFromText',
-    'roomSenderKey', 'roomIsMine', 'roomTargetKey', 'roomTargetLabel', 'roomReplyKey', 'roomReplyWhoKey',
+    'roomSenderKey', 'roomIsMine', 'roomTargetKey', 'roomTargetLabel', 'roomReplyKey', 'roomReplyWhoKey', 'roomReplyTargetOf',
     'roomNeedsWorker', 'roomIsPlainReply', 'roomShowReply', 'roomMsgText', 'roomStatus', 'roomWhen', 'roomDay',
     'roomAgo', 'roomUseState', 'roomMd', 'roomLinks', 'roomWsPick', 'roomWsName', 'roomJosa', 'roomLastActivity', 'roomOnlineCount', 'esc',
     'ROOM_USE_TXT', 'ROOM_USE_ALIVE_MIN', 'roomResetOf', 'roomCycleStart', 'roomUseFresh', 'roomResetAt', 'roomResetText',
@@ -240,6 +240,12 @@ function coreTests() {
   ok(C.roomReplyWhoKey({status: 'DONE', source: 'portal', target: 'notebook'}) === 'notebook', '답한 사람 기록이 없으면 나(레이 님)가 아니라 시킨 상대가 답한 것으로');
   ok(C.roomReplyWhoKey({status: 'DONE', source: 'portal', target: 'all'}) === 'notebook', '@전체 오더는 노트북이 답함');
   ok(C.roomReplyWhoKey({status: 'PENDING', target: 'all', source: 'portal'}) === 'portal', '@전체 대기는 말한 사람 앞');
+  // 2026-12-02 — 답장에 @를 안 적어도 '그 원문을 쓴 비서' 앞으로 간다(답장이 @전체로 퍼지던 것)
+  ok(C.roomReplyTargetOf([{id: 'R1', source: 'cue2', target: 'portal'}], 'R1') === 'cue2', '답장 대상 = 원문을 쓴 비서');
+  ok(C.roomReplyTargetOf([{id: 'R2', source: 'portal', target: 'cue'}], 'R2') === '', '레이 님이 쓴 원문 답장은 예전처럼 @전체');
+  ok(C.roomReplyTargetOf([{id: 'R3', source: 'pi2', target: 'portal'}], '없는id') === '', '없는 원문이면 @전체');
+  ok(C.roomReplyTargetOf([], 'R1') === '' && C.roomReplyTargetOf(null, 'R1') === '', '목록이 비어도 안전');
+  ok(C.roomReplyTargetOf([{id: 'R4', source: 'telegram', target: 'portal'}], 'R4') === '', '사람 쪽 발신(telegram)도 @전체');
   ok(C.roomNeedsWorker({kind: 'chat', target: 'cue', source: 'portal'}) === true, '내가 @큐 앞에 남긴 말은 처리자가 있음');
   ok(C.roomNeedsWorker({kind: 'chat', target: 'all', source: 'portal'}) === false, '@전체 대화는 노트북이 읽지 않는다(2026-11-26)');
   ok(C.roomNeedsWorker({kind: 'chat', target: 'notebook', source: 'portal'}) === true, '@노트북 대화는 노트북 몫');

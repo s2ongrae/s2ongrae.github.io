@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-01.gisui';
+const SERVER_VERSION = '2026-12-02.mention';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -198,6 +198,8 @@ function portalAction_(body) {
     case 'queue_status':      return queueStatus();   // 포털 상단 상태등(읽기 전용)
     case 'agent_status':      return agentStatus();        // 🤖 피클이 남긴 작업 상태(읽기 전용)
     case 'queue_list':        return queueList(body);      // 🤖 오더함 — 최근 오더
+    // 2026-12-02 — GET 에만 있던 초경량 확인용을 POST 에도 연다(브라우저·일반 HTTP 로만 도는 비서가 queue_head 를 못 쓰던 구멍).
+    case 'queue_head':        return queueHead({ target: body.target });
     case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
     case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
     case 'queue_react':       return queueReact(body);     // 👀 이모지 반응 — 확인 답장 대신(접수·진행 중·완료·내 일 아님)
@@ -1937,6 +1939,53 @@ function qqAppend_(ctx, obj) {
   ctx.sh.appendRow(ctx.head.map(function (name) { return obj[name] === undefined ? '' : obj[name]; }));
 }
 
+// ── 목록·받은편지함이 읽는 범위 (2026-12-02) ─────────────
+//  왜: 11/30 에 스캔 창을 400 → 1,000줄로 늘렸는데, 그 뒤 오더함이 다시 1,000줄을 넘겼다
+//      (12/02 실측 scanned:1000). 창 밖으로 밀려난 PENDING·답장은 목록·건수·inbox 어디에도
+//      안 집혀 '조용히 사라진' 것처럼 보였다 — 비서가 채팅을 놓치는 경로 중 하나다.
+//  방법: 최근 max 줄은 그대로 전부 읽고, 그 위(오래된) 구역은 **상태 칸 하나만** 훑어
+//      아직 끝나지 않은 줄만 그 줄 전체를 읽는다. 읽는 양은 열린 줄 수에 비례한다.
+const QQ_OPEN_STATUS = { PENDING: true, RUNNING: true, WAITING_APPROVAL: true, TIMEOUT_REVIEW: true,
+  REVIEW_NEEDED: true, BLOCKED: true, CLAIMED: true };
+/** 한 줄만 전체 칸으로 읽어 qqRows_ 와 같은 모양으로 돌려준다(id 가 비면 null). */
+function qqRowOf_(ctx, rowNumber) {
+  const row = ctx.sh.getRange(rowNumber, 1, 1, ctx.width).getValues()[0] || [];
+  const o = { __row: rowNumber };
+  for (let j = 0; j < ctx.head.length; j++) {
+    const k = ctx.head[j];
+    if (!k) continue;
+    o[k] = row[j] === undefined ? '' : row[j];
+  }
+  return String(o.id == null ? '' : o.id).trim() ? o : null;
+}
+/**
+ * 목록·받은편지함용 줄 — 최근 max 줄 + 그 위의 '끝나지 않은' 줄(오래된 것 → 새것).
+ *  · max 가 0 이거나 시트가 창보다 짧으면 qqRows_ 와 똑같이 동작한다.
+ *  · 위 구역은 상태 칸(status)만 읽는다 — 무거운 payload 칸은 열린 줄에만 쓴다.
+ */
+function qqRowsOpen_(ctx, max) {
+  const last = Number(ctx.sh.getLastRow()) || 0;
+  if (last < 2) return [];
+  const from = max ? Math.max(2, last - max + 1) : 2;
+  if (from <= 2) return qqRows_(ctx, max);
+  const out = [];
+  const stCol = ctx.head.indexOf('status') + 1;
+  if (stCol > 0) {
+    const n = from - 2;                       // 2행(첫 데이터) ~ from-1행
+    const sts = ctx.sh.getRange(2, stCol, n, 1).getValues();
+    for (let i = 0; i < sts.length; i++) {
+      const v = sts[i] && sts[i][0];
+      const st = String(v == null ? '' : v).trim().toUpperCase();
+      if (!QQ_OPEN_STATUS[st]) continue;
+      const o = qqRowOf_(ctx, 2 + i);
+      if (o) out.push(o);
+    }
+  }
+  const recent = qqRows_(ctx, max);
+  for (let i = 0; i < recent.length; i++) out.push(recent[i]);
+  return out;
+}
+
 /** 그 줄을 읽어 넘긴 칸만 바꿔 다시 쓴다(모르는 칸은 그대로 보존). */
 function qqUpdateRow_(ctx, rowNumber, patch) {
   const row = ctx.sh.getRange(rowNumber, 1, 1, ctx.width).getValues()[0];
@@ -2027,6 +2076,39 @@ function qqRowTarget_(r) {
   if (!m) return 'notebook';
   const t = String(m[1] != null ? m[1] : m[2]).trim().toLowerCase();
   return t ? clip(t, 12) : 'notebook';
+}
+
+/**
+ * 그 비서를 가리키는 @이름들 — 싸구려 멘션 판정용(2026-12-02).
+ *  · 이름 표는 qqMentionMap_ 그대로 쓴다(60초 캐시 — 드라이브 읽기가 늘지 않는다).
+ *  · 긴 이름부터 — `@피원` 이 `@피` 처럼 잘려 쓰이지 않게.
+ */
+function qqMentionLabelsOf_(id, fresh) {
+  const me = String(id == null ? '' : id).trim().toLowerCase();
+  const out = [];
+  if (!me) return out;
+  const map = qqMentionMap_(fresh);
+  Object.keys(map).forEach(function (k) {
+    if (k.charAt(0) === '@' && map[k] === me) out.push(k);
+  });
+  return out.sort(function (a, b) { return b.length - a.length; });
+}
+/**
+ * 목록 필터용 '본문이 이 비서를 @로 불렀나' — **qqItem_ 을 만들지 않고** payload 문자열만 본다.
+ *  · 2026-12-02 — target 칸이 portal·다른 비서여도 본문에 @피투 가 있으면 그 비서 앞 말이다.
+ *    예전에는 이 줄을 목록에서 통째로 걸러, target 필터로 큐를 읽는 비서가 자기를 부른 말을 놓쳤다.
+ *  · 최종 판정은 늘 qqItem_ 의 mentions 가 한다 — 여기서는 무거운 일을 할 줄만 고른다.
+ *  · '협업 필요' 줄의 @없는 이름은 여기서 못 본다(문자열에 '@' 가 없으면 바로 넘긴다) —
+ *    그 줄은 대개 대상(target)도 함께 적혀 오고, 목록의 mentions 로는 그대로 보인다.
+ */
+function qqMayMention_(r, id) {
+  const raw = r && r.payload;
+  if (!raw) return false;
+  const s = String(raw);
+  if (s.indexOf('@') < 0) return false;
+  const labels = qqMentionLabelsOf_(id, false);
+  for (let i = 0; i < labels.length; i++) if (s.indexOf(labels[i]) >= 0) return true;
+  return false;
 }
 
 /** 목록에 보일 한 줄 요약 — 긴 프롬프트는 줄이고 가린다. payload 원문은 내보내지 않는다.
@@ -2722,7 +2804,7 @@ function qqPortalChatRaw_(raw) {
 function queueList(body) {
   const ctx = qqOpen_();
   const limit = qqInt_(body && body.limit, 1, QQ_LIST_MAX, QQ_LIST_DEFAULT);
-  const rows = qqRows_(ctx, QQ_SCAN_ROWS);
+  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
   const c = { pending: 0, waiting: 0, running: 0, timeout: 0, review: 0, done: 0, failed: 0 };
   for (let i = 0; i < rows.length; i++) {
     const st = String(rows[i].status == null ? '' : rows[i].status).trim().toUpperCase();
@@ -2760,17 +2842,35 @@ function queueList(body) {
   }
   const rmap = qqReactRead_(ctx);                       // 👀 이모지 반응(Reactions 탭 — 없으면 빈 표)
   const items = [];
-  for (let i = rows.length - 1; i >= 0 && items.length < limit; i--) {
-    // 2026-11-25: 무거운 qqItem_ 을 만들기 전에 payload 문자열에서 target 만 싸게 본다.
-    //   (매칭이 드문 타겟이면 400행 전부를 파싱하다 30초 타임아웃이 났음 — v25 실측 57초)
-    if (targetFilter) {
+  // 2026-11-25: 무거운 qqItem_ 을 만들기 전에 payload 문자열에서 target 만 싸게 본다.
+  //   (매칭이 드문 타겟이면 400행 전부를 파싱하다 30초 타임아웃이 났음 — v25 실측 57초)
+  // 2026-12-02 — 대상 필터는 '내 앞(target=나·all)' 만 보지 않고 **본문 @멘션으로 부른 말**까지 준다.
+  //   왜: 비서가 @피투 를 적어도 target 칸을 portal·다른 비서로 적으면 queue_list&target=pi2 에는
+  //       그 줄이 아예 나오지 않았다(실측 Q-20261202-224321-a543 — target=portal, mentions 에 pi2·vooy2…).
+  //       그 경로로 읽는 비서(피투 감시 포함)는 자기를 부른 말을 통째로 놓쳤다.
+  //   순서: ① 내 앞(target=나·all) 최신순 → ② @멘션으로만 부른 말 최신순.
+  //        내 일감이 멘션 잡담에 밀려 limit 밖으로 나가지 않게 ①을 먼저 채운다.
+  //   표시: ②로 온 줄에는 mention_only:true — '내 앞'이 아니라 '불린' 말임을 소비자가 알 수 있게.
+  const order = [];
+  if (!targetFilter) {
+    for (let i = rows.length - 1; i >= 0; i--) order.push(i);
+  } else {
+    const viaMention = [];
+    for (let i = rows.length - 1; i >= 0; i--) {
       const cheap = qqRowTarget_(rows[i]);
-      if (cheap !== wantTarget && cheap !== 'all') continue;
+      if (cheap === wantTarget || cheap === 'all') order.push(i);
+      else if (qqMayMention_(rows[i], wantTarget)) viaMention.push(i);
     }
-    const it = qqItem_(rows[i]);
+    for (let i = 0; i < viaMention.length; i++) order.push(viaMention[i]);
+  }
+  for (let n = 0; n < order.length && items.length < limit; n++) {
+    const it = qqItem_(rows[order[n]]);
     if (targetFilter) {
       const tg = it.target || 'notebook';          // 최종 판정은 늘 qqItem_ 값으로
-      if (tg !== wantTarget && tg !== 'all') continue;
+      if (tg !== wantTarget && tg !== 'all') {
+        if ((it.mentions || []).indexOf(wantTarget) < 0) continue;
+        it.mention_only = true;                    // 내 앞 말이 아니라, 본문에서 나를 부른 말
+      }
     }
     // 이 오더에 답장이 달려 있으면 누가 달았는지 붙인다(끝난 오더의 claimed_by 와는 다른 정보)
     const rp = replied[it.id];
@@ -2811,7 +2911,8 @@ function queueList(body) {
   return {
     ok: true, at: qqNow_(), items: items, count: items.length,
     // 2026-11-30 — 이 목록이 시트의 몇 줄을 훑어서 만들었는지(기본 1,000행). 화면·비서가 범위를 확인할 수 있게.
-    scanned: rows.length, scan_rows: QQ_SCAN_ROWS,
+    // 2026-12-02 — scan_rows 밖의 '끝나지 않은' 줄도 함께 읽는다(scan_open). 그래서 scanned 가 scan_rows 보다 클 수 있다.
+    scanned: rows.length, scan_rows: QQ_SCAN_ROWS, scan_open: true,
     pending: c.pending, waiting: c.waiting, running: c.running, timeout: c.timeout,
     review: c.review, done: c.done, failed: c.failed,
     workspaces: qqWorkspaces_(), types: Object.keys(QQ_TYPES), engines: QQ_ENGINES.slice(),
@@ -2820,6 +2921,9 @@ function queueList(body) {
     source_fallback: true,
     // 2026-11-26 — 이 배포가 '협업 필요' 줄의 @ 없는 이름도 mentions 로 읽는다는 표시.
     mention_auto: true,
+    // 2026-12-02 — 이 배포가 target 필터에서 본문 @멘션으로 부른 말까지 돌려준다는 표시(배포 확인용).
+    //  · 대상 필터로 읽는 비서는 target 이 내가 아니어도 mentions 에 내가 있으면 items 에서 본다(mention_only:true).
+    mention_filter: true,
     duties: agentDuties_(),
     approval_ttl_min: Math.round(QQ_APPROVAL_TTL_MS / 60000)
   };
@@ -2835,20 +2939,25 @@ function queueHead(body) {
   const filter = !!want && want !== 'notebook' && want !== 'all' && QQ_AGENT_ID_RE.test(want);
   if (filter) qqCheckMark_(want);                        // 주기 확인형 비서의 '마지막 확인' 기록
   const ctx = qqOpen_();
-  const rows = qqRows_(ctx, QQ_SCAN_ROWS);
+  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
   const res = { ok: true, at: qqNow_(), empty: !rows.length, item: null };
   if (!rows.length) return res;
   for (let i = rows.length - 1; i >= 0; i--) {
     if (filter) {
       const t = qqRowTarget_(rows[i]);
-      if (t !== want && t !== 'all') continue;
+      // 2026-12-02 — 대상이 portal·다른 비서여도 본문 @멘션으로 이 비서를 불렀으면 새 말이다.
+      if (t !== want && t !== 'all' && !qqMayMention_(rows[i], want)) continue;
     }
     const it = qqItem_(rows[i]);
+    const tg = it.target || 'notebook';
+    if (filter && tg !== want && tg !== 'all' && (it.mentions || []).indexOf(want) < 0) continue;
     res.item = {
       id: it.id, created_at: it.created_at, status: it.status, source: it.source,
-      target: it.target || 'notebook', kind: it.kind, type: it.type,
+      target: tg, kind: it.kind, type: it.type,
       // 2026-11-25 — 답장 주체·원글 추적도 같이 준다(기다리는 쪽이 누가 답했는지 알게)
-      claimed_by: it.claimed_by, replied_by: it.replied_by, reply_to: it.reply_to, finished_at: it.finished_at
+      claimed_by: it.claimed_by, replied_by: it.replied_by, reply_to: it.reply_to, finished_at: it.finished_at,
+      // 2026-12-02 — 내 앞 말이 아니라 본문에서 나를 부른 말(참고용 · 내 할 일이 아닐 수 있다)
+      mention_only: filter && tg !== want && tg !== 'all'
     };
     return res;
   }
@@ -3051,7 +3160,7 @@ function queueInbox(body) {
   const sinceMs = Date.parse(String((body && body.since) || '')) || 0;
   const castFrom = prevMs || (Date.now() - 6 * 3600000);        // 확인 기록이 없으면 최근 6시간(경계는 '<' — 같은 초에 온 말을 놓치지 않는다)
   const ctx = qqOpen_();
-  const rows = qqRows_(ctx, QQ_SCAN_ROWS);
+  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
   const answered = {};                                  // 내가 이미 답장한 원글
   rows.forEach(function (r) {
     if (qqLow_(r.source) !== me) return;
@@ -3261,6 +3370,8 @@ function qqLeadLabelAi_(text) {
   }
   return '';
 }
+/** 마지막 qqSourceFor_ 판정이 본 원글 주인 — queueEnqueue 응답의 안내(source_check)에만 쓴다(2026-12-02). */
+var QQ_SOURCE_TRACE = null;
 function qqSourceFor_(body, ctx) {
   const b = isObj(body) ? body : {};
   const rb = String(b.replied_by || (isObj(b.payload) && b.payload.replied_by) || '').trim().toLowerCase();
@@ -3286,7 +3397,9 @@ function qqSourceFor_(body, ctx) {
     try { row = qqFindRow_(ctx, replyTo); } catch (err) { row = null; }
     const t = row ? qqRowTarget_(row) : '';
     if (qqIsAiId_(t)) {
-      if (viaPortal) { if (qqSelfLabeled_(rep, t)) return t; }
+      // 2026-12-02 — 주인을 못 가렸을 때를 응답에 알릴 수 있게 '본 것'을 남긴다(추가 읽기 없음 — 이미 읽은 줄).
+      QQ_SOURCE_TRACE = { reply_to: replyTo, owner: t, labeled: qqSelfLabeled_(rep, t) };
+      if (viaPortal) { if (QQ_SOURCE_TRACE.labeled) return t; }
       else if (!rep.trim() || QQ_AI_REPORT_RE.test(rep)) return t;
     }
   }
@@ -3967,6 +4080,7 @@ function queueBrief(body) {
 
 function queueEnqueue(body) {
   const type = String((body && body.type) || '').trim();
+  QQ_SOURCE_TRACE = null;                 // 발신자 판정 흔적은 이 호출 안에서만
   const spec = QQ_TYPES[type];
   if (!spec) throw qqErr_('type', '이 오더함에서는 보낼 수 없는 오더예요.');
   let workspace = String((body && body.workspace) || '').trim();
@@ -4042,6 +4156,20 @@ function queueEnqueue(body) {
   if (res && res.ok && collabRows.length) res.collab = collabRows.map(function (c) { return { id: c.id, to: qqParse_(c.payload).target }; });
   // 2026-11-26 — 오더를 낸 화면·비서도 "끝나면 보고를 남기라"는 규칙을 응답에서 바로 본다.
   if (res && res.ok) res.report_rule = QQ_REPORT_RULE;
+  // 2026-12-02 — 답장인데 발신자가 portal 로 남았으면 그 자리에서 알린다.
+  //  실측 Q-20261202-221012-xwzi(키투 답장): 본문이 `[키투]` 이름표로 시작하지 않아 source=portal 로 남았고,
+  //  그래서 qqCloseOnReply_ 가 원글(Q-20261202-220236-ohy8)을 닫지 못해 다른 비서 눈에는 '가장 오래된 미확인'이 됐다.
+  //  서버는 주인을 임의로 정해 닫지 않는다(레이 님이 직접 쓴 답장과 구분할 수 없다) — 대신 보낸 쪽이 바로 알게 한다.
+  if (res && res.ok && !res.duplicate && res.item && res.item.source === 'portal' && QQ_SOURCE_TRACE &&
+      String(res.item.reply_to || '') === String(QQ_SOURCE_TRACE.reply_to || '')) {
+    res.source_check = {
+      ok: false, reply_to: QQ_SOURCE_TRACE.reply_to, got: 'portal', expected: QQ_SOURCE_TRACE.owner,
+      note: 'reply_to 원글(' + QQ_SOURCE_TRACE.reply_to + ')의 주인은 ' + QQ_SOURCE_TRACE.owner +
+        ' 인데 이 답장의 발신자가 portal 로 남았어요 — 원글이 닫히지 않습니다.',
+      fix: 'payload.replied_by(또는 source)에 ' + QQ_SOURCE_TRACE.owner + ' 를 실어 보내면 원글이 닫혀요. ' +
+        '본문을 `[' + QQ_SOURCE_TRACE.owner + ']` 이름표로 시작해도 같은 결과예요. 확인만 하는 답장이면 queue_react {emoji:"✅"} 로 대신하세요.'
+    };
+  }
   return res;
 }
 
@@ -4137,7 +4265,7 @@ function queueClaim(body) {
   const wantId = clip((body && body.id) || '', 60).trim();
   return qqLock_(function () {
     const ctx = qqOpen_();
-    const rows = qqRows_(ctx, QQ_SCAN_ROWS);
+    const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
     let pick = null;
     for (let i = 0; i < rows.length; i++) {
       const st = String(rows[i].status == null ? '' : rows[i].status).trim().toUpperCase();

@@ -242,6 +242,20 @@ function roomReplyWhoKey(it){
   const tg = roomTargetKey(it);
   return (tg === 'all' || tg === 'portal') ? roomSenderKey(it) : tg;
 }
+/** ↩ 답장을 쓸 때의 대상 — 본문에 @이름이 없으면 '그 원문을 쓴 비서' 앞으로 보낸다(2026-12-02).
+ *  · 예전엔 답장에 @를 안 적으면 target='all' 이 되어, 원문을 쓴 비서는 '참고용으로 한 번'만 받고
+ *    다른 비서들이 전부 깨어났다 — 답장이 엉뚱한 곳으로 퍼지고 정작 받을 비서는 놓쳤다.
+ *  · 레이 님이 쓴 원문(portal)·찾을 수 없는 원문이면 '' — 예전처럼 @전체.
+ */
+function roomReplyTargetOf(items, replyId){
+  const id = String(replyId == null ? '' : replyId).trim();
+  if(!id) return '';
+  const it = (Array.isArray(items) ? items : []).filter(x => x && String(x.id) === id)[0];
+  if(!it) return '';
+  const k = roomSenderKey(it);
+  const a = (k && k !== 'portal') ? roomAgentById(k) : null;
+  return (a && a.id && a.id !== 'portal') ? a.id : '';
+}
 /** 이 말을 집어 답할 사람이 있는가 (노트북은 실행 오더면 notebook·all, 대화면 notebook 일 때만 — 2026-11-26) */
 function roomNeedsWorker(it){
   if(!it) return false;
@@ -1325,12 +1339,14 @@ function roomFilesHtml(it){
     }
     const inp = $('inp');
     try { inp.focus(); } catch(e) {}
+    onInput();                                  // → 칩이 '그 비서에게'로 바뀐다(2026-12-02)
     toast('답장을 적어보세요 — 보내면 원문을 인용해요');
   }
   function clearReply(){
     REPLY = null;
     const box = $('rep');
     if(box) box.hidden = true;
+    onInput();                                  // → 칩을 원래 규칙(@멘션·@전체)으로 되돌린다
   }
   function openThread(id){
     const rid = roomThreadRoot(S.items, id);
@@ -1560,7 +1576,7 @@ function roomFilesHtml(it){
     inp.style.height = Math.min(132, Math.max(42, inp.scrollHeight)) + 'px';
   }
   function currentTarget(){
-    return roomTargetFromText($('inp').value) || 'all';
+    return roomTargetFromText($('inp').value) || roomReplyTargetOf(S.items, REPLY && REPLY.id) || 'all';
   }
   function onInput(){
     autoGrow();
@@ -1592,7 +1608,7 @@ function roomFilesHtml(it){
     btn.disabled = true;
     btn.textContent = '…';
     try{
-      const target = roomTargetFromText(text) || 'all';
+      const target = currentTarget();
       const payload = {prompt: text, mode: 'ask', kind: 'chat', target: target};
       // 답장이면 어느 말에 대한 답장인지 함께 보낸다 — 서버가 오더를 이어 붙이고 화면이 인용 박스를 그린다(2026-11-26)
       if(REPLY && REPLY.id && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,59}$/.test(REPLY.id)) payload.reply_to = REPLY.id;
