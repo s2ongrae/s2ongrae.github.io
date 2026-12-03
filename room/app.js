@@ -344,7 +344,7 @@ function roomUseState(pct){
   if(n < 30) return 'soon';
   return 'ok';
 }
-const ROOM_WS_LABEL = {'gaegyebu': '가계부', 'content-hub': '콘텐츠 허브', 'insurance-manager': '보험관리툴', 'smartstore-hub': '스마트스토어', 's2ongrae.github.io': '포털', 'hub-agent': '허브 에이전트 (노트북)'};
+const ROOM_WS_LABEL = {'gaegyebu': '가계부', 'content-hub': '콘텐츠 허브', 'insurance-manager': '보험관리툴', 'smartstore-hub': '스마트스토어', 'plannermate-app': '플래너메이트', 's2ongrae.github.io': '포털', 'hub-agent': '허브 에이전트 (노트북)'};
 function roomWsName(w){ return ROOM_WS_LABEL[w] || String(w || '기본'); }
 /** 보낼 작업 위치 — 저장값이 허용 목록에 있으면 그것, 없으면 hub-agent, 그것도 없으면 첫 번째 */
 function roomWsPick(list, saved){

@@ -318,7 +318,7 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   const autoRow = qrows().find(x => x[0] === ed.item.id);
   ok(col(autoRow, 'approval_by') === 'auto' && String(col(autoRow, 'approval_note')).indexOf('위임된') >= 0, '시트에 approval_by=auto 로 감사 기록');
   ok(col(autoRow, 'approval_expires_at') === '', '자동 승인에는 15분 기한을 걸지 않는다');
-  for (const ws of ['gaegyebu', 'insurance-manager', 'smartstore-hub']) {
+  for (const ws of ['gaegyebu', 'insurance-manager', 'smartstore-hub', 'plannermate-app']) {
     const x = post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: ws, payload: {prompt: ws + ' 문구 고쳐줘', mode: 'edit'}});
     ok(x.ok === true && x.item.status === 'PENDING' && x.item.auto_approved === true, '자동 승인 대상: ' + ws, x);
   }
