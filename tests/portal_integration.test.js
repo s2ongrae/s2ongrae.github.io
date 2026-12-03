@@ -2160,7 +2160,8 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   const dg0 = D.get('dayModel(new Date(2026,11,3,10,0,0), null, {}, [], null, {ok:false})');
   ok(dg0.yesterday.exact === false, '집계가 실패하면 최근 목록으로 어림');
 
-  // 화면
+  // 화면 — dayRender 는 실제 '지금'을 쓰므로 이 기기의 시계를 자료와 같은 2026-12-03 10시로 고정한다(날이 바뀌면 깨지던 시험, 2026-12-04)
+  D.run('{ const R = Date, T = new R(2026,11,3,10,0,0).getTime(); Date = class extends R { constructor(...a){ if(a.length) super(...a); else super(T); } static now(){ return T; } }; }');
   D.config();
   D.run('DAY_TASKS = ' + JSON.stringify(tasks) + '; DAY_EV = ' + JSON.stringify(ev) + '; DAY_EV_OK = true; ORD_ITEMS = __ITEMS; APPR = {count:0, items:[]}; dayRender();');
   const b = D.el('day-body').innerHTML;
