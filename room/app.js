@@ -610,8 +610,15 @@ function roomMdInline(t){
   }).join('\n');
 }
 /** 아주 작은 마크다운 — 먼저 전부 escape 하고, 코드블록·굵게·목록·링크·멘션만 */
+/** 비서가 줄바꿈을 두 번 이스케이프해 보낸 글(`\\n` 이 글자로 남음)을 되살린다 — 진짜 줄바꿈이 하나도 없을 때만
+ *  (2026-12-03 실측: 큐투 답장이 "…입니다.\n\n1) 보안" 으로 찍혔다). 진짜 줄바꿈이 섞인 글은 코드·경로일 수 있어 건드리지 않는다. */
+function roomUnescapeNl(t){
+  const s = String(t == null ? '' : t);
+  if(/[\r\n]/.test(s) || s.indexOf('\\n') < 0) return s;
+  return s.replace(/\\r\\n|\\n/g, '\n');
+}
 function roomMd(raw){
-  const s = esc(String(raw == null ? '' : raw)).replace(/\r\n?/g, '\n');
+  const s = esc(roomUnescapeNl(raw)).replace(/\r\n?/g, '\n');
   const parts = s.split('```');
   let out = '';
   for(let i = 0; i < parts.length; i++){
@@ -1001,6 +1008,7 @@ function roomFilesHtml(it){
   const S = {
     items: [], at: '', sum: {}, hb: null, usage: {}, sigs: {},
     busy: false, sending: false, err: '', sig: '', painted: false,
+    loaded: false,     // 첫 목록을 한 번이라도 받아 봤나 — 그 전엔 '빈 방'이 아니라 '불러오는 중'(첫 호출이 10초를 넘기도 한다)
     lastFetch: 0, statusAt: 0, usageAt: 0, sigAt: 0, chatOk: null,
     wss: [], ws: lsGet('room_ws')
   };
@@ -1146,6 +1154,11 @@ function roomFilesHtml(it){
       '<p>포털과 같은 Apps Script 주소·비밀 키를 씁니다.<br>이 기기에서 포털에 이미 넣었다면 자동으로 인식돼요.</p>' +
       '<div class="eg"><button type="button" data-act="settings">⚙️ 서버 설정 열기<i>주소와 키는 이 기기에만 저장돼요</i></button></div></div>';
   }
+  /** 첫 목록을 받기 전 — '아무 말도 없다'로 보이면 대화가 사라진 줄 안다(2026-12-03 실측: 첫 queue_list 17.5초) */
+  function emptyLoading(){
+    return '<div class="empty" aria-busy="true"><div class="big">⏳</div><h3>대화를 불러오는 중이에요</h3>' +
+      '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
+  }
   function emptyChat(){
     return '<div class="empty"><div class="big">💬</div><h3>AI 비서 9명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
@@ -1275,6 +1288,7 @@ function roomFilesHtml(it){
         '<p>잠시 뒤 ⟳ 로 다시 확인해 주세요.<br>계속 그러면 서버 설정의 주소·키를 확인해 주세요.</p></div>';
       S.sig = ''; return;
     }
+    if(!S.items.length && !S.loaded){ box.innerHTML = emptyLoading(); S.sig = ''; return; }
     if(!S.items.length){ box.innerHTML = emptyChat(); S.sig = ''; bindFeedButtons(); return; }
     const sig = sigOf();
     if(!force && sig === S.sig) return;
@@ -1948,8 +1962,42 @@ function roomFilesHtml(it){
     } catch(e){ /* 연결 실패 — 캐시 배지를 그대로 둔다 */ }
   }
 
+  /* ── 🔑 비서 개별 열쇠 발급 (2026-12-03) ──
+   *  관리자 키로 연결된 기기에서만 보인다. 열쇠는 입력칸에 한 번만 보여 주고 저장·기록하지 않는다(다시 열면 지워진다).
+   *  같은 비서에게 다시 발급하면 새 열쇠가 앞에 서고 예전 것은 상한(서버 AGENT_KEY_MAX_PER_AGENT)을 넘으면 밀려난다. */
+  function akeyReset(){
+    const box = $('akey');
+    if(!box) return;
+    box.hidden = !serverKey();
+    const o = $('ak-out'); if(o) o.value = '';
+    const c = $('ak-copy'); if(c) c.disabled = true;
+  }
+  function akeySay(t, bad){ const m = $('ak-msg'); if(m){ m.textContent = t; m.classList.toggle('bad', !!bad); } }
+  async function akeyRun(action){
+    const as = String(($('ak-as') && $('ak-as').value) || '');
+    if(!as) return;
+    akeySay(action === 'pair_code' ? '코드 만드는 중…' : '발급 중…');
+    try{
+      const d = await api(action, action === 'pair_code' ? {as: as} : {as: as, note: 'room-' + new Date().toISOString().slice(5, 10)});
+      const v = d && d.ok ? String(action === 'pair_code' ? (d.code || '') : (d.token || '')) : '';
+      if(!v){ akeySay('실패 — ' + String((d && d.error) || '서버 응답을 확인해 주세요'), true); return; }
+      $('ak-out').value = v;
+      $('ak-copy').disabled = false;
+      akeySay(action === 'pair_code'
+        ? as + ' 짝짓기 코드 — 10분 안에 /room/post.html#as=' + as + '&pair=<코드> 를 그 비서 브라우저에서 한 번 열면 끝.'
+        : as + ' 열쇠 — 지금 한 번만 보여요. 그 비서 플랫폼의 비밀 설정에만 넣으세요.');
+    } catch(e){ akeySay('실패 — ' + (e.message || '연결을 확인해 주세요'), true); }
+  }
+  async function akeyCopy(){
+    const o = $('ak-out');
+    if(!o || !o.value) return;
+    try { await navigator.clipboard.writeText(o.value); akeySay('복사했어요 ✓ — 붙여 넣은 뒤 이 창을 닫으면 지워져요.'); }
+    catch(e){ o.select(); akeySay('자동 복사가 막혔어요 — 선택된 글자를 직접 복사해 주세요.', true); }
+  }
+
   /* ── 설정 시트 ── */
   function openSheet(){
+    akeyReset();
     const u = $('s-url'), k = $('s-key');
     u.value = serverUrl();
     k.value = '';
@@ -1962,7 +2010,7 @@ function roomFilesHtml(it){
     setTimeout(() => { try { (serverUrl() ? k : u).focus(); } catch(e) {} }, 60);
     if(serverUrl()) setTimeout(gateGis, 0);          // 주소가 있으면 구글 버튼을 바로 그린다
   }
-  function closeSheet(){ $('sheet').classList.remove('on'); }
+  function closeSheet(){ $('sheet').classList.remove('on'); akeyReset(); }   // 열쇠가 화면에 남지 않게
   async function saveSheet(){
     const msg = $('s-msg');
     const url = $('s-url').value.trim();
@@ -2011,7 +2059,7 @@ function roomFilesHtml(it){
   async function load(kind){
     if(S.busy) return;
     if(!configured()){ S.err = ''; renderHead(); renderFeed(true); return; }
-    if(!accessOk()){ S.err = ''; renderHead(); renderFeed(true); return; }   // 🔐 정지·만료·체험 계정은 데이터를 안 부른다
+    if(!accessOk()){ S.err = ''; S.loaded = true; renderHead(); renderFeed(true); return; }   // 🔐 정지·만료·체험 계정은 데이터를 안 부른다
     S.busy = true;
     $('refresh').classList.add('spin');
     try{
@@ -2044,6 +2092,7 @@ function roomFilesHtml(it){
       showStrip(S.err + ' — 잠시 뒤 ⟳ 로 다시 확인', true);
     } finally {
       S.busy = false;
+      S.loaded = true;
       $('refresh').classList.remove('spin');
     }
     S.lastFetch = Date.now();
@@ -2224,6 +2273,9 @@ function roomFilesHtml(it){
     $('sheet-bg').onclick = closeSheet;
     $('s-cancel').onclick = closeSheet;
     $('s-save').onclick = saveSheet;
+    if($('ak-mint')) $('ak-mint').onclick = () => akeyRun('agent_key_mint');
+    if($('ak-pair')) $('ak-pair').onclick = () => akeyRun('pair_code');
+    if($('ak-copy')) $('ak-copy').onclick = akeyCopy;
     // 🔐 권한 화면 — 다시 확인 · 관리자 키 · 로그아웃
     if($('lock-recheck')) $('lock-recheck').onclick = () => { accLockHide(); authBoot().then(() => { if(accessOk()) load('full'); }); };
     if($('lock-key')) $('lock-key').onclick = () => { accLockHide(); openSheet(); };

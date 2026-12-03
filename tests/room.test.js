@@ -151,7 +151,8 @@ function coreTests() {
     'roomQuoteText', 'roomShort', 'roomQuoteAuthor', 'roomSearchHit', 'roomAgentHit', 'roomVisible',
     'ROOM_REP', 'ROOM_LATE_MIN', 'ROOM_REPORT_MIN',
     'ROOM_RX_RANK', 'ROOM_RX_TXT', 'ROOM_RX_CLS', 'roomReactTop', 'roomReactHtml', 'roomIsChat', 'roomApprovalChip', 'roomApprovalBanner',
-    'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml'];
+    'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
+    'roomUnescapeNl'];
   const mod = { exports: {} };
   try {
     new Function('module', 'exports', m[1] + '\nmodule.exports = {' + names.join(',') + '};')(mod, mod.exports);
@@ -284,6 +285,25 @@ function coreTests() {
   ok(evil.indexOf('<img') < 0 && evil.indexOf('&lt;img') > -1, 'HTML 은 글자로만');
   ok(C.roomMd('**굵게**').indexOf('<strong>굵게</strong>') > -1, '**굵게**');
   ok(C.roomMd('첫 줄\n둘째 줄').indexOf('\n') > -1, '줄바꿈 보존');
+  // 2026-12-03 — 큐투 답장이 '…입니다.\n\n1) 보안' 처럼 \n 을 글자로 남겼다(두 번 이스케이프)
+  ok(C.roomUnescapeNl('검토 의견입니다.\\n\\n1) 보안') === '검토 의견입니다.\n\n1) 보안', '글자 그대로의 \\n 을 줄바꿈으로 되살린다');
+  ok(C.roomMd('검토 의견입니다.\\n\\n1) 보안').indexOf('\\n') < 0, 'roomMd 화면에 \\n 글자가 남지 않는다');
+  ok(C.roomUnescapeNl('경로 C:\\new\\nb\n둘째 줄') === 'C:\\new\\nb\n둘째 줄'.replace(/^/, '경로 '), '진짜 줄바꿈이 섞인 글(코드·경로)은 건드리지 않는다');
+  ok(C.roomUnescapeNl('그냥 한 줄') === '그냥 한 줄' && C.roomUnescapeNl(null) === '', '\\n 이 없으면 그대로');
+  // 2026-12-03 — 첫 queue_list 가 17.5초 걸리는 동안 '비서 9명이 기다리고 있어요'(빈 방)가 떠서 대화가 없는 줄 알았다
+  const rf = (js.match(/function renderFeed\(force\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
+  ok(/!S\.items\.length && !S\.loaded\)\{ box\.innerHTML = emptyLoading\(\)/.test(rf), '첫 목록을 받기 전엔 빈 방이 아니라 "불러오는 중"');
+  ok(rf.indexOf('emptyLoading()') > -1 && rf.indexOf('emptyLoading()') < rf.indexOf('emptyChat()'), '불러오는 중 판정이 빈 방보다 먼저');
+  ok(/finally \{[\s\S]{0,60}S\.loaded = true;/.test(js), '성공·실패 어느 쪽이든 한 번 받아 보면 loaded');
+  ok(/불러오는 중이에요/.test(js), '불러오는 중 문구');
+  // 2026-12-03 — 🔑 비서 열쇠 발급 칸: 관리자 키 기기에서만, 열쇠는 저장하지 않고 창을 닫으면 지운다
+  const rhtml = read(path.join(ROOM, 'index.html'));
+  ok(/id="akey" hidden/.test(rhtml) && /id="ak-out" type="text" readonly/.test(rhtml), '열쇠 발급 칸은 기본 숨김 · 출력칸은 읽기 전용');
+  ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','keyring2'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 8명(노트북 제외)을 고른다');
+  ok(/box\.hidden = !serverKey\(\)/.test(js), '관리자 키가 없으면 칸을 숨긴다');
+  ok(/function closeSheet\(\)\{[^}]*akeyReset\(\)/.test(js), '설정 창을 닫으면 열쇠를 지운다');
+  const ak = (js.match(/async function akeyRun\(action\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
+  ok(ak && !/lsSet|localStorage|console\./.test(ak), '열쇠를 저장·기록하지 않는다');
   ok(C.roomMd('- 하나\n- 둘').indexOf('•') > -1, '목록 → •');
   ok(C.roomMd('```\ncode <b>\n```').indexOf('<pre class="code">') > -1, '코드블록');
   ok(C.roomMd('```\ncode <b>\n```').indexOf('<b>') < 0, '코드블록 안도 escape');

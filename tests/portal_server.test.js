@@ -2423,7 +2423,8 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
 
   // ④ 관리·승인·메모·일정·웹훅·명부는 열리지 않는다
   for (const a of ['saveMemos', 'loadMemos', 'createEvent', 'deleteEvent', 'getCalendarEvents', 'cal_create',
-    'queue_decide', 'approval_decide', 'webhook_set', 'agent_save', 'file_upload', 'file_get', 'getTasks',
+    // file_get 은 2026-12-03 부터 연다(전원 개별 열쇠 전환 — 열쇠만 쥔 비서도 레이 님이 올린 첨부를 읽어야 한다. 35)절).
+    'queue_decide', 'approval_decide', 'webhook_set', 'agent_save', 'file_upload', 'getTasks',
     'agent_key_mint', 'pair_code', 'agent_key_revoke', 'queue_brief', 'approval_list', 'usage_get']) {
     ok(post({ action: a, key: TK }).code === 'scope', `비서 열쇠로 ${a} 거절(scope)`);
   }
@@ -2523,7 +2524,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-02\./.test(ping1.version || ''), 'ping 이 2026-12-02 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-03\./.test(ping1.version || ''), 'ping 이 2026-12-03 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2668,7 +2669,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-02\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-02 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-03\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-03 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
@@ -2844,6 +2845,208 @@ console.log('31) ↩ 답장이 portal 로 남아 원글이 안 닫히면 응답�
     payload: { prompt: '이건 내가 직접 볼게', mode: 'ask', kind: 'chat', target: 'cue', reply_to: p2 } });
   ok(r.ok === true && !!r.source_check && r.source_check.expected === 'cue', '사람 답장도 같은 자리에서 주인을 알려준다');
   ok(!r.closed, '사람 답장으로 원글을 닫지는 않는다(질문이 사라지면 안 된다)');
+}
+
+console.log('32) 🔧 착수 보고는 원글을 닫지 않는다 — "한 척" 막기 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHP = 'SHEETidProgress001';
+  const HEADP = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SHP, { 'Command_Queue': [HEADP.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SHP;
+  const say = (source, target, prompt, extra) => post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: source,
+    payload: Object.assign({ prompt: prompt, mode: 'ask', kind: 'chat', target: target }, extra || {}) });
+  const statusOf = id => (post({ action: 'queue_list', key: KS, limit: 50 }).items.find(x => x.id === id) || {}).status;
+  const wrenches = id => ((S.books[SHP]['Reactions'] || []).filter(r => r[1] === id && r[3] === '🔧'));
+
+  // ① 12/03 실측 모양 — "착수했습니다 … PR 올리면 보고하겠습니다"
+  const p1 = say('pi1', 'pi2', '[회의실 1:1방 구현 → @피투] 비서를 누르면 1:1방처럼').item.id;
+  let r = say('pi2', 'pi1', '회의실 1:1 채팅방 — 착수했습니다. PR 올리면 URL과 테스트 결과 바로 보고하겠습니다.', { reply_to: p1 });
+  ok(r.ok === true && !r.closed, '착수 보고는 원글을 닫지 않는다(closed 없음)');
+  ok(!!r.progress && r.progress.id === p1 && r.progress.by === 'pi2' && /reply_to/.test(r.progress.hint), '응답 progress 가 "아직 열려 있다"와 닫는 법을 알려준다');
+  ok(statusOf(p1) === 'PENDING', '원글은 PENDING 그대로');
+  ok(wrenches(p1).length === 1 && wrenches(p1)[0][2] === 'pi2', '답한 비서의 🔧(진행 중) 반응이 남는다');
+  say('pi2', 'pi1', '계속 진행 중입니다. 곧 보고하겠습니다.', { reply_to: p1 });
+  ok(wrenches(p1).length === 1, '착수 보고를 또 보내도 🔧 은 하나만');
+
+  // ② "역할 배분 및 착수 완료" — '완료'라는 낱말이 있어도 결과가 아니다
+  const p2 = say('portal', 'pi1', '애들 나눠서 정보 조사시키고 잘 취합해줘').item.id;
+  r = say('pi1', 'portal', '[피원] 3건 역할 배분 및 착수 완료 — 취합되는 대로 정리해서 보고드리겠습니다!', { reply_to: p2 });
+  ok(!r.closed && !!r.progress, '"배분·착수 완료"는 결과 보고가 아니다(원글 열림)');
+
+  // ③ 결과 보고는 예전처럼 닫는다
+  r = say('pi2', 'pi1', '1:1방 구현 완료 — PR #22 올렸습니다. 테스트 13종 통과.', { reply_to: p1 });
+  ok(!!r.closed && r.closed.id === p1 && r.closed.status === 'DONE' && !r.progress, '결과(완료·PR 번호) 답장은 원글을 닫는다');
+
+  // ④ 명시 표시가 문장 판정보다 앞선다
+  const p3 = say('pi1', 'cue', '[조사 → @큐] 보험 비교 법 경계').item.id;
+  r = say('cue', 'pi1', '조사는 내일 오전까지 진행하겠습니다.', { reply_to: p3, done: true });
+  ok(!!r.closed && r.closed.id === p3, 'payload.done:true 면 착수 문장이어도 닫는다');
+  const p4 = say('pi1', 'cue2', '[조사 → @큐투] 타사 라이선스').item.id;
+  r = say('cue2', 'pi1', '1차 정리했습니다 — 나머지 2곳은 이어서 봅니다.', { reply_to: p4, progress: true });
+  ok(!r.closed && !!r.progress, 'payload.progress:true 면 결과 문장이 있어도 열어 둔다(중간 보고)');
+
+  // ⑤ 4항목 보고서는 '3) 앞으로 하겠습니다'가 있어도 결과 보고다
+  const p5 = say('pi1', 'vooy2', '[스펙 → @뷔투] 경조사노트 연동').item.id;
+  r = say('vooy2', 'pi1', '1) 프로젝트: 경조사노트 연동\n2) 완료: 스키마 설계안 작성\n3) 앞으로: 확정되면 피투가 구현하겠습니다\n4) 협업 필요: 없음', { reply_to: p5 });
+  ok(!!r.closed && r.closed.id === p5, '4항목 보고서는 닫는다(3)의 예정 문장에 속지 않는다)');
+
+  // ⑥ 착수 문장이 없는 평범한 답장은 예전 규칙 그대로(닫는다) — 보수적으로
+  const p6 = say('pi1', 'keyring2', '[대본 → @키투] 25초 대본').item.id;
+  r = say('keyring2', 'pi1', '대본 3편 첨부합니다. 1편: 찜질 벨트 …', { reply_to: p6 });
+  ok(!!r.closed && r.closed.id === p6, '착수 표현이 없으면 예전처럼 닫는다');
+
+  // ⑦ 정리(sweep)도 착수 보고를 '답장됨'으로 보지 않는다 · 브리핑은 '답만 함'으로 센다
+  const sw = post({ action: 'queue_sweep', key: KS });
+  ok(!(sw.items || []).some(x => x.id === p2 && x.kind === 'answered'), 'queue_sweep 미리보기가 착수 보고만 있는 원글을 답장됨으로 닫지 않는다');
+  const p7 = say('pi1', 'cue', '[정리 → @큐] 이번 주 일정').item.id;
+  say('cue', 'pi1', '정리해서 오후에 보고드리겠습니다.', { reply_to: p7 });
+  const cueB = post({ action: 'queue_brief', key: KS }).agents.find(a => a.id === 'cue');
+  ok(cueB && cueB.replied_open >= 1, '브리핑은 착수만 한 일을 "답만 함(replied_open)"으로 센다 — 끝난 일로 안 센다');
+  const gsSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+  ok(/QQ_REPORT_RULE[\s\S]{0,1500}착수했습니다·하겠습니다/.test(gsSrc), '규칙 문구(report_rule)에 착수 보고 안내가 실린다');
+}
+
+console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리핑에 안 보인다 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHB = 'SHEETidBriefTest001';
+  const HEADB = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const mk = (id, at, source, payload, status) => {
+    const row = new Array(HEADB.length).fill('');
+    row[HEADB.indexOf('id')] = id; row[HEADB.indexOf('created_at')] = at; row[HEADB.indexOf('source')] = source;
+    row[HEADB.indexOf('type')] = 'claude_prompt'; row[HEADB.indexOf('payload')] = JSON.stringify(payload);
+    row[HEADB.indexOf('status')] = status || 'DONE';
+    return row;
+  };
+  const nowIso = new Date(S.sb.Date.now() - 60000).toISOString();   // 가짜 서버 시계 기준 '오늘'
+  S.addSheet(SHB, { 'Command_Queue': [HEADB.slice(0),
+    mk('Q-b1', '2026-11-29T12:43:58+09:00', 'zztest', { prompt: '[시험] 인코딩 확인', mode: 'ask', kind: 'chat', target: 'portal' }),
+    mk('Q-b2', '2026-11-27T16:32:42+09:00', 'audit', { prompt: '🌿어사이드 상태', mode: 'ask', kind: 'chat', target: 'notebook' }),
+    mk('Q-b3', nowIso, 'newbot', { prompt: '[새 비서] 오늘 첫 보고', mode: 'ask', kind: 'chat', target: 'portal' })] });
+  S.props.QUEUE_SHEET_ID = SHB;
+  const ids = post({ action: 'queue_brief', key: KS }).agents.map(a => a.id);
+  ok(ids.indexOf('zztest') < 0 && ids.indexOf('audit') < 0, '며칠 전 한 번 말한 시험 발신자(zztest·audit)는 빠진다');
+  ok(ids.indexOf('newbot') >= 0, '오늘 말한 새 비서는 그대로 보인다');
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 9명은 늘 보인다');
+}
+
+console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배분 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidTeam001';
+  const HEADT = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const iso = ms => new Date(ms).toISOString();
+  const mk = (id, ageMin, source, payload, status) => {
+    const row = new Array(HEADT.length).fill('');
+    row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = iso(now - ageMin * 60000);
+    row[HEADT.indexOf('source')] = source; row[HEADT.indexOf('type')] = 'claude_prompt';
+    row[HEADT.indexOf('workspace')] = 'gaegyebu';
+    row[HEADT.indexOf('payload')] = JSON.stringify(Object.assign({ mode: 'ask', kind: 'chat' }, payload));
+    row[HEADT.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  S.addSheet(SHT, {
+    'Command_Queue': [HEADT.slice(0),
+      // 부이 — 13시간째 아무도 안 가져감 + 받은편지함 확인 기록 없음(12/03 실측 모양)
+      mk('Q-t-v1', 13 * 60, 'pi1', { prompt: '[총괄 야간 배분 → @부이] 가격표·FAQ', target: 'vooy' }),
+      // 키링 — 가져갔는데(✓) 30시간째 👀 없음
+      mk('Q-t-k1', 30 * 60, 'pi2', { prompt: '[조사 → @키링] 수술분류표', target: 'keyring' }),
+      // 큐투 — 방금 받은 일 하나(멀쩡)
+      mk('Q-t-c1', 10, 'pi1', { prompt: '[조사 → @큐투] 타사 라이선스', target: 'cue2' }),
+      // 집힌 일·사람 앞·실행 오더 — 재배분 대상이 아니다
+      Object.assign(mk('Q-t-run', 30, 'pi1', { prompt: '[→ @큐] 집힌 일', target: 'cue' }), { [HEADT.indexOf('claimed_by')]: 'cue' }),
+      mk('Q-t-me', 30, 'pi1', { prompt: '레이 님 보고', target: 'portal' }),
+      mk('Q-t-ord', 30, 'portal', { prompt: '파일 고쳐줘', target: 'notebook', kind: undefined, mode: 'edit' })
+    ],
+    'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 29 * 60 * 60000), 'Q-t-k1', 'keyring', '✓']]
+  });
+  S.props.QUEUE_SHEET_ID = SHT;
+  // 앞 절들이 남긴 캐시(팀 현황·확인 기록)를 비운다 — 가짜 캐시는 remove 가 없을 수 있어 빈 값으로 덮는다
+  //  키링은 10분 전에 받은편지함을 열었다(12/03 실측: 10:30 확인, 그런데 5건 중 접수 0)
+  try { const c = S.sb.CacheService.getScriptCache(); c.put('qq_team_v1', '', 1);
+    c.put('qq_check_log_v1', JSON.stringify({ keyring: iso(now - 10 * 60000) }), 21600); } catch (e) {}
+
+  // ① 브리핑 — 멈춤 판정 · 일감 수 · 대신할 비서
+  const br = post({ action: 'queue_brief', key: KS });
+  const ag = id => br.agents.find(a => a.id === id) || {};
+  ok(ag('vooy').stalled && ag('vooy').stalled.reason === 'no_check' && ag('vooy').stalled.id === 'Q-t-v1', '부이: 확인 없이 13시간 미전달 → no_check');
+  ok(ag('keyring').stalled && ag('keyring').stalled.reason === 'not_acting' && ag('keyring').stalled.id === 'Q-t-k1', '키링: 가져가고 접수 없음 → not_acting(확인만 하고 안 함)');
+  ok(!ag('cue2').stalled, '방금 받은 일만 있는 큐투는 멈춤이 아니다');
+  ok(!ag('notebook').stalled, '노트북은 판정하지 않는다');
+  ok(ag('vooy').backup === 'vooy2', '부이의 대신할 비서 = 같은 사람의 다른 계정(뷔투)');
+  ok(ag('keyring').backup === 'keyring2', '키링의 대신할 비서 = 키투');
+  ok(ag('cue2').load === 1 && ag('vooy').load === 1, 'load = 안 읽음+답만 함+실행 중');
+  ok(br.totals.stalled === 2, '전체 멈춤 2명');
+
+  // ② 총괄 받은편지함에 팀 현황 — 다른 비서에게는 없다
+  const ib = post({ action: 'queue_inbox', key: KS, as: 'pi1' });
+  ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
+  ok(ib.team.members.every(a => a.id !== 'notebook') && /queue_reassign/.test(ib.team.how), '팀 현황에 노트북은 빠지고 재배분 방법이 실린다');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'cue2' }).team === undefined, '다른 비서 받은편지함에는 team 이 없다');
+
+  // ③ 재배분 — 총괄이 부이 일을 뷔투에게
+  let r = post({ action: 'queue_reassign', key: KS, id: 'Q-t-v1', to: 'vooy2', as: 'pi1', note: '부이 13시간 미확인' });
+  ok(r.ok === true && r.from === 'vooy' && r.to === 'vooy2' && r.by === 'pi1', '총괄이 넘기면 대상이 바뀐다');
+  const moved = post({ action: 'queue_list', key: KS, limit: 20 }).items.find(x => x.id === 'Q-t-v1');
+  ok(moved && moved.target === 'vooy2' && moved.status === 'PENDING', '같은 줄(id 그대로)이 뷔투 앞 대기로');
+  const pl = JSON.parse(S.books[SHT]['Command_Queue'].find(x => x[0] === 'Q-t-v1')[HEADT.indexOf('payload')]);
+  ok(Array.isArray(pl.reassigned) && pl.reassigned[0].from === 'vooy' && pl.reassigned[0].note === '부이 13시간 미확인', 'payload.reassigned 에 넘긴 기록');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'vooy2' }).items.some(x => x.id === 'Q-t-v1'), '뷔투 받은편지함에 온다');
+  ok(!post({ action: 'queue_inbox', key: KS, as: 'vooy' }).items.some(x => x.id === 'Q-t-v1'), '부이 받은편지함에서는 빠진다');
+  ok((S.books[SHT]['Audit_Log'] || []).some(x => x.indexOf('reassign') >= 0), 'Audit_Log 에 한 줄');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-t-k1', to: 'keyring2' }).by === 'portal', 'as 없이(레이 님)도 넘길 수 있다');
+
+  // ④ 막는 것들
+  const code = b => post(Object.assign({ action: 'queue_reassign', key: KS }, b)).code;
+  ok(code({ id: 'Q-t-c1', to: 'cue', as: 'cue2' }) === 'forbidden', '총괄이 아닌 비서는 못 넘긴다(서로 떠넘기기 금지)');
+  ok(code({ id: 'Q-t-run', to: 'cue2', as: 'pi1' }) === 'state', '이미 집힌 일은 못 넘긴다');
+  ok(code({ id: 'Q-t-me', to: 'cue', as: 'pi1' }) === 'target', '레이 님 앞 말은 못 넘긴다');
+  ok(code({ id: 'Q-t-ord', to: 'cue', as: 'pi1' }) === 'kind', '실행 오더는 못 넘긴다');
+  ok(code({ id: 'Q-t-c1', to: 'cue2', as: 'pi1' }) === 'same', '같은 비서로는 안 넘긴다');
+  ok(code({ id: 'Q-t-c1', to: 'portal', as: 'pi1' }) === 'bad_request', '사람(portal)에게 넘기지 않는다');
+  ok(code({ id: 'Q-none', to: 'cue', as: 'pi1' }) === 'not_found', '없는 id');
+
+  // ⑤ 비서 발신 키 — 총괄 열쇠만 실제로 된다
+  const kPi = post({ action: 'agent_key_mint', key: KS, as: 'pi1' }).token;
+  const kCue = post({ action: 'agent_key_mint', key: KS, as: 'cue2' }).token;
+  ok(post({ action: 'queue_reassign', key: kCue, id: 'Q-t-c1', to: 'cue' }).code === 'forbidden', '큐투 열쇠로는 재배분이 막힌다(as 위조 불가)');
+  ok(post({ action: 'queue_reassign', key: kPi, id: 'Q-t-c1', to: 'cue', as: 'cue2' }).by === 'pi1', '총괄 열쇠는 된다 — as 를 바꿔 적어도 열쇠 주인으로 고정');
+}
+
+console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요한 것만 더 연다 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const mint = as => post({ action: 'agent_key_mint', key: KS, as: as }).token;
+  const kPi1 = mint('pi1'), kCue = mint('cue'), kCue2 = mint('cue2'), kKey = mint('keyring'), kPi2 = mint('pi2');
+  const scope = (k, b) => post(Object.assign({ key: k }, b)).code === 'scope';
+  // 일정 — 큐·큐투(일정 전담)·피원(아침 스캔 읽기)만
+  ok(!scope(kCue, { action: 'cal_list' }), '큐 열쇠로 cal_list 가 열린다');
+  ok(!scope(kCue2, { action: 'cal_create', title: 'x', date: '2026-12-10' }), '큐투 열쇠로 cal_create 가 열린다');
+  ok(!scope(kCue, { action: 'cal_update' }), '큐 열쇠로 cal_update 가 열린다');
+  ok(!scope(kPi1, { action: 'cal_list' }), '피원 열쇠로 cal_list(읽기)가 열린다');
+  ok(scope(kPi1, { action: 'cal_create', title: 'x', date: '2026-12-10' }), '피원은 일정 쓰기는 안 된다');
+  ok(scope(kKey, { action: 'cal_list' }) && scope(kPi2, { action: 'cal_list' }), '키링·피투 열쇠로는 일정이 안 열린다');
+  // 브리핑·승인함 보기 — 총괄만
+  ok(post({ action: 'queue_brief', key: kPi1 }).ok === true, '피원 열쇠로 브리핑을 본다');
+  ok(!scope(kPi1, { action: 'approval_list' }), '피원 열쇠로 승인함을 본다');
+  ok(scope(kPi2, { action: 'queue_brief' }), '다른 비서 열쇠로는 브리핑이 안 열린다');
+  // 첨부 읽기 — 모두
+  ok(!scope(kKey, { action: 'file_get', id: 'nope' }), '어느 비서 열쇠든 회의실 첨부(file_get)는 읽는다');
+  // 여전히 사람 몫
+  ['deleteEvent', 'saveMemos', 'approval_decide', 'agent_save', 'webhook_set', 'agent_key_mint', 'queue_sweep'].forEach(a =>
+    ok(scope(kPi1, { action: a }) && scope(kCue, { action: a }), a + ' 는 어느 비서 열쇠로도 안 열린다'));
+  // GET 으로는 더 열지 않는다
+  ok(JSON.parse(S.sb.doGet({ parameter: { action: 'cal_list', key: kCue } }).getContent()).ok !== true, 'GET 으로는 일정이 열리지 않는다(POST 만)');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+  ok(/if \(!agentAllowed_\(auth\.id, body\.action\)\)/.test(src), 'POST 문은 비서별 표(agentAllowed_)로 가린다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

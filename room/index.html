@@ -141,6 +141,24 @@
       <div class="msg" id="s-msg"></div>
       <div class="acts"><button type="button" class="ok" id="s-save">연결 테스트 후 저장</button></div>
     </details>
+    <!-- 🔑 비서 개별 열쇠 발급(2026-12-03) — 관리자 키로 연결된 기기에서만 보인다. 열쇠는 이 화면에 한 번만 나오고 저장하지 않는다 -->
+    <details class="kfall" id="akey" hidden>
+      <summary>🔑 비서 열쇠 발급</summary>
+      <label for="ak-as">비서</label>
+      <select id="ak-as">
+        <option value="pi1">피원 (pi1 · 총괄)</option><option value="pi2">피투 (pi2)</option>
+        <option value="cue">큐 (cue)</option><option value="cue2">큐투 (cue2)</option>
+        <option value="vooy">부이 (vooy)</option><option value="vooy2">뷔투 (vooy2)</option>
+        <option value="keyring">키링 (keyring)</option><option value="keyring2">키투 (keyring2)</option>
+      </select>
+      <div class="acts">
+        <button type="button" id="ak-mint">열쇠 발급</button>
+        <button type="button" id="ak-pair" title="브라우저만 되는 비서용 — 10분·1회용 6자리">짝짓기 코드</button>
+      </div>
+      <input id="ak-out" type="text" readonly autocomplete="off" spellcheck="false" placeholder="발급하면 여기에 한 번만 보여요">
+      <div class="acts"><button type="button" id="ak-copy" disabled>복사</button></div>
+      <div class="msg" id="ak-msg">그 비서 플랫폼의 비밀 설정에만 넣으세요. 대화창·회의실에 붙여 넣지 마세요.</div>
+    </details>
     <div class="acts">
       <button type="button" id="s-cancel">닫기</button>
     </div>
@@ -174,6 +192,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=16" defer></script>
+<script src="app.js?v=17" defer></script>
 </body>
 </html>
