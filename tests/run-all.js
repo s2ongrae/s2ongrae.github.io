@@ -9,7 +9,7 @@ if (!m) { console.error('index.html 에서 // <MEMO_CORE> 표시를 찾지 못�
 fs.writeFileSync(path.join(BUILD, 'memo_core.js'), m[1]);
 fs.copyFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), path.join(BUILD, 'portal_gs.js'));
 fs.copyFileSync(path.join(ROOT, 'apps-script', 'GisAuth.gs'), path.join(BUILD, 'gis_auth_gs.js'));   // 🔐 구글 로그인 판정 모듈
-const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server', 'portal_merge', 'portal_integration', 'prediag', 'memo-safety', 'pwa', 'room', 'post', 'dates'];
+const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server', 'portal_speed', 'portal_merge', 'portal_integration', 'prediag', 'memo-safety', 'pwa', 'room', 'post', 'dates'];
 const only = process.argv[2]; let failed = 0;
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
