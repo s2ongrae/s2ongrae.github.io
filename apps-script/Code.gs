@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.inbox';
+const SERVER_VERSION = '2026-12-03.relay';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1345,7 +1345,7 @@ function usageSet_(body) {
     if (it) incoming[it.id] = it;
   });
   if (!Object.keys(incoming).length) throw qqErr_('bad_request', 'items 가 필요해요.');
-  return qqLock_(function () {
+  const saved_ = qqLock_(function () {
     const cur = usageRead_();
     let saved = 0;
     Object.keys(incoming).forEach(function (id) {
@@ -1367,6 +1367,8 @@ function usageSet_(body) {
     if (it.hasNext()) it.next().setContent(js); else folder.createFile(US_FILE, js, 'application/json');
     return { ok: true, at: now, saved: saved, ids: US_IDS.slice(), items: usPublic_(cur.items) };
   });
+  qqTeamDrop_();                                  // 한도 소진 여부가 바뀔 수 있다 — 팀 현황·지금 총괄을 새로 계산
+  return saved_;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -3280,19 +3282,27 @@ function queueInbox(body) {
   const slim = items.map(function (x) { return qqInboxSlim_(x, me); });   // 2026-12-03 — 비서가 안 쓰는 칸·남의 긴 글을 빼 토큰을 아낀다
   // 2026-12-03 — 총괄(pi1)의 받은편지함에는 팀 현황(일감 수·멈춘 비서·대신할 비서)을 같이 싣는다.
   //  배분할 때 멈춘 비서에게 또 주지 않고, 이미 멈춘 비서의 일은 queue_reassign 으로 넘기게.
-  let team = null;
-  if (me === QQ_LEAD) {
-    try {
-      const snap = qqTeamSnapshot_();
+  let team = null, relay = null;
+  try {
+    const snap = qqTeamSnapshot_();
+    const lead = qqRelayLead_(snap.team);
+    const meRec = snap.team.filter(function (a) { return a.id === me; })[0];
+    const outIds = snap.team.filter(function (a) { return a.out; }).map(function (a) { return a.id; });
+    // 2026-12-03 — 한도 인계 릴레이: 순서·지금 총괄·한도 소진자·내 다음 차례를 모두에게 알려 준다.
+    relay = { order: QQ_RELAY, lead: lead, out: outIds, next: qqRelayNext_(me, snap.team) || undefined,
+      me_out: !!(meRec && meRec.out) || undefined, me_lead: me === lead || undefined };
+    if (me === QQ_LEAD || me === lead) {
       const stalled = snap.team.filter(function (a) { return !!a.stalled; });
       team = { at: snap.at, members: snap.team, stalled: stalled,
-        how: '배분 전에 load(지금 일감) 가 적고 stalled 가 아닌 비서를 고르세요. stalled 비서 앞 일은 ' +
-          'queue_reassign {id:<그 말 id>, to:<backup>, as:"pi1", note:"<왜>"} 로 넘기세요(원래 비서에게 독촉 글 반복 금지).' };
-    } catch (e) { team = null; }
-  }
+        how: '배분 전에 load(지금 일감) 가 적고 stalled·out(한도 소진) 이 아닌 비서를 고르세요. stalled 비서 앞 일은 ' +
+          'queue_reassign {id:<그 말 id>, to:<backup>, as:"' + me + '", note:"<왜>"} 로 넘기세요(원래 비서에게 독촉 글 반복 금지). ' +
+          '한도 소진(out) 비서 앞 일은 서버가 다음 차례로 자동 인계해요.' };
+    }
+    qqRelaySweep_(rows, snap, rmap);                    // 소진 비서 앞 안 집힌 말 → 다음 비서(60초에 한 번)
+  } catch (e) { team = null; relay = null; }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
-    items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined,
+    items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined, relay: relay || undefined,
     how: '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
       '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
       '@전체·@all 요청은 즉시 착수하지 말고 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧)을 확인한 뒤 담당자만 실행하세요.' };
@@ -4038,14 +4048,20 @@ function queueReact(body) {
 //   · 효과: payload.target 을 바꾸고 payload.reassigned 에 {from,to,by,at,note} 를 남긴다(최근 5건). 줄 id·본문·시각은 그대로 —
 //           스레드(reply_to)가 끊기지 않는다. 새 비서를 웹훅으로 깨우고(원래 비서는 안 깨운다), Audit_Log 에 한 줄.
 // ═══════════════════════════════════════════════════════════════
-function queueReassign(body) {
+function queueReassign(body, trusted) {
   const id = clip((body && body.id) || '', 60).trim();
   const to = qqLow_(body && body.to);
-  const by = qqLow_(body && body.as) || 'portal';
+  const by = trusted === true ? 'auto' : (qqLow_(body && body.as) || 'portal');   // 'auto' 는 서버 안(한도 인계)에서만 — 바깥 as 로는 못 쓴다
   const note = clip(String((body && body.note) || '').replace(/\s+/g, ' ').trim(), 120);
   if (!id) throw qqErr_('bad_request', '넘길 말의 id 가 없어요.');
   if (!qqIsAiId_(to)) throw qqErr_('bad_request', 'to 에 받을 비서 id 를 넣어주세요(예: vooy2).');
-  if (by !== 'portal' && by !== QQ_LEAD) throw qqErr_('forbidden', '재배분은 레이 님과 총괄(pi1)만 할 수 있어요 — 내 일이 아니면 🙅 반응을 남기세요.');
+  if (trusted !== true && by === 'auto') throw qqErr_('forbidden', '재배분은 레이 님과 총괄만 할 수 있어요.');
+  if (trusted !== true && by !== 'portal' && by !== QQ_LEAD) {
+    //  2026-12-03 — 피원 한도가 끝나면 릴레이 순서의 '지금 총괄'(피투→큐→…)이 이어받는다.
+    let lead = '';
+    try { lead = qqRelayLead_(qqTeamSnapshot_().team); } catch (e) { lead = ''; }
+    if (by !== lead) throw qqErr_('forbidden', '재배분은 레이 님과 지금 총괄(' + (lead || QQ_LEAD) + ')만 할 수 있어요 — 내 일이 아니면 🙅 반응을 남기세요.');
+  }
   let posted = null, from = '', pNew = null;
   const res = qqLock_(function () {
     const ctx = qqOpen_();
@@ -4238,10 +4254,12 @@ function queueBrief(body) {
   });
   // 2026-12-03 — 🚨 멈춘 비서 · 일감 수 (사용자 "애들이 잘 못 읽고 대화에 못 끼거나 일을 안 하더라 · 일 시키는 체계도")
   //  총괄(pi1)이 배분 전에 '누가 비어 있고 누가 멈췄나'를 보고, 멈춘 비서의 일은 queue_reassign 으로 넘긴다.
+  const outMap = qqOutMap_(nowMs);                       // 2026-12-03 — 오늘 한도를 다 쓴 비서(릴레이)
   agents.forEach(function (a) {
     const src = A[a.id] || {};
     a.load = a.unread + a.replied_open + a.running;
     a.stalled = qqStallOf_(a, src, nowMs);
+    a.out = !!outMap[a.id];
   });
   agents.forEach(function (a) { a.backup = a.stalled ? qqBackupOf_(a.id, agents) : ''; });
   tot.stalled = agents.filter(function (a) { return !!a.stalled; }).length;
@@ -4292,7 +4310,7 @@ function qqStallOf_(a, src, nowMs) {
   return null;
 }
 function qqBackupOf_(id, agents) {
-  const ok = function (x) { return x && !x.stalled && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && qqIsAiId_(x.id); };
+  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && qqIsAiId_(x.id); };
   const by = {};
   agents.forEach(function (x) { by[x.id] = x; });
   const twin = QQ_TWIN[id];
@@ -4313,13 +4331,104 @@ function qqTeamSnapshot_() {
     at: b.at,
     team: (b.agents || []).filter(function (a) { return a.id !== 'notebook'; }).map(function (a) {
       return { id: a.id, name: a.name || '', load: a.load, unread: a.unread, running: a.running, replied_open: a.replied_open,
-        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, backup: a.backup || '' };
+        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, backup: a.backup || '', out: !!a.out };
     })
   };
   try { CacheService.getScriptCache().put(QQ_TEAM_CACHE, JSON.stringify(v), 300); } catch (e) { /* 진단용 */ }
   return v;
 }
 function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACHE); } catch (e) { /* 없어도 된다 */ } }
+
+// ═══════════════════════════════════════════════════════════════
+// 🔁 한도 인계 릴레이 (2026-12-03, 레이 님 "각 AI 하루 한도가 끝나면 권한을 다음 사람에게 · 피원→피투→큐→큐투 순서 · 한도 없으면 대답도 안 하니까")
+//
+//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투. 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  · 소진 판정: 오늘(04:00 리셋 이후) 보고된 사용량이 QQ_OUT_PCT(3%) 이하이거나 status 가 out·limit. 어제 보고는 무시 → 리셋되면 자동 복귀.
+//    한도가 0이면 그 비서는 말도 못 하므로, 본인 보고가 없어도 동료가 usage_report {id:<그 비서>, pct:0, status:'out'} 로 대신 알릴 수 있다.
+//  · 총괄 권한(queue_reassign·팀 현황)은 '지금 총괄'이 갖는다(피원은 언제나 가능 — 예전 그대로).
+//  · 소진 비서 앞 PENDING 대화(아무도 안 집은 것)는 서버가 다음 비서에게 **자동 인계**한다(받은편지함을 열 때마다 최대 QQ_SWEEP_MAX건, 60초에 한 번).
+//    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
+// ═══════════════════════════════════════════════════════════════
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2'];
+const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
+const QQ_SWEEP_MAX = 5;
+const QQ_SWEEP_MIN_AGE = 2 * 60000;    // 방금 온 말은 본인이 막 답하는 중일 수 있어 2분 기다린다
+const QQ_SWEEP_KEY = 'qq_relay_sweep_v1';
+/** 오늘 04:00(한국) 리셋 시각 — 이보다 오래된 사용량 보고는 어제 것이라 무시한다. */
+function qqResetMs_(nowMs) {
+  const H5 = 5 * 3600000, D = 86400000;
+  return Math.floor((nowMs + H5) / D) * D - H5;
+}
+/** 오늘 소진한 비서 {id:true} — 사용량 장부(드라이브)를 읽는다. 실패하면 빈 값(= 아무도 소진 아님). */
+function qqOutMap_(nowMs) {
+  const out = {};
+  try {
+    const reset = qqResetMs_(nowMs || Date.now());
+    const items = usageRead_().items;
+    Object.keys(items).forEach(function (id) {
+      const x = items[id];
+      const at = Date.parse(String(x.at || '')) || 0;
+      if (at < reset) return;
+      const st = String(x.status || '').toLowerCase();
+      if (x.pct <= QQ_OUT_PCT || st === 'out' || st === 'limit') out[id] = true;
+    });
+  } catch (e) { /* 장부를 못 읽으면 소진 없음으로 */ }
+  return out;
+}
+/** 지금 총괄 — 순서대로 소진도 멈춤도 아닌 첫 비서. 다 막혔으면 피원. */
+function qqRelayLead_(team) {
+  const by = {};
+  (team || []).forEach(function (a) { by[a.id] = a; });
+  for (let i = 0; i < QQ_RELAY.length; i++) {
+    const a = by[QQ_RELAY[i]];
+    if (a && !a.out && !a.stalled) return a.id;
+    if (!a && i === 0) return QQ_RELAY[0];       // 팀 현황에 없으면(보낸 기록 없음) 피원으로 본다
+  }
+  return QQ_RELAY[0];
+}
+/** id 다음 차례 — 순서대로 돌아 소진·멈춤이 아닌 첫 비서(자기 자신 제외). 없으면 ''. */
+function qqRelayNext_(id, team) {
+  const by = {};
+  (team || []).forEach(function (a) { by[a.id] = a; });
+  const at = QQ_RELAY.indexOf(id);
+  for (let k = 1; k < QQ_RELAY.length; k++) {
+    const nid = QQ_RELAY[((at < 0 ? -1 : at) + k) % QQ_RELAY.length];
+    const a = by[nid];
+    if (nid !== id && a && !a.out && !a.stalled) return nid;
+  }
+  return '';
+}
+/** 소진 비서 앞 아무도 안 집은 PENDING 대화를 다음 비서에게 넘긴다. 반환: 넘긴 [{id,from,to}]. */
+function qqRelaySweep_(rows, snap, rmap) {
+  const moved = [];
+  try {
+    const team = snap && snap.team || [];
+    const outIds = team.filter(function (a) { return a.out; }).map(function (a) { return a.id; });
+    if (!outIds.length) return moved;
+    const cache = CacheService.getScriptCache();
+    if (cache.get(QQ_SWEEP_KEY)) return moved;
+    cache.put(QQ_SWEEP_KEY, '1', 60);
+    const nowMs = Date.now();
+    for (let i = rows.length - 1; i >= 0 && moved.length < QQ_SWEEP_MAX; i--) {
+      const r = rows[i];
+      if (String(r.status == null ? '' : r.status).trim().toUpperCase() !== 'PENDING') continue;
+      if (qqLow_(r.claimed_by)) continue;
+      const t = qqRowTarget_(r);
+      if (outIds.indexOf(t) < 0) continue;
+      if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_SWEEP_MIN_AGE) continue;
+      if (!/"kind"\s*:\s*"chat"/.test(String(r.payload == null ? '' : r.payload))) continue;
+      const seen = (rmap && rmap[String(r.id)]) || [];
+      if (seen.some(function (x) { return x.by === t && x.e !== QQ_DELIVERED; })) continue;   // 이미 접수(👀·🔧)한 말은 본인 몫
+      const to = qqRelayNext_(t, team);
+      if (!to) continue;
+      try {
+        queueReassign({ id: String(r.id), to: to, note: '한도 소진 자동 인계' }, true);
+        moved.push({ id: String(r.id), from: t, to: to });
+      } catch (e) { /* 이미 집혔거나 상태가 바뀜 — 다음 기회에 */ }
+    }
+  } catch (e) { /* 인계는 덤 — 받은편지함 응답에는 영향 없다 */ }
+  return moved;
+}
 
 function queueEnqueue(body) {
   const type = String((body && body.type) || '').trim();

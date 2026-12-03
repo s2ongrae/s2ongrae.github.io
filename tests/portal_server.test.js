@@ -3047,6 +3047,92 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(post({ action: 'queue_reassign', key: kPi, id: 'Q-t-c1', to: 'cue', as: 'cue2' }).by === 'pi1', '총괄 열쇠는 된다 — as 를 바꿔 적어도 열쇠 주인으로 고정');
 }
 
+console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐→큐투…) · 지금 총괄 · 소진 비서 앞 말 자동 인계 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidRelay001';
+  const HEADT = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const iso = ms => new Date(ms).toISOString();
+  const F = Date.parse('2027-01-01T00:00:00Z');   // 앞 절들이 남긴 사용량 보고보다 늘 최근(보고는 at 이 더 최근인 쪽이 이김)
+  const mk = (id, ageMin, source, payload, status) => {
+    const row = new Array(HEADT.length).fill('');
+    row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = iso(now - ageMin * 60000);
+    row[HEADT.indexOf('source')] = source; row[HEADT.indexOf('type')] = 'claude_prompt';
+    row[HEADT.indexOf('workspace')] = 'gaegyebu';
+    row[HEADT.indexOf('payload')] = JSON.stringify(Object.assign({ mode: 'ask', kind: 'chat' }, payload));
+    row[HEADT.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  S.addSheet(SHT, {
+    'Command_Queue': [HEADT.slice(0),
+      mk('Q-r-1', 10, 'cue', { prompt: '[협업 → @피원] 가격표 검토 부탁', target: 'pi1' }),                  // 넘어갈 말
+      mk('Q-r-new', 0.5, 'cue', { prompt: '[협업 → @피원] 방금 온 말', target: 'pi1' }),                    // 2분 안 → 기다린다
+      mk('Q-r-seen', 10, 'cue', { prompt: '[협업 → @피원] 이미 접수한 말', target: 'pi1' }),                 // 👀 → 본인 몫
+      Object.assign(mk('Q-r-run', 10, 'cue', { prompt: '[→ @피원] 집힌 말', target: 'pi1' }), { [HEADT.indexOf('claimed_by')]: 'pi1' }),
+      mk('Q-r-all', 10, 'portal', { prompt: '@전체 공지', target: 'all' }),                               // 전체 앞은 안 건드림
+      mk('Q-r-ord', 10, 'portal', { prompt: '파일 고쳐줘', target: 'pi1', kind: undefined, mode: 'edit' }), // 실행 오더는 안 건드림
+      mk('Q-r-v', 10, 'pi1', { prompt: '[조사 → @부이] 가격 조사', target: 'vooy' })                          // 재배분 시험용
+    ],
+    'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 5 * 60000), 'Q-r-seen', 'pi1', '👀']]
+  });
+  S.props.QUEUE_SHEET_ID = SHT;
+  const wipe = () => { try { const c = S.sb.CacheService.getScriptCache(); c.put('qq_team_v1', '', 1); c.put('qq_relay_sweep_v1', '', 1); } catch (e) {} };
+  wipe();
+
+  // ① 소진 전 — 지금 총괄은 피원
+  post({ action: 'usage_set', key: KS, items: [{ id: 'pi1', pct: 80, at: iso(F + 1000) }, { id: 'pi2', pct: 60, at: iso(F + 1000) }] });
+  let ib = post({ action: 'queue_inbox', key: KS, as: 'cue' });
+  ok(ib.relay && ib.relay.order.slice(0, 4).join() === 'pi1,pi2,cue,cue2', '순서는 피원→피투→큐→큐투→…');
+  ok(ib.relay.lead === 'pi1' && ib.relay.out.length === 0, '한도가 남아 있으면 총괄은 피원');
+  ok(ib.relay.next === 'cue2', '큐 다음 차례는 큐투');
+
+  // ② 피원 소진(0%) — 총괄이 피투로 넘어가고, 피원 앞 안 집힌 말이 피투에게 자동 인계
+  post({ action: 'usage_report', key: KS, id: 'pi1', pct: 0, status: 'out', note: '한도 소진', at: iso(F + 2000) });
+  wipe();
+  ib =post({ action: 'queue_inbox', key: KS, as: 'cue' });
+  ok(ib.relay.lead === 'pi2' && ib.relay.out.indexOf('pi1') >= 0, '피원이 소진되면 지금 총괄 = 피투');
+  const q = id => post({ action: 'queue_list', key: KS, limit: 20, target: 'all' }).items.find(x => x.id === id);
+  const tg = id => { const row = S.books[SHT]['Command_Queue'].find(x => x[0] === id); return JSON.parse(row[HEADT.indexOf('payload')]).target; };
+  ok(tg('Q-r-1') === 'pi2', '안 집힌 피원 앞 말이 피투에게 자동 인계된다');
+  const pl1 = JSON.parse(S.books[SHT]['Command_Queue'].find(x => x[0] === 'Q-r-1')[HEADT.indexOf('payload')]);
+  ok(pl1.reassigned && pl1.reassigned[0].by === 'auto' && pl1.reassigned[0].from === 'pi1' && pl1.reassigned[0].to === 'pi2', '인계 기록 by:auto');
+  ok(tg('Q-r-new') === 'pi1', '2분 안에 온 말은 기다린다');
+  ok(tg('Q-r-seen') === 'pi1', '이미 접수(👀)한 말은 본인 몫');
+  ok(tg('Q-r-run') === 'pi1' && tg('Q-r-all') === 'all' && tg('Q-r-ord') === 'pi1', '집힌 말·@전체·실행 오더는 안 건드린다');
+  ok((S.books[SHT]['Audit_Log'] || []).some(x => x.indexOf('reassign') >= 0 && x.indexOf('auto') >= 0), 'Audit_Log 에 by:auto 로 남는다');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'pi2' }).items.some(x => x.id === 'Q-r-1'), '피투 받은편지함에 온다');
+
+  // ③ 지금 총괄(피투)이 팀 현황·재배분 권한을 갖는다. 큐는 못 한다.
+  const ibP2 = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
+  ok(ibP2.team && /out/.test(ibP2.team.how) && ibP2.relay.me_lead === true, '지금 총괄(피투)에게 team 이 온다');
+  ok(ibP2.team.members.some(a => a.id === 'pi1' && a.out === true), '팀 현황에 피원 out 표시');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'cue' }).team === undefined, '큐에게는 team 이 없다');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-r-v', to: 'vooy2', as: 'cue' }).code === 'forbidden', '총괄 아닌 큐는 못 넘긴다');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-r-v', to: 'vooy2', as: 'pi2' }).by === 'pi2', '피투(지금 총괄)는 넘길 수 있다');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-r-v', to: 'vooy', as: 'auto' }).code === 'forbidden', 'as:auto 위조는 막힌다');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-r-v', to: 'vooy', as: 'pi1' }).by === 'pi1', '피원은 언제나 넘길 수 있다(예전 그대로)');
+
+  // ④ 피투도 소진 → 큐가 지금 총괄. 동료(큐)가 피투 소진을 대신 알릴 수 있다. 소진 본인 인박스엔 me_out 표시.
+  post({ action: 'usage_report', key: KS, id: 'pi2', pct: 0, status: 'out', at: iso(F + 3000) });
+  wipe();
+  ib = post({ action: 'queue_inbox', key: KS, as: 'cue' });
+  ok(ib.relay.lead === 'cue' && ib.relay.me_lead === true && ib.team, '피원·피투 다 소진되면 총괄은 큐 — 큐에게 team');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'pi2' }).relay.me_out === true, '소진 본인에게 me_out');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'cue' }).relay.next === 'cue2', '큐 다음 차례는 큐투');
+
+  // ⑤ 어제 보고는 무시 — 리셋(04:00) 뒤 자동 복귀
+  post({ action: 'usage_report', key: KS, id: 'pi1', pct: 90, status: 'ok', at: iso(F + 4000) });
+  post({ action: 'usage_report', key: KS, id: 'pi2', pct: 90, status: 'ok', at: iso(F + 4000) });
+  wipe();
+  ok(post({ action: 'queue_inbox', key: KS, as: 'cue' }).relay.lead === 'pi1', '한도가 돌아오면(다시 보고) 총괄은 피원으로 복귀');
+  const reset = S.sb.qqResetMs_ ? S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 10, 0, 0)) : null;
+  ok(reset === Date.UTC(2026, 11, 2, 19, 0, 0), '리셋 기준 = 한국 04:00 (UTC 전날 19:00)');
+  ok(S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 18, 59, 0)) === Date.UTC(2026, 11, 2, 19, 0, 0) && S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 19, 1, 0)) === Date.UTC(2026, 11, 3, 19, 0, 0), '리셋 경계(03:59 / 04:01 KST)');
+}
+
 console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요한 것만 더 연다 (2026-12-03)');
 {
   const KS = S.props.SECRET_KEY;
