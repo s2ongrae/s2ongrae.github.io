@@ -1665,7 +1665,7 @@ function roomFilesHtml(it){
     live.forEach(x => { if(x.owner) cnt[x.owner] = (cnt[x.owner] || 0) + 1; });
     const chip = (id, on, inner, title) =>
       '<button type="button" role="tab" class="rchip' + (on ? ' on' : '') + (id ? '' : ' home') + '" data-dm="' + esc(id) + '"' +
-      ' aria-selected="' + (on ? 'true' : 'false') + '" title="' + esc(title) + '">' + inner + '</button>';
+      ' aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="feed" title="' + esc(title) + '">' + inner + '</button>';
     const html =
       chip('', !DM, '<span class="ri" aria-hidden="true">🏠</span><span class="rn">전체 회의실</span>', '모두의 말을 한 방에서') +
       ROOM_AGENTS.map(a => chip(a.id, DM === a.id,
