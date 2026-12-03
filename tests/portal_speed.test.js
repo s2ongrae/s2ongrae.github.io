@@ -186,7 +186,7 @@ console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10
   const KB = S.props.SECRET_KEY;
   useSheet('SHEETidSpeed0501', [HEAD.slice()]);
   const p = post({ action: 'ping', key: KB });
-  ok(/^2026-12-03\./.test(p.version || '') && p.version === '2026-12-03.stall', 'SERVER_VERSION = 2026-12-03.stall(멈춘 비서 자동 관리 3단계)');
+  ok(/^2026-12-03\./.test(p.version || '') && p.version === '2026-12-03.digest', 'SERVER_VERSION = 2026-12-03.digest(어제 한 일 집계)');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });

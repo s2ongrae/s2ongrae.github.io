@@ -4354,7 +4354,7 @@ const DAY_PROJ = [
 ];
 const DAY_LIFE = {k:'life', ic:'📋', n:'생활·행정'};
 const DAY_TTL = 5 * 60000;
-let DAY_TASKS = null, DAY_EV = {}, DAY_EV_OK = false, DAY_AT = 0, DAY_BUSY = false;
+let DAY_DIGEST = null, DAY_TASKS = null, DAY_EV = {}, DAY_EV_OK = false, DAY_AT = 0, DAY_BUSY = false;
 function dayKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function dayProjOf(it){
   const ws = String((it && it.workspace) || '').toLowerCase();
@@ -4363,7 +4363,7 @@ function dayProjOf(it){
 }
 function dayEvTxt(ev){ return {t: ev && ev.allDay ? '종일' : String((ev && ev.time) || ''), x: String((ev && ev.title) || '(제목 없음)')}; }
 /** 순수 함수 — 화면 없이 시험한다. nowD: Date, tasks: [{title,done,due}]|null, evMap: {'YYYY-MM-DD':[{title,time,allDay}]}, items: 오더 목록, appr: 승인함 */
-function dayModel(nowD, tasks, evMap, items, appr){
+function dayModel(nowD, tasks, evMap, items, appr, digest){
   const tk = dayKey(nowD), yk = dayKey(new Date(nowD.getTime() - 86400000));
   const week = []; for(let i = 1; i <= 7; i++) week.push(dayKey(new Date(nowD.getTime() + i * 86400000)));
   const list = Array.isArray(items) ? items : [];
@@ -4378,6 +4378,16 @@ function dayModel(nowD, tasks, evMap, items, appr){
     g.n++; yTotal++;
     if(!g.sample){ try { g.sample = ordShort(ordSumLine(it), 60); } catch(e) { g.sample = ''; } }
   });
+  let ySeen = list.length, yExact = false;
+  if(digest && digest.ok === true && Array.isArray(digest.groups)){      // 서버 집계(daily_digest)가 있으면 그것이 정확하다
+    Object.keys(groups).forEach(function(k){ delete groups[k]; });
+    yTotal = 0; yExact = true; ySeen = numOf(digest.scanned) || 0;
+    digest.groups.forEach(function(x){
+      const p = dayProjOf({workspace: x.workspace, type: x.type}); const g = groups[p.k] || (groups[p.k] = {p: p, n: 0, sample: ''});
+      g.n += numOf(x.n) || 0; yTotal += numOf(x.n) || 0;
+      if(!g.sample) g.sample = ordShort(String(x.sample || ''), 60);
+    });
+  }
   const ytasks = Array.isArray(tasks) ? tasks : null;
   const open = ytasks ? ytasks.filter(function(t){ return !t.done; }) : [];
   const dueKey = function(t){ return String(t.due || '').slice(0, 10); };
@@ -4389,7 +4399,7 @@ function dayModel(nowD, tasks, evMap, items, appr){
   const running = real.filter(function(it){ return String(it.status || '').toUpperCase() === 'RUNNING'; });
   const pending = real.filter(function(it){ return String(it.status || '').toUpperCase() === 'PENDING'; });
   const apprN = appr ? (numOf(appr.count) || 0) : 0;
-  const m = {date: tk, yesterday: {total: yTotal, groups: DAY_PROJ.concat([DAY_LIFE]).map(function(p){ return groups[p.k]; }).filter(Boolean), seen: list.length},
+  const m = {date: tk, yesterday: {total: yTotal, groups: DAY_PROJ.concat([DAY_LIFE]).map(function(p){ return groups[p.k]; }).filter(Boolean), seen: ySeen, exact: yExact},
     today: {events: (evMap && evMap[tk]) || [], tasks: todayTasks, undated: undated, running: running.length, pending: pending.length, appr: apprN},
     soon: {events: soonEv.slice(0, 8), more: Math.max(0, soonEv.length - 8), tasks: soonTasks.slice(0, 6)}, tasksKnown: !!ytasks};
   const hint = [];
@@ -4404,7 +4414,7 @@ function dayRender(){
   if(!body) return;
   if(!serverConfigured()) return;
   if(DAY_TASKS === null && !DAY_EV_OK && !ORD_ITEMS.length && !APPR) return;     // 아직 아무것도 못 읽음 — 안내 문구 유지
-  const m = dayModel(new Date(), DAY_TASKS, DAY_EV, ORD_ITEMS, APPR);
+  const m = dayModel(new Date(), DAY_TASKS, DAY_EV, ORD_ITEMS, APPR, DAY_DIGEST);
   const hello = document.getElementById('day-hello');
   if(hello) hello.textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DAYS[now.getDay()] + '요일 · 일정 ' + m.today.events.length + ' · 할 일 ' + m.today.tasks.length + ' · 결정 ' + m.today.appr;
   const hint = document.getElementById('day-hint');
@@ -4417,7 +4427,7 @@ function dayRender(){
   const y = m.yesterday.groups.length
     ? m.yesterday.groups.map(function(g){ return row(g.p.ic + ' ' + g.p.n + ' ' + g.n + '건', g.sample); }).join('')
     : none('어제 끝낸 일이 최근 기록 안에 없어요.');
-  const yNote = '<div class="day-none">최근 ' + m.yesterday.seen + '건 기록 안에서 센 결과예요.</div>';
+  const yNote = '<div class="day-none">' + (m.yesterday.exact ? '서버 기록 최근 ' + m.yesterday.seen + '줄에서 센 결과예요.' : '최근 ' + m.yesterday.seen + '건 기록 안에서 센 결과예요(서버를 새로 배포하면 정확해져요).') + '</div>';
   let t = '';
   m.today.events.forEach(function(ev){ const e = dayEvTxt(ev); t += row(e.t, e.x); });
   m.today.tasks.forEach(function(k){ t += row('☐', k.title); });
@@ -4452,6 +4462,8 @@ async function dayLoad(force){
       if(d && d.ok){ okAny = true; Object.keys(d.events || {}).forEach(function(k){ ev[k] = d.events[k]; }); }
     }
     if(okAny){ DAY_EV = ev; DAY_EV_OK = true; }
+    const dg = await post({action: 'daily_digest'});
+    DAY_DIGEST = dg && dg.ok === true ? dg : null;      // 예전 배포는 모르는 요청 — 화면은 최근 목록으로 어림한다
     DAY_AT = Date.now();
   } catch(e){ /* 일부만 보여 줘도 된다 */ }
   finally { DAY_BUSY = false; }

@@ -2154,6 +2154,12 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   const none = D.get('dayModel(new Date(2026,11,3,10,0,0), null, {}, [], null)');
   ok(none.hint.length === 0 && none.yesterday.total === 0 && none.tasksKnown === false, '재료가 없으면 지어내지 않는다');
 
+  // 서버 집계(daily_digest)가 있으면 그것이 정확하다
+  const dg = D.get('dayModel(new Date(2026,11,3,10,0,0), null, {}, [], null, {ok:true, scanned:900, total:5, groups:[{workspace:"smartstore-hub", type:"claude_prompt", n:4, sample:"상품명"},{workspace:"", type:"toss_sync", n:1, sample:"토스"}]})');
+  ok(dg.yesterday.total === 5 && dg.yesterday.exact === true && dg.yesterday.seen === 900 && dg.yesterday.groups[0].p.k === 'smartstore' && dg.yesterday.groups[0].n === 4, '서버 집계가 오면 그 숫자를 쓰고 exact 표시');
+  const dg0 = D.get('dayModel(new Date(2026,11,3,10,0,0), null, {}, [], null, {ok:false})');
+  ok(dg0.yesterday.exact === false, '집계가 실패하면 최근 목록으로 어림');
+
   // 화면
   D.config();
   D.run('DAY_TASKS = ' + JSON.stringify(tasks) + '; DAY_EV = ' + JSON.stringify(ev) + '; DAY_EV_OK = true; ORD_ITEMS = __ITEMS; APPR = {count:0, items:[]}; dayRender();');

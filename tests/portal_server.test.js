@@ -3247,6 +3247,45 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 3단계 — 1시간 경고 �
   ok(S.sb.qqStallLogRead_(now).a.vooy === undefined, '어제(리셋 이전) 기록은 버린다');
 }
 
+console.log('34-d) ☀️ daily_digest — 어제 끝낸 일 집계(읽기 전용) (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidDigest001';
+  const HEADT = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const KST = 9 * 3600000;
+  const kday = ms => new Date(ms + KST).toISOString().slice(0, 10);
+  const yMs = now - 86400000;
+  const mk = (id, type, ws, status, finMs, payload) => {
+    const row = new Array(HEADT.length).fill('');
+    row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = new Date(now - 3 * 86400000).toISOString();
+    row[HEADT.indexOf('source')] = 'portal'; row[HEADT.indexOf('type')] = type; row[HEADT.indexOf('workspace')] = ws;
+    row[HEADT.indexOf('payload')] = JSON.stringify(payload || { prompt: '작업 ' + id, mode: 'ask' });
+    row[HEADT.indexOf('status')] = status; row[HEADT.indexOf('finished_at')] = finMs ? new Date(finMs).toISOString() : '';
+    return row;
+  };
+  S.addSheet(SHT, { 'Command_Queue': [HEADT.slice(0),
+    mk('Q-d-1', 'claude_prompt', 'smartstore-hub', 'DONE', yMs),
+    mk('Q-d-2', 'claude_prompt', 'smartstore-hub', 'DONE', yMs - 1000),
+    mk('Q-d-3', 'toss_sync', 'gaegyebu', 'DONE', yMs),
+    mk('Q-d-4', 'claude_prompt', 'content-hub', 'DONE', now),                                   // 오늘 끝남 — 어제에 안 센다
+    mk('Q-d-5', 'claude_prompt', 'content-hub', 'FAILED', yMs),                                 // 실패는 안 센다
+    mk('Q-d-6', 'claude_prompt', 'gaegyebu', 'DONE', yMs, { prompt: '대화', mode: 'ask', kind: 'chat', target: 'cue' })   // 대화는 따로
+  ] });
+  S.props.QUEUE_SHEET_ID = SHT;
+  const d = post({ action: 'daily_digest', key: KS });
+  ok(d.ok === true && d.day === kday(yMs), '기본 날짜는 한국 기준 어제');
+  ok(d.total === 3 && d.chats_done === 1, '어제 끝낸 일 3건(대화 1건은 따로, 오늘·실패는 제외)');
+  const g = k => (d.groups || []).find(x => x.workspace + '|' + x.type === k) || {};
+  ok(g('smartstore-hub|claude_prompt').n === 2 && g('gaegyebu|toss_sync').n === 1, '작업 위치·종류별로 센다');
+  ok(typeof g('smartstore-hub|claude_prompt').sample === 'string' && g('smartstore-hub|claude_prompt').sample.length > 0, '대표 요약 한 줄');
+  ok(JSON.stringify(d).indexOf('SHEET') < 0 && d.groups.every(x => x.payload === undefined), '시트 ID·payload 원문은 안 나간다');
+  ok(post({ action: 'daily_digest', key: KS, day: 'bad' }).day === kday(yMs), '날짜 형식이 틀리면 어제로');
+  ok(post({ action: 'daily_digest', key: 'x'.repeat(64) }).ok !== true, '키가 틀리면 열리지 않는다');
+}
+
 console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요한 것만 더 연다 (2026-12-03)');
 {
   const KS = S.props.SECRET_KEY;

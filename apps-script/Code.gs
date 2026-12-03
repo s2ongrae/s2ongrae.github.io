@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.stall';
+const SERVER_VERSION = '2026-12-03.digest';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -201,6 +201,7 @@ function portalAction_(body) {
     case 'queue_list':        return queueList(body);      // 🤖 오더함 — 최근 오더
     // 2026-12-02 — GET 에만 있던 초경량 확인용을 POST 에도 연다(브라우저·일반 HTTP 로만 도는 비서가 queue_head 를 못 쓰던 구멍).
     case 'queue_head':        return queueHead({ target: body.target });
+    case 'daily_digest':      return queueDigest(body);     // ☀️ 어제 한 일 집계(읽기 전용) — 포털 오늘의 브리핑
     case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
     case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
     case 'queue_react':       return qqReactGuarded_(function () { return queueReact(body); },   // 👀 이모지 반응 — 확인 답장 대신
@@ -2962,6 +2963,33 @@ function qqPortalChatRaw_(raw) {
   if (s.indexOf('"chat"') < 0 || s.indexOf('"portal"') < 0) return false;
   return /"kind"\s*:\s*"chat"/.test(s) && /"target"\s*:\s*"portal"/.test(s);
 }
+/** ☀️ 어제(기본, 한국 날짜) 끝낸 일 집계 — 읽기 전용. 포털 '오늘의 브리핑'이 쓴다(queue_list 는 20건뿐이라 어제 일이 안 잡혔다).
+ *  최근 QQ_SCAN_ROWS(1,000)줄에서 그 날 DONE 이 된 줄을 작업 위치·종류별로 센다. 대화(chat)는 일이 아니라 따로 센다. 본문은 안 내보내고 요약 한 줄(가림)만. */
+function queueDigest(body) {
+  const ctx = qqOpen_();
+  const nowMs = Date.now();
+  const KST = 9 * 3600000;
+  const dayOf = function (ms) { return new Date(ms + KST).toISOString().slice(0, 10); };
+  let day = String((body && body.day) || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) day = dayOf(nowMs - 86400000);
+  const scan = qqScan_(ctx, QQ_SCAN_ROWS, { open: false });
+  const groups = {};
+  let total = 0, chats = 0;
+  scan.rows.forEach(function (r) {
+    if (String(r.status == null ? '' : r.status).trim().toUpperCase() !== 'DONE') return;
+    const t = Date.parse(String(r.finished_at || ''));
+    if (!isFinite(t) || dayOf(t) !== day) return;
+    if (/"kind"\s*:\s*"chat"/.test(String(r.payload == null ? '' : r.payload))) { chats++; return; }
+    const ws = clip(r.workspace, 40), type = clip(r.type, 40);
+    const k = ws + '|' + type;
+    const g = groups[k] || (groups[k] = { workspace: ws, type: type, n: 0, sample: '' });
+    g.n++; total++;
+    if (!g.sample) { try { g.sample = clip(qqItem_(r).summary, 80); } catch (e) { g.sample = ''; } }
+  });
+  return { ok: true, at: qqNow_(), day: day, total: total, chats_done: chats, scanned: scan.scanned_recent,
+    groups: Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return b.n - a.n; }) };
+}
+
 /** 최근 오더 목록 + 건수 + 고를 수 있는 작업 위치. payload 는 요약만 나간다. */
 function queueList(body) {
   const ctx = qqOpen_();
@@ -5408,7 +5436,7 @@ const SESSION_SCOPE = {
   createEvent: 'owner', deleteEvent: 'owner',
   getTaskLists: 'owner', getTasks: 'owner', addTask: 'owner', completeTask: 'owner', deleteTask: 'owner',
   queue_status: 'owner', agent_status: 'owner', queue_list: 'owner',
-  queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner', queue_reassign: 'owner',
+  daily_digest: 'owner', queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner', queue_reassign: 'owner',
   queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',
