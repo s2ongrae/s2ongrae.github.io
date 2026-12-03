@@ -584,6 +584,30 @@ function roomMentionHtml(s){
     return out;
   }).join('\n');
 }
+/** 🤝 협업 답장이 부른 원 요청자 — 서버가 payload.notify 로 내려준 id 배열(2026-12-03)
+ *  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려 알림을 받고
+ *   내용을 바로 볼 수 있게" — 본문에 @를 다시 쓰지 않아도 서버가 원 요청자를 실어 보낸다. */
+function roomNotifyIds(it){
+  const raw = it && it.notify;
+  const m = Array.isArray(raw) ? raw : (raw == null || raw === '' ? [] : [raw]);   // 문자 하나로 와도 읽는다(모양 방어)
+  const out = [];
+  m.forEach(x => {
+    const k = String(x == null ? '' : x).trim().toLowerCase();
+    if(!k || k === 'portal' || k === 'all' || k === 'notebook') return;
+    if(out.indexOf(k) < 0) out.push(k);
+  });
+  return out.slice(0, 3);
+}
+/** 답장 말풍선 아래 `@부이 원 요청자` 칩 — 알림이 간 사람을 보이게(없으면 빈 문자열) */
+function roomNotifyHtml(it){
+  const list = roomNotifyIds(it);
+  if(!list.length) return '';
+  return '<div class="ntf" aria-label="원 요청자 알림">' + list.map(id => {
+    const a = roomAgentById(id);
+    const nm = a ? a.name : id;
+    return '<span class="ntf-c" title="협업 요청을 낸 원 요청자에게 이 답장이 바로 알려졌어요"><b class="mt">@' + esc(nm) + '</b> 원 요청자</span>';
+  }).join('') + '</div>';
+}
 /** 링크 — [이름](주소) 과 맨 주소를 둘 다 <a> 로. 두 번 감싸지 않게 자리표시자를 거친다 */
 function roomLinks(s){
   const links = [];
@@ -1355,7 +1379,7 @@ function roomFilesHtml(it){
     const err = failed ? '<div class="op-err">' + esc(it.error || '보내지 못했어요') + '</div>' : '';
     return '<div class="msg ' + (mine ? 'me' : 'them') + (opt ? ' op' : '') + (failed ? ' bad' : '') + '"' + (aid ? ' id="m-' + esc(aid) + '"' : '') + '>' + av +
       '<div class="bwrap ' + agentCls(key) + '"><div class="meta">' + meta + '</div>' +
-      '<div class="bub">' + quoteBox(it) + '<div class="txt">' + roomMd(body) + '</div>' + roomFilesHtml(it) + err + '</div>' +
+      '<div class="bub">' + quoteBox(it) + '<div class="txt">' + roomMd(body) + '</div>' + roomNotifyHtml(it) + roomFilesHtml(it) + err + '</div>' +
       roomReactHtml(it) + (opt ? '' : bubbleActs(it)) + '</div></div>';
   }
   function bubbleReply(it){
@@ -1565,7 +1589,7 @@ function roomFilesHtml(it){
       '<span class="chip ' + st.c + '">' + esc(st.t) + '</span>' +
       (rep ? '<span class="chip ' + rep.c + '">' + esc(rep.t) + '</span>' : '') +
       '<span class="th-tm">' + esc(roomWhen(it.created_at)) + '</span></div>' +
-      '<div class="th-txt">' + roomMd(body) + '</div>' +
+      '<div class="th-txt">' + roomMd(body) + '</div>' + roomNotifyHtml(it) +
       (res && res !== body ? '<div class="th-res">' + roomMd(res) + '</div>' : '') +
       '<div class="acts"><button type="button" class="act" data-go="' + esc(it.id) + '">↗ 타임라인에서</button>' +
       '<button type="button" class="act" data-rep="' + esc(it.id) + '">↩ 답장</button></div></div>';

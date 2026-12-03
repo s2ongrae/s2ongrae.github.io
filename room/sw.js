@@ -4,7 +4,7 @@
    · 화면·코드는 **네트워크 먼저(no-store)** — 캐시가 예전 화면을 붙잡지 않게(포털 방침과 같음)
    · Apps Script(다른 주소) 요청은 건드리지 않습니다
    ═══════════════════════════════════════════════════════════ */
-const ROOM_VER = 'room-v10';  // 2026-12-03 — 🧭 비서별 1:1 방 + '이 비서가 한 일·진행 중인 일' 판(화면 자산 app.js v21·app.css v18)
+const ROOM_VER = 'room-v11';  // 2026-12-03 — 🤝 협업 답장의 원 요청자 @칩(화면 자산 app.js v22·app.css v19)
 const ROOM_SHELL = [
   './', './index.html', './app.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'

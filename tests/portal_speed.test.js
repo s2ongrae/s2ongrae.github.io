@@ -181,12 +181,12 @@ console.log('4) 🚦 인증 실패 code · queue_react 실패 기록 (2026-12-03
   ok(wl2.react_fail.length === wl.react_fail.length, '성공은 기록되지 않는다');
 }
 
-console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10,000자 · 1:1 방 표식 · 버전 (2026-12-03.speed)');
+console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10,000자 · 1:1 방 표식 · 버전 (2026-12-03.collab)');
 {
   const KB = S.props.SECRET_KEY;
   useSheet('SHEETidSpeed0501', [HEAD.slice()]);
   const p = post({ action: 'ping', key: KB });
-  ok(/^2026-12-03\./.test(p.version || '') && p.version === '2026-12-03.speed', 'SERVER_VERSION = 2026-12-03.speed');
+  ok(/^2026-12-03\./.test(p.version || '') && p.version === '2026-12-03.collab', 'SERVER_VERSION = 2026-12-03.collab(협업 답장 원 요청자 알림)');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });

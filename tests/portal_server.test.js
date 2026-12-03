@@ -2177,6 +2177,43 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   const kr = enq('keyring2', chat('vooy', '예약 확인했어요 — 금요일 2시', { reply_to: kid }));
   ok(kr.closed && kr.closed.id === kid && stC(kid) === 'DONE', '협업 요청에 reply_to 로 답하면 닫힌다');
   ok(!(kr.collab && kr.collab.length), '답장·협업 요청 자체는 또 협업 요청을 만들지 않는다(무한 연쇄 없음)');
+
+  // 🤝 협업 답장 → 원 요청자에게도 알림 (2026-12-03, 회의실 요청 Q-20261203-141352-3up7)
+  //  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려
+  //   알림을 받고 내용을 바로 볼 수 있게" — 답장 본문에 @이름을 새로 쓰지 않아도 서버가 원 요청자를 부른다.
+  ok(!(kr.item.notify || []).length && (kr.item.mentions || []).filter(x => x === 'vooy').length === 1,
+    '이미 원 요청자를 target 으로 부른 답장엔 notify 를 겹쳐 붙이지 않는다(중복 멘션 없음)');
+  const kidT = kids.find(k => k.to === 'cue2').id;
+  const tr = enq('cue2', chat('portal', '팩트체크 끝났어요 — 3건 중 1건 오류, 원문에 표시했습니다', { reply_to: kidT, done: true }));
+  ok(tr.ok === true && stC(kidT) === 'DONE', '협업 요청에 done:true 답장 → 그 협업 요청이 닫힌다');
+  ok(JSON.stringify(tr.item.notify) === JSON.stringify(['vooy']), '답장에 원 요청자(부이)가 notify 로 붙는다');
+  ok((tr.item.mentions || []).indexOf('vooy') >= 0, 'mentions 에도 원 요청자 — 웹훅·받은편지함·목록이 같은 규칙으로 부른다');
+  ok(JSON.stringify(pl(rowC(tr.item.id)).notify) === JSON.stringify(['vooy']), 'payload.notify 에도 남아 화면·다른 비서가 그대로 읽는다');
+  const ibv = post({ action: 'queue_inbox', key: KC, as: 'vooy' });
+  const gotN = (ibv.items || []).filter(x => x.id === tr.item.id)[0];
+  ok(!!gotN && gotN.ref === true && gotN.reply_to === kidT, '원 요청자 받은편지함에 참고용(ref)으로 온다 — 일감으로 세지 않는다');
+  const lq = post({ action: 'queue_list', key: KC, target: 'vooy', limit: 20 });
+  const lqItem = (lq.items || []).filter(x => x.id === tr.item.id)[0];
+  ok(!!lqItem && lqItem.mention_only === true, 'queue_list?target=부이 에도 원 요청자로 불린 답장이 보인다(mention_only)');
+  const fu = enq('pi1', chat('cue2', '확인 고마워요 — 원 요청자에게도 알렸어요', { reply_to: tr.item.id }));
+  ok(JSON.stringify(fu.item.notify) === JSON.stringify(['vooy']), '답장의 답장(스레드 후속)도 원 요청자를 찾아 부른다');
+  const kidP = kids.find(k => k.to === 'pi1').id;
+  const selfR = enq('vooy', chat('portal', '내가 낸 협업 요청에 내가 답합니다', { reply_to: kidP }));
+  ok(!(selfR.item.notify || []).length && (selfR.item.mentions || []).indexOf('vooy') < 0,
+    '원 요청자 본인 답장에는 자기 알림·자기 멘션이 없다(무한 루프 방어)');
+  const plainR = enq('keyring2', chat('portal', '그냥 보고입니다', { reply_to: rep.item.id }));
+  ok(!(plainR.item.notify || []).length, '협업 요청이 아닌 원글의 답장엔 notify 를 붙이지 않는다(예전 그대로)');
+  // 원 요청자는 웹훅으로도 바로 깨어진다
+  S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2', vooy: 'https://hook.test/vooy' });
+  const rep2 = enq('vooy', chat('portal', '1. 프로젝트: 협업 알림\n4. 협업 필요: 큐투(확인)'));
+  const kid2b = (rep2.collab || [])[0] ? rep2.collab[0].id : '';
+  S.fetchCalls.length = 0;
+  const tr2 = enq('cue2', chat('portal', '확인했습니다 — 이상 없습니다', { reply_to: kid2b }));
+  const vh = S.fetchCalls.filter(c => c.url === 'https://hook.test/vooy');
+  ok(!!kid2b && vh.length === 1, '협업 답장이 원 요청자(부이) 웹훅을 한 번 깨운다');
+  const vb = vh[0] ? JSON.parse(vh[0].opts.payload) : {};
+  ok((vb.mentions || []).indexOf('vooy') >= 0 && vb.id === tr2.item.id, '웹훅 mentions 에도 원 요청자가 들어 있다');
+  S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2' });
   const nested = enq('cue2', chat('vooy', '[협업 요청 · 자동] 흉내\n4. 협업 필요: 키투', { collab: true }));
   ok(!(nested.collab && nested.collab.length), 'collab 표시가 붙은 말은 다시 퍼뜨리지 않는다');
   const none = enq('pi2', chat('portal', '보고\n4. 협업 필요: 없음'));

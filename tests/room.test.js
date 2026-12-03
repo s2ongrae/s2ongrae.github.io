@@ -152,7 +152,7 @@ function coreTests() {
     'ROOM_REP', 'ROOM_LATE_MIN', 'ROOM_REPORT_MIN',
     'ROOM_RX_RANK', 'ROOM_RX_TXT', 'ROOM_RX_CLS', 'roomReactTop', 'roomReactHtml', 'roomIsChat', 'roomApprovalChip', 'roomApprovalBanner',
     'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
-    'roomUnescapeNl',
+    'roomUnescapeNl', 'roomNotifyIds', 'roomNotifyHtml',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
     'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS'];
   const mod = { exports: {} };
@@ -190,6 +190,16 @@ function coreTests() {
   ok(C.roomMentionHtml('4. 협업 필요: 피투에게').indexOf('w-pi2') >= 0, '조사(에게)가 붙어도 칩');
   ok(C.roomMentionHtml('협업 필요 없이 진행').indexOf('<b') < 0, '콜론이 없으면 협업 줄이 아니다');
   ok(C.roomCollabHit('큐레이션', 0, 1) === false && C.roomCollabHit('노트북(빌드)', 0, 3) === true, '앞뒤 경계 판정');
+
+  console.log('G-1b) 🤝 협업 답장의 원 요청자 칩 — notify (2026-12-03)');
+  const ntf = C.roomNotifyHtml({id: 'Q-2', reply_to: 'Q-1', notify: ['vooy']});
+  ok(/@부이/.test(ntf) && /원 요청자/.test(ntf) && /class="ntf-c"/.test(ntf), 'notify 가 있으면 `@부이 원 요청자` 칩');
+  ok(C.roomNotifyHtml({id: 'Q-2', reply_to: 'Q-1'}) === '', 'notify 가 없으면 아무것도 안 그린다');
+  ok(C.roomNotifyHtml(null) === '' && C.roomNotifyHtml({notify: []}) === '', '빈 값·null 도 안전');
+  ok(JSON.stringify(C.roomNotifyIds({notify: ['vooy', 'vooy', 'portal', 'all', '']})) === JSON.stringify(['vooy']), '중복·사람(portal)·@전체·빈 값은 거린다');
+  ok(C.roomNotifyIds({notify: 'cue2'}).join(',') === 'cue2', '문자 하나로 와도 읽는다(모양 방어)');
+  ok(C.roomNotifyIds({notify: ['cue', 'vooy', 'cue2', 'pi1']}).length === 3, '최대 3명까지만 그린다');
+  ok((js.match(/roomNotifyHtml\(it\)/g) || []).length >= 2, '말풍선·스레드 카드 두 곳에 칩을 그린다');
 
   console.log('G2) 여러 이름 — 어느 쪽으로 적어도 그 비서 (2026-11-26)');
   const route = [['@큐투', 'cue2'], ['@큐2', 'cue2'], ['@cue2', 'cue2'],
@@ -784,10 +794,10 @@ function coreTests() {
     ok(/function renderThb\(/.test(js) && /function openThreads\(/.test(js), '스레드 모아보기');
     ok(/roomDmVisible\(it, DM\)/.test(js), '타임라인이 방 필터를 거친다');
     ok(/roomSendTarget\(inp \? inp.value : ''/.test(js), '보내기 대상이 방을 따른다');
-    ok(/ROOM_VER = 'room-v10'/.test(sw), 'sw 캐시 버전 v10');
+    ok(/ROOM_VER = 'room-v11'/.test(sw), 'sw 캐시 버전 v11(2026-12-03 원 요청자 칩)');
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
-    ok(/app\.js\?v=21/.test(html) && /app\.css\?v=18/.test(html), '화면 자산 app.js v21 · app.css v18');
+    ok(/app\.js\?v=22/.test(html) && /app\.css\?v=19/.test(html), '화면 자산 app.js v22 · app.css v19');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
