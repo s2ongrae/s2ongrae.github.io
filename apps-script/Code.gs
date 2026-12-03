@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.speed';
+const SERVER_VERSION = '2026-12-03.collab';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1827,6 +1827,68 @@ function qqIsAiId_(v) {
   const t = String(v == null ? '' : v).trim().toLowerCase();
   return !!t && t !== 'portal' && t !== 'all' && QQ_AGENT_ID_RE.test(t);
 }
+
+// ── 🤝 협업 답장 → 원 요청자에게도 알림 (2026-12-03, 회의실 요청 Q-20261203-141352-3up7) ──
+//  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려
+//   알림을 받고 내용을 바로 볼 수 있게 개선"
+//  · 답장 본문에 @이름을 다시 적지 않아도, 서버가 **원 요청자**(그 협업 요청을 낸 비서 = '협업 필요' 줄을 쓴 비서)를
+//    payload.notify 에 실어 준다. 그러면 mentions·웹훅·받은편지함·목록이 늘 같은 규칙(qqCalledIds_)으로 그 비서를 부르고,
+//    회의실은 말풍선에 `@부이 원 요청자` 칩을 그린다.
+//  · 답장의 답장(스레드 후속)도 같은 협업 줄을 거슬러 올라가 원 요청자를 찾는다(최대 6칸).
+//  · 빼는 것: 나(source) 자신 · 이미 target/본문 @멘션으로 부른 비서 · 사람(portal) · @전체 · 노트북(실행은 오더로).
+//    자기 알림·같은 깨움 두 번을 막는 방어다. 받은편지함에서는 참고용(ref)으로만 보여 일감으로 세지 않는다.
+const QQ_NOTIFY_MAX = 3;
+/** payload.notify → 부를 비서 id 배열(모양이 깨져도 빈 배열). */
+function qqNotifyIds_(p) {
+  const raw = isObj(p) ? p.notify : null;
+  const arr = Array.isArray(raw) ? raw : (raw == null || raw === '' ? [] : [raw]);
+  const out = [];
+  arr.forEach(function (v) {
+    const id = String(v == null ? '' : v).trim().toLowerCase();
+    if (!qqIsAiId_(id) || id === 'notebook' || out.indexOf(id) >= 0) return;
+    out.push(id);
+  });
+  return out.slice(0, QQ_NOTIFY_MAX);
+}
+/**
+ * 이 오더가 부른 비서들 — ①본문 @이름 ②'협업 필요' 줄 ③target ④원 요청자 알림(payload.notify).
+ *  mentions·웹훅·받은편지함이 같은 목록을 보게 한 곳에 모은다(규칙이 갈리면 한쪽에서만 불린다).
+ */
+function qqCalledIds_(p, source) {
+  const pp = isObj(p) ? p : {};
+  const out = qqMentionIds_(pp.prompt, source, false);
+  const tgt = String(pp.target == null ? '' : pp.target).trim().toLowerCase();
+  if (qqIsAiId_(tgt) && out.indexOf(tgt) < 0) out.push(tgt);
+  const self = String(source == null ? '' : source).trim().toLowerCase();
+  qqNotifyIds_(pp).forEach(function (id) {
+    if (id === self) return;
+    if (out.indexOf(id) < 0) out.push(id);
+  });
+  return out;
+}
+/**
+ * 이 답장이 이어진 스레드에 협업 요청(payload.collab:true)이 있으면 그 요청을 낸 비서(원 요청자) id.
+ *  rows 는 이미 읽은 최근·열린 줄(qqScan_)을 그대로 쓰고, 창 밖이면 그때만 시트에서 한 줄 찾는다.
+ */
+function qqCollabRequesterOf_(ctx, rows, replyTo) {
+  const byId = {};
+  (rows || []).forEach(function (r) { const id = String(r && r.id != null ? r.id : ''); if (id) byId[id] = r; });
+  const seen = {};
+  let cur = String(replyTo == null ? '' : replyTo).trim();
+  for (let hop = 0; cur && !seen[cur] && hop < 6; hop++) {
+    seen[cur] = 1;
+    let row = byId[cur];
+    if (!row && ctx) { try { row = qqFindRow_(ctx, cur); } catch (e) { row = null; } }
+    if (!row) return '';
+    const p = qqParse_(row.payload);
+    if (p.collab === true) {
+      const src = String(row.source == null ? '' : row.source).trim().toLowerCase();
+      return qqIsAiId_(src) ? src : '';
+    }
+    cur = String(p.reply_to == null ? '' : p.reply_to).trim();
+  }
+  return '';
+}
 const QQ_LIST_DEFAULT = 15;
 const QQ_LIST_MAX = 20;
 // 2026-11-30 — 400 → 1,000. 시트가 922행이 된 뒤로 4일 전 PENDING·답장이 목록·브리핑·정리에서
@@ -2152,8 +2214,11 @@ function qqMayMention_(r, id) {
   const raw = r && r.payload;
   if (!raw) return false;
   const s = String(raw);
+  const me = String(id == null ? '' : id).trim().toLowerCase();
+  // 2026-12-03 — 협업 답장의 원 요청자 알림(payload.notify)로도 나를 부른다(대상은 portal·다른 비서여도).
+  if (me && s.indexOf('"notify"') >= 0 && s.indexOf('"' + me + '"') >= 0) return true;
   if (s.indexOf('@') < 0) return false;
-  const labels = qqMentionLabelsOf_(id, false);
+  const labels = qqMentionLabelsOf_(me, false);
   for (let i = 0; i < labels.length; i++) if (s.indexOf(labels[i]) >= 0) return true;
   return false;
 }
@@ -2233,11 +2298,11 @@ function qqItem_(r) {
     //  target 도 함께 넣는다(누구 앞으로 왔는지 배열 하나로 보이게). 'all' 은 사람이 아니라 뺀다.
     mentions: (function () {
       // 2026-11-26 — '협업 필요' 줄에 @ 없이 적은 이름도 여기 들어온다(자기 자신은 뺀다).
-      const list = qqMentionIds_(p.prompt, r.source, false);
-      const tgt = String(p.target == null ? '' : p.target).trim().toLowerCase();
-      if (tgt && tgt !== 'all' && tgt !== 'portal' && QQ_AGENT_ID_RE.test(tgt) && list.indexOf(tgt) < 0) list.push(tgt);
-      return list;
+      // 2026-12-03 — 협업 답장의 원 요청자 알림(payload.notify)도 같은 목록에 들어간다(qqCalledIds_).
+      return qqCalledIds_(p, r.source);
     })(),
+    // 🤝 협업 답장이 부른 원 요청자(2026-12-03) — 화면이 `@부이 원 요청자` 칩을 그리고, 받은편지함은 참고용으로 준다.
+    notify: qqNotifyIds_(p),
     // 답장 추적(2026-11-25 v27) — 이 오더가 답장이면 원본 id, 끝난 오더면 누가 처리했는지.
     //  오더 id 는 대소문자를 가리므로(Q-2026…) reply_to 는 그대로 둔다.
     reply_to: clip(String(p.reply_to == null ? '' : p.reply_to).trim(), 60),
@@ -3105,7 +3170,9 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   // 2026-11-30 — 대상 없는 대화가 PENDING 으로 묻히던 것(1ww3)을 막고, 비서가 거절 이유를 바로 알게 한다.
   '⑧대화에는 대상을 꼭 실으세요 — payload.target("portal"·"notebook"·비서 id) 또는 본문 @이름 한 명. 대상이 없으면 접수되지 않아요(missing_target). ' +
   // 2026-12-03 — 총괄 배분 규칙: 멈춘 비서에게 또 주거나 한 명에게 몰아주지 않게.
-  '⑨총괄(pi1)은 배분 전에 queue_inbox 의 team(load·stalled·backup)을 보고 멈추지 않은 비서 중 일감이 적은 쪽에 주세요. 멈춘(stalled) 비서 앞 일은 queue_reassign {id, to:<backup>, as:"pi1", note} 로 넘기고 독촉 글은 반복하지 마세요.';
+  '⑨총괄(pi1)은 배분 전에 queue_inbox 의 team(load·stalled·backup)을 보고 멈추지 않은 비서 중 일감이 적은 쪽에 주세요. 멈춘(stalled) 비서 앞 일은 queue_reassign {id, to:<backup>, as:"pi1", note} 로 넘기고 독촉 글은 반복하지 마세요. ' +
+  // 2026-12-03 — 협업 요청의 답장은 원 요청자에게도 가야 한다(회의실 요청 Q-20261203-141352-3up7).
+  '⑩협업 요청(「협업 요청 · 자동」)에 reply_to 로 답하면 서버가 원 요청자에게 자동으로 @알림(payload.notify)을 붙여요 — 답장 본문에 @이름을 다시 적지 않아도 그 비서가 회의실에서 바로 봅니다.';
 function qqStripWorkerNote_(s) {
   return String(s == null ? '' : s).replace(QQ_WORKER_NOTE_RE, '').trim();
 }
@@ -3178,8 +3245,8 @@ function qqWebhookMap_() {
  */
 function qqWebhookBody_(row, p, agentId) {
   const target = String((p && p.target) == null ? '' : p.target).trim().toLowerCase();
-  const mentions = qqMentionIds_(p && p.prompt, row && row.source, false);
-  if (target && target !== 'all' && QQ_AGENT_ID_RE.test(target) && mentions.indexOf(target) < 0) mentions.push(target);
+  // 2026-12-03 — 협업 답장의 원 요청자(payload.notify)도 mentions 에 들어간다(qqCalledIds_).
+  const mentions = qqCalledIds_(p, row && row.source);
   const list = mentions.slice();
   if (list.indexOf(agentId) < 0) list.push(agentId);
   const kind = String((p && p.kind) == null ? '' : p.kind).toLowerCase();
@@ -3375,11 +3442,11 @@ function queueInbox(body) {
         isCast = true;
       }
       else {
-        // 본문 @멘션·'협업 필요' 줄로만 부른 말 — PENDING 줄만, 문자열에 @·협업이 있을 때만 무겁게 본다
+        // 본문 @멘션·'협업 필요' 줄·원 요청자 알림으로만 부른 말 — PENDING 줄만, 문자열에 @·협업·notify 가 있을 때만 무겁게 본다
         const raw = String(r.payload == null ? '' : r.payload);
-        if (raw.indexOf('@') < 0 && raw.indexOf('협업') < 0) continue;
+        if (raw.indexOf('@') < 0 && raw.indexOf('협업') < 0 && raw.indexOf('"notify"') < 0) continue;
         let hit = false;
-        try { hit = qqMentionIds_(qqParse_(r.payload).prompt, r.source, false).indexOf(me) >= 0; } catch (e) { hit = false; }
+        try { hit = qqCalledIds_(qqParse_(r.payload), r.source).indexOf(me) >= 0; } catch (e) { hit = false; }
         if (!hit) continue;
         isCast = true;
       }
@@ -3480,7 +3547,7 @@ function qqFireWebhooks_(row, p, skip) {
     if (!ids.length) return [];
     const source = String((row && row.source) == null ? '' : row.source).trim().toLowerCase();
     const target = String((p && p.target) == null ? '' : p.target).trim().toLowerCase();
-    const mentioned = qqMentionIds_(p && p.prompt, source, false);
+    const mentioned = qqCalledIds_(p, source);
     const fired = [];
     ids.forEach(function (agentId) {
       if (source === agentId) return;
@@ -4623,6 +4690,7 @@ function queueEnqueue(body) {
 
   let posted = null;   // 락 밖에서 웹훅을 쏘려고 잡아 두는 줄(락을 네트워크로 잡지 않는다)
   let collabRows = []; // 협업 요청으로 새로 만든 줄(같이 깨운다)
+  let pay = payload;   // 🤝 협업 답장이면 원 요청자를 payload.notify 에 더한다(2026-12-03)
   const res = qqLock_(function () {
     const ctx = qqOpen_();
     // 2026-12-03 — 접수 한 번에 시트를 한 번만 훑는다(같은 payload 중복 확인 + 중복 결과 보고 확인).
@@ -4654,16 +4722,28 @@ function queueEnqueue(body) {
         };
       }
     }
+    // 🤝 협업 요청의 답장이면 원 요청자도 부른다 — 스레드는 원 보고에만 이어지고 그 사람은 조용했다(2026-12-03).
+    //  · 이미 target·본문 @멘션으로 부른 사람은 빠진다(같은 깨움 두 번 없음). 내가 낸 요청에 내가 답하면 아무도 안 부른다.
+    //  · payload 길이 상한을 넘게 되면 notify 는 포기한다(알림은 덤 — 답장 접수를 막지 않는다).
+    //  · 레이 님(사람)이 회의실에서 단 답장은 원 요청자가 아니므로 건드리지 않는다(스캔도 아긴다).
+    if (type === 'claude_prompt' && qqLow_(pNow.kind) === 'chat' && replyNow && qqIsAiId_(srcNow)) {
+      const requester = qqCollabRequesterOf_(ctx, scanOf(), replyNow);
+      if (requester && requester !== qqLow_(srcNow) && qqCalledIds_(pNow, srcNow).indexOf(requester) < 0) {
+        const withNotify = Object.assign({}, pNow, { notify: [requester] });
+        const s = JSON.stringify(withNotify);
+        if (s.length <= payloadMax) pay = s;
+      }
+    }
     const row = {
       // source = 누가 낸 오더인가(portal·pi1·pi2·vooy·cue …). 모르는 모양이면 portal.
       // 2026-11-26 — 어떤 비서는 최상위 source 대신 payload.source 에만 발신자를 넣는다(그러면 남의 말이
       //  '내 말(portal)'로 찍혀 오른쪽 파란 말풍선이 됐다). 세 자리를 이 순서로 본다: source → client_id → payload.source.
       id: qqMakeId_(nowMs), created_at: qqIso_(nowMs), source: srcNow, type: type, workspace: workspace,
-      payload: payload, status: delivered ? 'DONE' : (needsApproval ? 'WAITING_APPROVAL' : 'PENDING'), attempts: 0,
+      payload: pay, status: delivered ? 'DONE' : (needsApproval ? 'WAITING_APPROVAL' : 'PENDING'), attempts: 0,
       claimed_at: '', claimed_by: '', finished_at: delivered ? qqIso_(nowMs) : '', duration_ms: delivered ? 0 : '', exit_code: '', result: '', error: '', detail: '',
       risk_level: risk, approval_expires_at: needsApproval ? qqIso_(nowMs + QQ_APPROVAL_TTL_MS) : '',
       approval_by: autoBy, approval_at: autoBy ? qqIso_(nowMs) : '',
-      approval_note: autoBy ? verdict.reason : '', approval_hash: qqHashPayload_(payload)
+      approval_note: autoBy ? verdict.reason : '', approval_hash: qqHashPayload_(pay)
     };
     qqAppend_(ctx, row);
     posted = row;
