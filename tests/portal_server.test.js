@@ -2423,7 +2423,8 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
 
   // ④ 관리·승인·메모·일정·웹훅·명부는 열리지 않는다
   for (const a of ['saveMemos', 'loadMemos', 'createEvent', 'deleteEvent', 'getCalendarEvents', 'cal_create',
-    'queue_decide', 'approval_decide', 'webhook_set', 'agent_save', 'file_upload', 'file_get', 'getTasks',
+    // file_get 은 2026-12-03 부터 연다(전원 개별 열쇠 전환 — 열쇠만 쥔 비서도 레이 님이 올린 첨부를 읽어야 한다. 35)절).
+    'queue_decide', 'approval_decide', 'webhook_set', 'agent_save', 'file_upload', 'getTasks',
     'agent_key_mint', 'pair_code', 'agent_key_revoke', 'queue_brief', 'approval_list', 'usage_get']) {
     ok(post({ action: a, key: TK }).code === 'scope', `비서 열쇠로 ${a} 거절(scope)`);
   }
@@ -3018,6 +3019,34 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   const kCue = post({ action: 'agent_key_mint', key: KS, as: 'cue2' }).token;
   ok(post({ action: 'queue_reassign', key: kCue, id: 'Q-t-c1', to: 'cue' }).code === 'forbidden', '큐투 열쇠로는 재배분이 막힌다(as 위조 불가)');
   ok(post({ action: 'queue_reassign', key: kPi, id: 'Q-t-c1', to: 'cue', as: 'cue2' }).by === 'pi1', '총괄 열쇠는 된다 — as 를 바꿔 적어도 열쇠 주인으로 고정');
+}
+
+console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요한 것만 더 연다 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const mint = as => post({ action: 'agent_key_mint', key: KS, as: as }).token;
+  const kPi1 = mint('pi1'), kCue = mint('cue'), kCue2 = mint('cue2'), kKey = mint('keyring'), kPi2 = mint('pi2');
+  const scope = (k, b) => post(Object.assign({ key: k }, b)).code === 'scope';
+  // 일정 — 큐·큐투(일정 전담)·피원(아침 스캔 읽기)만
+  ok(!scope(kCue, { action: 'cal_list' }), '큐 열쇠로 cal_list 가 열린다');
+  ok(!scope(kCue2, { action: 'cal_create', title: 'x', date: '2026-12-10' }), '큐투 열쇠로 cal_create 가 열린다');
+  ok(!scope(kCue, { action: 'cal_update' }), '큐 열쇠로 cal_update 가 열린다');
+  ok(!scope(kPi1, { action: 'cal_list' }), '피원 열쇠로 cal_list(읽기)가 열린다');
+  ok(scope(kPi1, { action: 'cal_create', title: 'x', date: '2026-12-10' }), '피원은 일정 쓰기는 안 된다');
+  ok(scope(kKey, { action: 'cal_list' }) && scope(kPi2, { action: 'cal_list' }), '키링·피투 열쇠로는 일정이 안 열린다');
+  // 브리핑·승인함 보기 — 총괄만
+  ok(post({ action: 'queue_brief', key: kPi1 }).ok === true, '피원 열쇠로 브리핑을 본다');
+  ok(!scope(kPi1, { action: 'approval_list' }), '피원 열쇠로 승인함을 본다');
+  ok(scope(kPi2, { action: 'queue_brief' }), '다른 비서 열쇠로는 브리핑이 안 열린다');
+  // 첨부 읽기 — 모두
+  ok(!scope(kKey, { action: 'file_get', id: 'nope' }), '어느 비서 열쇠든 회의실 첨부(file_get)는 읽는다');
+  // 여전히 사람 몫
+  ['deleteEvent', 'saveMemos', 'approval_decide', 'agent_save', 'webhook_set', 'agent_key_mint', 'queue_sweep'].forEach(a =>
+    ok(scope(kPi1, { action: a }) && scope(kCue, { action: a }), a + ' 는 어느 비서 열쇠로도 안 열린다'));
+  // GET 으로는 더 열지 않는다
+  ok(JSON.parse(S.sb.doGet({ parameter: { action: 'cal_list', key: kCue } }).getContent()).ok !== true, 'GET 으로는 일정이 열리지 않는다(POST 만)');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+  ok(/if \(!agentAllowed_\(auth\.id, body\.action\)\)/.test(src), 'POST 문은 비서별 표(agentAllowed_)로 가린다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

@@ -1962,8 +1962,42 @@ function roomFilesHtml(it){
     } catch(e){ /* 연결 실패 — 캐시 배지를 그대로 둔다 */ }
   }
 
+  /* ── 🔑 비서 개별 열쇠 발급 (2026-12-03) ──
+   *  관리자 키로 연결된 기기에서만 보인다. 열쇠는 입력칸에 한 번만 보여 주고 저장·기록하지 않는다(다시 열면 지워진다).
+   *  같은 비서에게 다시 발급하면 새 열쇠가 앞에 서고 예전 것은 상한(서버 AGENT_KEY_MAX_PER_AGENT)을 넘으면 밀려난다. */
+  function akeyReset(){
+    const box = $('akey');
+    if(!box) return;
+    box.hidden = !serverKey();
+    const o = $('ak-out'); if(o) o.value = '';
+    const c = $('ak-copy'); if(c) c.disabled = true;
+  }
+  function akeySay(t, bad){ const m = $('ak-msg'); if(m){ m.textContent = t; m.classList.toggle('bad', !!bad); } }
+  async function akeyRun(action){
+    const as = String(($('ak-as') && $('ak-as').value) || '');
+    if(!as) return;
+    akeySay(action === 'pair_code' ? '코드 만드는 중…' : '발급 중…');
+    try{
+      const d = await api(action, action === 'pair_code' ? {as: as} : {as: as, note: 'room-' + new Date().toISOString().slice(5, 10)});
+      const v = d && d.ok ? String(action === 'pair_code' ? (d.code || '') : (d.token || '')) : '';
+      if(!v){ akeySay('실패 — ' + String((d && d.error) || '서버 응답을 확인해 주세요'), true); return; }
+      $('ak-out').value = v;
+      $('ak-copy').disabled = false;
+      akeySay(action === 'pair_code'
+        ? as + ' 짝짓기 코드 — 10분 안에 /room/post.html#as=' + as + '&pair=<코드> 를 그 비서 브라우저에서 한 번 열면 끝.'
+        : as + ' 열쇠 — 지금 한 번만 보여요. 그 비서 플랫폼의 비밀 설정에만 넣으세요.');
+    } catch(e){ akeySay('실패 — ' + (e.message || '연결을 확인해 주세요'), true); }
+  }
+  async function akeyCopy(){
+    const o = $('ak-out');
+    if(!o || !o.value) return;
+    try { await navigator.clipboard.writeText(o.value); akeySay('복사했어요 ✓ — 붙여 넣은 뒤 이 창을 닫으면 지워져요.'); }
+    catch(e){ o.select(); akeySay('자동 복사가 막혔어요 — 선택된 글자를 직접 복사해 주세요.', true); }
+  }
+
   /* ── 설정 시트 ── */
   function openSheet(){
+    akeyReset();
     const u = $('s-url'), k = $('s-key');
     u.value = serverUrl();
     k.value = '';
@@ -1976,7 +2010,7 @@ function roomFilesHtml(it){
     setTimeout(() => { try { (serverUrl() ? k : u).focus(); } catch(e) {} }, 60);
     if(serverUrl()) setTimeout(gateGis, 0);          // 주소가 있으면 구글 버튼을 바로 그린다
   }
-  function closeSheet(){ $('sheet').classList.remove('on'); }
+  function closeSheet(){ $('sheet').classList.remove('on'); akeyReset(); }   // 열쇠가 화면에 남지 않게
   async function saveSheet(){
     const msg = $('s-msg');
     const url = $('s-url').value.trim();
@@ -2239,6 +2273,9 @@ function roomFilesHtml(it){
     $('sheet-bg').onclick = closeSheet;
     $('s-cancel').onclick = closeSheet;
     $('s-save').onclick = saveSheet;
+    if($('ak-mint')) $('ak-mint').onclick = () => akeyRun('agent_key_mint');
+    if($('ak-pair')) $('ak-pair').onclick = () => akeyRun('pair_code');
+    if($('ak-copy')) $('ak-copy').onclick = akeyCopy;
     // 🔐 권한 화면 — 다시 확인 · 관리자 키 · 로그아웃
     if($('lock-recheck')) $('lock-recheck').onclick = () => { accLockHide(); authBoot().then(() => { if(accessOk()) load('full'); }); };
     if($('lock-key')) $('lock-key').onclick = () => { accLockHide(); openSheet(); };

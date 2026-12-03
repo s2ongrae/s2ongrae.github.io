@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.team';
+const SERVER_VERSION = '2026-12-03.keys';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -157,7 +157,7 @@ function doPost(e) {
     return out({ ok: false, error: 'unauthorized' });
   }
   if (auth.scope === 'agent') {
-    if (!AGENT_ALLOWED[body.action]) {
+    if (!agentAllowed_(auth.id, body.action)) {
       return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
     }
     if (body.action === 'queue_enqueue') {
@@ -296,8 +296,22 @@ const PAIR_TRY_MAX = 12;                         // 10분에 12번까지(6자리
 const AGENT_ALLOWED = {
   ping: 1, queue_enqueue: 1, queue_inbox: 1, queue_done: 1, queue_react: 1,
   queue_claim: 1, queue_list: 1, queue_head: 1, agents_get: 1, usage_report: 1,
-  queue_reassign: 1          // 2026-12-03 — 열쇠에 묶인 비서가 총괄(pi1)일 때만 실제로 된다(queueReassign 이 판정)
+  queue_reassign: 1,         // 2026-12-03 — 열쇠에 묶인 비서가 총괄(pi1)일 때만 실제로 된다(queueReassign 이 판정)
+  file_get: 1                // 2026-12-03 — 회의실 첨부(레이 님이 이 방에 올린 것)만 읽는다. 마스터 키 없이도 첨부를 열게
 };
+// 2026-12-03 — 비서마다 맡은 일에 꼭 필요한 것만 더 연다(전원 개별 열쇠 전환 · 사용자 "개별 열쇠로 진행").
+//  마스터 키를 쓰던 때 이 비서들이 실제로 부르던 것: 피원 아침 스캔(cal_list)·브리핑·승인함 보기, 큐·큐투 일정 전담(cal_*).
+//  POST 에서만 연다(GET 은 지금처럼 쓰기 3종 + 읽기 목록만). 일정 '삭제'·메모·할 일·승인 결정·명부·웹훅은 여전히 사람 몫.
+const AGENT_EXTRA = {
+  pi1: { cal_list: 1, queue_brief: 1, approval_list: 1 },
+  cue: { cal_list: 1, cal_create: 1, cal_update: 1 },
+  cue2: { cal_list: 1, cal_create: 1, cal_update: 1 }
+};
+function agentAllowed_(id, action) {
+  if (AGENT_ALLOWED[action]) return true;
+  const x = AGENT_EXTRA[qqLow_(id)];
+  return !!(x && x[action]);
+}
 // 그중에도 '대화'만 — 실행 오더는 사람 몫.
 const AGENT_CHAT_KINDS = { chat: 1, approval: 1 };
 

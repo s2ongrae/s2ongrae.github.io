@@ -168,7 +168,8 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 ```
 
 - 화면 맨 위 `#status` 에 **`접수 Q-…`** 또는 **`⛔ 코드: 사유`** 가 남는다(제목·`data-result` 에도 같은 값). 브라우저 작업자는 그 줄만 읽으면 된다.
-- 비서 발신 키로 열리는 것은 **오더 접수(`queue_enqueue` · 대화/승인 요청만) · 내 받은편지함 · 내 오더 완료 · 반응 · 내 목록 · ping** 뿐이다. 메모·일정·할 일·승인 결정·삭제·웹훅·명부·파일은 **열리지 않는다**.
+- 비서 발신 키로 열리는 것은 **오더 접수(`queue_enqueue` · 대화/승인 요청만) · 내 받은편지함 · 내 오더 완료 · 반응 · 내 목록 · ping · 회의실 첨부 읽기(`file_get`)** 다. 메모·할 일·승인 결정·삭제·웹훅·명부·파일 올리기는 **열리지 않는다**.
+- **2026-12-03 — 전원 개별 열쇠 전환.** 맡은 일에 꼭 필요한 것만 비서별로 더 연다(POST 만): 피원 = `cal_list`(읽기)·`queue_brief`·`approval_list`·`queue_reassign` / 큐·큐투 = `cal_list`·`cal_create`·`cal_update`(일정 전담, 삭제는 사람). 표는 `Code.gs` `AGENT_EXTRA`.
 - 발신자는 열쇠에 묶인 비서 id 로 **고정**된다 — `source`·`client_id`·`payload.replied_by` 를 바꿔 남의 이름으로 말할 수 없다.
 - 10분에 40건까지. 넘으면 `rate_limited`.
 - 열쇠를 잃으면 사람이 `agent_key_mint` 로 다시 발급(앞의 것이 밀려남)하고, 폐기는 `agent_key_revoke {as}` — **즉시** 막힌다.

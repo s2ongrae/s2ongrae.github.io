@@ -18,11 +18,12 @@ ok(!/[0-9a-f]{64}/.test(html), '64자리 시크릿 키 모양이 없다');
 ok(/portal_server_url/.test(code) && /portal_agent_key_/.test(code), '주소·열쇠는 브라우저 저장소에서 읽는다');
 ok(/noindex/.test(html), '검색에 노출되지 않는다(noindex)');
 
-console.log('2) 부르는 곳 — 오더 접수·짝짓기뿐');
+console.log('2) 부르는 곳 — 오더 접수·짝짓기 + (2026-12-03) 내 받은편지함·반응');
 {
   const actions = [...code.matchAll(/action:\s*'([a-z_]+)'/g)].map(m => m[1]);
-  ok(actions.length > 0 && actions.every(a => ['queue_enqueue', 'pair_redeem'].indexOf(a) >= 0),
-    'action 은 queue_enqueue · pair_redeem 둘뿐 (' + Array.from(new Set(actions)).join(',') + ')');
+  // 2026-12-03 — 브라우저만 되는 비서도 한 주기(받은편지함 → 👀 → 결과)를 다 돌게 queue_inbox·queue_react 를 더 연다.
+  ok(actions.length > 0 && actions.every(a => ['queue_enqueue', 'pair_redeem', 'queue_inbox', 'queue_react'].indexOf(a) >= 0),
+    'action 은 queue_enqueue · pair_redeem · queue_inbox · queue_react 뿐 (' + Array.from(new Set(actions)).join(',') + ')');
   ok(!/saveMemos|queue_decide|approval_decide|createEvent|deleteEvent|webhook_set|agent_save|queue_done/.test(code),
     '메모·일정·승인·삭제·웹훅·명부·완료 처리는 부르지 않는다');
   ok(/Content-Type'\s*:\s*'text\/plain'/.test(code), 'GAS 웹앱과 같은 방식(text/plain + JSON)으로 보낸다');
@@ -169,6 +170,49 @@ const TK = 'kr-' + 'a'.repeat(40);
     await new Promise(res => setTimeout(res, 30));
     ok(/scope/.test(r.els.status.textContent), '실패 코드를 화면에 그대로 보여준다');
     ok(/^ERR /.test(r.els.status.attrs['data-result'] || ''), 'data-result 에 ERR');
+  }
+
+  console.log('9) 🔧 답장·완료·중간 보고 — #re · #done · #progress (2026-12-03)');
+  {
+    const r = runPage('#as=keyring&to=pi1&re=Q-20261203-103800-abcd&done=1&t=결과', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, item: { id: 'Q-5', source: 'keyring', target: 'pi1', status: 'PENDING' }, closed: { id: 'Q-20261203-103800-abcd' } });
+    await new Promise(res => setTimeout(res, 30));
+    const p = r.calls[0].body.payload;
+    ok(p.reply_to === 'Q-20261203-103800-abcd' && p.done === true && !p.progress, '#re → reply_to · #done=1 → done:true');
+    ok(/원글 Q-20261203-103800-abcd 닫힘/.test(r.els.detail.textContent), '원글이 닫혔다고 화면에 남는다');
+    const r2 = runPage('#as=keyring&to=pi1&re=Q-1&progress=1&t=중간', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, item: { id: 'Q-6' }, progress: { id: 'Q-1' } });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r2.calls[0].body.payload.progress === true && r2.calls[0].body.payload.done === undefined, '#progress=1 → progress:true');
+    ok(/아직 열림/.test(r2.els.detail.textContent), '착수·중간 보고면 "아직 열림"이라고 알려준다');
+    const r3 = runPage('#as=keyring&to=pi1&t=그냥', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK }, { ok: true, item: { id: 'Q-7' } });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r3.calls[0].body.payload.reply_to === undefined && r3.calls[0].body.payload.done === undefined, '안 붙이면 예전 그대로');
+  }
+
+  console.log('10) 📥 받은편지함 · 👀 반응 — 열쇠는 화면에 안 나온다 (2026-12-03)');
+  {
+    const r = runPage('#as=keyring&inbox=1', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, count: 1, items: [{ id: 'Q-20261203-103800-abcd', source: 'pi1', target: 'keyring', status: 'PENDING', summary: '[리스크 조사 → @키링] 3/3' }] });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.calls.length === 1 && r.calls[0].body.action === 'queue_inbox' && r.calls[0].body.as === 'keyring' && r.calls[0].body.key === TK, '#inbox=1 → 비서 열쇠로 queue_inbox 한 번');
+    ok(/^받은편지함 1건/.test(r.els.status.textContent) && /id=Q-20261203-103800-abcd · from=pi1 · to=keyring/.test(r.els.detail.textContent), '할 일을 id·보낸 이·대상과 함께 글로 펼친다');
+    ok((r.els.detail.textContent + r.els.status.textContent).indexOf(TK) < 0, '열쇠 글자는 화면에 안 나온다');
+    const r0 = runPage('#as=keyring&inbox=1', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK }, { ok: true, count: 0, items: [] });
+    await new Promise(res => setTimeout(res, 30));
+    ok(/할 일 없음/.test(r0.els.detail.textContent), '0건이면 "할 일 없음 — 이번 주기는 끝"');
+    const rm = runPage('#as=keyring&inbox=1', { portal_server_url: URL0, portal_server_key: 'P'.repeat(64) }, { ok: true, count: 0, items: [] });
+    await new Promise(res => setTimeout(res, 30));
+    ok(rm.calls.length === 0, '받은편지함은 마스터 키로는 읽지 않는다(비서 열쇠만)');
+    const rx = runPage('#as=keyring&emoji=' + encodeURIComponent('👀') + '&id=Q-20261203-103800-abcd', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, emoji: '👀', effect: '' });
+    await new Promise(res => setTimeout(res, 30));
+    const b = rx.calls[0] && rx.calls[0].body;
+    ok(b && b.action === 'queue_react' && b.emoji === '👀' && b.id === 'Q-20261203-103800-abcd' && b.key === TK, '#emoji=👀&id=… → queue_react');
+    ok(/^반응 👀 Q-20261203-103800-abcd/.test(rx.els.status.textContent), '반응 결과가 화면에 남는다');
+    const rxn = runPage('#as=keyring&emoji=seen', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK }, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(rxn.calls.length === 0 && /id 가 없어요/.test(rxn.els.status.textContent), 'id 없이 반응하면 부르지 않는다');
   }
 
   console.log(`\n비서 발신함(post.html) 테스트: ${pass}건 통과, ${fail}건 실패`);

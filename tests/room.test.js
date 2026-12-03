@@ -296,6 +296,14 @@ function coreTests() {
   ok(rf.indexOf('emptyLoading()') > -1 && rf.indexOf('emptyLoading()') < rf.indexOf('emptyChat()'), '불러오는 중 판정이 빈 방보다 먼저');
   ok(/finally \{[\s\S]{0,60}S\.loaded = true;/.test(js), '성공·실패 어느 쪽이든 한 번 받아 보면 loaded');
   ok(/불러오는 중이에요/.test(js), '불러오는 중 문구');
+  // 2026-12-03 — 🔑 비서 열쇠 발급 칸: 관리자 키 기기에서만, 열쇠는 저장하지 않고 창을 닫으면 지운다
+  const rhtml = read(path.join(ROOM, 'index.html'));
+  ok(/id="akey" hidden/.test(rhtml) && /id="ak-out" type="text" readonly/.test(rhtml), '열쇠 발급 칸은 기본 숨김 · 출력칸은 읽기 전용');
+  ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','keyring2'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 8명(노트북 제외)을 고른다');
+  ok(/box\.hidden = !serverKey\(\)/.test(js), '관리자 키가 없으면 칸을 숨긴다');
+  ok(/function closeSheet\(\)\{[^}]*akeyReset\(\)/.test(js), '설정 창을 닫으면 열쇠를 지운다');
+  const ak = (js.match(/async function akeyRun\(action\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
+  ok(ak && !/lsSet|localStorage|console\./.test(ak), '열쇠를 저장·기록하지 않는다');
   ok(C.roomMd('- 하나\n- 둘').indexOf('•') > -1, '목록 → •');
   ok(C.roomMd('```\ncode <b>\n```').indexOf('<pre class="code">') > -1, '코드블록');
   ok(C.roomMd('```\ncode <b>\n```').indexOf('<b>') < 0, '코드블록 안도 escape');

@@ -126,6 +126,14 @@
   var TEXT = deText(Q.t != null ? Q.t : (QQ.t || ''));
   var PAIR = String(Q.pair || QQ.pair || Q.c || QQ.c || '').replace(/\D/g, '').slice(0, 6);
   var URLIN = String(Q.u || QQ.u || '').trim();
+  // 2026-12-03 — 브라우저만 되는 비서도 한 주기를 다 돌게: 답장(re)·완료(done)·중간(progress)·반응(react+id)·받은편지함(inbox)
+  var RE = String(Q.re || QQ.re || Q.reply || QQ.reply || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  var DONE = /^(1|true|yes)$/i.test(String(Q.done || QQ.done || ''));
+  var PROG = !DONE && /^(1|true|yes)$/i.test(String(Q.progress || QQ.progress || ''));
+  // 이름은 emoji= — 'react=' 는 안에 't=' 가 들어 있어 parse() 가 글(t=)로 잘라 버린다
+  var RX = deText(String(Q.emoji || QQ.emoji || '')).trim().slice(0, 10);
+  var RXID = String(Q.id || QQ.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  var INBOX = /^(1|true|yes)$/i.test(String(Q.inbox || QQ.inbox || ''));
 
   function serverUrl(){
     var u = lsGet('portal_server_url');
@@ -191,15 +199,45 @@
     // 발신자(source)는 늘 내 이름으로 싣는다 — 열쇠가 좁은 비서 열쇠면 서버가 그 이름으로 못박고,
     // 포털 키(마스터)로 보내는 예외 상황에서도 **레이 님 말(portal)로 남지 않게** 이름표를 붙인다(2026-11-29).
     say('wait', '보내는 중…', AS + ' → ' + TO);
+    var pl = { prompt: text, kind: 'chat', target: TO, source: AS };
+    if (RE) pl.reply_to = RE;
+    if (DONE) pl.done = true; else if (PROG) pl.progress = true;
     return call({ action: 'queue_enqueue', key: key, type: 'claude_prompt', workspace: WORKSPACE,
-      source: AS, client_id: AS, target: TO, kind: 'chat', ui: 'agent-post',
-      payload: { prompt: text, kind: 'chat', target: TO, source: AS } })
+      source: AS, client_id: AS, target: TO, kind: 'chat', ui: 'agent-post', payload: pl })
       .then(function(d){
         var id = (d.item && d.item.id) || '';
-        say('ok', (d.duplicate ? '이미 접수됨 ' : '접수 ') + id, (d.note || '') + (d.item ? '\n' + (d.item.source + ' → ' + d.item.target + ' · ' + d.item.status) : ''));
+        var tail = d.closed ? '\n원글 ' + d.closed.id + ' 닫힘' : (d.progress ? '\n원글 ' + d.progress.id + ' 은 아직 열림(🔧) — 끝나면 done=1 로 결과를 한 번 더' : '');
+        say('ok', (d.duplicate ? '이미 접수됨 ' : '접수 ') + id, (d.note || '') + (d.item ? '\n' + (d.item.source + ' → ' + d.item.target + ' · ' + d.item.status) : '') + tail);
         try { $('text').value = ''; } catch(e){}
         return d;
       });
+  }
+
+  /** 받은편지함 — 화면에 글로만 펼친다(브라우저 작업자는 #status·#detail 만 읽는다). 열쇠는 보이지 않는다. */
+  function inbox(){
+    var key = agentKey();
+    if (!key) { say('bad', '열쇠가 없어요', '받은편지함은 비서 열쇠로만 읽어요 — 짝짓기 코드로 먼저 받아주세요.'); return Promise.reject({ silent: true }); }
+    say('wait', '받은편지함 읽는 중…', AS);
+    return call({ action: 'queue_inbox', key: key, as: AS }).then(function(d){
+      var items = Array.isArray(d.items) ? d.items : [];
+      var lines = items.map(function(x, i){
+        var t = String(x.summary || x.prompt || '').replace(/\s+/g, ' ').slice(0, 300);
+        return (i + 1) + ') id=' + x.id + ' · from=' + (x.source || '') + ' · to=' + (x.target || '') + ' · ' + (x.status || '') + '\n   ' + t;
+      });
+      say('ok', '받은편지함 ' + (Number(d.count) || 0) + '건', lines.join('\n') || '할 일 없음 — 이번 주기는 끝(아무 말도 하지 않는다).');
+      return d;
+    });
+  }
+  /** 반응 — 👀 접수 · 🔧 진행 중 · ✅ 완료 · 🙅 내 일 아님 (별칭 seen·working·done·na) */
+  function react(){
+    var key = agentKey();
+    if (!key) { say('bad', '열쇠가 없어요', '반응은 비서 열쇠로만 남겨요.'); return Promise.reject({ silent: true }); }
+    if (!RXID) { say('bad', 'id 가 없어요', '#emoji=👀&id=Q-… 처럼 말 id 를 붙여주세요.'); return Promise.reject({ silent: true }); }
+    say('wait', '반응 남기는 중…', RX + ' → ' + RXID);
+    return call({ action: 'queue_react', key: key, as: AS, id: RXID, emoji: RX }).then(function(d){
+      say('ok', '반응 ' + (d.emoji || RX) + ' ' + RXID, d.effect === 'closed' ? '내 앞 말이라 닫혔어요.' : '');
+      return d;
+    });
   }
 
   function fail(e){
@@ -234,7 +272,11 @@
     say('wait', '열쇠 필요', '짝짓기 코드(6자리)를 넣고 [열쇠 받기]를 눌러주세요.');
     return;
   }
-  if (TEXT) { busy(true); send().catch(fail).then(function(){ busy(false); }); }
+  // 브라우저 작업자가 같은 탭에서 #… 만 바꿔 다음 동작으로 가도(페이지가 다시 안 열린다) 새 주소대로 다시 돈다
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('hashchange', function(){ location.reload(); });
+  if (INBOX) { busy(true); inbox().catch(fail).then(function(){ busy(false); }); }
+  else if (RX) { busy(true); react().catch(fail).then(function(){ busy(false); }); }
+  else if (TEXT) { busy(true); send().catch(fail).then(function(){ busy(false); }); }
   else { say('wait', '준비됨', '올릴 글을 적고 [보내기]를 누르세요.'); }
 })();
 </script>
