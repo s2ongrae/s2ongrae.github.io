@@ -168,7 +168,7 @@ async function main() {
   ok(/payload\.session = serverSession\(\)/.test(rJs), '회의실도 세션으로 보낸다(키가 없을 때)');
   ok(/function accessOk\(\)/.test(rJs) && /if\(!accessOk\(\)\)/.test(rJs), '권한이 없으면 데이터를 부르지 않는다(폴링 포함)');
   ok(/code === 'trial_limited' \|\| d\.code === 'session_scope'/.test(rJs), '서버의 범위 거절을 화면 오류로 바꾼다');
-  ok(/room-v8/.test(sw), 'Service Worker 캐시 버전을 올렸다(예전 화면 방지)');
+  ok(/room-v10/.test(sw), 'Service Worker 캐시 버전을 올렸다(예전 화면 방지 — v10 · 2026-12-03 1:1 방)');
 
   console.log('7) 가짜 브라우저에서 실제로 돌려 보기 — 로그인 문 → 구글 로그인 → 포털 열림');
   const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

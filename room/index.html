@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -25,7 +25,7 @@
        둘째 줄(hd-s)이 곧 요약: 작업 중 N · 대기 N · 노트북 · 확인 시각 (+ 걸린 필터) -->
   <header class="hd">
     <div class="hd-txt">
-      <div class="hd-t"><span class="ttl">💬 AI 비서 회의실</span>
+      <div class="hd-t"><span class="ttl" id="ttl">💬 AI 비서 회의실</span>
         <button class="lchip" id="acc" type="button" hidden></button>
         <button class="ppl" id="ppl" type="button" aria-haspopup="dialog" aria-controls="drawer"
           title="편대 9명 · 사용량 · 역할 보기">
@@ -52,6 +52,13 @@
   <!-- 🔔 승인 대기 — 레이 님이 결정할 것이 있으면만 보인다(결정은 포털 승인함에서) -->
   <a class="apprb" id="apprb" href="../#approval-card" target="_blank" rel="noopener" hidden></a>
 
+  <!-- 🧭 방 전환 (2026-12-03) — '전체 회의실' + 비서 9명. 한 명을 누르면 그 비서와의 1:1 방으로.
+       누르는 즉시 그 방의 말만 보이고, 보내기 대상도 그 비서로 고정된다. renderRooms() 가 그림 -->
+  <nav class="rooms" id="rooms" role="tablist" aria-label="방 전환 — 전체 회의실 또는 비서 한 명과 1:1"></nav>
+
+  <!-- 📋 그 비서가 한 일 · 진행 중인 일 (1:1 방에서만) — 접이식 바. renderDmWork() 가 그림 -->
+  <section class="dmwork" id="dmwork" aria-label="이 비서가 한 일과 진행 중인 일" hidden></section>
+
   <!-- 현황·필터 판 — 기본은 접힘. 머리말의 ▾(현황·필터)를 누르면 펼쳐지고, 펼친 채로는 max-height 안에서만 스크롤한다(2026-11-28)
        → 접힌 기본 상태에서 타임라인이 화면 대부분을 쓴다 -->
   <div class="panel" id="panel">
@@ -64,6 +71,8 @@
         aria-label="키워드로 히스토리 찾기">
       <div class="fchips" id="fchips" role="toolbar" aria-label="비서·상태 필터"></div>
       <div class="fcnt" id="fcnt"></div>
+      <!-- 🧵 답장으로 이어진 말 모아보기 (2026-12-03) — 누르면 스레드 목록 시트 -->
+      <button class="thb" id="thb" type="button" hidden title="답장으로 이어진 말을 한눈에">🧵 스레드 <b id="thb-n">0</b></button>
     </section>
   </div>
 
@@ -82,6 +91,7 @@
   <footer class="cmp" id="cmp">
     <div class="rep" id="rep" hidden>
       <span class="rep-t"><b>↩ 답장</b> <span id="rep-who"></span> <span class="rep-q" id="rep-txt"></span></span>
+      <button class="rep-go" id="rep-go" type="button" title="원문으로 이동">원문 ↑</button>
       <button class="rep-x" id="rep-x" type="button" aria-label="답장 취소">✕</button>
     </div>
     <div class="chips" id="chips" role="toolbar" aria-label="빠른 멘션"></div>
@@ -192,8 +202,18 @@
   </div>
 </div>
 
+<!-- 🧵 스레드 모아보기 (2026-12-03) — 답장으로 이어진 말만 최근 순으로 한 판에 -->
+<div class="sheet" id="thlist" role="dialog" aria-modal="true" aria-labelledby="thlist-t">
+  <div class="bg" id="thlist-bg"></div>
+  <div class="card th-card">
+    <h2 id="thlist-t">🧵 스레드 모아보기 <span class="th-n" id="thlist-n"></span></h2>
+    <div class="th-list" id="thlist-list"></div>
+    <div class="acts"><button type="button" id="thlist-x">닫기</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20" defer></script>
+<script src="app.js?v=21" defer></script>
 </body>
 </html>

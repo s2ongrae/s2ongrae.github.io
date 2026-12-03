@@ -152,7 +152,9 @@ function coreTests() {
     'ROOM_REP', 'ROOM_LATE_MIN', 'ROOM_REPORT_MIN',
     'ROOM_RX_RANK', 'ROOM_RX_TXT', 'ROOM_RX_CLS', 'roomReactTop', 'roomReactHtml', 'roomIsChat', 'roomApprovalChip', 'roomApprovalBanner',
     'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
-    'roomUnescapeNl'];
+    'roomUnescapeNl',
+    'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
+    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS'];
   const mod = { exports: {} };
   try {
     new Function('module', 'exports', m[1] + '\nmodule.exports = {' + names.join(',') + '};')(mod, mod.exports);
@@ -292,7 +294,7 @@ function coreTests() {
   ok(C.roomUnescapeNl('그냥 한 줄') === '그냥 한 줄' && C.roomUnescapeNl(null) === '', '\\n 이 없으면 그대로');
   // 2026-12-03 — 첫 queue_list 가 17.5초 걸리는 동안 '비서 9명이 기다리고 있어요'(빈 방)가 떠서 대화가 없는 줄 알았다
   const rf = (js.match(/function renderFeed\(force\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
-  ok(/!S\.items\.length && !S\.loaded\)\{ box\.innerHTML = emptyLoading\(\)/.test(rf), '첫 목록을 받기 전엔 빈 방이 아니라 "불러오는 중"');
+  ok(/!S\.items\.length && !S\.loaded && !OPT\.length\)\{ box\.innerHTML = emptyLoading\(\)/.test(rf), '첫 목록을 받기 전엔 빈 방이 아니라 "불러오는 중"');
   ok(rf.indexOf('emptyLoading()') > -1 && rf.indexOf('emptyLoading()') < rf.indexOf('emptyChat()'), '불러오는 중 판정이 빈 방보다 먼저');
   ok(/finally \{[\s\S]{0,60}S\.loaded = true;/.test(js), '성공·실패 어느 쪽이든 한 번 받아 보면 loaded');
   ok(/불러오는 중이에요/.test(js), '불러오는 중 문구');
@@ -685,6 +687,125 @@ function coreTests() {
     // 멘션 바 — 한 줄 가로 스크롤 유지
     ok(/\.chips\{[^}]*display:flex/.test(css) && /\.chips\{[^}]*overflow-x:auto/.test(css), '멘션 칩은 한 줄 가로 스크롤');
     ok(/\.mchip\{[^}]*flex:0 0 auto/.test(css) && /\.mchip\{[^}]*white-space:nowrap/.test(css), '멘션 칩은 줄어들지 않고 옆으로 밀린다');
+  }
+
+  console.log('Q) 🧭 비서별 1:1 방 — 그 비서와 얹힌 말만 · 그 비서의 일 (2026-12-03)');
+  {
+    const t0 = new Date(2026, 11, 3, 10, 0).getTime();
+    const at = m => new Date(t0 - m * 60000).toISOString();
+    ok(C.roomDmValid('pi2') === true && C.roomDmValid('notebook') === true, '비서 id 는 방이 된다');
+    ok(C.roomDmValid('') === false && C.roomDmValid('all') === false && C.roomDmValid('portal') === false, '빈 값·@전체·나(portal)는 방이 아니다');
+    ok(C.roomDmTitle('pi2').title === '💬 피투 1:1', '방 제목은 그 비서 이름');
+    ok(C.roomDmTitle('').title === '💬 AI 비서 회의실', '방이 없으면 전체 회의실 제목');
+
+    const dmItems = [
+      {id: 'a1', source: 'portal', target: 'pi2', kind: 'chat', status: 'RUNNING', summary: 'PR 구현', created_at: at(30), claimed_by: 'pi2', started_at: at(28)},
+      {id: 'a2', source: 'portal', target: 'pi2', kind: 'chat', status: 'PENDING', summary: '테스트 추가', created_at: at(20)},
+      {id: 'a3', source: 'portal', target: 'pi2', kind: 'chat', status: 'DONE', summary: '문서 정리', created_at: at(200), finished_at: at(60), result: '정리했습니다 — 링크 확인'},
+      {id: 'a4', source: 'pi2', target: 'portal', kind: 'chat', status: 'DONE', summary: '보고', created_at: at(50)},
+      {id: 'a5', source: 'portal', target: 'cue', kind: 'chat', status: 'RUNNING', summary: '리서치', created_at: at(10), claimed_by: 'cue'},
+      {id: 'a6', source: 'cue', target: 'portal', kind: 'chat', status: 'DONE', summary: '큐 답', created_at: at(5)},
+      {id: 'a7', source: 'portal', target: 'all', kind: 'chat', status: 'PENDING', summary: '@피투 이것도 봐줘', created_at: at(3), mentions: ['pi2']},
+      {id: 'a8', source: 'portal', target: 'pi2', kind: 'chat', status: 'WAITING_APPROVAL', summary: '배포 승인', created_at: at(40)}
+    ];
+    // 보이는 말 — 내가 걔에게 한 말 · 걔가 한 말 · 나를 멘션한 말 · 걔가 처리한 말. 남의 방 말은 안 온다.
+    ['a1', 'a2', 'a3', 'a4', 'a7', 'a8'].forEach(id =>
+      ok(C.roomDmVisible(dmItems.filter(x => x.id === id)[0], 'pi2') === true, id + ' 는 피투 방에 보임'));
+    ok(C.roomDmVisible(dmItems.filter(x => x.id === 'a5')[0], 'pi2') === false, '큐 앞으로 간 말은 피투 방에 안 보임');
+    ok(C.roomDmVisible(dmItems.filter(x => x.id === 'a6')[0], 'pi2') === false, '큐의 답도 피투 방에 안 보임');
+    ok(C.roomDmVisible({id: 'z', source: 'portal', target: 'portal', kind: 'chat', summary: 'x'}, '') === true, '방이 없으면 모든 말');
+    ok(C.roomDmVisible(null, 'pi2') === false, '빈 줄은 안 보임');
+
+    // 그 비서의 일 — 실행 중 · 승인·검토 · 차례 대기 · 최근 완료
+    const w = C.roomDmWork(dmItems, 'pi2', t0);
+    ok(w.run.length === 1 && w.run[0].id === 'a1', '실행 중 = 내가 피투에게 맡기고 그가 잡은 일');
+    ok(w.wait.length === 1 && w.wait[0].id === 'a8', '승인·검토 = 승인 대기');
+    ok(w.pend.length === 1 && w.pend[0].id === 'a2', '차례 대기 = 피투 앞 PENDING');
+    ok(w.done.length === 1 && w.done[0].id === 'a3', '최근 완료 = 피투가 끝낸 일');
+    ok(!w.done.some(x => x.id === 'a4'), '피투의 잡담(순수 답장)은 일이 아니다');
+    ok(!w.pend.some(x => x.id === 'a7'), '@전체로 뿌린 말은 한 비서의 일이 아니다');
+    const c = C.roomDmShort(w);
+    ok(c.run === 1 && c.wait === 1 && c.pend === 1 && c.done === 1 && c.live === 3, '배지 건수 = 1·1·1·1 · 진행 3');
+    ok(C.roomDmShort(null).live === 0, '일이 없으면 0');
+    ok(C.roomDmLiveCount(dmItems, 'pi2') === 3, '방 칩의 진행 배지 = 실행+승인+대기');
+    ok(C.ROOM_DM_DONE_MAX === 6, '완료 칸은 최근 6건까지');
+    const many = [];
+    for (let i = 0; i < 9; i++) many.push({id: 'd' + i, source: 'portal', target: 'pi2', kind: 'chat', status: 'DONE', summary: '일' + i, created_at: at(300 - i * 10), finished_at: at(200 - i * 10)});
+    ok(C.roomDmWork(many, 'pi2', t0).done.length === 6, '완료가 많으면 최근 6건만');
+    ok(C.roomDmWork(many, 'pi2', t0).done[0].id === 'd8', '완료는 최신 순');
+
+    // 보내기 대상 — 본문 @이름 > 답장 원문의 주인 > 방 주인 > @전체
+    ok(C.roomSendTarget('그냥 물어봐', 'pi2', '', dmItems) === 'pi2', '방 안에서 @ 없이 보내면 그 비서 앞으로');
+    ok(C.roomSendTarget('@큐 이건 네가', 'pi2', '', dmItems) === 'cue', '본문에 다른 @이름을 적으면 그쪽 (실수 방지용 탈출구)');
+    ok(C.roomSendTarget('답장이야', 'pi2', 'a6', dmItems) === 'cue', '답장은 원문을 쓴 비서 앞으로');
+    ok(C.roomSendTarget('그냥', '', '', dmItems) === 'all', '방이 없으면 예전처럼 @전체');
+  }
+
+  console.log('R) 🧵 스레드 모아보기 — 답장으로 이어진 말만 (2026-12-03)');
+  {
+    const t0 = new Date(2026, 11, 3, 10, 0).getTime();
+    const at = m => new Date(t0 - m * 60000).toISOString();
+    const items = [
+      {id: 't1', source: 'portal', target: 'cue', kind: 'chat', status: 'DONE', summary: '이번 주 맛집 후보', created_at: at(100)},
+      {id: 't2', source: 'cue', target: 'portal', kind: 'chat', status: 'DONE', summary: '세 곳 정리했습니다', created_at: at(90), reply_to: 't1'},
+      {id: 't3', source: 'portal', target: 'cue', kind: 'chat', status: 'PENDING', summary: '둘째는 근거도', created_at: at(80), reply_to: 't2'},
+      {id: 's1', source: 'portal', target: 'pi2', kind: 'chat', status: 'PENDING', summary: '혼자 있는 말', created_at: at(70)}
+    ];
+    const th = C.roomThreadList(items);
+    ok(th.length === 1, '답장이 붙은 줄만 모은다(한 개의 스레드)');
+    ok(th[0] && th[0].n === 3, '스레드 안 말 수 3');
+    ok(th[0] && th[0].root && th[0].root.id === 't1', '첫 말이 스레드의 머리');
+    ok(th[0] && th[0].last && th[0].last.id === 't3', '마지막 말도 같이');
+    ok(th[0] && th[0].last_at === at(80), '마지막 말 시각');
+    ok(C.roomThreadList([]).length === 0 && C.roomThreadList(null).length === 0, '빈 목록에서도 안전');
+    ok(C.roomThreadList(items.filter(x => x.id === 's1')).length === 0, '답장 없는 말은 스레드가 아니다');
+  }
+
+  console.log('S) 📱 본문 16px · 손가락 44px (2026-12-03)');
+  {
+    ok(/body\{[^}]*font-size:16px/.test(css), '본문 최소 16px');
+    ok(/\.txt\{[^}]*font-size:16px/.test(css), '말풍선 본문 16px');
+    ok(/\.inp\{[^}]*font-size:16px/.test(css), '입력창 16px(아이폰 확대 방지)');
+    ok(/\.th-txt\{[^}]*font-size:16px/.test(css), '스레드 본문 16px');
+    ok(/\.mchip\{[^}]*min-height:44px/.test(css), '멘션 칩 터치 44px');
+    ok(/\.thb\{[^}]*min-height:44px/.test(css), '스레드 모아보기 버튼 44px');
+    ok(/\.dr\{[^}]*min-height:44px/.test(css), '작업 판 줄 44px');
+    ok(/\.dw-ask\{[^}]*min-height:44px/.test(css), '진행 상황 버튼 44px');
+    ok(/\.jump\{[^}]*min-height:44px/.test(css), '새 메시지 버튼 44px');
+    ok(/\.send\{[^}]*width:44px[^}]*height:44px/.test(css) || /\.send\{[^}]*height:44px/.test(css), '보내기 44px');
+    ok(/\.hd-btn::after\{[^}]*inset:-2px/.test(css), '머리말 버튼은 좁게 보여도 타격은 44px');
+    ok(/\.rchip\{[^}]*min-height:40px/.test(css) && /\.rchip::after\{[^}]*inset:-2px/.test(css), '방 칩도 타격 44px');
+    // 화면 뼈대 · 버전 — 새 기능이 실제 화면에 붙어 있는지
+    ok(/<nav class="rooms" id="rooms" role="tablist"/.test(html), '방 전환 칩 줄(#rooms)');
+    ok(/<section class="dmwork" id="dmwork"/.test(html), '한 일·진행 중 판(#dmwork)');
+    ok(/id="thb"/.test(html) && /id="thlist"/.test(html) && /id="thlist-list"/.test(html), '스레드 모아보기 버튼·시트');
+    ok(/id="rep-go"/.test(html), '답장 원문으로 버튼');
+    ok(/function renderRooms\(/.test(js) && /function setDm\(/.test(js) && /function renderDmWork\(/.test(js), '방 그리기·전환·일 판');
+    ok(/function renderThb\(/.test(js) && /function openThreads\(/.test(js), '스레드 모아보기');
+    ok(/roomDmVisible\(it, DM\)/.test(js), '타임라인이 방 필터를 거친다');
+    ok(/roomSendTarget\(inp \? inp.value : ''/.test(js), '보내기 대상이 방을 따른다');
+    ok(/ROOM_VER = 'room-v10'/.test(sw), 'sw 캐시 버전 v10');
+    ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
+    ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
+    ok(/app\.js\?v=21/.test(html) && /app\.css\?v=18/.test(html), '화면 자산 app.js v21 · app.css v18');
+  }
+
+  console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
+  {
+    ok(/SENDING:\s*\{t: '보내는 중'/.test(js), '상태 보내는 중');
+    ok(/FAILED_LOCAL:\s*\{t: '전송 실패'/.test(js), '상태 전송 실패');
+    ok(/const OPT = \[\]/.test(js), '보내는 중·실패한 내 말을 담는 자리');
+    ok(/function optAdd\(/.test(js) && /function optPost\(/.test(js) && /function resend\(/.test(js), 'optAdd·optPost·resend');
+    ok(/data-retry=/.test(js), '말풍선에 다시 보내기 버튼');
+    ok(/\[data-retry\]/.test(js), '다시 보내기 클릭이 연결돼 있음');
+    ok(/function send\(\)/.test(js) &&
+       js.indexOf("inp.value = '';", js.indexOf('async function send()')) > js.indexOf('async function send()') &&
+       js.indexOf('await optPost(tmp);', js.indexOf('async function send()')) > js.indexOf("inp.value = '';", js.indexOf('async function send()')),
+      '입력창을 먼저 비우고(10~20초 기다리지 않음) 말풍선을 띄운 뒤 서버 접수');
+    ok(/const all = OPT\.concat\(S\.items\)/.test(js), '타임라인 = 보내는 중인 말 + 서버 목록');
+    ok(/'#opt:' \+ OPT\.map/.test(js), '보내는 중 상태가 바뀌면 다시 그린다');
+    ok(/\.msg\.op \.bub\{opacity/.test(css), '보내는 중 말풍선은 흐리게');
+    ok(/\.act\.retry\{/.test(css), '다시 보내기 버튼 모양');
   }
 
   console.log('O) 비밀값 하드코딩 없음 (공개 저장소)');
