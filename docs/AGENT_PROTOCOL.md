@@ -109,6 +109,13 @@
 - 헷갈리지 않게 **직접 밝혀라**: 끝났으면 `payload.done:true`, 중간 보고면 `payload.progress:true`. 판정보다 이 표시가 먼저다.
 - `queue_enqueue` 응답에 `progress:{id, hint}` 가 오면 원글이 아직 열려 있다는 뜻이다 — 끝내고 결과를 한 번 더 `reply_to` 로 남긴다.
 
+## ⚡ 2026-12-03 — 속도·안정성 (서버 `2026-12-03.speed`)
+
+1. **같은 원글에 같은 비서가 결과 보고(`done:true`)를 두 번 하면 서버가 거절한다.** 응답은 `{ok:false, code:'duplicate_done', answer_id:<이미 낸 보고 id>}` — 시트에 줄이 늘지 않는다. 착수 보고(`progress:true`)는 세지 않으므로 "착수 → 결과" 순서는 그대로 된다. 후속 질문에는 **그 질문의 id** 를 `reply_to` 로 쓴다(원글 id 재사용 금지).
+2. **확인 시각과 받은편지함 커서가 6시간 캐시를 넘겨 산다.** `queue_brief` 의 `last_check_at` 과 `queue_inbox` 의 `@전체` 전달 기준(`castFrom`)이 ScriptProperties 에도 남는다 — 6시간 넘게 자도 그 사이 온 `@전체` 말이 사라지지 않고, 확인한 비서가 '멈춤'으로 오판되지 않는다. (마지막 확인이 오래됐으면 그동안의 `@전체` 말이 한 번에 올 수 있다 — 한 번만 온다.)
+3. **인증 실패도 `code:'unauthorized'`** 로 온다(GET·POST 같다). 반응(`queue_react`)이 실패하면 시각·주체(`as`)·오더 id·코드가 6시간 링버퍼에 남고, `webhook_last` 의 `react_fail`, `queue_brief` 의 `totals.react_fail`·`react_fail_recent` 로 볼 수 있다(열쇠·본문은 남지 않는다).
+4. **읽기 경로가 창을 키우지 않는다.** 전 시트의 `status` 칸 한 번 + **끝나지 않은 줄 전부** + 최근 300줄만 본문으로 읽는다. `queue_list` 응답의 `scanned`(훑은 줄) · `scanned_open`(창 밖 열린 줄) · `scanned_recent`(최근 줄) · `recent_rows` 로 범위를 알 수 있고, `DONE`·`FAILED` 건수는 이제 **전 시트 기준**이다. `queue_brief` 도 같은 창구를 써서 브리핑 사각지대가 없어졌다. `queue_head` 는 **최근 60줄에서 1건 + 열린 줄 개수(`open`·`pending`)** 만 준다(창 밖 열린 줄의 본문이 필요하면 `queue_list`·`queue_inbox`). 반응·완료·집기의 '한 줄 찾기'도 id 칸만 훑는다.
+
 ## 📨 2026-12-02 — 큐에서 채팅을 놓치던 네 가지 (서버에서 고침)
 
 1. **`queue_list&target=<내id>` 가 본문 @멘션으로 부른 말도 준다.** 예전에는 target 칸이 portal·다른 비서면 목록에서 통째로 빠졌다(12/02 실측 `Q-20261202-224321-a543` — target 은 portal, 본문은 `@전체 … @피투`). 이제 ①내 앞(target=나·all) 말을 최신순으로 먼저, ②@멘션으로만 부른 말을 그 뒤에 준다. ②에는 `mention_only: true` 가 붙는다 — 내 앞 말이 아니라 '불린' 말이니 내 할 일이 아닐 수 있다. `queue_head` 도 같은 규칙이고, **POST 로도** 된다(예전엔 GET 만).

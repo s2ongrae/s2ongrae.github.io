@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.relay';
+const SERVER_VERSION = '2026-12-03.speed';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -59,7 +59,8 @@ function doGet(e) {
   const auth = authOfKey_(p.key);
   if (!auth) {
     Utilities.sleep(300);
-    return out({ ok: false, error: 'unauthorized' });
+    // 2026-12-03 — 거절에도 code 를 붙인다(예전엔 GET 만 code 가 없어 비서 클라이언트가 '무엇이 잘못됐나'를 몰랐다).
+    return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
   }
   if (auth.scope === 'agent') {
     if (!AGENT_ALLOWED[action]) {
@@ -83,7 +84,7 @@ function doGet(e) {
       }
       const body = agentPin_(ab, auth.id);
       if (action === 'queue_enqueue') return out(queueEnqueue(body));
-      if (action === 'queue_react')   return out(queueReact(body));
+      if (action === 'queue_react')   return out(qqReactGuarded_(function () { return queueReact(body); }, auth.id, body && body.id));
       return out(queueDone(body));
     }
     switch (action) {
@@ -154,7 +155,7 @@ function doPost(e) {
   const auth = authOfKey_(body.key);
   if (!auth) {
     Utilities.sleep(300);
-    return out({ ok: false, error: 'unauthorized' });
+    return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
   }
   if (auth.scope === 'agent') {
     if (!agentAllowed_(auth.id, body.action)) {
@@ -202,7 +203,8 @@ function portalAction_(body) {
     case 'queue_head':        return queueHead({ target: body.target });
     case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
     case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
-    case 'queue_react':       return queueReact(body);     // 👀 이모지 반응 — 확인 답장 대신(접수·진행 중·완료·내 일 아님)
+    case 'queue_react':       return qqReactGuarded_(function () { return queueReact(body); },   // 👀 이모지 반응 — 확인 답장 대신
+      String(body.as || body.by || body.source || 'portal'), body.id);
     case 'queue_reassign':    return queueReassign(body);  // 🔀 멈춘 비서 앞 말을 다른 비서에게(레이 님·총괄만)
     case 'queue_sweep':       return queueSweep(body);     // 🧹 묵은 대화 정리 — 기본은 미리보기(apply:true 일 때만 닫는다)
     case 'approval_list':     return approvalList(body);   // 🔔 승인함 — 레이 님이 결정할 것만(읽기)
@@ -1961,14 +1963,22 @@ function qqAppend_(ctx, obj) {
   ctx.sh.appendRow(ctx.head.map(function (name) { return obj[name] === undefined ? '' : obj[name]; }));
 }
 
-// ── 목록·받은편지함이 읽는 범위 (2026-12-02) ─────────────
+// ── 목록·받은편지함이 읽는 범위 (2026-12-02 → 2026-12-03) ─────────────
 //  왜: 11/30 에 스캔 창을 400 → 1,000줄로 늘렸는데, 그 뒤 오더함이 다시 1,000줄을 넘겼다
-//      (12/02 실측 scanned:1000). 창 밖으로 밀려난 PENDING·답장은 목록·건수·inbox 어디에도
-//      안 집혀 '조용히 사라진' 것처럼 보였다 — 비서가 채팅을 놓치는 경로 중 하나다.
-//  방법: 최근 max 줄은 그대로 전부 읽고, 그 위(오래된) 구역은 **상태 칸 하나만** 훑어
-//      아직 끝나지 않은 줄만 그 줄 전체를 읽는다. 읽는 양은 열린 줄 수에 비례한다.
+//      (12/02 실측 scanned:1000 · 창의 97%가 이미 끝난 줄). 읽는 시간의 대부분이 '역사'였고
+//      (queue_list 7.8~10.1초), 창이 차면 또 늘려야 하는 구조였다(≈88줄/일 — 매달 창 2배).
+//  방법(12/03): 창을 키우는 대신 **상태 칸 한 줄만 전 시트** 훑어 건수·열린 줄 위치를 얻고,
+//      본문은 ⑴ 열린 줄(끝나지 않은 줄 — 나이와 무관하게 어디에 있든) ⑵ 최근 N줄(화면·스레드용)만 읽는다.
+//      읽는 칸 수: 예전 1,000줄 × 30칸 = 30,000 → 지금 전줄 × 1칸 + N × 30 + 열린 수 × 30.
+//      창 사각지대가 원천적으로 없어지고, queue_brief 도 같은 창구를 쓴다(예전엔 브리핑만 옛 창이었다).
 const QQ_OPEN_STATUS = { PENDING: true, RUNNING: true, WAITING_APPROVAL: true, TIMEOUT_REVIEW: true,
   REVIEW_NEEDED: true, BLOCKED: true, CLAIMED: true };
+// 화면(회의실·포털)과 스레드(reply_to 사슬)가 보는 최근 본문 줄 수. 88줄/일 ≈ 3.4일치.
+//  · 3일로 잡은 이유: 자동 정리가 '접수(👀·🔧) 뒤 72시간'을 기준으로 보므로, 그 안의 답장·진행 보고가
+//    창 안에 들어와야 브리핑의 '답만 함(replied_open)' 이 며칠 만에 '안 읽음'으로 뒤집히지 않는다.
+const QQ_RECENT_ROWS = 300;
+// queue_head 처럼 '최신 1건'만 필요한 곳의 창 — 대상·@멘션을 찾을 만큼만 본다.
+const QQ_HEAD_ROWS = 60;
 /** 한 줄만 전체 칸으로 읽어 qqRows_ 와 같은 모양으로 돌려준다(id 가 비면 null). */
 function qqRowOf_(ctx, rowNumber) {
   const row = ctx.sh.getRange(rowNumber, 1, 1, ctx.width).getValues()[0] || [];
@@ -1981,31 +1991,46 @@ function qqRowOf_(ctx, rowNumber) {
   return String(o.id == null ? '' : o.id).trim() ? o : null;
 }
 /**
- * 목록·받은편지함용 줄 — 최근 max 줄 + 그 위의 '끝나지 않은' 줄(오래된 것 → 새것).
- *  · max 가 0 이거나 시트가 창보다 짧으면 qqRows_ 와 똑같이 동작한다.
- *  · 위 구역은 상태 칸(status)만 읽는다 — 무거운 payload 칸은 열린 줄에만 쓴다.
+ * 시트를 **한 번** 훑어 목록·브리핑·받은편지함이 함께 쓰는 재료를 만든다(2026-12-03).
+ *  · counts   — 전 시트의 상태별 건수(창 밖 역사까지 정확). DONE·FAILED 도 여기서 센다.
+ *  · rows     — 오래된 것 → 새것: ⑴ 최근 창 밖의 '아직 안 끝난' 줄 ⑵ 최근 N줄 전체
+ *  · scanned  — 이번에 훑은 데이터 줄 수(전 시트 = last-1) — 예전 scanned 와 같은 뜻
+ *  · scanned_open / scanned_recent — 본문을 읽은 줄 수(열린 줄 / 최근 줄)
+ *  opts.open === false 면 열린 줄 본문을 읽지 않는다, opts.counts === true 면 상태 칸만 훑어 건수만 낸다
+ *  (queue_head = {open:false, counts:true} — 최근 N줄 + 열린 줄 개수, 가장 싸다).
+ *  상태 칸이 없는 예전 시트면 최근 N줄만으로 동작한다(예전과 같은 모양).
  */
-function qqRowsOpen_(ctx, max) {
+function qqScan_(ctx, recentMax, opts) {
   const last = Number(ctx.sh.getLastRow()) || 0;
-  if (last < 2) return [];
-  const from = max ? Math.max(2, last - max + 1) : 2;
-  if (from <= 2) return qqRows_(ctx, max);
-  const out = [];
+  const recent = Math.max(1, Number(recentMax) || QQ_RECENT_ROWS);
+  const wantOpen = !(opts && opts.open === false);
+  const wantCounts = wantOpen || !!(opts && opts.counts === true);   // 개수만 필요하면 상태 칸만 훑는다(queue_head)
+  if (last < 2) return { rows: [], counts: {}, scanned: 0, scanned_open: 0, scanned_recent: 0, total: 0, recent: recent };
+  const total = last - 1;
+  const from = Math.max(2, last - recent + 1);
   const stCol = ctx.head.indexOf('status') + 1;
-  if (stCol > 0) {
-    const n = from - 2;                       // 2행(첫 데이터) ~ from-1행
-    const sts = ctx.sh.getRange(2, stCol, n, 1).getValues();
+  const counts = {};
+  const openRows = [];
+  if (wantCounts && stCol > 0 && from > 2) {
+    const sts = ctx.sh.getRange(2, stCol, from - 2, 1).getValues();   // 창 위쪽만 · 한 칸
     for (let i = 0; i < sts.length; i++) {
-      const v = sts[i] && sts[i][0];
-      const st = String(v == null ? '' : v).trim().toUpperCase();
-      if (!QQ_OPEN_STATUS[st]) continue;
-      const o = qqRowOf_(ctx, 2 + i);
-      if (o) out.push(o);
+      const st = String((sts[i] && sts[i][0]) == null ? '' : (sts[i] && sts[i][0])).trim().toUpperCase();
+      if (st) counts[st] = (counts[st] || 0) + 1;
+      if (wantOpen && QQ_OPEN_STATUS[st]) openRows.push(2 + i);
     }
   }
-  const recent = qqRows_(ctx, max);
-  for (let i = 0; i < recent.length; i++) out.push(recent[i]);
-  return out;
+  const out = [];
+  for (let i = 0; i < openRows.length; i++) { const o = qqRowOf_(ctx, openRows[i]); if (o) out.push(o); }
+  const recentRows = qqRows_(ctx, recent);
+  for (let i = 0; i < recentRows.length; i++) {
+    out.push(recentRows[i]);
+    if (wantCounts) {
+      const st = String(recentRows[i].status == null ? '' : recentRows[i].status).trim().toUpperCase();
+      if (st) counts[st] = (counts[st] || 0) + 1;
+    }
+  }
+  return { rows: out, counts: counts, scanned: total, scanned_open: openRows.length,
+    scanned_recent: recentRows.length, total: total, recent: recent };
 }
 
 /** 그 줄을 읽어 넘긴 칸만 바꿔 다시 쓴다(모르는 칸은 그대로 보존). */
@@ -2767,7 +2792,10 @@ function qqModeOf_(payload) { return String(qqParse_(payload).mode || '').toLowe
 
 /** 같은 비멱등 오더가 아직 대기·진행·승인대기 중이면 그 줄을 돌려준다(연타·재전송 방지). */
 function qqFindInflight_(ctx, type, workspace, payload, nowMs) {
-  const rows = qqRows_(ctx, QQ_SCAN_ROWS);
+  return qqFindInflightIn_(qqRows_(ctx, QQ_SCAN_ROWS), type, workspace, payload, nowMs);
+}
+/** 위와 같지만 이미 읽은 줄 목록을 받는다(2026-12-03 — 접수 한 번에 시트를 두 번 읽지 않게). */
+function qqFindInflightIn_(rows, type, workspace, payload, nowMs) {
   for (let i = rows.length - 1; i >= 0; i--) {
     const r = rows[i];
     if (String(r.type || '') !== String(type)) continue;
@@ -2782,7 +2810,46 @@ function qqFindInflight_(ctx, type, workspace, payload, nowMs) {
   return null;
 }
 
+/**
+ * 같은 원글(reply_to)에 같은 비서(source)가 이미 '결과 보고'(done:true)를 남겼나 — 2026-12-03.
+ *  · 왜: 중복 차단이 '같은 payload 가 아직 안 끝났을 때'만이라, 같은 일을 끝내고 결과 보고를 두 번 남기면
+ *    회의실에 같은 보고가 두 줄로 쌓이고 원글 답장 추적도 흔들렸다(부이 안 ③).
+ *  · 착수·진행 보고(payload.progress·착수 문장)는 세지 않는다 — 그 뒤에 오는 결과 보고는 정상이다.
+ *  · 실패한 줄(FAILED·REJECTED)은 세지 않는다 — 다시 보고할 수 있어야 한다.
+ */
+function qqFindDoneReplyIn_(rows, replyTo, by) {
+  const rid = String(replyTo == null ? '' : replyTo).trim();
+  const me = qqLow_(by);
+  if (!rid || !qqIsAiId_(me)) return null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (qqLow_(r.source) !== me) continue;
+    const p = qqParse_(r.payload);
+    if (String(p.reply_to == null ? '' : p.reply_to).trim() !== rid) continue;
+    if (p.done !== true) continue;
+    if (qqReplyIsProgress_(p)) continue;
+    const st = String(r.status == null ? '' : r.status).trim().toUpperCase();
+    if (st === 'FAILED' || st === 'REJECTED') continue;
+    return r;
+  }
+  return null;
+}
+
 function qqFindRow_(ctx, id) {
+  const want = String(id == null ? '' : id).trim();
+  if (!want) return null;
+  // 2026-12-03 — id 칸 한 줄만 훑어 줄 번호를 찾고 그 줄만 읽는다(예전: 최근 1,000줄 × 30칸, 없으면 전줄 × 30칸).
+  //  반응·완료·집기·재배분이 부를 때마다 3만 칸을 읽던 것을 전줄 × 1칸 + 30칸으로 줄인다(찾는 결과는 같다 — 마지막 줄 우선).
+  const idCol = ctx.head.indexOf('id') + 1;
+  const last = Number(ctx.sh.getLastRow()) || 0;
+  if (idCol > 0 && last >= 2) {
+    const ids = ctx.sh.getRange(2, idCol, last - 1, 1).getValues();
+    for (let i = ids.length - 1; i >= 0; i--) {
+      const v = String((ids[i] && ids[i][0]) == null ? '' : (ids[i] && ids[i][0])).trim();
+      if (v === want) return qqRowOf_(ctx, 2 + i);
+    }
+    return null;
+  }
   let rows = qqRows_(ctx, QQ_SCAN_ROWS);
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i].id) === id) return rows[i];
   rows = qqRows_(ctx, 0);
@@ -2834,21 +2901,23 @@ function qqPortalChatRaw_(raw) {
 function queueList(body) {
   const ctx = qqOpen_();
   const limit = qqInt_(body && body.limit, 1, QQ_LIST_MAX, QQ_LIST_DEFAULT);
-  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
+  const scan = qqScan_(ctx);
+  const rows = scan.rows;
+  // 2026-12-03 — 건수는 **전 시트 상태 칸 집계**로 낸다(예전엔 1,000줄 창 안에서만 세서 창이 차면 뜻이 흐려졌다).
+  //  열린 줄(PENDING·RUNNING·승인 대기·검토)은 전부 본문을 읽었으므로 포털 앞 대화만 빼면 예전과 같은 뜻이다.
   const c = { pending: 0, waiting: 0, running: 0, timeout: 0, review: 0, done: 0, failed: 0 };
+  c.waiting = scan.counts.WAITING_APPROVAL || 0;
+  c.running = scan.counts.RUNNING || 0;
+  c.timeout = scan.counts.TIMEOUT_REVIEW || 0;
+  c.review = scan.counts.REVIEW_NEEDED || 0;
+  c.done = scan.counts.DONE || 0;
+  c.failed = scan.counts.FAILED || 0;
+  c.pending = scan.counts.PENDING || 0;
   for (let i = 0; i < rows.length; i++) {
     const st = String(rows[i].status == null ? '' : rows[i].status).trim().toUpperCase();
-    if (st === 'PENDING') {
-      if (qqPortalChatRaw_(rows[i].payload)) continue;   // 포털 앞 대화는 아무도 실행하지 않는다
-      c.pending++;
-    }
-    else if (st === 'WAITING_APPROVAL') c.waiting++;
-    else if (st === 'RUNNING') c.running++;
-    else if (st === 'TIMEOUT_REVIEW') c.timeout++;
-    else if (st === 'REVIEW_NEEDED') c.review++;
-    else if (st === 'DONE') c.done++;
-    else if (st === 'FAILED') c.failed++;
+    if (st === 'PENDING' && qqPortalChatRaw_(rows[i].payload)) c.pending--;   // 포털 앞 대화는 아무도 실행하지 않는다
   }
+  if (c.pending < 0) c.pending = 0;
   // target=pi1|pi2 로 부르면 "내 앞으로 온 말"만 — 피원·피투가 자기 멘션을 찾을 때 쓴다.
   const wantTarget = String((body && body.target) || '').trim().toLowerCase();
   const targetFilter = !!wantTarget && wantTarget !== 'notebook' && wantTarget !== 'all' &&
@@ -2942,7 +3011,9 @@ function queueList(body) {
     ok: true, at: qqNow_(), items: items, count: items.length,
     // 2026-11-30 — 이 목록이 시트의 몇 줄을 훑어서 만들었는지(기본 1,000행). 화면·비서가 범위를 확인할 수 있게.
     // 2026-12-02 — scan_rows 밖의 '끝나지 않은' 줄도 함께 읽는다(scan_open). 그래서 scanned 가 scan_rows 보다 클 수 있다.
-    scanned: rows.length, scan_rows: QQ_SCAN_ROWS, scan_open: true,
+    scanned: scan.scanned, scan_rows: QQ_SCAN_ROWS, scan_open: true,
+    // 2026-12-03 — 본문을 실제로 읽은 줄(열린 줄 / 최근 창)과 창 크기. scanned 는 '훑은 데이터 줄'(전 시트).
+    scanned_open: scan.scanned_open, scanned_recent: scan.scanned_recent, recent_rows: QQ_RECENT_ROWS,
     pending: c.pending, waiting: c.waiting, running: c.running, timeout: c.timeout,
     review: c.review, done: c.done, failed: c.failed,
     workspaces: qqWorkspaces_(), types: Object.keys(QQ_TYPES), engines: QQ_ENGINES.slice(),
@@ -2969,8 +3040,14 @@ function queueHead(body) {
   const filter = !!want && want !== 'notebook' && want !== 'all' && QQ_AGENT_ID_RE.test(want);
   if (filter) qqCheckMark_(want);                        // 주기 확인형 비서의 '마지막 확인' 기록
   const ctx = qqOpen_();
-  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
-  const res = { ok: true, at: qqNow_(), empty: !rows.length, item: null };
+  // 2026-12-03 — '초경량'답게: 본문은 **최근 60줄**만, 건수는 상태 칸 한 번(열린 줄 본문은 안 읽는다).
+  //  queue_head 는 '최신 1건' 확인용이라 창 밖 옛 줄을 찾을 필요가 없다(그건 queue_inbox·queue_list 몫). 예전 5.1초 → 1~2초대.
+  const scan = qqScan_(ctx, QQ_HEAD_ROWS, { open: false, counts: true });
+  const rows = scan.rows;
+  let openN = 0;
+  Object.keys(QQ_OPEN_STATUS).forEach(function (k) { openN += (scan.counts[k] || 0); });
+  const res = { ok: true, at: qqNow_(), empty: !rows.length, item: null,
+    open: openN, pending: scan.counts.PENDING || 0, scanned: scan.scanned };
   if (!rows.length) return res;
   for (let i = rows.length - 1; i >= 0; i--) {
     if (filter) {
@@ -3161,25 +3238,65 @@ function queueAuthLink() {
 //   ② 살아 있는지가 보여야 한다 — 비서가 자기 앞 목록을 읽을 때(queue_inbox·queue_head·queue_list target·queue_claim)
 //      마지막 확인 시각을 캐시에 남기고, 브리핑이 "마지막 확인 N분 전 · 주기 확인"으로 보여 준다.
 //      말이 밀려도 확인은 꾸준하면 '느린 것', 확인도 끊겼으면 '멈춘 것'이다.
-//  기록은 CacheService(6시간) 한 칸 — 주소·키·본문은 남기지 않고 id → 시각만.
+//  기록은 id → 시각뿐 — 주소·키·본문은 남기지 않는다.
+//   1차 CacheService(6시간, 빠름) · 2차 ScriptProperties(영속, 수백 바이트) — 2026-12-03
+//  왜 2차가 필요했나: 캐시는 6시간이면 사라진다. 그런데 이 값이 곧 받은편지함의 **커서**(castFrom)라서,
+//  비서가 6시간 넘게 자면 그 사이 온 @전체 말이 '이미 전달한 말'로 계산돼 **영구히 유실**됐고,
+//  브리핑의 '마지막 확인'도 사라져 하루 두 번 자는 비서가 '멈춤'으로 오판됐다(부이 안 ①).
+//  캐시가 비면 영속 저장소에서 되살려 캐시를 다시 채운다(미스 시 폴백).
 // ═══════════════════════════════════════════════════════════════
 const QQ_CHECK_LOG_KEY = 'qq_check_log_v1';
+const QQ_CHECK_PROP = 'QQ_CHECK_LOG_JSON';     // 영속(비서 id → 마지막 확인 시각)
+const QQ_CHECK_KEEP = 40;                      // 속성 한 칸에 남길 비서 수(넘으면 최근 것부터)
+const QQ_CHECK_PERSIST_MS = 20000;             // 속성 쓰기는 비서별 20초에 한 번(호출 한 번의 지연·쿼터 절약)
 const QQ_LEAD = 'pi1';                 // 총괄 — 배분·재배분 권한(2026-12-03)
 const QQ_INBOX_MAX = 20;
-function qqCheckLogAll_() {
+function qqCheckTrim_(m) {
+  const keys = Object.keys(m);
+  if (keys.length <= QQ_CHECK_KEEP) return m;
+  keys.sort(function (a, b) { return (Date.parse(String(m[b])) || 0) - (Date.parse(String(m[a])) || 0); });
+  const out = {};
+  keys.slice(0, QQ_CHECK_KEEP).forEach(function (k) { out[k] = m[k]; });
+  return out;
+}
+function qqCheckPropRead_() {
   try {
-    const m = JSON.parse(CacheService.getScriptCache().get(QQ_CHECK_LOG_KEY) || '{}');
+    const raw = PropertiesService.getScriptProperties().getProperty(QQ_CHECK_PROP);
+    if (!raw) return {};
+    const m = JSON.parse(String(raw));
     return isObj(m) ? m : {};
   } catch (e) { return {}; }
+}
+function qqCheckLogAll_() {
+  try {
+    const hit = CacheService.getScriptCache().get(QQ_CHECK_LOG_KEY);
+    if (hit) { const m = JSON.parse(hit); if (isObj(m)) return m; }
+  } catch (e) { /* 캐시가 깨졌으면 영속 저장소로 */ }
+  const m = qqCheckPropRead_();
+  if (Object.keys(m).length) {
+    try { CacheService.getScriptCache().put(QQ_CHECK_LOG_KEY, JSON.stringify(m), 21600); } catch (e) { /* 캐시 실패는 무시 */ }
+  }
+  return m;
 }
 function qqCheckMark_(id) {
   const k = qqLow_(id);
   if (!qqIsAiId_(k)) return;
+  const now = qqNow_();
   try {
     const cur = qqCheckLogAll_();
-    cur[k] = qqNow_();
+    cur[k] = now;
     CacheService.getScriptCache().put(QQ_CHECK_LOG_KEY, JSON.stringify(cur), 21600);
   } catch (e) { /* 진단용 기록 — 실패해도 읽기에는 영향 없다 */ }
+  try {   // 영속 — 6시간 캐시가 비어도 '마지막 확인'과 받은편지함 커서가 남는다
+    const c = CacheService.getScriptCache();
+    const pk = 'qq_check_pv_' + k;
+    const lastMs = Date.parse(String(c.get(pk) || '')) || 0;
+    if (Date.now() - lastMs < QQ_CHECK_PERSIST_MS) return;
+    const m = qqCheckPropRead_();
+    m[k] = now;
+    PropertiesService.getScriptProperties().setProperty(QQ_CHECK_PROP, JSON.stringify(qqCheckTrim_(m)));
+    c.put(pk, now, 600);
+  } catch (e) { /* 속성 쓰기 실패는 무시 — 캐시 기록은 남아 있다 */ }
 }
 /**
  * 받은편지함 항목을 비서가 쓰는 칸만 남기고 줄인다(2026-12-03, 레이 님 "애들이 쓸데없는 걸 읽는다").
@@ -3217,7 +3334,8 @@ function queueInbox(body) {
   const sinceMs = Date.parse(String((body && body.since) || '')) || 0;
   const castFrom = prevMs || (Date.now() - 6 * 3600000);        // 확인 기록이 없으면 최근 6시간(경계는 '<' — 같은 초에 온 말을 놓치지 않는다)
   const ctx = qqOpen_();
-  const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
+  // 2026-12-03 — 열린 줄(어디에 있든) + 최근 대화. 창 밖으로 밀린 @전체·멘션도 이제 빠지지 않는다.
+  const rows = qqScan_(ctx).rows;
   const answered = {};                                  // 내가 이미 답장한 원글
   rows.forEach(function (r) {
     if (qqLow_(r.source) !== me) return;
@@ -3310,7 +3428,43 @@ function queueInbox(body) {
 
 function queueWebhookLast() {
   return { ok: true, last: qqWebhookLogAll_(), registered: Object.keys(qqWebhookMap_()).length,
-    note: '최근 6시간 안에 쏜 웹훅의 응답 코드만 남겨요(주소는 저장하지 않아요).' };
+    react_fail: qqReactFailLogAll_(),
+    note: '최근 6시간 안에 쏜 웹훅의 응답 코드만 남겨요(주소는 저장하지 않아요). react_fail 은 최근 반응(queue_react) 실패 기록이에요.' };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🧾 반응 실패 기록 — queue_react 가 실패하면 6시간 링버퍼에 한 줄 (2026-12-03, 부이 안 ④)
+//
+//  왜: GET `queue_react` 가 실패해도 아무 데도 안 남아서, 비서는 조용히 반응을 못 남기고
+//      관제판(③)은 "누가 언제 무엇으로 실패했나"를 볼 수 없었다. Audit_Log(시트)에 쓰면 실패가 잦을 때
+//      시트 쓰기가 늘고 잘못된 키로 온 요청도 시트를 건드린다 → CacheService 6시간 링버퍼(최근 20건).
+//  남기는 것: 시각·주체(as)·오더 id·코드·짧은 사유. 키·본문·주소는 남기지 않는다.
+// ═══════════════════════════════════════════════════════════════
+const QQ_REACT_FAIL_KEY = 'react_fail_v1';
+const QQ_REACT_FAIL_KEEP = 20;
+function qqReactFailLogAll_() {
+  try {
+    const m = JSON.parse(CacheService.getScriptCache().get(QQ_REACT_FAIL_KEY) || '[]');
+    return Array.isArray(m) ? m : [];
+  } catch (e) { return []; }
+}
+function qqReactFailLog_(entry) {
+  try {
+    const e = entry || {};
+    const row = { at: qqNow_(), as: clip(qqLow_(e.as), 20), id: clip(String(e.id == null ? '' : e.id), 60),
+      code: clip(String(e.code == null ? '' : e.code), 24), error: clip(String(e.error == null ? '' : e.error).replace(/\s+/g, ' '), 120) };
+    const list = qqReactFailLogAll_();
+    list.unshift(row);
+    CacheService.getScriptCache().put(QQ_REACT_FAIL_KEY, JSON.stringify(list.slice(0, QQ_REACT_FAIL_KEEP)), 21600);
+  } catch (e) { /* 기록이 실패해도 원래 거절은 그대로 돌려준다 */ }
+}
+/** queue_react 를 감싸 실패를 남기고 그대로 다시 던진다(응답 모양은 예전 그대로). */
+function qqReactGuarded_(fn, as, id) {
+  try { return fn(); }
+  catch (err) {
+    qqReactFailLog_({ as: as, id: id, code: (err && err.code) || 'error', error: (err && err.message) || err });
+    throw err;
+  }
 }
 /**
  * 접수된 오더를 기다리는 비서를 실시간으로 깨운다.
@@ -4125,7 +4279,10 @@ function qqIsAck_(r) {
 }
 function queueBrief(body) {
   const ctx = qqOpen_();
-  const rows = qqRows_(ctx, QQ_SCAN_ROWS);               // 오래된 것 → 새것
+  // 2026-12-03 — 브리핑만 옛 창(qqRows_ 1,000줄)을 쓰고 있어 11일보다 오래된 미종결 줄을 못 봤다.
+  //  목록·받은편지함과 **같은 창구**(열린 줄 전부 + 최근 N줄)로 바꿔 세 곳이 같은 진실을 본다.
+  const scan = qqScan_(ctx);
+  const rows = scan.rows;                                // 오래된 것 → 새것
   const rmap = qqReactRead_(ctx);                        // 👀 이모지 반응 — 전달됨/접수를 가르는 근거
   const nowMs = Date.now();
   const today = qqKstDay_(nowMs);
@@ -4263,8 +4420,13 @@ function queueBrief(body) {
   });
   agents.forEach(function (a) { a.backup = a.stalled ? qqBackupOf_(a.id, agents) : ''; });
   tot.stalled = agents.filter(function (a) { return !!a.stalled; }).length;
+  // 2026-12-03 — 반응(queue_react) 실패도 관제 재료로(부이 안 ④). ③ 화면이 이 값으로 '반응 실패 N건'을 띄운다.
+  const reactFails = qqReactFailLogAll_();
+  tot.react_fail = reactFails.length;
 
-  return { ok: true, at: qqNow_(), day: today, version: SERVER_VERSION, scanned: rows.length,
+  return { ok: true, at: qqNow_(), day: today, version: SERVER_VERSION, scanned: scan.scanned,
+    react_fail_recent: reactFails.slice(0, 5),
+    scanned_open: scan.scanned_open, scanned_recent: scan.scanned_recent,
     from: rows.length ? clip(rows[0].created_at, 40) : '', agents: agents, totals: tot };
 }
 
@@ -4463,8 +4625,11 @@ function queueEnqueue(body) {
   let collabRows = []; // 협업 요청으로 새로 만든 줄(같이 깨운다)
   const res = qqLock_(function () {
     const ctx = qqOpen_();
+    // 2026-12-03 — 접수 한 번에 시트를 한 번만 훑는다(같은 payload 중복 확인 + 중복 결과 보고 확인).
+    let scanRows = null;
+    const scanOf = function () { if (!scanRows) scanRows = qqScan_(ctx).rows; return scanRows; };
     if (!spec.idempotent) {
-      const dupe = qqFindInflight_(ctx, type, workspace, payload, nowMs);
+      const dupe = qqFindInflightIn_(scanOf(), type, workspace, payload, nowMs);
       if (dupe) {
         return {
           ok: true, duplicate: true, item: qqItem_(dupe),
@@ -4472,11 +4637,28 @@ function queueEnqueue(body) {
         };
       }
     }
+    // 2026-12-03 — 같은 원글에 같은 비서가 이미 '결과 보고(done:true)'를 남겼으면 두 번째 보고는 받지 않는다.
+    //  (부이 안 ③) 답장 추적·중복 발신을 서버가 막는다. 착수 보고(progress)는 세지 않는다 — 결과 보고는 따로 온다.
+    const srcNow = qqSourceFor_(body, ctx);
+    const pNow = qqParse_(payload);
+    const replyNow = String(pNow.reply_to == null ? '' : pNow.reply_to).trim();
+    if (qqLow_(pNow.kind) === 'chat' && replyNow && qqIsAiId_(srcNow)) {
+      const ans = qqFindDoneReplyIn_(scanOf(), replyNow, srcNow);
+      if (ans) {
+        return {
+          ok: false, duplicate: true, code: 'duplicate_done', reply_to: replyNow,
+          item: qqItem_(ans),
+          note: srcNow + ' 는 이미 ' + replyNow + ' 에 결과를 보고했어요(새 줄을 만들지 않았어요). ' +
+            '같은 일을 또 보고하지 말고, 후속 질문에는 그 질문의 id 를 reply_to 로 쓰세요.',
+          answer_id: String(ans.id || '')
+        };
+      }
+    }
     const row = {
       // source = 누가 낸 오더인가(portal·pi1·pi2·vooy·cue …). 모르는 모양이면 portal.
       // 2026-11-26 — 어떤 비서는 최상위 source 대신 payload.source 에만 발신자를 넣는다(그러면 남의 말이
       //  '내 말(portal)'로 찍혀 오른쪽 파란 말풍선이 됐다). 세 자리를 이 순서로 본다: source → client_id → payload.source.
-      id: qqMakeId_(nowMs), created_at: qqIso_(nowMs), source: qqSourceFor_(body, ctx), type: type, workspace: workspace,
+      id: qqMakeId_(nowMs), created_at: qqIso_(nowMs), source: srcNow, type: type, workspace: workspace,
       payload: payload, status: delivered ? 'DONE' : (needsApproval ? 'WAITING_APPROVAL' : 'PENDING'), attempts: 0,
       claimed_at: '', claimed_by: '', finished_at: delivered ? qqIso_(nowMs) : '', duration_ms: delivered ? 0 : '', exit_code: '', result: '', error: '', detail: '',
       risk_level: risk, approval_expires_at: needsApproval ? qqIso_(nowMs + QQ_APPROVAL_TTL_MS) : '',
@@ -4620,7 +4802,7 @@ function queueClaim(body) {
   const wantId = clip((body && body.id) || '', 60).trim();
   return qqLock_(function () {
     const ctx = qqOpen_();
-    const rows = qqRowsOpen_(ctx, QQ_SCAN_ROWS);
+    const rows = qqScan_(ctx).rows;                     // 열린 줄 + 최근(2026-12-03 — 창 밖 대기 줄도 집을 수 있다)
     let pick = null;
     for (let i = 0; i < rows.length; i++) {
       const st = String(rows[i].status == null ? '' : rows[i].status).trim().toUpperCase();

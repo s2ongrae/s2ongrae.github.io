@@ -38,14 +38,14 @@ module.exports = function makePortalServer(){
   class FakeSheet{
     constructor(name, rows){ this.name=name; this.rows=rows; }
     getName(){ return this.name; }
-    getDataRange(){ return { getValues:()=>this.rows.map(r=>r.slice(0)) }; }
+    getDataRange(){ return { getValues:()=>{ sb.__cells += this.rows.length * (this.rows[0]||[]).length; return this.rows.map(r=>r.slice(0)); } }; }
     getLastRow(){ return this.rows.length; }
     getLastColumn(){ let n=0; this.rows.forEach(r=>{ if(r.length>n) n=r.length; }); return n; }
     getRange(row, col, nr, nc){
       const rows=this.rows;
       nr=Math.max(1,nr||1); nc=Math.max(1,nc||1);
       return {
-        getValues:()=>{ const out=[]; for(let i=0;i<nr;i++){ const src=rows[row-1+i]||[]; const a=[];
+        getValues:()=>{ sb.__cells += nr*nc; const out=[]; for(let i=0;i<nr;i++){ const src=rows[row-1+i]||[]; const a=[];
           for(let j=0;j<nc;j++) a.push(src[col-1+j]===undefined?'':src[col-1+j]); out.push(a); } return out; },
         setValues:(vals)=>{ for(let i=0;i<nr;i++){ const at=row-1+i; while(rows.length<=at) rows.push([]);
             const src=(vals&&vals[i])||[]; const r=rows[at];
@@ -93,7 +93,8 @@ module.exports = function makePortalServer(){
       getFileById:id=>allFiles().find(f=>f.id===id)||null},
     MimeType:{PLAIN_TEXT:'t'}, PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]===undefined?null:props[k],setProperty:(k,v)=>{props[k]=v;}})},
     LockService:{getScriptLock:()=>({tryLock:()=>!lockBusy,releaseLock(){}})},
-    CacheService:{getScriptCache:()=>({get:k=>cacheStore.has(k)?cacheStore.get(k):null,put:(k,v)=>{cacheStore.set(k,String(v));}})},
+    CacheService:{getScriptCache:()=>({get:k=>cacheStore.has(k)?cacheStore.get(k):null,put:(k,v,sec)=>{cacheStore.set(k,String(v));},
+      remove:k=>{cacheStore.delete(k); return true;}})},
     Utilities:{ sleep(){ sb.__sleeps++; }, getUuid:()=>nodeCrypto.randomUUID(),
       DigestAlgorithm:{SHA_256:'SHA_256'}, Charset:{UTF_8:'UTF_8'},
       computeDigest:(alg,s)=>Array.from(nodeCrypto.createHash('sha256').update(String(s==null?'':s),'utf8').digest()),
@@ -107,7 +108,7 @@ module.exports = function makePortalServer(){
         return f.replace('yyyy',x.getUTCFullYear()).replace('MM',p(x.getUTCMonth()+1)).replace('dd',p(x.getUTCDate()))
           .replace('HHmmss',p(x.getUTCHours())+p(x.getUTCMinutes())+p(x.getUTCSeconds())).replace('HH',p(x.getUTCHours())).replace('mm',p(x.getUTCMinutes()));} },
     ContentService:{MimeType:{JSON:'j'},createTextOutput:t=>({_t:t,setMimeType(){return this;},getContent(){return this._t;}})},
-    __sleeps:0, Date:class extends Date{constructor(...a){if(a.length)super(...a);else super(CLOCK);} static now(){return CLOCK;}} };
+    __sleeps:0, __cells:0, Date:class extends Date{constructor(...a){if(a.length)super(...a);else super(CLOCK);} static now(){return CLOCK;}} };
   vm.createContext(sb);
   require('./load_gis.js').loadInto(sb);                        // 🔐 순수 인증 모듈(GAS 와 같은 전역 범위)
   vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..','.build','portal_gs.js'),'utf8'), sb);
@@ -116,5 +117,6 @@ module.exports = function makePortalServer(){
   const memoFile = ()=>{ const r=ROOT.folders.find(f=>f.name==='김성래포털'); return r&&r.files.find(f=>f.name==='포털_메모.json'); };
   return { post, KEY, ROOT, props, sb, events, taskStore, memoFile, books, fetchCalls, setFetchFail:b=>{fetchFail=!!b;}, addSheet:(id,tabs)=>{books[id]=tabs;},
     addTokeninfo:(tok,info)=>{tokeninfo[tok]=info;}, setFetchCode:c=>{fetchCode=Number(c)||0;},
-    tick:ms=>{CLOCK+=ms;}, setLock:b=>{lockBusy=b;}, doGet:()=>JSON.parse(sb.doGet({}).getContent()), run:c=>vm.runInContext(c,sb) };
+    tick:ms=>{CLOCK+=ms;}, setLock:b=>{lockBusy=b;}, doGet:()=>JSON.parse(sb.doGet({}).getContent()), run:c=>vm.runInContext(c,sb),
+    cells:()=>sb.__cells, resetCells:()=>{ sb.__cells=0; }, cache:()=>sb.CacheService.getScriptCache() };
 };
