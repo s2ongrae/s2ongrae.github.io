@@ -1708,6 +1708,7 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   const humIb = post({ action: 'queue_inbox', key: KB, as: 'keyring' });
   const xHum = humIb.items.find(x => x.id === wHum.item.id);
   ok(xHum && xHum.summary.length > 1000 && !xHum.ref && !xHum.cut, '레이 님이 @전체로 낸 긴 말은 전체가 내려가고 참고용(ref)이 아니다');
+  ok(xHum.ack === true && !xRef.ack && !xMine.ack, '레이 님이 전체에 낸 말에만 ack(✅ 요구) 표시가 붙는다');
   ok(xMine && !('risk_level' in xMine) && !('approval_hash' in xMine) && !('beat_at' in xMine) && !('diff_summary' in xMine) && !('workspace' in xMine),
     '승인 해시·워커 신호·diff 요약 같은 비서가 안 쓰는 칸은 내려가지 않는다');
   ok(xMine && xMine.id && xMine.source === 'pi1' && xMine.target === 'keyring' && xMine.kind === 'chat' && xMine.status === 'PENDING' && Array.isArray(xMine.mentions) && Array.isArray(xMine.reactions),

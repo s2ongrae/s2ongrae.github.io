@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.collab';
+const SERVER_VERSION = '2026-12-03.ack';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3386,6 +3386,9 @@ function qqInboxSlim_(x, me) {
   if (x.files && x.files.length) o.files = x.files;
   if (x.approval) o.approval = x.approval;
   if (!mine) { o.ref = true; if (cut) o.cut = true; }
+  //  2026-12-03 — 레이 님이 전체에 낸 규칙·공지는 읽고 반영했다는 ✅ 를 요구한다. 지시문(비서 쪽에 저장)에 이 규칙이 없어도
+  //  받은편지함 항목 자체가 알려 주도록 ack 표시를 단다(지시문 수정·재배포 없이 바로 통한다).
+  if (human && x.target === 'all') o.ack = true;
   return o;
 }
 /** 내 받은편지함 — {action:'queue_inbox', key, as:'keyring', since?} (GET 도 됨) */
@@ -3488,7 +3491,8 @@ function queueInbox(body) {
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
     items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined, relay: relay || undefined,
-    how: '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
+    how: 'items[].ack:true(레이 님이 전체에 낸 규칙·공지)는 읽고 반영했으면 queue_react {id, emoji:"✅"} 만 남기세요 — 글은 쓰지 말고, 서버가 자동으로 다는 ✓ 는 "전달됨"일 뿐 확인이 아니에요. ' +
+      '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
       '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
       '@전체·@all 요청은 즉시 착수하지 말고 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧)을 확인한 뒤 담당자만 실행하세요.' };
 }
