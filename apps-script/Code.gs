@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.progress';
+const SERVER_VERSION = '2026-12-03.team';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -203,6 +203,7 @@ function portalAction_(body) {
     case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
     case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
     case 'queue_react':       return queueReact(body);     // 👀 이모지 반응 — 확인 답장 대신(접수·진행 중·완료·내 일 아님)
+    case 'queue_reassign':    return queueReassign(body);  // 🔀 멈춘 비서 앞 말을 다른 비서에게(레이 님·총괄만)
     case 'queue_sweep':       return queueSweep(body);     // 🧹 묵은 대화 정리 — 기본은 미리보기(apply:true 일 때만 닫는다)
     case 'approval_list':     return approvalList(body);   // 🔔 승인함 — 레이 님이 결정할 것만(읽기)
     case 'approval_decide':   return approvalDecide(body); // 🔔 승인·보류·거절 → 요청한 비서에게 답장
@@ -294,7 +295,8 @@ const PAIR_TRY_MAX = 12;                         // 10분에 12번까지(6자리
 // 비서 발신 키로 열 수 있는 액션 — 여기 없으면 scope 거절.
 const AGENT_ALLOWED = {
   ping: 1, queue_enqueue: 1, queue_inbox: 1, queue_done: 1, queue_react: 1,
-  queue_claim: 1, queue_list: 1, queue_head: 1, agents_get: 1, usage_report: 1
+  queue_claim: 1, queue_list: 1, queue_head: 1, agents_get: 1, usage_report: 1,
+  queue_reassign: 1          // 2026-12-03 — 열쇠에 묶인 비서가 총괄(pi1)일 때만 실제로 된다(queueReassign 이 판정)
 };
 // 그중에도 '대화'만 — 실행 오더는 사람 몫.
 const AGENT_CHAT_KINDS = { chat: 1, approval: 1 };
@@ -357,7 +359,7 @@ function agentPin_(body, id) {
   delete b.replied_by;
   if (isObj(b.payload)) { b.payload.source = id; delete b.payload.replied_by; }
   const a = String(b.action || '');
-  if (a === 'queue_inbox' || a === 'queue_done' || a === 'queue_react' || a === 'queue_claim' || a === 'usage_report') b.as = id;
+  if (a === 'queue_inbox' || a === 'queue_done' || a === 'queue_react' || a === 'queue_claim' || a === 'usage_report' || a === 'queue_reassign') b.as = id;
   if (a === 'queue_list' || a === 'queue_head') b.target = id;
   return b;
 }
@@ -3002,7 +3004,9 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   //  역할을 나눠 움직인다. 채팅 공지만으로는 묻히므로 규칙 문구에 영구로 박아 둔다(서버는 문맥을 몰라 자동으로 막지 않는다).
   '⑦@전체·@all 요청은 즉시 개별 착수 금지 — 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧) 확인 뒤 담당자만 실행하세요(다 같이 달려들면 같은 일을 여러 번 하게 됩니다). ' +
   // 2026-11-30 — 대상 없는 대화가 PENDING 으로 묻히던 것(1ww3)을 막고, 비서가 거절 이유를 바로 알게 한다.
-  '⑧대화에는 대상을 꼭 실으세요 — payload.target("portal"·"notebook"·비서 id) 또는 본문 @이름 한 명. 대상이 없으면 접수되지 않아요(missing_target).';
+  '⑧대화에는 대상을 꼭 실으세요 — payload.target("portal"·"notebook"·비서 id) 또는 본문 @이름 한 명. 대상이 없으면 접수되지 않아요(missing_target). ' +
+  // 2026-12-03 — 총괄 배분 규칙: 멈춘 비서에게 또 주거나 한 명에게 몰아주지 않게.
+  '⑨총괄(pi1)은 배분 전에 queue_inbox 의 team(load·stalled·backup)을 보고 멈추지 않은 비서 중 일감이 적은 쪽에 주세요. 멈춘(stalled) 비서 앞 일은 queue_reassign {id, to:<backup>, as:"pi1", note} 로 넘기고 독촉 글은 반복하지 마세요.';
 function qqStripWorkerNote_(s) {
   return String(s == null ? '' : s).replace(QQ_WORKER_NOTE_RE, '').trim();
 }
@@ -3138,6 +3142,7 @@ function queueAuthLink() {
 //  기록은 CacheService(6시간) 한 칸 — 주소·키·본문은 남기지 않고 id → 시각만.
 // ═══════════════════════════════════════════════════════════════
 const QQ_CHECK_LOG_KEY = 'qq_check_log_v1';
+const QQ_LEAD = 'pi1';                 // 총괄 — 배분·재배분 권한(2026-12-03)
 const QQ_INBOX_MAX = 20;
 function qqCheckLogAll_() {
   try {
@@ -3229,8 +3234,20 @@ function queueInbox(body) {
   const rmap = qqReactRead_(ctx);
   qqDeliverMark_(ctx, me, items.map(function (x) { return x.id; }), rmap);
   items.forEach(function (x) { x.reactions = rmap[x.id] || []; });
+  // 2026-12-03 — 총괄(pi1)의 받은편지함에는 팀 현황(일감 수·멈춘 비서·대신할 비서)을 같이 싣는다.
+  //  배분할 때 멈춘 비서에게 또 주지 않고, 이미 멈춘 비서의 일은 queue_reassign 으로 넘기게.
+  let team = null;
+  if (me === QQ_LEAD) {
+    try {
+      const snap = qqTeamSnapshot_();
+      const stalled = snap.team.filter(function (a) { return !!a.stalled; });
+      team = { at: snap.at, members: snap.team, stalled: stalled,
+        how: '배분 전에 load(지금 일감) 가 적고 stalled 가 아닌 비서를 고르세요. stalled 비서 앞 일은 ' +
+          'queue_reassign {id:<그 말 id>, to:<backup>, as:"pi1", note:"<왜>"} 로 넘기세요(원래 비서에게 독촉 글 반복 금지).' };
+    } catch (e) { team = null; }
+  }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
-    items: items, report_rule: QQ_REPORT_RULE, delivered_mark: true,
+    items: items, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined,
     how: '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
       '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
       '@전체·@all 요청은 즉시 착수하지 말고 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧)을 확인한 뒤 담당자만 실행하세요.' };
@@ -3966,6 +3983,56 @@ function queueReact(body) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// 🔀 재배분 — queue_reassign (2026-12-03)
+//
+//  멈춘 비서 앞에 묶인 말을 다른 비서에게 넘긴다. 예전엔 넘길 방법이 없어서 같은 내용을 새로 써서 보내고
+//  원글은 대기로 남았다(두 줄이 같은 일 · 원래 비서가 나중에 깨어나 중복 착수).
+//  {action:'queue_reassign', key, id, to, as?, note?}
+//   · 누가: 레이 님(포털·as 없음) 또는 총괄(as:'pi1'). 다른 비서는 안 된다(서로 일을 떠넘기지 않게).
+//   · 무엇을: 받는 비서가 정해진 PENDING 대화(kind:'chat')만. @전체·사람(portal) 앞·승인 요청·실행 오더·집힌 일은 안 된다.
+//   · 효과: payload.target 을 바꾸고 payload.reassigned 에 {from,to,by,at,note} 를 남긴다(최근 5건). 줄 id·본문·시각은 그대로 —
+//           스레드(reply_to)가 끊기지 않는다. 새 비서를 웹훅으로 깨우고(원래 비서는 안 깨운다), Audit_Log 에 한 줄.
+// ═══════════════════════════════════════════════════════════════
+function queueReassign(body) {
+  const id = clip((body && body.id) || '', 60).trim();
+  const to = qqLow_(body && body.to);
+  const by = qqLow_(body && body.as) || 'portal';
+  const note = clip(String((body && body.note) || '').replace(/\s+/g, ' ').trim(), 120);
+  if (!id) throw qqErr_('bad_request', '넘길 말의 id 가 없어요.');
+  if (!qqIsAiId_(to)) throw qqErr_('bad_request', 'to 에 받을 비서 id 를 넣어주세요(예: vooy2).');
+  if (by !== 'portal' && by !== QQ_LEAD) throw qqErr_('forbidden', '재배분은 레이 님과 총괄(pi1)만 할 수 있어요 — 내 일이 아니면 🙅 반응을 남기세요.');
+  let posted = null, from = '', pNew = null;
+  const res = qqLock_(function () {
+    const ctx = qqOpen_();
+    const r = qqFindRow_(ctx, id);
+    if (!r) throw qqErr_('not_found', '그 말을 찾지 못했어요(오래된 기록은 정리될 수 있어요).');
+    const st = String(r.status == null ? '' : r.status).trim().toUpperCase();
+    const p = qqParse_(r.payload);
+    from = qqRowTarget_(r);
+    if (st !== 'PENDING') throw qqErr_('state', '대기 중인 말만 넘길 수 있어요(지금 ' + st + ').');
+    if (qqLow_(p.kind) !== 'chat') throw qqErr_('kind', '대화만 넘길 수 있어요 — 실행 오더·승인 요청은 안 돼요.');
+    if (!qqIsAiId_(from)) throw qqErr_('target', '@전체·레이 님 앞 말은 넘기지 않아요.');
+    if (from === to) throw qqErr_('same', '이미 ' + to + ' 앞 말이에요.');
+    if (qqLow_(r.claimed_by)) throw qqErr_('state', '이미 누가 집은 말이에요.');
+    const nowMs = Date.now();
+    const trail = (Array.isArray(p.reassigned) ? p.reassigned : []).concat([{ from: from, to: to, by: by, at: qqIso_(nowMs), note: note }]).slice(-5);
+    p.target = to;
+    p.reassigned = trail;
+    const pj = JSON.stringify(p);
+    if (pj.length > QQ_MAX_PAYLOAD) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
+    qqUpdateRow_(ctx, r.__row, { payload: pj, approval_hash: qqHashPayload_(pj) });
+    qqAudit_(ctx, { id: id, type: String(r.type || ''), workspace: String(r.workspace || ''), risk: String(r.risk_level || ''),
+      decision: 'reassign', by: by, channel: 'api', note: from + ' → ' + to + (note ? ' · ' + note : ''), payloadHash: '', source: String(r.source || '') });
+    posted = qqFindRow_(ctx, id);
+    pNew = p;
+    return { ok: true, id: id, from: from, to: to, by: by, item: qqItem_(posted) };
+  });
+  qqTeamDrop_();                                         // 팀 현황(일감 수)이 바뀌었다
+  if (posted) res.woke = qqFireWebhooks_(posted, pNew, [from]);   // 새 비서만 깨운다(본문에 옛 비서 멘션이 있어도)
+  return res;
+}
+
+// ═══════════════════════════════════════════════════════════════
 // 📋 오늘 브리핑 — queue_brief (2026-11-26, 사용자 "얘네가 뭐 하고 있는지 모르겠어")
 //
 //  최근 400행을 **한 번** 훑어 비서마다:
@@ -4048,7 +4115,7 @@ function queueBrief(body) {
           // 안 읽음을 셋으로 가른다 — 아무 반응 없음(미전달) / 가져가기만 함 ✓(전달됨) / 👀·🔧(접수)
           const mine = (rmap[o.id] || []).filter(function (x) { return x.by === owner; });
           if (mine.some(function (x) { return x.e === '👀' || x.e === '🔧'; })) a.seen++;
-          else if (mine.length) a.delivered++;
+          else if (mine.length) { a.delivered++; if (!a.oldestD) a.oldestD = o; }   // 가져가고 접수 안 한 가장 오래된 말 — '확인만 하고 안 함'
           else { a.undelivered++; if (!a.oldestU) a.oldestU = o; }    // 가장 오래 미전달된 말 — 빨강 판정의 근거
         }
       }
@@ -4124,10 +4191,90 @@ function queueBrief(body) {
     a.wake = a.id === 'notebook' ? 'worker' : (hooks[a.id] ? 'webhook' : 'poll');
     a.last_check_at = clip(checks[a.id] || '', 40);
   });
+  // 2026-12-03 — 🚨 멈춘 비서 · 일감 수 (사용자 "애들이 잘 못 읽고 대화에 못 끼거나 일을 안 하더라 · 일 시키는 체계도")
+  //  총괄(pi1)이 배분 전에 '누가 비어 있고 누가 멈췄나'를 보고, 멈춘 비서의 일은 queue_reassign 으로 넘긴다.
+  agents.forEach(function (a) {
+    const src = A[a.id] || {};
+    a.load = a.unread + a.replied_open + a.running;
+    a.stalled = qqStallOf_(a, src, nowMs);
+  });
+  agents.forEach(function (a) { a.backup = a.stalled ? qqBackupOf_(a.id, agents) : ''; });
+  tot.stalled = agents.filter(function (a) { return !!a.stalled; }).length;
 
   return { ok: true, at: qqNow_(), day: today, version: SERVER_VERSION, scanned: rows.length,
     from: rows.length ? clip(rows[0].created_at, 40) : '', agents: agents, totals: tot };
 }
+
+// ═══════════════════════════════════════════════════════════════
+// 🚨 멈춘 비서 판정 · 대신할 비서 (2026-12-03)
+//
+//  12/03 실측: 부이는 12/02 18:13 뒤로 받은편지함을 한 번도 안 열어 21:27 배분이 13시간째 미전달,
+//  키링은 10:30 에 확인은 했는데 받은 5건 중 하나도 접수(👀)하지 않았다(가장 오래된 건 12/01 22:17).
+//  브리핑은 빨갛게만 보여 줬고, 총괄은 그걸 모른 채 같은 비서에게 계속 일을 줬다.
+//  판정(노트북 제외 · 먼저 걸린 하나):
+//   · no_check    — 주기 확인 비서가 3시간 넘게 받은편지함을 안 열었는데 2시간 넘은 안 읽은 말이 있다(= 멈춤)
+//   · undelivered — 2시간 넘게 아무도 가져가지 않은 말이 있다(웹훅 비서가 안 깨어남 포함)
+//   · not_acting  — 가져가고(✓) 2시간 넘게 접수(👀·🔧)도 답도 없다(= 확인만 하고 안 함)
+//  대신할 비서: 같은 사람의 다른 계정(큐↔큐투 · 부이↔뷔투 · 키링↔키투)이 멀쩡하면 그쪽,
+//              아니면 멈추지 않은 비서 중 일감(load)이 가장 적은 비서(총괄·노트북 제외).
+// ═══════════════════════════════════════════════════════════════
+const QQ_STALL_MIN = 120;              // 미전달·접수 없음 기준(분) — 브리핑 빨강(2시간)과 같다
+const QQ_NOCHECK_MIN = 180;            // 주기 확인이 끊겼다고 볼 기준(분)
+const QQ_TWIN = { cue: 'cue2', cue2: 'cue', vooy: 'vooy2', vooy2: 'vooy', keyring: 'keyring2', keyring2: 'keyring' };
+function qqAgeMin_(v, nowMs) {
+  const t = Date.parse(String(v == null ? '' : v));
+  return isFinite(t) ? Math.max(0, Math.round((nowMs - t) / 60000)) : -1;
+}
+function qqStallOf_(a, src, nowMs) {
+  if (!a || a.id === 'notebook') return null;
+  const oldU = a.oldest_unread ? qqAgeMin_(a.oldest_unread.at, nowMs) : -1;
+  const chk = qqAgeMin_(a.last_check_at, nowMs);
+  if (a.wake === 'poll' && a.unread > 0 && oldU >= QQ_STALL_MIN && (chk < 0 || chk >= QQ_NOCHECK_MIN)) {
+    return { reason: 'no_check', min: chk < 0 ? null : chk, id: a.oldest_unread.id,
+      text: (chk < 0 ? '받은편지함 확인 기록 없음' : Math.round(chk / 60) + '시간째 받은편지함 확인 없음') + ' · 안 읽은 말 ' + a.unread + '건' };
+  }
+  const oldUD = a.oldest_undelivered ? qqAgeMin_(a.oldest_undelivered.at, nowMs) : -1;
+  if (oldUD >= QQ_STALL_MIN) {
+    return { reason: 'undelivered', min: oldUD, id: a.oldest_undelivered.id,
+      text: Math.round(oldUD / 60) + '시간째 아무도 안 가져간 말 · 미전달 ' + a.undelivered + '건' };
+  }
+  const d = src && src.oldestD;
+  const oldD = d ? qqAgeMin_(d.r.created_at, nowMs) : -1;
+  if (oldD >= QQ_STALL_MIN) {
+    return { reason: 'not_acting', min: oldD, id: d.id,
+      text: '가져가고 ' + Math.round(oldD / 60) + '시간째 접수(👀) 없음 · 전달만 됨 ' + a.delivered + '건' };
+  }
+  return null;
+}
+function qqBackupOf_(id, agents) {
+  const ok = function (x) { return x && !x.stalled && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && qqIsAiId_(x.id); };
+  const by = {};
+  agents.forEach(function (x) { by[x.id] = x; });
+  const twin = QQ_TWIN[id];
+  if (twin && ok(by[twin])) return twin;
+  const pool = agents.filter(function (x) { return ok(x) && QQ_BRIEF_ORDER.indexOf(x.id) >= 0; });
+  pool.sort(function (x, y) { return (x.load - y.load) || (QQ_BRIEF_ORDER.indexOf(x.id) - QQ_BRIEF_ORDER.indexOf(y.id)); });
+  return pool.length ? pool[0].id : '';
+}
+/** 총괄용 팀 현황 한 장 — 브리핑을 5분 캐시해서 받은편지함마다 1,000줄을 또 훑지 않는다. */
+const QQ_TEAM_CACHE = 'qq_team_v1';
+function qqTeamSnapshot_() {
+  try {
+    const c = CacheService.getScriptCache().get(QQ_TEAM_CACHE);
+    if (c) { const v = JSON.parse(c); if (v && Array.isArray(v.team)) return v; }
+  } catch (e) { /* 캐시가 없으면 새로 만든다 */ }
+  const b = queueBrief({});
+  const v = {
+    at: b.at,
+    team: (b.agents || []).filter(function (a) { return a.id !== 'notebook'; }).map(function (a) {
+      return { id: a.id, name: a.name || '', load: a.load, unread: a.unread, running: a.running, replied_open: a.replied_open,
+        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, backup: a.backup || '' };
+    })
+  };
+  try { CacheService.getScriptCache().put(QQ_TEAM_CACHE, JSON.stringify(v), 300); } catch (e) { /* 진단용 */ }
+  return v;
+}
+function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACHE); } catch (e) { /* 없어도 된다 */ } }
 
 function queueEnqueue(body) {
   const type = String((body && body.type) || '').trim();
@@ -4755,7 +4902,7 @@ const SESSION_SCOPE = {
   createEvent: 'owner', deleteEvent: 'owner',
   getTaskLists: 'owner', getTasks: 'owner', addTask: 'owner', completeTask: 'owner', deleteTask: 'owner',
   queue_status: 'owner', agent_status: 'owner', queue_list: 'owner',
-  queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner',
+  queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner', queue_reassign: 'owner',
   queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',

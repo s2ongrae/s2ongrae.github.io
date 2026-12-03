@@ -2934,5 +2934,91 @@ console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리�
   ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 9명은 늘 보인다');
 }
 
+console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배분 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidTeam001';
+  const HEADT = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const iso = ms => new Date(ms).toISOString();
+  const mk = (id, ageMin, source, payload, status) => {
+    const row = new Array(HEADT.length).fill('');
+    row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = iso(now - ageMin * 60000);
+    row[HEADT.indexOf('source')] = source; row[HEADT.indexOf('type')] = 'claude_prompt';
+    row[HEADT.indexOf('workspace')] = 'gaegyebu';
+    row[HEADT.indexOf('payload')] = JSON.stringify(Object.assign({ mode: 'ask', kind: 'chat' }, payload));
+    row[HEADT.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  S.addSheet(SHT, {
+    'Command_Queue': [HEADT.slice(0),
+      // 부이 — 13시간째 아무도 안 가져감 + 받은편지함 확인 기록 없음(12/03 실측 모양)
+      mk('Q-t-v1', 13 * 60, 'pi1', { prompt: '[총괄 야간 배분 → @부이] 가격표·FAQ', target: 'vooy' }),
+      // 키링 — 가져갔는데(✓) 30시간째 👀 없음
+      mk('Q-t-k1', 30 * 60, 'pi2', { prompt: '[조사 → @키링] 수술분류표', target: 'keyring' }),
+      // 큐투 — 방금 받은 일 하나(멀쩡)
+      mk('Q-t-c1', 10, 'pi1', { prompt: '[조사 → @큐투] 타사 라이선스', target: 'cue2' }),
+      // 집힌 일·사람 앞·실행 오더 — 재배분 대상이 아니다
+      Object.assign(mk('Q-t-run', 30, 'pi1', { prompt: '[→ @큐] 집힌 일', target: 'cue' }), { [HEADT.indexOf('claimed_by')]: 'cue' }),
+      mk('Q-t-me', 30, 'pi1', { prompt: '레이 님 보고', target: 'portal' }),
+      mk('Q-t-ord', 30, 'portal', { prompt: '파일 고쳐줘', target: 'notebook', kind: undefined, mode: 'edit' })
+    ],
+    'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 29 * 60 * 60000), 'Q-t-k1', 'keyring', '✓']]
+  });
+  S.props.QUEUE_SHEET_ID = SHT;
+  // 앞 절들이 남긴 캐시(팀 현황·확인 기록)를 비운다 — 가짜 캐시는 remove 가 없을 수 있어 빈 값으로 덮는다
+  //  키링은 10분 전에 받은편지함을 열었다(12/03 실측: 10:30 확인, 그런데 5건 중 접수 0)
+  try { const c = S.sb.CacheService.getScriptCache(); c.put('qq_team_v1', '', 1);
+    c.put('qq_check_log_v1', JSON.stringify({ keyring: iso(now - 10 * 60000) }), 21600); } catch (e) {}
+
+  // ① 브리핑 — 멈춤 판정 · 일감 수 · 대신할 비서
+  const br = post({ action: 'queue_brief', key: KS });
+  const ag = id => br.agents.find(a => a.id === id) || {};
+  ok(ag('vooy').stalled && ag('vooy').stalled.reason === 'no_check' && ag('vooy').stalled.id === 'Q-t-v1', '부이: 확인 없이 13시간 미전달 → no_check');
+  ok(ag('keyring').stalled && ag('keyring').stalled.reason === 'not_acting' && ag('keyring').stalled.id === 'Q-t-k1', '키링: 가져가고 접수 없음 → not_acting(확인만 하고 안 함)');
+  ok(!ag('cue2').stalled, '방금 받은 일만 있는 큐투는 멈춤이 아니다');
+  ok(!ag('notebook').stalled, '노트북은 판정하지 않는다');
+  ok(ag('vooy').backup === 'vooy2', '부이의 대신할 비서 = 같은 사람의 다른 계정(뷔투)');
+  ok(ag('keyring').backup === 'keyring2', '키링의 대신할 비서 = 키투');
+  ok(ag('cue2').load === 1 && ag('vooy').load === 1, 'load = 안 읽음+답만 함+실행 중');
+  ok(br.totals.stalled === 2, '전체 멈춤 2명');
+
+  // ② 총괄 받은편지함에 팀 현황 — 다른 비서에게는 없다
+  const ib = post({ action: 'queue_inbox', key: KS, as: 'pi1' });
+  ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
+  ok(ib.team.members.every(a => a.id !== 'notebook') && /queue_reassign/.test(ib.team.how), '팀 현황에 노트북은 빠지고 재배분 방법이 실린다');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'cue2' }).team === undefined, '다른 비서 받은편지함에는 team 이 없다');
+
+  // ③ 재배분 — 총괄이 부이 일을 뷔투에게
+  let r = post({ action: 'queue_reassign', key: KS, id: 'Q-t-v1', to: 'vooy2', as: 'pi1', note: '부이 13시간 미확인' });
+  ok(r.ok === true && r.from === 'vooy' && r.to === 'vooy2' && r.by === 'pi1', '총괄이 넘기면 대상이 바뀐다');
+  const moved = post({ action: 'queue_list', key: KS, limit: 20 }).items.find(x => x.id === 'Q-t-v1');
+  ok(moved && moved.target === 'vooy2' && moved.status === 'PENDING', '같은 줄(id 그대로)이 뷔투 앞 대기로');
+  const pl = JSON.parse(S.books[SHT]['Command_Queue'].find(x => x[0] === 'Q-t-v1')[HEADT.indexOf('payload')]);
+  ok(Array.isArray(pl.reassigned) && pl.reassigned[0].from === 'vooy' && pl.reassigned[0].note === '부이 13시간 미확인', 'payload.reassigned 에 넘긴 기록');
+  ok(post({ action: 'queue_inbox', key: KS, as: 'vooy2' }).items.some(x => x.id === 'Q-t-v1'), '뷔투 받은편지함에 온다');
+  ok(!post({ action: 'queue_inbox', key: KS, as: 'vooy' }).items.some(x => x.id === 'Q-t-v1'), '부이 받은편지함에서는 빠진다');
+  ok((S.books[SHT]['Audit_Log'] || []).some(x => x.indexOf('reassign') >= 0), 'Audit_Log 에 한 줄');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-t-k1', to: 'keyring2' }).by === 'portal', 'as 없이(레이 님)도 넘길 수 있다');
+
+  // ④ 막는 것들
+  const code = b => post(Object.assign({ action: 'queue_reassign', key: KS }, b)).code;
+  ok(code({ id: 'Q-t-c1', to: 'cue', as: 'cue2' }) === 'forbidden', '총괄이 아닌 비서는 못 넘긴다(서로 떠넘기기 금지)');
+  ok(code({ id: 'Q-t-run', to: 'cue2', as: 'pi1' }) === 'state', '이미 집힌 일은 못 넘긴다');
+  ok(code({ id: 'Q-t-me', to: 'cue', as: 'pi1' }) === 'target', '레이 님 앞 말은 못 넘긴다');
+  ok(code({ id: 'Q-t-ord', to: 'cue', as: 'pi1' }) === 'kind', '실행 오더는 못 넘긴다');
+  ok(code({ id: 'Q-t-c1', to: 'cue2', as: 'pi1' }) === 'same', '같은 비서로는 안 넘긴다');
+  ok(code({ id: 'Q-t-c1', to: 'portal', as: 'pi1' }) === 'bad_request', '사람(portal)에게 넘기지 않는다');
+  ok(code({ id: 'Q-none', to: 'cue', as: 'pi1' }) === 'not_found', '없는 id');
+
+  // ⑤ 비서 발신 키 — 총괄 열쇠만 실제로 된다
+  const kPi = post({ action: 'agent_key_mint', key: KS, as: 'pi1' }).token;
+  const kCue = post({ action: 'agent_key_mint', key: KS, as: 'cue2' }).token;
+  ok(post({ action: 'queue_reassign', key: kCue, id: 'Q-t-c1', to: 'cue' }).code === 'forbidden', '큐투 열쇠로는 재배분이 막힌다(as 위조 불가)');
+  ok(post({ action: 'queue_reassign', key: kPi, id: 'Q-t-c1', to: 'cue', as: 'cue2' }).by === 'pi1', '총괄 열쇠는 된다 — as 를 바꿔 적어도 열쇠 주인으로 고정');
+}
+
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);
