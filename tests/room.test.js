@@ -154,7 +154,7 @@ function coreTests() {
     'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
     'roomUnescapeNl', 'roomNotifyIds', 'roomNotifyHtml',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
-    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS'];
+    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong'];
   const mod = { exports: {} };
   try {
     new Function('module', 'exports', m[1] + '\nmodule.exports = {' + names.join(',') + '};')(mod, mod.exports);
@@ -539,6 +539,21 @@ function coreTests() {
     ok(grab(pt, /const RX_TXT = (\{[^}]*\})/) === grab(js, /const ROOM_RX_TXT = (\{[^}]*\})/) && grab(pt, /const RX_TXT = (\{[^}]*\})/) !== '', '포털 RX_TXT 와 회의실 ROOM_RX_TXT 가 같다');
     ok(/roomReactHtml\(it\)/.test(js) && /i\.reactions/.test(js), '말풍선이 칩을 그리고 다시 그리기 서명에 반응이 들어간다');
   }
+  console.log('N-3b) 🧹 보기 단순화 — 긴 말 접기 · 반응 묶기 · 챙길 것 한 줄 · 방 탭 상태등 (2026-12-03)');
+  {
+    ok(C.roomIsLong('가'.repeat(281)) && !C.roomIsLong('가'.repeat(280)), '280자 넘으면 긴 말');
+    const L = n => Array.from({length: n}, (_, i) => String(i + 1)).join('\n');
+    ok(C.roomIsLong(L(8)) && !C.roomIsLong(L(7)), '8줄부터 긴 말');
+    const many = {id: 'R9', reactions: ['pi1', 'pi2', 'cue', 'vooy', 'keyring'].map(b => ({by: b, e: '✅'})).concat([{by: 'cue2', e: '✓'}])};
+    const g = C.roomReactHtml(many);
+    ok(g.indexOf('class="rx grp"') >= 0 && g.indexOf('<i>5</i>') >= 0 && g.indexOf('<i>1</i>') >= 0 && (g.match(/class="rxc/g) || []).length === 2, '반응이 4명 넘으면 이모지별 인원수로 묶인다(✅5·✓1)');
+    ok(g.indexOf('피원') >= 0, '묶어도 이름은 title 에 남는다');
+    ok(js.indexOf('function longTxt(') >= 0 && js.indexOf('data-more=') >= 0 && js.indexOf('const EXP = {}') >= 0 && js.indexOf("closest('[data-more]')") >= 0, '더 보기 — 펼친 상태는 EXP 에 남아 다시 그려도 유지');
+    ok(js.indexOf('function renderAttn(') >= 0 && html.indexOf('id="attn"') >= 0 && js.indexOf('data-af=') >= 0 && js.indexOf('renderAttn();') >= 0, '챙길 것 한 줄 — 결정할 것·보고 누락·진행·대기');
+    ok(js.indexOf("who.map(a => btn('who', a.id") < 0, '비서별 필터 줄은 방 탭으로 대체되어 빠졌다');
+    ok(js.indexOf('class="sd ') >= 0 && css.indexOf('.rchip .sd.work') >= 0, '방 탭에 비서 상태등');
+    ok(css.indexOf('.msg.tiny') >= 0 && js.indexOf("' tiny'") >= 0, '차례 대기 안내는 작은 한 줄');
+  }
 
 
   console.log('N-5) 📎 파일·이미지 붙이기 (2026-11-27)');
@@ -794,10 +809,10 @@ function coreTests() {
     ok(/function renderThb\(/.test(js) && /function openThreads\(/.test(js), '스레드 모아보기');
     ok(/roomDmVisible\(it, DM\)/.test(js), '타임라인이 방 필터를 거친다');
     ok(/roomSendTarget\(inp \? inp.value : ''/.test(js), '보내기 대상이 방을 따른다');
-    ok(/ROOM_VER = 'room-v11'/.test(sw), 'sw 캐시 버전 v11(2026-12-03 원 요청자 칩)');
+    ok(/ROOM_VER = 'room-v12'/.test(sw), 'sw 캐시 버전 v12(2026-12-03 보기 단순화)');
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
-    ok(/app\.js\?v=22/.test(html) && /app\.css\?v=19/.test(html), '화면 자산 app.js v22 · app.css v19');
+    ok(/app\.js\?v=23/.test(html) && /app\.css\?v=20/.test(html), '화면 자산 app.js v23 · app.css v20');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');

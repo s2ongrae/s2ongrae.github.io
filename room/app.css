@@ -814,3 +814,51 @@ body{font-size:16px}
   .msg.op.bad .bub{border-color:rgba(255,120,120,.55)}
   .act.retry{color:#FFB4B4; border-color:rgba(255,120,120,.45); background:rgba(214,69,69,.16)}
 }
+
+/* ═══ 🧹 보기 단순화 (2026-12-03, 레이 님 "비서실 보는 게 너무 복잡") ═══
+   · 방 탭에 비서 상태등 · 맨 위 '챙길 것' 한 줄 · 긴 말 접기 · 반응 묶기 · 대기 안내는 작은 한 줄 */
+.rchip .sd{flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:var(--line2)}
+.rchip .sd.work{background:var(--run); box-shadow:0 0 0 2px rgba(47,111,237,.22)}
+.rchip .sd.wait{background:var(--ok)}
+.rchip .sd.idle{background:var(--warn)}
+.rchip .sd.limit{background:#7C3AED}
+.rchip .sd.out{background:var(--bad)}
+.rchip .sd.unknown{background:var(--line2)}
+
+.attn{
+  flex:0 0 auto; display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  padding:6px 10px; background:var(--bg); border-bottom:1px solid var(--line);
+}
+.attn[hidden]{display:none}
+.ac{
+  display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 11px; border-radius:999px;
+  font-size:12px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; text-decoration:none;
+  border:1px solid var(--line2); background:var(--card); color:var(--sub);
+}
+.ac b{font-variant-numeric:tabular-nums}
+.ac.bad{color:var(--bad); border-color:rgba(214,69,69,.4); background:rgba(214,69,69,.08)}
+.ac.run{color:var(--run); border-color:rgba(47,111,237,.38); background:rgba(47,111,237,.08)}
+.ac.wait{color:var(--warn); border-color:rgba(183,121,31,.4); background:rgba(183,121,31,.10)}
+.ac.ok{color:var(--ok); border-color:rgba(18,148,107,.35); background:rgba(18,148,107,.08)}
+.ac.on{box-shadow:0 0 0 2px currentColor inset}
+button.ac:active{transform:scale(.97)}
+
+/* 긴 말 — 몇 줄만 보이고 아래로 흐려지며, 「더 보기」로 펼친다 */
+.txt.clamp{max-height:9.4em; overflow:hidden; position:relative;
+  -webkit-mask-image:linear-gradient(#000 62%, transparent); mask-image:linear-gradient(#000 62%, transparent)}
+.more{
+  display:inline-flex; align-items:center; margin-top:4px; padding:5px 10px; min-height:30px; border-radius:999px;
+  border:1px solid var(--line2); background:var(--card2); color:var(--sub); font-size:11.5px; font-weight:800;
+}
+.more:active{transform:scale(.97)}
+.msg.me .more{background:rgba(42,33,0,.10); border-color:rgba(42,33,0,.18); color:#4A3A00}
+
+/* 비서 반응 4명 넘으면 이모지별 인원수로 묶인다 */
+.rx.grp .rxc i{font-style:normal; margin-left:2px; font-weight:900; font-variant-numeric:tabular-nums}
+
+/* 차례 대기 안내 — 말풍선이 아니라 작은 한 줄 */
+.msg.tiny{margin:2px 0 6px}
+.msg.tiny .av, .msg.tiny .meta, .msg.tiny .acts{display:none}
+.msg.tiny .bub{background:none; border:0; box-shadow:none; padding:0 0 0 4px; min-height:0}
+.msg.tiny .txt{font-size:11.5px; color:var(--hint); line-height:1.4}
+.msg.tiny .bwrap{padding-left:38px}

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=19">
+<link rel="stylesheet" href="app.css?v=20">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -58,6 +58,9 @@
 
   <!-- 📋 그 비서가 한 일 · 진행 중인 일 (1:1 방에서만) — 접이식 바. renderDmWork() 가 그림 -->
   <section class="dmwork" id="dmwork" aria-label="이 비서가 한 일과 진행 중인 일" hidden></section>
+
+  <!-- 🎯 챙길 것 한 줄 (2026-12-03) — 전체 방에서만: 결정할 것 · 보고 누락 · 진행·대기. renderAttn() 이 그림 -->
+  <div class="attn" id="attn" role="status" aria-label="챙길 것" hidden></div>
 
   <!-- 현황·필터 판 — 기본은 접힘. 머리말의 ▾(현황·필터)를 누르면 펼쳐지고, 펼친 채로는 max-height 안에서만 스크롤한다(2026-11-28)
        → 접힌 기본 상태에서 타임라인이 화면 대부분을 쓴다 -->
@@ -214,6 +217,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=22" defer></script>
+<script src="app.js?v=23" defer></script>
 </body>
 </html>

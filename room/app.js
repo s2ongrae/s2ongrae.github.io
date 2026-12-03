@@ -1066,11 +1066,27 @@ function roomReactTop(it){
 function roomReactHtml(it){
   const list = roomReactTop(it);
   if(!list.length) return '';
+  //  2026-12-03 — 비서 반응이 4명 넘게 쌓이면(@전체 공지 등) 이름 칩이 줄을 채운다 → 이모지별 인원수로 묶고 이름은 title 에
+  if(list.length > 3){
+    const by = {};
+    list.forEach(x => { (by[x.e] = by[x.e] || []).push(x); });
+    return '<div class="rx grp" aria-label="비서 반응">' + Object.keys(by).sort((a, b) => ROOM_RX_RANK[b] - ROOM_RX_RANK[a]).map(e => {
+      const names = by[e].map(x => { const a = roomAgentById(x.by); return a ? a.name : x.by; }).join(', ');
+      return '<span class="rxc rx-' + ROOM_RX_CLS[e] + '" title="' + esc(names + ' · ' + ROOM_RX_TXT[e]) + '">' + esc(e) + '<i>' + by[e].length + '</i></span>';
+    }).join('') + '</div>';
+  }
   return '<div class="rx" aria-label="비서 반응">' + list.map(x => {
     const a = roomAgentById(x.by);
     const nm = a ? a.name : x.by;
     return '<span class="rxc rx-' + ROOM_RX_CLS[x.e] + '" title="' + esc(nm + ' · ' + ROOM_RX_TXT[x.e]) + '">' + esc(x.e) + '<i>' + esc(nm) + '</i></span>';
   }).join('') + '</div>';
+}
+/** 긴 말은 접어 보여 준다(2026-12-03 "보는 게 너무 복잡") — 글자 수 또는 줄 수가 넘으면 true */
+const ROOM_LONG_CHARS = 280;
+const ROOM_LONG_LINES = 7;
+function roomIsLong(s){
+  const t = String(s == null ? '' : s);
+  return t.length > ROOM_LONG_CHARS || t.split('\n').length > ROOM_LONG_LINES;
 }
 /* ── 📎 파일·이미지 공유 (2026-11-27) — 순수 부분 ─────────────────────────────
  *  포털과 같은 규칙: 파일은 서버(Drive 의 포털_공유 폴더)에 올리고 말에는 {id,n,s,m} 만.
@@ -1161,6 +1177,7 @@ function roomFilesHtml(it){
   /* 🔎 히스토리 필터 · ↩ 답장 · 💬 스레드 (2026-11-26) */
   const F = {who: 'all', st: 'all', q: ''};     // 비서 · 상태 · 키워드
   const ROOM_FILT_ST = {all: '전체', live: '진행', miss: '보고누락', wait: '승인', done: '끝남'};
+  const EXP = {};                                // 「더 보기」로 펼친 말 id — 다시 그려도 펼친 채 유지
   let FOLD = lsGet('room_fold') === '1';         // 현황·필터 판 — 기본은 접힘(2026-11-28). 한 번 펴 두면 이 기기에서 기억
   let REPLY = null;                              // {id, text, who} — 지금 답장 중인 원문
   let THREAD = '';                               // 펼친 스레드의 첫 말 id
@@ -1247,10 +1264,28 @@ function roomFilesHtml(it){
     const n = foldCount(), el = $('fold-n');
     if(el){ el.hidden = !n; el.textContent = n ? String(n) : ''; }
   }
+  /** 🎯 챙길 것 한 줄(전체 방 맨 위) — 결정할 것 · 보고 누락 · 진행·대기. 누르면 그것만 걸러 보고, 다시 누르면 풀린다 */
+  function renderAttn(){
+    const box = $('attn');
+    if(!box) return;
+    if(!configured() || DM || !S.loaded){ box.hidden = true; box.innerHTML = ''; return; }
+    const miss = S.items.filter(it => roomReportState(it, S.items) === 'miss').length;
+    const live = roomLiveItems(S.items).length;
+    const appr = Number((S.sum || {}).waiting) || 0;
+    const on = k => F.st === k ? ' on' : '';
+    const bits = [];
+    if(appr) bits.push('<a class="ac wait" href="../#approval-card" target="_blank" rel="noopener" title="포털 승인함에서 결정해요">🔔 결정할 것 <b>' + appr + '</b></a>');
+    if(miss) bits.push('<button type="button" class="ac bad' + on('miss') + '" data-af="miss" title="끝났다고만 하고 결과 보고가 없는 말">⚠ 보고 누락 <b>' + miss + '</b></button>');
+    if(live) bits.push('<button type="button" class="ac run' + on('live') + '" data-af="live" title="실행 중이거나 차례를 기다리는 일">진행·대기 <b>' + live + '</b></button>');
+    if(!bits.length) bits.push('<span class="ac ok">✅ 지금 챙길 것 없어요</span>');
+    box.hidden = false;
+    box.innerHTML = bits.join('');
+  }
   function renderHead(){
     const sub = $('hd-s'), ppl = $('ppl'), pt = $('ppl-t'), tl = $('ttl');
     if(tl) tl.textContent = roomDmTitle(DM).title;   // 🧭 1:1 방이면 제목도 그 비서
     renderLive();                                    // 🔴 지금 작업 중도 같이 산다(설정 전엔 스스로 숨김)
+    renderAttn();                                    // 🎯 챙길 것 한 줄
     const online = roomOnlineCount(S.items, S.hb, Date.now());
     pt.textContent = '👥 ' + ROOM_AGENTS.length + '명' + (online ? ' · 🟢 ' + online : '');
     ppl.dataset.on = online ? '1' : '0';
@@ -1352,6 +1387,15 @@ function roomFilesHtml(it){
       (n >= 2 ? '<button type="button" class="act" data-th="' + esc(id) + '" title="원문과 거기 이어진 답장·보고만 모아 보기">💬 스레드 ' + n + '</button>' : '') +
       '</div>';
   }
+  /** 본문 칸 — 긴 말은 몇 줄만 보이게 접고 「더 보기」를 단다(펼친 말은 EXP 에 남아 다시 그려도 유지) */
+  function longTxt(id, html){
+    const plain = String(html || '').replace(/<[^>]*>/g, '');
+    if(!id || !roomIsLong(plain)) return '<div class="txt">' + html + '</div>';
+    const open = !!EXP[id];
+    return '<div class="txt long' + (open ? '' : ' clamp') + '" id="t-' + esc(id) + '">' + html + '</div>' +
+      '<button type="button" class="more" data-more="' + esc(id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      (open ? '접기 ▴' : '더 보기 ▾') + '</button>';
+  }
   function bubbleMsg(it){
     const mine = roomIsMine(it);
     const key = roomSenderKey(it);
@@ -1379,7 +1423,7 @@ function roomFilesHtml(it){
     const err = failed ? '<div class="op-err">' + esc(it.error || '보내지 못했어요') + '</div>' : '';
     return '<div class="msg ' + (mine ? 'me' : 'them') + (opt ? ' op' : '') + (failed ? ' bad' : '') + '"' + (aid ? ' id="m-' + esc(aid) + '"' : '') + '>' + av +
       '<div class="bwrap ' + agentCls(key) + '"><div class="meta">' + meta + '</div>' +
-      '<div class="bub">' + quoteBox(it) + '<div class="txt">' + roomMd(body) + '</div>' + roomNotifyHtml(it) + roomFilesHtml(it) + err + '</div>' +
+      '<div class="bub">' + quoteBox(it) + longTxt(aid, roomMd(body)) + roomNotifyHtml(it) + roomFilesHtml(it) + err + '</div>' +
       roomReactHtml(it) + (opt ? '' : bubbleActs(it)) + '</div></div>';
   }
   function bubbleReply(it){
@@ -1428,12 +1472,14 @@ function roomFilesHtml(it){
     const rep = roomReportChip(it, S.items, Date.now());
     const av = '<div class="av" role="img" aria-label="' + esc((who && who.name) || '노트북') + '">' + roomMark(key, {title: (who && who.name) || '노트북'}) + '</div>';
     const aid = String((it && it.id) || '');
-    return '<div class="msg them"' + (aid ? ' id="r-' + esc(aid) + '"' : '') + '>' + av +
+    //  '차례를 기다려요' 같은 대기 안내는 말풍선이 아니라 작은 한 줄로(아바타·머리줄 없이) — 대화가 안내문으로 부풀지 않게
+    const tiny = st === 'PENDING';
+    return '<div class="msg them' + (tiny ? ' tiny' : '') + '"' + (aid ? ' id="r-' + esc(aid) + '"' : '') + '>' + av +
       '<div class="bwrap ' + agentCls(key) + '">' +
       '<div class="meta"><span class="nm">' + roomMark(key, {mini: true}) + esc((who && who.name) || '노트북') + '</span>' +
       (badge || '') + (rep ? '<span class="chip ' + rep.c + '">' + esc(rep.t) + '</span>' : '') +
       '<span class="tm">' + esc(roomWhen(bot)) + '</span></div>' +
-      '<div class="bub ' + cls + '">' + quoteBox(it) + '<div class="txt">' + inner + '</div></div>' +
+      '<div class="bub ' + cls + '">' + quoteBox(it) + longTxt(aid ? 'r-' + aid : '', inner) + '</div>' +
       bubbleActs(it) + '</div></div>';
   }
   function sigOf(){
@@ -1488,9 +1534,11 @@ function roomFilesHtml(it){
     const stC = ['all', 'live', 'miss', 'wait', 'done'].map(k => [k, ROOM_FILT_ST[k]]);
     const who = [{id: 'all', name: '모두'}].concat([ROOM_ME].concat(ROOM_AGENTS));
     const btn = (k, v, on, inner) => '<button type="button" class="fchip' + (on ? ' on' : '') + '" data-fk="' + k + '" data-fv="' + esc(v) + '">' + inner + '</button>';
+    //  2026-12-03 — 비서별 필터 줄은 방 탭(1:1 방)과 같은 일이라 뺐다. 상태 한 줄만 남기고, 걸려 있던 비서 필터가 있으면 풀 수 있게 칩 하나만.
+    const whoOn = F.who !== 'all' ? who.filter(a => a.id === F.who)[0] : null;
     box.innerHTML =
       '<span class="fh">상태</span>' + stC.map(x => btn('st', x[0], F.st === x[0], esc(x[1]))).join('') +
-      '<span class="fbr" aria-hidden="true"></span><span class="fh">비서</span>' + who.map(a => btn('who', a.id, F.who === a.id, roomMark(a.id, {mini: true}) + esc(a.name))).join('');
+      (whoOn ? '<span class="fbr" aria-hidden="true"></span>' + btn('who', 'all', true, roomMark(whoOn.id, {mini: true}) + esc(whoOn.name) + ' ✕') : '');
     if(cnt){
       const shown = S.items.filter(it => roomVisible(it, F, S.items, Date.now())).length;
       const miss = S.items.filter(it => roomReportState(it, S.items) === 'miss').length;
@@ -1690,10 +1738,16 @@ function roomFilesHtml(it){
     const chip = (id, on, inner, title) =>
       '<button type="button" role="tab" class="rchip' + (on ? ' on' : '') + (id ? '' : ' home') + '" data-dm="' + esc(id) + '"' +
       ' aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="feed" title="' + esc(title) + '">' + inner + '</button>';
+    const now = Date.now();
+    const dot = id => {                                          // 비서 상태등 — 작업 중·대기·쉼·한도·응답 없음
+      let st = 'unknown';
+      try { st = roomAgentAct(id, S.items, S.sigs, S.usage, S.hb, now).state || 'unknown'; } catch(e) { /* 상태를 못 읽으면 회색 */ }
+      return '<i class="sd ' + esc(st) + '" title="' + esc(ROOM_ACT_TXT[st] || '') + '" aria-hidden="true"></i>';
+    };
     const html =
       chip('', !DM, '<span class="ri" aria-hidden="true">🏠</span><span class="rn">전체 회의실</span>', '모두의 말을 한 방에서') +
       ROOM_AGENTS.map(a => chip(a.id, DM === a.id,
-        roomMark(a.id, {mini: true}) + '<span class="rn">' + esc(a.name) + '</span>' +
+        dot(a.id) + roomMark(a.id, {mini: true}) + '<span class="rn">' + esc(a.name) + '</span>' +
         (cnt[a.id] ? '<i class="rb" title="진행 중 ' + cnt[a.id] + '건">' + cnt[a.id] + '</i>' : ''),
         a.name + '와 1:1 — ' + (a.role || a.duty || ''))).join('');
     if(box.getAttribute('data-sig') === html) return;          // 20초마다 다시 그려도 옆으로 밀어 둔 자리는 지킨다
@@ -2584,6 +2638,16 @@ function roomFilesHtml(it){
         if(b) jumpToMsg(b.getAttribute('data-go'));
       });
     }
+    const atBox = $('attn');
+    if(atBox && atBox.addEventListener){
+      atBox.addEventListener('click', e => {
+        const t = e && e.target;
+        const b = (t && t.closest) ? t.closest('[data-af]') : null;
+        if(!b) return;
+        const k = b.getAttribute('data-af');
+        setFilter('st', F.st === k ? 'all' : k);      // 같은 칩을 다시 누르면 풀린다
+      });
+    }
     $('inp').addEventListener('input', onInput);
     $('inp').addEventListener('keydown', e => {
       if(e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -2592,6 +2656,16 @@ function roomFilesHtml(it){
     });
     $('feed').addEventListener('click', e => {
       const t = e && e.target;
+      const mb = (t && t.closest) ? t.closest('[data-more]') : null;       // 더 보기 · 접기 — 다시 그리지 않고 그 자리에서
+      if(mb){
+        const mid = mb.getAttribute('data-more');
+        EXP[mid] = !EXP[mid];
+        const tx = $('t-' + mid);
+        if(tx) tx.classList.toggle('clamp', !EXP[mid]);
+        mb.setAttribute('aria-expanded', EXP[mid] ? 'true' : 'false');
+        mb.textContent = EXP[mid] ? '접기 ▴' : '더 보기 ▾';
+        return;
+      }
       const b = (t && t.closest) ? t.closest('[data-rep],[data-th],[data-go],[data-file],[data-retry]') : null;
       if(!b) return;
       const id = b.getAttribute('data-rep') || b.getAttribute('data-th') || b.getAttribute('data-go') || b.getAttribute('data-retry');
