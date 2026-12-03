@@ -1695,6 +1695,11 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   const xRef = slimIb.items.find(x => x.id === wAll.item.id), xMine = slimIb.items.find(x => x.id === wMine.item.id);
   ok(xMine && xMine.summary.length > 1000 && !xMine.ref && !xMine.cut, '내 앞 말은 본문 전체가 내려간다(일을 하려면 다 필요)');
   ok(xRef && xRef.ref === true && xRef.cut === true && xRef.summary.length <= 801, '@전체(참고용) 긴 글은 800자에서 자르고 ref·cut 으로 알린다');
+  // 레이 님(portal)이 @전체로 낸 긴 규칙 공지는 자르지 않고 참고용으로도 안 친다
+  const wHum = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal', payload: chat('all', '@전체 ' + longTxt) });
+  const humIb = post({ action: 'queue_inbox', key: KB, as: 'keyring' });
+  const xHum = humIb.items.find(x => x.id === wHum.item.id);
+  ok(xHum && xHum.summary.length > 1000 && !xHum.ref && !xHum.cut, '레이 님이 @전체로 낸 긴 말은 전체가 내려가고 참고용(ref)이 아니다');
   ok(xMine && !('risk_level' in xMine) && !('approval_hash' in xMine) && !('beat_at' in xMine) && !('diff_summary' in xMine) && !('workspace' in xMine),
     '승인 해시·워커 신호·diff 요약 같은 비서가 안 쓰는 칸은 내려가지 않는다');
   ok(xMine && xMine.id && xMine.source === 'pi1' && xMine.target === 'keyring' && xMine.kind === 'chat' && xMine.status === 'PENDING' && Array.isArray(xMine.mentions) && Array.isArray(xMine.reactions),

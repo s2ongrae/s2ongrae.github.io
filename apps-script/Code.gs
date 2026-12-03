@@ -3181,7 +3181,9 @@ function qqCheckMark_(id) {
  */
 const QQ_INBOX_REF_MAX = 800;
 function qqInboxSlim_(x, me) {
-  const mine = x.target === me || (x.status === 'RUNNING' && x.claimed_by === me);
+  //  레이 님(사람)이 낸 말은 @전체여도 지시·규칙이라 자르지 않고 참고용으로도 안 친다(2026-12-03 — 규칙 공지가 800자에서 잘리던 문제).
+  const human = x.source === 'portal' || x.source === 'phone';
+  const mine = human || x.target === me || (x.status === 'RUNNING' && x.claimed_by === me);
   let summary = String(x.summary == null ? '' : x.summary);
   let cut = false;
   if (!mine && summary.length > QQ_INBOX_REF_MAX) { summary = summary.slice(0, QQ_INBOX_REF_MAX) + '…'; cut = true; }
