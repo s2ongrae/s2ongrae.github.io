@@ -215,6 +215,25 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(rxn.calls.length === 0 && /id 가 없어요/.test(rxn.els.status.textContent), 'id 없이 반응하면 부르지 않는다');
   }
 
+  console.log('11) 🔑 kr- 열쇠를 바로 넣기 — #key= (짝짓기 코드 없이, 2026-12-03)');
+  {
+    const r = runPage('#as=keyring&key=' + TK, { portal_server_url: URL0 }, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(r.box.localStorage.getItem('portal_agent_key_keyring') === TK, '#key 의 열쇠를 이 브라우저에 저장한다');
+    ok(r.calls.length === 0 && /열쇠 저장 완료/.test(r.els.status.textContent), '서버를 부르지 않고 "열쇠 저장 완료"');
+    ok((r.els.detail.textContent + r.els.status.textContent).indexOf(TK) < 0, '열쇠 글자는 화면에 안 나온다');
+    ok(/history\.replaceState\(null, '', location\.pathname \+ '#as=' \+ AS\)/.test(code), '주소창에서 열쇠를 지운다');
+    const rb = runPage('#as=keyring&key=abc', { portal_server_url: URL0 }, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(!rb.box.localStorage.getItem('portal_agent_key_keyring'), 'kr- 모양이 아니면 저장하지 않는다');
+    const ri = runPage('#as=keyring&key=' + TK + '&inbox=1', { portal_server_url: URL0 }, { ok: true, count: 0, items: [] });
+    await new Promise(res => setTimeout(res, 30));
+    ok(ri.calls.length === 1 && ri.calls[0].body.action === 'queue_inbox' && ri.calls[0].body.key === TK, '저장하고 바로 받은편지함까지 돈다');
+    const rn = runPage('#as=keyring&key=' + TK, {}, { ok: true });
+    await new Promise(res => setTimeout(res, 30));
+    ok(rn.box.localStorage.getItem('portal_agent_key_keyring') === TK && /서버 주소가 없어요/.test(rn.els.status.textContent), '서버 주소가 없어도 열쇠는 남기고 주소를 달라고 한다');
+  }
+
   console.log(`\n비서 발신함(post.html) 테스트: ${pass}건 통과, ${fail}건 실패`);
   process.exit(fail ? 1 : 0);
 })();
