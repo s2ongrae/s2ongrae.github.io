@@ -298,9 +298,12 @@ function coreTests() {
   ok(/불러오는 중이에요/.test(js), '불러오는 중 문구');
   // 2026-12-03 — 🔑 비서 열쇠 발급 칸: 관리자 키 기기에서만, 열쇠는 저장하지 않고 창을 닫으면 지운다
   const rhtml = read(path.join(ROOM, 'index.html'));
-  ok(/id="akey" hidden/.test(rhtml) && /id="ak-out" type="text" readonly/.test(rhtml), '열쇠 발급 칸은 기본 숨김 · 출력칸은 읽기 전용');
+  ok(/id="akey" hidden/.test(rhtml) && /id="ak-out" type="text" readonly/.test(rhtml), '열쇠 발급 칸은 열기 전엔 숨김 · 출력칸은 읽기 전용');
+  const akr = (js.match(/function akeyReset\(\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
+  ok(/box\.hidden = false/.test(akr) && /\.disabled = !has/.test(akr) && /관리자 키로 연결/.test(akr),
+     '설정 창을 열면 발급 칸은 늘 보이고, 관리자 키가 없으면 버튼만 잠그고 이유를 말한다');
   ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','keyring2'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 8명(노트북 제외)을 고른다');
-  ok(/box\.hidden = !serverKey\(\)/.test(js), '관리자 키가 없으면 칸을 숨긴다');
+  ok(/const has = !!serverKey\(\)/.test(akr), '발급 버튼은 관리자 키가 있을 때만 켠다');
   ok(/function closeSheet\(\)\{[^}]*akeyReset\(\)/.test(js), '설정 창을 닫으면 열쇠를 지운다');
   const ak = (js.match(/async function akeyRun\(action\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
   ok(ak && !/lsSet|localStorage|console\./.test(ak), '열쇠를 저장·기록하지 않는다');

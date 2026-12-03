@@ -1968,9 +1968,14 @@ function roomFilesHtml(it){
   function akeyReset(){
     const box = $('akey');
     if(!box) return;
-    box.hidden = !serverKey();
+    // 2026-12-03 — 숨기면 "어디 있냐"가 된다(레이 님). 늘 보이고, 관리자 키가 없으면 버튼만 잠그고 이유를 말한다.
+    box.hidden = false;
+    const has = !!serverKey();
+    ['ak-mint', 'ak-pair'].forEach(id => { const b = $(id); if(b) b.disabled = !has; });
     const o = $('ak-out'); if(o) o.value = '';
     const c = $('ak-copy'); if(c) c.disabled = true;
+    akeySay(has ? '그 비서 플랫폼의 비밀 설정에만 넣으세요. 대화창·회의실에 붙여 넣지 마세요.'
+                : '발급은 관리자 키로만 돼요(구글 로그인으로는 안 됨) — 위 「관리자 키로 연결」에 64자 키를 넣고 저장하면 버튼이 켜져요.', !has);
   }
   function akeySay(t, bad){ const m = $('ak-msg'); if(m){ m.textContent = t; m.classList.toggle('bad', !!bad); } }
   async function akeyRun(action){
