@@ -1004,6 +1004,7 @@ function roomFilesHtml(it){
 (function(){
   const $ = id => document.getElementById(id);
   const POLL_MS = 20000;
+  const ROOM_TEXT_MAX = 10000;        // 서버 QQ_MAX_PROMPT_CHAT 와 같은 값(2026-12-03 — 길게 쓰는 말·보고)
   const STATUS_EVERY = 4 * 60000;
   const S = {
     items: [], at: '', sum: {}, hb: null, usage: {}, sigs: {},
@@ -1600,8 +1601,8 @@ function roomFilesHtml(it){
     $('to').querySelector('b').className = '';
     const n = text.length;
     // 📎 붙인 파일 수를 같이 보여 준다 — 글을 안 적어도 보낼 수 있다는 걸 알 수 있게(2026-11-27)
-    $('cnt').textContent = n + '/2000' + (PEND.length ? ' · 📎 ' + PEND.length : '');
-    $('cnt').classList.toggle('warn', n > 1900);
+    $('cnt').textContent = n + '/' + ROOM_TEXT_MAX + (PEND.length ? ' · 📎 ' + PEND.length : '');
+    $('cnt').classList.toggle('warn', n > ROOM_TEXT_MAX * 0.95);
     const cur = roomTargetFromText(text);
     const map = roomMentionMap();
     $('chips').querySelectorAll('button').forEach(b => {
@@ -1616,7 +1617,7 @@ function roomFilesHtml(it){
     // 📎 첨부만 보내도 된다 — 글이 없으면 첨부 줄로 채운다(서버는 빈 글을 거절한다)
     if(!text && PEND.length) text = '📎 첨부 ' + PEND.length + '개 보냅니다';
     if(!text){ toast('보낼 말을 적어주세요'); return; }
-    if(text.length > 2000){ toast('2,000자 안으로 줄여주세요'); return; }
+    if(text.length > ROOM_TEXT_MAX){ toast(ROOM_TEXT_MAX.toLocaleString() + '자 안으로 줄여주세요'); return; }
     S.sending = true;
     const btn = $('send');
     btn.disabled = true;

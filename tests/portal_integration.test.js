@@ -618,17 +618,25 @@ console.log('S) 오더함 — 자동 확인·승인 카운트다운·다시 실�
   ok(D10.get('ORD_RECENT').length === 1 && D10.el('ord-recent').innerHTML.indexOf('남아 있던 글') >= 0, '저장된 최근 글은 다시 열 때 이어받는다');
   ok(D10.el('ord-recent').innerHTML.indexOf('하루 지난 글') < 0, '하루가 지난 글은 이 기기에서도 버린다(민감정보 잔류 최소화)');
 
-  // ⑧ 입력 방어 — 2,000자·전송 잠금
+  // ⑧ 입력 방어 — 대화 10,000자 · 실행·수정 오더 2,000자(2026-12-03 대화만 넓힘) · 전송 잠금
   D9.el('ord-inp').value = '가'.repeat(2100);
   ok(D9.run('ordTyped()') === 2100 && /2,100/.test(D9.el('ord-chars').textContent), '글자 수를 세어 보여준다');
-  ok(/over/.test(D9.el('ord-chars').className), '2,000자를 넘으면 빨갛게 알린다');
+  ok(!/over/.test(D9.el('ord-chars').className) && /10,000/.test(D9.el('ord-chars').textContent), '대화 모드는 2,000자를 넘어도 10,000자까지 괜찮다');
+  D9.run("ORD_MODE = 'ask'; ordTyped()");
+  ok(/over/.test(D9.el('ord-chars').className) && /2,000/.test(D9.el('ord-chars').textContent), '오더 모드는 2,000자를 넘으면 빨갛게 알린다');
   const nToo = D9.calls.length;
   await D9.run('sendOrder()');
-  ok(D9.calls.length === nToo && D9.el('ord-inp').value.length === 2100, '2,000자를 넘으면 보내지 않고 글을 남긴다');
+  ok(D9.calls.length === nToo && D9.el('ord-inp').value.length === 2100, '오더가 2,000자를 넘으면 보내지 않고 글을 남긴다');
   ok(/너무 길어요/.test(D9.el('sync-txt').textContent), '왜 안 보내는지 알려준다');
+  D9.run("ORD_MODE = 'chat'; ordTyped()");
+  D9.el('ord-inp').value = '가'.repeat(10100);
+  D9.run('ordTyped()');
+  const nToo2 = D9.calls.length;
+  await D9.run('sendOrder()');
+  ok(/over/.test(D9.el('ord-chars').className) && D9.calls.length === nToo2 && /10,000/.test(D9.el('sync-txt').textContent), '대화도 10,000자를 넘으면 보내지 않고 이유를 알려준다');
   D9.el('ord-inp').value = '짧은 오더';
   D9.run('ordTyped()');
-  ok(!/over/.test(D9.el('ord-chars').className) && /5/.test(D9.el('ord-chars').textContent), '2,000자 이내면 평소 표시');
+  ok(!/over/.test(D9.el('ord-chars').className) && /5/.test(D9.el('ord-chars').textContent), '한도 이내면 평소 표시');
   D9.run('ORD_SEND_BUSY = true');
   const nLock = D9.calls.length;
   await D9.run('sendOrder()');

@@ -1833,6 +1833,10 @@ const QQ_DEDUPE_MS = 5 * 60000;                    // 같은 비멱등 오더 �
 const QQ_APPROVAL_TTL_MS = 15 * 60000;             // 승인 대기 15분 (워커와 같은 값)
 const QQ_MAX_PAYLOAD = 4000;                       // CommandQueue 와 같은 payload 상한(자)
 const QQ_MAX_PROMPT = 2000;                        // 오더 글 길이 상한(입력)
+//  2026-12-03 — 대화(kind:'chat')는 길게 보고하는 비서가 있어 따로 넓힌다(레이 님 "애들 길게 보고하는 애들도 있어").
+//  실행 오더·파일 수정 오더는 예전 그대로 2,000자/4,000자 — 노트북 워커가 읽는 규격이라 안 건드린다. 시트 한 칸 한도(5만자) 안.
+const QQ_MAX_PROMPT_CHAT = 10000;                  // 대화 글 상한
+const QQ_MAX_PAYLOAD_CHAT = 12000;                 // 대화 payload(JSON 전체) 상한
 // 2026-11-26 — 화면에 보이는 대화·답장은 자르지 않는다. 시트 셀 한도(50,000자)만 방어선으로 둔다.
 const QQ_CELL_MAX = 50000;
 const QQ_FINAL = { DONE: true, FAILED: true, REJECTED: true, EXPIRED: true, REVIEW_NEEDED: true };
@@ -2256,7 +2260,9 @@ function qqPayloadOf_(type, p) {
   if (type === 'content_render') return qqRenderPayloadOf_(p);
   if (type !== 'claude_prompt') return '{}';
   const raw = isObj(p) ? String(p.prompt == null ? '' : p.prompt) : String(p == null ? '' : p);
-  if (raw.length > QQ_MAX_PROMPT) throw qqErr_('too_long', '오더가 너무 길어요(' + QQ_MAX_PROMPT + '자 이내로 적어주세요).');
+  const chatKind = isObj(p) && String(p.kind || '').toLowerCase() === 'chat' && String(p.mode || '').toLowerCase() !== 'edit';
+  const promptMax = chatKind ? QQ_MAX_PROMPT_CHAT : QQ_MAX_PROMPT;
+  if (raw.length > promptMax) throw qqErr_('too_long', (chatKind ? '말이' : '오더가') + ' 너무 길어요(' + promptMax + '자 이내로 적어주세요).');
   const prompt = raw.trim();
   if (!prompt) throw qqErr_('bad_request', '오더 내용을 적어주세요.');
   const edit = isObj(p) && String(p.mode || '').toLowerCase() === 'edit';
@@ -4058,7 +4064,7 @@ function queueReassign(body) {
     p.target = to;
     p.reassigned = trail;
     const pj = JSON.stringify(p);
-    if (pj.length > QQ_MAX_PAYLOAD) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
+    if (pj.length > QQ_MAX_PAYLOAD_CHAT) throw qqErr_('too_long', '오더 내용이 너무 길어요.');   // 대화만 넘길 수 있다(위에서 kind 확인)
     qqUpdateRow_(ctx, r.__row, { payload: pj, approval_hash: qqHashPayload_(pj) });
     qqAudit_(ctx, { id: id, type: String(r.type || ''), workspace: String(r.workspace || ''), risk: String(r.risk_level || ''),
       decision: 'reassign', by: by, channel: 'api', note: from + ' → ' + to + (note ? ' · ' + note : ''), payloadHash: '', source: String(r.source || '') });
@@ -4329,7 +4335,8 @@ function queueEnqueue(body) {
   else workspace = '';
   const envelope = qqEnvelopeOf_(body);
   const payload = qqWithWorkerNote_(type, qqPayloadOf_(type, envelope));
-  if (payload.length > QQ_MAX_PAYLOAD) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
+  const payloadMax = (type === 'claude_prompt' && qqLow_(qqParse_(payload).kind) === 'chat') ? QQ_MAX_PAYLOAD_CHAT : QQ_MAX_PAYLOAD;
+  if (payload.length > payloadMax) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
 
   // 2026-11-27 — 🌿 어사이드 외부 작업(무신사·카카오·퀴즈·네이버·알리 — 사용자 계정으로 외부에 흔적)은
   //  사람(포털)이 아닌 비서가 시키면 레이 님 승인(WAITING_APPROVAL)을 거친다. 상태 확인(status)은 그대로.

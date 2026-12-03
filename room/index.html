@@ -91,14 +91,14 @@
       accept="image/*,application/pdf,text/plain,text/csv,text/markdown,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/haansofthwp,application/haansofthwpx,application/x-hwp,application/x-hwpx">
     <div class="crow">
       <button class="fbtn" id="fbtn" type="button" title="사진·파일 붙이기" aria-label="사진·파일 붙이기">📎</button>
-      <textarea class="inp" id="inp" rows="1" maxlength="2000"
+      <textarea class="inp" id="inp" rows="1" maxlength="10000"
         placeholder="하고 싶은 말을 적으세요 (@노트북 …)"
         aria-label="메시지 입력" enterkeyhint="send"></textarea>
       <button class="send" id="send" type="button" title="보내기 (Enter)" aria-label="보내기"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20V5M12 5l-6.6 6.6M12 5l6.6 6.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="cfoot">
       <span class="to" id="to">→ <b>@전체</b></span>
-      <span class="n" id="cnt">0/2000</span>
+      <span class="n" id="cnt">0/10000</span>
     </div>
   </footer>
 </div>
@@ -194,6 +194,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=19" defer></script>
+<script src="app.js?v=20" defer></script>
 </body>
 </html>

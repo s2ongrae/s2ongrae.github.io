@@ -583,6 +583,14 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   ok(post({action: 'queue_enqueue', key: K3, type: 'git_pull', payload: {}}).code === 'workspace', '워크스페이스 없는 git_pull 거절');
   ok(post({action: 'queue_enqueue', key: K3, type: 'toss_sync', payload: {}}).ok === true, 'toss_sync 는 워크스페이스 없이 접수');
   ok(post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: 'gaegyebu', payload: {prompt: 'x'.repeat(2001)}}).code === 'too_long', '2,000자를 넘는 오더 거절');
+  // 2026-12-03 — 대화(kind:chat)는 10,000자까지, 실행·수정 오더는 예전 그대로
+  const chatLong = n => post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: 'gaegyebu', payload: {prompt: '@큐 ' + '긴'.repeat(n), kind: 'chat', target: 'cue'}});
+  ok(chatLong(9000).ok === true, '대화는 2,000자를 넘어 9,000자도 접수된다');
+  ok(chatLong(10100).code === 'too_long', '대화도 10,000자를 넘으면 거절');
+  ok(post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: 'gaegyebu', payload: {prompt: 'x'.repeat(2001), mode: 'edit', kind: 'chat'}}).code === 'too_long', '파일 수정 오더는 chat 이라고 적어도 2,000자 그대로');
+  ok(post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: 'gaegyebu', payload: {prompt: 'y'.repeat(3000), mode: 'ask'}}).code === 'too_long', 'chat 이 아닌 일반 오더는 2,000자 그대로');
+  const rrow = post({action: 'queue_list', key: K3, limit: 5}).items.find(x => x.kind === 'chat' && x.summary.length > 8000);
+  ok(rrow && rrow.summary.length > 8000, '긴 대화는 잘리지 않고 그대로 저장·조회된다');
   const longOk = post({action: 'queue_enqueue', key: K3, type: 'claude_prompt', workspace: 'gaegyebu', payload: {prompt: 'x'.repeat(2000)}});
   ok(longOk.ok === true, '2,000자까지는 접수');
 
