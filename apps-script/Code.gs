@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.ack';
+const SERVER_VERSION = '2026-12-03.stall';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3487,6 +3487,7 @@ function queueInbox(body) {
           '한도 소진(out) 비서 앞 일은 서버가 다음 차례로 자동 인계해요.' };
     }
     qqRelaySweep_(rows, snap, rmap);                    // 소진 비서 앞 안 집힌 말 → 다음 비서(60초에 한 번)
+    qqStallSweep_(rows, snap, rmap);                    // 멈춘 비서: 1시간 경고 → 2시간 재배분 → 하루 3회 레이 님 알림
   } catch (e) { team = null; relay = null; }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
@@ -4487,6 +4488,7 @@ function queueBrief(body) {
     const src = A[a.id] || {};
     a.load = a.unread + a.replied_open + a.running;
     a.stalled = qqStallOf_(a, src, nowMs);
+    a.warn = a.stalled ? null : qqStallOf_(a, src, nowMs, QQ_WARN_MIN, QQ_WARN_MIN);   // 1시간 경고 등급(멈춤 직전)
     a.out = !!outMap[a.id];
   });
   agents.forEach(function (a) { a.backup = a.stalled ? qqBackupOf_(a.id, agents) : ''; });
@@ -4521,22 +4523,23 @@ function qqAgeMin_(v, nowMs) {
   const t = Date.parse(String(v == null ? '' : v));
   return isFinite(t) ? Math.max(0, Math.round((nowMs - t) / 60000)) : -1;
 }
-function qqStallOf_(a, src, nowMs) {
+function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
   if (!a || a.id === 'notebook') return null;
+  stallMin = stallMin || QQ_STALL_MIN; noCheckMin = noCheckMin || QQ_NOCHECK_MIN;   // 경고 등급(1시간)은 더 낮은 값을 넘겨 부른다
   const oldU = a.oldest_unread ? qqAgeMin_(a.oldest_unread.at, nowMs) : -1;
   const chk = qqAgeMin_(a.last_check_at, nowMs);
-  if (a.wake === 'poll' && a.unread > 0 && oldU >= QQ_STALL_MIN && (chk < 0 || chk >= QQ_NOCHECK_MIN)) {
+  if (a.wake === 'poll' && a.unread > 0 && oldU >= stallMin && (chk < 0 || chk >= noCheckMin)) {
     return { reason: 'no_check', min: chk < 0 ? null : chk, id: a.oldest_unread.id,
       text: (chk < 0 ? '받은편지함 확인 기록 없음' : Math.round(chk / 60) + '시간째 받은편지함 확인 없음') + ' · 안 읽은 말 ' + a.unread + '건' };
   }
   const oldUD = a.oldest_undelivered ? qqAgeMin_(a.oldest_undelivered.at, nowMs) : -1;
-  if (oldUD >= QQ_STALL_MIN) {
+  if (oldUD >= stallMin) {
     return { reason: 'undelivered', min: oldUD, id: a.oldest_undelivered.id,
       text: Math.round(oldUD / 60) + '시간째 아무도 안 가져간 말 · 미전달 ' + a.undelivered + '건' };
   }
   const d = src && src.oldestD;
   const oldD = d ? qqAgeMin_(d.r.created_at, nowMs) : -1;
-  if (oldD >= QQ_STALL_MIN) {
+  if (oldD >= stallMin) {
     return { reason: 'not_acting', min: oldD, id: d.id,
       text: '가져가고 ' + Math.round(oldD / 60) + '시간째 접수(👀) 없음 · 전달만 됨 ' + a.delivered + '건' };
   }
@@ -4564,7 +4567,7 @@ function qqTeamSnapshot_() {
     at: b.at,
     team: (b.agents || []).filter(function (a) { return a.id !== 'notebook'; }).map(function (a) {
       return { id: a.id, name: a.name || '', load: a.load, unread: a.unread, running: a.running, replied_open: a.replied_open,
-        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, backup: a.backup || '', out: !!a.out };
+        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, warn: a.warn || null, backup: a.backup || '', out: !!a.out };
     })
   };
   try { CacheService.getScriptCache().put(QQ_TEAM_CACHE, JSON.stringify(v), 300); } catch (e) { /* 진단용 */ }
@@ -4661,6 +4664,88 @@ function qqRelaySweep_(rows, snap, rmap) {
     }
   } catch (e) { /* 인계는 덤 — 받은편지함 응답에는 영향 없다 */ }
   return moved;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🚦 멈춘·일 안 하는 비서 자동 관리 3단계 (2026-12-03, 레이 님 승인)
+//  ① 1시간(QQ_WARN_MIN) — 그 비서 앞으로 [자동 경고] 알림 1건(같은 비서에게 6시간에 한 번, notice 라 일감으로 안 센다)
+//  ② 2시간(= stalled) — 안 집힌·접수 없는 대화를 대신할 비서(qqBackupOf_)에게 자동 재배분(by:auto, 한 번에 최대 5건)
+//  ③ 하루(04:00 리셋 기준) 조치가 3회 이상 쌓이면 포털 승인함에 레이 님 알림 1건(비서당 하루 한 번)
+//  횟수·마지막 경고 시각은 ScriptProperties(QQ_STALL_LOG_JSON) — 캐시만 쓰면 사라진다. 받은편지함을 열 때 60초에 한 번만 돈다.
+// ═══════════════════════════════════════════════════════════════
+const QQ_WARN_MIN = 60;
+const QQ_WARN_GAP_MS = 6 * 3600000;
+const QQ_STALL_ALERT_N = 3;
+const QQ_STALL_KEY = 'qq_stall_sweep_v1';
+const QQ_STALL_PROP = 'QQ_STALL_LOG_JSON';
+function qqStallLogRead_(nowMs) {
+  const reset = qqResetMs_(nowMs);
+  try {
+    const v = JSON.parse(PropertiesService.getScriptProperties().getProperty(QQ_STALL_PROP) || '{}');
+    if (v && v.reset === reset && v.a && typeof v.a === 'object') return v;
+  } catch (e) { /* 깨졌으면 오늘 것으로 새로 */ }
+  return { reset: reset, a: {} };
+}
+function qqStallLogWrite_(v) {
+  try { PropertiesService.getScriptProperties().setProperty(QQ_STALL_PROP, JSON.stringify(v)); } catch (e) { /* 기록 실패는 다음 기회에 */ }
+}
+function qqStallSweep_(rows, snap, rmap) {
+  const acts = [];
+  try {
+    const team = snap && snap.team || [];
+    if (!team.some(function (a) { return a.warn || a.stalled; })) return acts;
+    const cache = CacheService.getScriptCache();
+    if (cache.get(QQ_STALL_KEY)) return acts;
+    cache.put(QQ_STALL_KEY, '1', 60);
+    const nowMs = Date.now();
+    const log = qqStallLogRead_(nowMs);
+    const ws = qqWorkspaces_()[0] || '';
+    team.forEach(function (a) {
+      if (a.id === 'notebook' || !qqIsAiId_(a.id) || a.out) return;
+      const st = a.stalled || a.warn;
+      if (!st) return;
+      const rec = log.a[a.id] || (log.a[a.id] = { n: 0, w: 0, al: false });
+      // ① 경고
+      if (nowMs - (rec.w || 0) >= QQ_WARN_GAP_MS) {
+        try {
+          queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal', payload: { kind: 'chat', target: a.id, notice: true,
+            prompt: '[자동 경고] @' + (a.name || a.id) + ' 안 처리한 말이 쌓여 있어요 — ' + st.text + '. 접수(👀·🔧)하거나 내 일이 아니면 🙅, 끝났으면 답장·✅ 로 닫아 주세요. ' +
+              '2시간이 넘으면 서버가 이 비서의 미접수 대화를 다른 비서에게 자동으로 넘겨요.' } });
+          rec.w = nowMs; rec.n++; acts.push({ id: a.id, step: 'warn' });
+        } catch (e) { /* 알림 실패는 다음 기회에 */ }
+      }
+      // ② 재배분 (멈춤 등급만, 총괄 본인은 넘길 곳이 정해져 있지 않아 제외)
+      if (a.stalled && a.id !== QQ_LEAD) {
+        const to = a.backup || qqBackupOf_(a.id, team.map(function (x) { return x; }));
+        if (to) {
+          let moved = 0;
+          for (let i = rows.length - 1; i >= 0 && moved < QQ_SWEEP_MAX; i--) {
+            const r = rows[i];
+            if (String(r.status == null ? '' : r.status).trim().toUpperCase() !== 'PENDING') continue;
+            if (qqLow_(r.claimed_by) || qqRowTarget_(r) !== a.id) continue;
+            if (!/"kind"\s*:\s*"chat"/.test(String(r.payload == null ? '' : r.payload))) continue;
+            if (/"notice"\s*:\s*true/.test(String(r.payload))) continue;
+            if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_STALL_MIN * 60000) continue;
+            const seen = (rmap && rmap[String(r.id)]) || [];
+            if (seen.some(function (x) { return x.by === a.id && x.e !== QQ_DELIVERED; })) continue;
+            try { queueReassign({ id: String(r.id), to: to, note: '자동 재배분 — ' + a.id + ' 2시간 넘게 미접수' }, true); moved++; acts.push({ id: String(r.id), step: 'reassign', from: a.id, to: to }); } catch (e) { /* 이미 집힘 */ }
+          }
+          if (moved) rec.n++;
+        }
+      }
+      // ③ 하루 3회 이상이면 레이 님 알림
+      if (rec.n >= QQ_STALL_ALERT_N && !rec.al) {
+        try {
+          queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'pi1', payload: { kind: 'approval', title: (a.name || a.id) + ' 오늘 ' + rec.n + '번 멈춤 — 점검 필요',
+            risk: '중간', prompt: '@' + (a.name || a.id) + ' 가 오늘 자동 경고·재배분을 ' + rec.n + '번 받았어요(' + st.text + '). 한도·설정·웹훅을 확인하거나 당분간 일감을 빼 주세요. 확인했으면 승인(확인) 눌러 주세요.' } });
+          rec.al = true; acts.push({ id: a.id, step: 'alert' });
+        } catch (e) { /* 다음 기회에 */ }
+      }
+    });
+    qqStallLogWrite_(log);
+    if (acts.length) qqTeamDrop_();
+  } catch (e) { /* 자동 관리는 덤 — 받은편지함 응답에는 영향 없다 */ }
+  return acts;
 }
 
 function queueEnqueue(body) {

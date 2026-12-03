@@ -3050,6 +3050,8 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(ag('cue2').load === 1 && ag('vooy').load === 1, 'load = 안 읽음+답만 함+실행 중');
   ok(br.totals.stalled === 2, '전체 멈춤 2명');
 
+  // 이 절은 '총괄이 손으로 넘기는' 길을 본다 — 자동 재배분(34-c)이 먼저 넘기지 않게 자동 관리는 잠시 막는다
+  try { S.sb.CacheService.getScriptCache().put('qq_stall_sweep_v1', '1', 3600); } catch (e) {}
   // ② 총괄 받은편지함에 팀 현황 — 다른 비서에게는 없다
   const ib = post({ action: 'queue_inbox', key: KS, as: 'pi1' });
   ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
@@ -3169,6 +3171,80 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
   const reset = S.sb.qqResetMs_ ? S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 10, 0, 0)) : null;
   ok(reset === Date.UTC(2026, 11, 2, 19, 0, 0), '리셋 기준 = 한국 04:00 (UTC 전날 19:00)');
   ok(S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 18, 59, 0)) === Date.UTC(2026, 11, 2, 19, 0, 0) && S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 19, 1, 0)) === Date.UTC(2026, 11, 3, 19, 0, 0), '리셋 경계(03:59 / 04:01 KST)');
+}
+
+console.log('34-c) 🚦 멈춘 비서 자동 관리 3단계 — 1시간 경고 · 2시간 재배분 · 하루 3회 알림 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidStall001';
+  const HEADT = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const iso = ms => new Date(ms).toISOString();
+  const mk = (id, ageMin, source, payload, status) => {
+    const row = new Array(HEADT.length).fill('');
+    row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = iso(now - ageMin * 60000);
+    row[HEADT.indexOf('source')] = source; row[HEADT.indexOf('type')] = 'claude_prompt';
+    row[HEADT.indexOf('workspace')] = 'gaegyebu';
+    row[HEADT.indexOf('payload')] = JSON.stringify(Object.assign({ mode: 'ask', kind: 'chat' }, payload));
+    row[HEADT.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  const wipe = () => { try { const c = S.sb.CacheService.getScriptCache(); c.put('qq_team_v1', '', 1); c.put('qq_stall_sweep_v1', '', 1); c.put('qq_relay_sweep_v1', '', 1); } catch (e) {} };
+  const cq = () => S.books[SHT]['Command_Queue'];
+  const rowOf = id => cq().find(x => x[0] === id);
+  const tgt = id => { const r = rowOf(id); return r ? JSON.parse(r[HEADT.indexOf('payload')]).target : ''; };
+  const count = re => cq().slice(1).filter(x => re.test(String(x[HEADT.indexOf('payload')]))).length;
+  S.addSheet(SHT, { 'Command_Queue': [HEADT.slice(0),
+    mk('Q-w-v1', 90, 'pi1', { prompt: '[배분 → @부이] 90분째 미전달', target: 'vooy' }),                // 경고만 (1시간~2시간)
+    mk('Q-w-k1', 150, 'pi1', { prompt: '[배분 → @키링] 150분째 미전달', target: 'keyring' }),            // 경고 + 재배분
+    mk('Q-w-k2', 150, 'pi1', { prompt: '[배분 → @키링] 집힌 일', target: 'keyring' }),
+    mk('Q-w-c1', 30, 'pi1', { prompt: '[배분 → @큐] 30분 — 아직 괜찮다', target: 'cue' })
+  ], 'Reactions': [['at', 'order_id', 'agent', 'emoji']] });
+  cq()[3][HEADT.indexOf('claimed_by')] = 'keyring';       // Q-w-k2 는 이미 집힘 → 재배분 대상 아님
+  S.props.QUEUE_SHEET_ID = SHT;
+  S.props.QQ_STALL_LOG_JSON = '';
+  try { S.sb.CacheService.getScriptCache().put('qq_check_log_v1', JSON.stringify({ vooy: iso(now - 5 * 60000), keyring: iso(now - 5 * 60000) }), 21600); } catch (e) {}
+  wipe();
+
+  const br = post({ action: 'queue_brief', key: KS });
+  const ag = id => br.agents.find(a => a.id === id) || {};
+  ok(ag('vooy').warn && !ag('vooy').stalled, '부이: 90분 — 경고 등급(멈춤 아님)');
+  ok(ag('keyring').stalled && !ag('keyring').warn, '키링: 150분 — 멈춤 등급');
+  ok(!ag('cue').warn && !ag('cue').stalled, '큐: 30분은 아무 등급도 아니다');
+
+  wipe();
+  post({ action: 'queue_inbox', key: KS, as: 'pi1' });          // 받은편지함을 열 때 자동 관리가 돈다
+  ok(count(/자동 경고\] @부이/) === 1 && count(/자동 경고\] @키링/) === 1, '① 부이·키링에게 [자동 경고] 알림이 1건씩');
+  ok(count(/자동 경고\] @큐/) === 0, '① 30분짜리 큐에게는 경고가 없다');
+  ok(tgt('Q-w-v1') === 'vooy', '② 90분짜리는 재배분하지 않는다(경고만)');
+  ok(tgt('Q-w-k1') === 'keyring2', '② 150분 미접수 키링 일은 쌍둥이 키투에게 자동 재배분');
+  ok(tgt('Q-w-k2') === 'keyring', '② 이미 집힌 일은 안 넘긴다');
+  const plk = JSON.parse(rowOf('Q-w-k1')[HEADT.indexOf('payload')]);
+  ok(Array.isArray(plk.reassigned) && /자동 재배분/.test(plk.reassigned[0].note), '② payload.reassigned 에 자동 재배분 사유');
+  ok(/"n":2/.test(S.props.QQ_STALL_LOG_JSON) || /"keyring":\{"n":2/.test(S.props.QQ_STALL_LOG_JSON), '키링 오늘 조치 2회(경고+재배분)가 영속 기록에 남는다');
+  ok(count(/오늘 \d+번 멈춤/) === 0, '③ 아직 3회 전에는 레이 님 알림이 없다');
+
+  // 같은 비서에게 6시간 안 중복 경고 금지
+  wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
+  ok(count(/자동 경고\] @부이/) === 1, '① 6시간 안에는 같은 비서에게 경고를 또 안 보낸다');
+
+  // ③ 하루 3회 — 부이 기록을 2회로 두고 6시간 지난 경고로 만들면 이번 경고가 3회째
+  const lg = JSON.parse(S.props.QQ_STALL_LOG_JSON);
+  lg.a.vooy = { n: 2, w: now - 7 * 3600000, al: false };
+  S.props.QQ_STALL_LOG_JSON = JSON.stringify(lg);
+  wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
+  ok(count(/자동 경고\] @부이/) === 2, '6시간이 지나면 다시 경고');
+  ok(count(/오늘 3번 멈춤/) === 1, '③ 하루 3회째 — 승인함에 레이 님 알림 1건');
+  const ap = post({ action: 'approval_list', key: KS });
+  ok(JSON.stringify(ap).indexOf('오늘 3번 멈춤') >= 0, '③ 알림이 포털 승인함 목록에 보인다');
+  wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
+  ok(count(/오늘 3번 멈춤/) === 1, '③ 같은 비서에게 하루 한 번만');
+
+  // 어제 기록은 오늘 횟수에 안 센다
+  const lg2 = JSON.parse(S.props.QQ_STALL_LOG_JSON); lg2.reset -= 86400000; S.props.QQ_STALL_LOG_JSON = JSON.stringify(lg2);
+  ok(S.sb.qqStallLogRead_(now).a.vooy === undefined, '어제(리셋 이전) 기록은 버린다');
 }
 
 console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요한 것만 더 연다 (2026-12-03)');
