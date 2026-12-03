@@ -2204,6 +2204,7 @@ function roomFilesHtml(it){
     $('scrim').onclick = drawerClose;
     $('d-refresh').onclick = () => { load('full'); toast('새로고침 중…'); };
     $('d-settings').onclick = () => { drawerClose(); openSheet(); };
+    if($('hd-set')) $('hd-set').onclick = () => { drawerClose(); openSheet(); };
     $('strip-b').onclick = () => { if(!configured()) openSheet(); else load('full'); };
     $('send').onclick = send;
     const liveBox = $('live');

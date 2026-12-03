@@ -304,6 +304,9 @@ function coreTests() {
      '설정 창을 열면 발급 칸은 늘 보이고, 관리자 키가 없으면 버튼만 잠그고 이유를 말한다');
   ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','keyring2'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 8명(노트북 제외)을 고른다');
   ok(/const has = !!serverKey\(\)/.test(akr), '발급 버튼은 관리자 키가 있을 때만 켠다');
+  ok(/id="hd-set"[^>]*aria-label="서버 설정"/.test(rhtml) && /\$\('hd-set'\)\.onclick = \(\) => \{ drawerClose\(\); openSheet\(\); \}/.test(js),
+     '머리에 ⚙️ 서버 설정 버튼이 있고 설정 창을 연다');
+  ok(/\.dlist\{[^}]*min-height:0/.test(fs.readFileSync(path.join(ROOT, 'room', 'app.css'), 'utf8')), '서랍 목록이 줄어들어 바닥 버튼이 밀려나지 않는다');
   ok(/function closeSheet\(\)\{[^}]*akeyReset\(\)/.test(js), '설정 창을 닫으면 열쇠를 지운다');
   const ak = (js.match(/async function akeyRun\(action\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
   ok(ak && !/lsSet|localStorage|console\./.test(ak), '열쇠를 저장·기록하지 않는다');

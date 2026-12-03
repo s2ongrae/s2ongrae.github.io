@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -35,6 +35,8 @@
       <div class="hd-s" id="hd-s">연결 확인 중…</div>
     </div>
     <button class="hd-btn" id="refresh" type="button" title="새로고침" aria-label="새로고침">⟳</button>
+    <!-- 2026-12-03 — 서버 설정(열쇠 발급 포함)을 서랍 바닥에서만 찾기 어려워 머리에도 둔다 -->
+    <button class="hd-btn" id="hd-set" type="button" title="서버 설정 · 🔑 비서 열쇠 발급" aria-label="서버 설정">⚙️</button>
     <button class="hd-btn fold" id="fold" type="button" aria-controls="panel" aria-expanded="false"
       title="현황·필터 펼치기" aria-label="현황·필터 펼치기">
       <span class="fl" aria-hidden="true">현황·필터</span><span class="fi" id="fold-i" aria-hidden="true">▾</span><span class="fn" id="fold-n" hidden></span>
@@ -192,6 +194,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=19" defer></script>
 </body>
 </html>

@@ -420,7 +420,7 @@ input,textarea{font:inherit;color:inherit}
 .pill.ok{color:var(--ok)} .pill.ok i{background:var(--ok)}
 .pill.na{color:var(--sub)} .pill.na i{background:#94A3B8}
 .pill.unknown i{background:var(--hint)}
-.dlist{flex:1; overflow-y:auto; padding:0 10px 10px}
+.dlist{flex:1; min-height:0; overflow-y:auto; padding:0 10px 10px}   /* min-height:0 — 없으면 목록이 안 줄어 바닥 버튼(⚙️ 서버 설정)이 화면 밖으로 밀린다 */
 .ag{display:flex; gap:10px; padding:10px; border-radius:12px}
 .ag+.ag{border-top:1px solid var(--line)}
 .ag .av{width:36px; height:36px}
