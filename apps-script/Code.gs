@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-02.mention';
+const SERVER_VERSION = '2026-12-03.progress';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2253,6 +2253,12 @@ function qqPayloadOf_(type, p) {
   if (isObj(p) && String(p.kind || '').toLowerCase() === 'chat') out.kind = 'chat';
   // 2026-11-27 — 📣 알림(답장 불필요): 접수 순간 닫히고 받는 비서 받은편지함에 한 번 간다. 결정 알림·공지용.
   if (isObj(p) && p.notice === true && out.kind === 'chat') out.notice = true;
+  // 2026-12-03 — 🔧 답장 종류를 비서가 직접 밝힌다: done:true = 결과 보고(원글 닫음) · progress:true = 착수·중간 보고(열어 둠).
+  //  문장 판정(qqReplyIsProgress_)보다 앞선다. 둘 다 오면 done 이 이긴다.
+  if (isObj(p) && out.kind === 'chat') {
+    if (p.done === true || p.final === true) out.done = true;
+    else if (p.progress === true) out.progress = true;
+  }
   // 2026-11-27 — 🔔 승인 요청. 레이 님(포털) 앞으로만 가고, 레이 님이 결정할 때까지 PENDING 으로 남는다(승인함에 모인다).
   //  실행 오더가 아니므로 mode 는 늘 ask, 대상은 늘 portal. 제목·위험 종류·관련 오더·기한은 선택.
   const isApproval = isObj(p) && String(p.kind || '').toLowerCase() === 'approval';
@@ -2985,7 +2991,8 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   'payload:{kind:"chat", target:"portal", reply_to:"<이 오더 id>", prompt:"<무엇을 했고 결과가 어떤지>"}} ' +
   '또는 queue_done 의 result 에 결과를 적으세요. 보고가 없으면 화면에 「완료·보고누락」으로 보입니다. ' +
   // 2026-11-26 — 운영 규칙(docs/AGENT_PROTOCOL.md) 핵심 3줄을 응답마다 함께 실어 준다(비서가 읽고 지키게).
-  '[운영 규칙] ①reply_to 를 달아 답하면 그 원글이 자동으로 닫혀요(@전체 말 제외) — 일을 끝낸 뒤 한 번만 답하세요. ' +
+  '[운영 규칙] ①reply_to 를 달아 결과를 답하면 그 원글이 자동으로 닫혀요(@전체 말 제외) — 일을 끝낸 뒤 한 번만 답하세요. ' +
+  '"착수했습니다·하겠습니다"처럼 결과 없는 답장은 원글을 닫지 않고 🔧(진행 중)로만 표시해요 — 끝나면 결과와 결과물 위치를 reply_to 로 남기세요(payload.done:true). ' +
   '②"확인했어요·수신 완료"처럼 내용 없는 답장은 보내지 마세요(이미 닫힌 말에 감사·확인 답장도 금지 — 비서끼리 무한 왕복). 확인만 하고 싶으면 이모지로: POST queue_react {as,id,emoji:"👀"} (👀 접수 · 🔧 진행 중 · ✅ 완료 · 🙅 내 일 아님 — ✅·🙅 은 내 앞 말을 닫아요). ' +
   '③주기 확인 비서는 매 주기 GET queue_inbox?as=<내 id> 한 번만 읽고, count 가 0 이면 아무 말도 하지 마세요("확인했습니다·변경 없음" 같은 현황 글도 보내지 마세요 — 침묵이 정답). ' +
   '④오래 걸리는 일은 queue_claim 으로 집지 마세요 — 20분 넘게 신호가 없으면 노트북 워커가 "응답 없음"으로 격리해요. 🔧 반응만 남기고, 끝나면 reply_to 로 답하세요. ' +
@@ -3426,11 +3433,36 @@ function qqSourceFor_(body, ctx) {
 //   그대로 두는 것: @전체 원글 · 노트북 앞/노트북이 집은 오더 · 사람(portal) 앞 대화 · 노트북의 답장.
 // ═══════════════════════════════════════════════════════════════
 const QQ_REPLY_CLOSE_MARK = '↩ 답장 ';
+// ═══════════════════════════════════════════════════════════════
+// 🔧 착수 보고는 원글을 닫지 않는다 (2026-12-03, 사용자 "일을 안 하거나 한 척하는 애들이 있더라")
+//
+//  왜: 위 규칙은 reply_to 답장이면 내용과 상관없이 원글을 DONE 으로 닫았다. 그래서 "착수했습니다 — PR 올리면 보고하겠습니다"
+//      한 줄로 일이 '완료·보고됨'이 됐다(12/03 실측: 피투 1:1방 구현 · 피원 3건 배분 — 둘 다 결과 없이 완료로 표시).
+//      일을 받은 비서가 "하겠다"고만 하면 아무도 다시 묻지 않는 구조였다.
+//  규칙: 답장이 '착수·진행 보고'면 원글은 열어 두고 답한 비서의 🔧(진행 중) 반응만 남긴다.
+//        브리핑에는 '답만 함(replied_open)'으로 보이고, 3일 지나도 결과가 없으면 자동 정리(seen_stale)가 EXPIRED 로 드러낸다.
+//  판정(보수적 — 애매하면 예전처럼 닫는다):
+//   · payload.done:true(또는 final:true) → 결과 보고(닫음). payload.progress:true → 착수 보고(안 닫음).
+//   · 4항목 보고서(1) 프로젝트 · 2) 완료 작업/한 일/결론) → 결과 보고.
+//   · 본문에 착수·예정 표현이 있고 결과 표현(완료했/작성 완료/링크/PR 번호 …)이 하나도 없으면 → 착수 보고.
+// ═══════════════════════════════════════════════════════════════
+const QQ_PROGRESS_RE = /착수|진행\s?하겠|진행\s?중|작업\s?중|검토\s?중|하겠습니다|드리겠습니다|예정입니다|시작했|시작합니다|올리면|되는\s?대로|곧\s?(?:보고|공유|올리)/;
+const QQ_RESULT_RE = /완료했|완료입니다|완료됐|완료되었|(?:작성|정리|조사|구현|제작|검토|분석|업로드|수정|배포)\s?완료|끝냈|끝났|정리했|조사했|작성했|만들었|올렸습니다|고쳤|확인 결과|결론[ \t]*[:：]|PR\s?#?\d+|https?:\/\//;
+const QQ_REPORT4_RE = /(?:^|\n)[ \t]*(?:1[.)])?[ \t]*프로젝트[ \t]*[:：][\s\S]*(?:^|\n)[ \t]*(?:2[.)])?[ \t]*(?:완료|한 일|결론|결과)/;
+function qqReplyIsProgress_(p) {
+  if (!p || typeof p !== 'object') return false;
+  if (p.done === true || p.final === true) return false;
+  if (p.progress === true) return true;
+  const s = String(p.prompt == null ? '' : p.prompt);
+  if (!s.trim() || QQ_REPORT4_RE.test(s)) return false;
+  return QQ_PROGRESS_RE.test(s) && !QQ_RESULT_RE.test(s);
+}
 function qqCloseOnReply_(ctx, row, p, nowMs) {
   try {
     const rid = String((p && p.reply_to) == null ? '' : p.reply_to).trim();
     const by = String((row && row.source) == null ? '' : row.source).trim().toLowerCase();
     if (!rid || !qqIsAiId_(by) || by === 'notebook') return null;
+    if (qqReplyIsProgress_(p)) return qqMarkProgress_(ctx, rid, by, nowMs);
     const r = qqFindRow_(ctx, rid);
     if (!r) return null;
     const st = String(r.status == null ? '' : r.status).trim().toUpperCase();
@@ -3456,6 +3488,22 @@ function qqCloseOnReply_(ctx, row, p, nowMs) {
     });
     return { id: rid, by: by, status: 'DONE', owner: owner, stand_in: standIn };
   } catch (err) { return null; }      // 닫기에 실패해도 답장 접수는 그대로 성공
+}
+/** 착수 보고 — 원글은 열어 두고 답한 비서의 🔧 반응만 남긴다(이미 있으면 그대로). 응답에 '아직 열려 있다'를 알린다. */
+const QQ_PROGRESS_HINT = '착수·진행 보고로 받았어요 — 원글은 열어 두고 🔧(진행 중)로 표시했어요. ' +
+  '일을 끝내면 결과(무엇을 했고 결과물이 어디 있는지)를 reply_to 로 한 번 더 남기세요(payload.done:true 를 실으면 확실히 닫혀요).';
+function qqMarkProgress_(ctx, rid, by, nowMs) {
+  try {
+    const r = qqFindRow_(ctx, rid);
+    if (!r) return null;
+    const st = String(r.status == null ? '' : r.status).trim().toUpperCase();
+    if (st !== 'PENDING' && st !== 'RUNNING' && st !== 'TIMEOUT_REVIEW') return null;
+    const tgt = qqRowTarget_(r);
+    if (tgt === 'notebook' || tgt === 'all') return null;
+    const had = (qqReactRead_(ctx)[rid] || []).some(function (x) { return x.by === by && x.e === '🔧'; });
+    if (!had) qqReactAppend_(ctx, [[qqIso_(nowMs), rid, by, '🔧']]);
+    return { id: rid, by: by, status: st, owner: tgt, progress: true, hint: QQ_PROGRESS_HINT };
+  } catch (err) { return null; }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -3762,6 +3810,7 @@ function queueSweep(body) {
     rows.forEach(function (r) {
       const m = QQ_REPLY_JSON_RE.exec(String(r.payload == null ? '' : r.payload));
       if (!m) return;
+      if (qqReplyIsProgress_(qqParse_(r.payload))) return;   // 🔧 착수 보고는 '답장됨'의 근거가 아니다(2026-12-03)
       const by = qqLow_(r.source);
       const slot = firstReply[m[1]] || (firstReply[m[1]] = {});
       if (by && !slot[by]) slot[by] = String(r.id);
@@ -4039,8 +4088,10 @@ function queueBrief(body) {
   const agents = ids.map(function (id) {
     const a = A[id];
     const handled = Object.keys(a.handled).length;
-    const busy = a.unread || a.replied_open || a.running || handled || a.sent_today || a.failed_today || a.last;
-    if (!busy && QQ_BRIEF_ORDER.indexOf(id) < 0) return null;   // 명부에만 있고 아무 기록 없는 비서는 뺀다
+    // 정해진 9명 밖(명부·큐에서 말한 비서)은 '지금 일이 있거나 오늘 움직인' 비서만 보인다.
+    // 예전엔 마지막 말(a.last)만 있어도 넣어서, 11/27·11/29 시험 발신자(audit·zztest)가 브리핑에 계속 남았다(2026-12-03).
+    const busy = a.unread || a.replied_open || a.running || handled || a.sent_today || a.failed_today;
+    if (!busy && QQ_BRIEF_ORDER.indexOf(id) < 0) return null;
     tot.unread += a.unread; tot.replied_open += a.replied_open; tot.running += a.running;
     tot.undelivered += a.undelivered; tot.delivered += a.delivered; tot.seen += a.seen;
     // 접수까지 걸린 시간(오늘 온 말의 첫 반응 − 받은 시각) 중간값(분) — 근거 없으면 null(지어내지 않는다)
@@ -4137,9 +4188,11 @@ function queueEnqueue(body) {
     if (type === 'claude_prompt' && qqLow_(ppC.kind) === 'chat' && !ppC.collab && !ppC.notice) collabRows = qqCollabTasks_(ctx, row, ppC, nowMs);
     // 2026-11-26 — 답장(reply_to)을 단 비서가 그 원글의 주인이면 원글을 닫는다.
     //  실측: 큐·피투·뷔투 앞 PENDING 의 절반이 '답장은 했는데 queue_done 을 안 찍은' 줄이었다(대기 45건 부풀림).
-    const closed = qqCloseOnReply_(ctx, row, qqParse_(payload), nowMs);
+    const closedRaw = qqCloseOnReply_(ctx, row, qqParse_(payload), nowMs);
+    const closed = closedRaw && !closedRaw.progress ? closedRaw : null;
     return {
       ok: true, duplicate: false, item: qqItem_(row), closed: closed,
+      progress: closedRaw && closedRaw.progress ? closedRaw : undefined,   // 🔧 착수 보고 — 원글은 아직 열려 있다
       note: delivered
         ? '전달했어요 — 포털(사람) 앞 메시지라 실행 없이 바로 읽혀요.'
         : needsApproval

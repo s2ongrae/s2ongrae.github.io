@@ -36,7 +36,7 @@ ok(guest.ok === true && guest.access.status === 'trial', '게스트 체험 로�
 r = post({ action: 'loadMemos', session: 'v1.abc.def' });
 ok(r.ok === false && r.code === 'bad_signature', '위조 세션 → bad_signature(서명 확인이 먼저)');
 r = post({ action: 'ping', session: guest.token });
-ok(r.ok === true && /^2026-12-02\./.test(r.version), "'me' 범위(ping)는 체험 세션도 열린다 — 배포 확인용");
+ok(r.ok === true && /^2026-12-03\./.test(r.version), "'me' 범위(ping)는 체험 세션도 열린다 — 배포 확인용");
 r = post({ action: 'loadMemos', session: guest.token });
 ok(r.ok === false && r.code === 'trial_limited', '체험 세션 → 메모는 trial_limited(개인정보 보호)');
 ok(r.access && r.access.status === 'trial' && r.access.is_admin === false, '거절에도 상태를 같이 준다(화면이 배지를 그린다)');

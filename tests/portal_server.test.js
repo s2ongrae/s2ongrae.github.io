@@ -2523,7 +2523,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-02\./.test(ping1.version || ''), 'ping 이 2026-12-02 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-03\./.test(ping1.version || ''), 'ping 이 2026-12-03 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2668,7 +2668,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-02\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-02 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-03\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-03 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
@@ -2844,6 +2844,94 @@ console.log('31) ↩ 답장이 portal 로 남아 원글이 안 닫히면 응답�
     payload: { prompt: '이건 내가 직접 볼게', mode: 'ask', kind: 'chat', target: 'cue', reply_to: p2 } });
   ok(r.ok === true && !!r.source_check && r.source_check.expected === 'cue', '사람 답장도 같은 자리에서 주인을 알려준다');
   ok(!r.closed, '사람 답장으로 원글을 닫지는 않는다(질문이 사라지면 안 된다)');
+}
+
+console.log('32) 🔧 착수 보고는 원글을 닫지 않는다 — "한 척" 막기 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHP = 'SHEETidProgress001';
+  const HEADP = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SHP, { 'Command_Queue': [HEADP.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SHP;
+  const say = (source, target, prompt, extra) => post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: source,
+    payload: Object.assign({ prompt: prompt, mode: 'ask', kind: 'chat', target: target }, extra || {}) });
+  const statusOf = id => (post({ action: 'queue_list', key: KS, limit: 50 }).items.find(x => x.id === id) || {}).status;
+  const wrenches = id => ((S.books[SHP]['Reactions'] || []).filter(r => r[1] === id && r[3] === '🔧'));
+
+  // ① 12/03 실측 모양 — "착수했습니다 … PR 올리면 보고하겠습니다"
+  const p1 = say('pi1', 'pi2', '[회의실 1:1방 구현 → @피투] 비서를 누르면 1:1방처럼').item.id;
+  let r = say('pi2', 'pi1', '회의실 1:1 채팅방 — 착수했습니다. PR 올리면 URL과 테스트 결과 바로 보고하겠습니다.', { reply_to: p1 });
+  ok(r.ok === true && !r.closed, '착수 보고는 원글을 닫지 않는다(closed 없음)');
+  ok(!!r.progress && r.progress.id === p1 && r.progress.by === 'pi2' && /reply_to/.test(r.progress.hint), '응답 progress 가 "아직 열려 있다"와 닫는 법을 알려준다');
+  ok(statusOf(p1) === 'PENDING', '원글은 PENDING 그대로');
+  ok(wrenches(p1).length === 1 && wrenches(p1)[0][2] === 'pi2', '답한 비서의 🔧(진행 중) 반응이 남는다');
+  say('pi2', 'pi1', '계속 진행 중입니다. 곧 보고하겠습니다.', { reply_to: p1 });
+  ok(wrenches(p1).length === 1, '착수 보고를 또 보내도 🔧 은 하나만');
+
+  // ② "역할 배분 및 착수 완료" — '완료'라는 낱말이 있어도 결과가 아니다
+  const p2 = say('portal', 'pi1', '애들 나눠서 정보 조사시키고 잘 취합해줘').item.id;
+  r = say('pi1', 'portal', '[피원] 3건 역할 배분 및 착수 완료 — 취합되는 대로 정리해서 보고드리겠습니다!', { reply_to: p2 });
+  ok(!r.closed && !!r.progress, '"배분·착수 완료"는 결과 보고가 아니다(원글 열림)');
+
+  // ③ 결과 보고는 예전처럼 닫는다
+  r = say('pi2', 'pi1', '1:1방 구현 완료 — PR #22 올렸습니다. 테스트 13종 통과.', { reply_to: p1 });
+  ok(!!r.closed && r.closed.id === p1 && r.closed.status === 'DONE' && !r.progress, '결과(완료·PR 번호) 답장은 원글을 닫는다');
+
+  // ④ 명시 표시가 문장 판정보다 앞선다
+  const p3 = say('pi1', 'cue', '[조사 → @큐] 보험 비교 법 경계').item.id;
+  r = say('cue', 'pi1', '조사는 내일 오전까지 진행하겠습니다.', { reply_to: p3, done: true });
+  ok(!!r.closed && r.closed.id === p3, 'payload.done:true 면 착수 문장이어도 닫는다');
+  const p4 = say('pi1', 'cue2', '[조사 → @큐투] 타사 라이선스').item.id;
+  r = say('cue2', 'pi1', '1차 정리했습니다 — 나머지 2곳은 이어서 봅니다.', { reply_to: p4, progress: true });
+  ok(!r.closed && !!r.progress, 'payload.progress:true 면 결과 문장이 있어도 열어 둔다(중간 보고)');
+
+  // ⑤ 4항목 보고서는 '3) 앞으로 하겠습니다'가 있어도 결과 보고다
+  const p5 = say('pi1', 'vooy2', '[스펙 → @뷔투] 경조사노트 연동').item.id;
+  r = say('vooy2', 'pi1', '1) 프로젝트: 경조사노트 연동\n2) 완료: 스키마 설계안 작성\n3) 앞으로: 확정되면 피투가 구현하겠습니다\n4) 협업 필요: 없음', { reply_to: p5 });
+  ok(!!r.closed && r.closed.id === p5, '4항목 보고서는 닫는다(3)의 예정 문장에 속지 않는다)');
+
+  // ⑥ 착수 문장이 없는 평범한 답장은 예전 규칙 그대로(닫는다) — 보수적으로
+  const p6 = say('pi1', 'keyring2', '[대본 → @키투] 25초 대본').item.id;
+  r = say('keyring2', 'pi1', '대본 3편 첨부합니다. 1편: 찜질 벨트 …', { reply_to: p6 });
+  ok(!!r.closed && r.closed.id === p6, '착수 표현이 없으면 예전처럼 닫는다');
+
+  // ⑦ 정리(sweep)도 착수 보고를 '답장됨'으로 보지 않는다 · 브리핑은 '답만 함'으로 센다
+  const sw = post({ action: 'queue_sweep', key: KS });
+  ok(!(sw.items || []).some(x => x.id === p2 && x.kind === 'answered'), 'queue_sweep 미리보기가 착수 보고만 있는 원글을 답장됨으로 닫지 않는다');
+  const p7 = say('pi1', 'cue', '[정리 → @큐] 이번 주 일정').item.id;
+  say('cue', 'pi1', '정리해서 오후에 보고드리겠습니다.', { reply_to: p7 });
+  const cueB = post({ action: 'queue_brief', key: KS }).agents.find(a => a.id === 'cue');
+  ok(cueB && cueB.replied_open >= 1, '브리핑은 착수만 한 일을 "답만 함(replied_open)"으로 센다 — 끝난 일로 안 센다');
+  const gsSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+  ok(/QQ_REPORT_RULE[\s\S]{0,1500}착수했습니다·하겠습니다/.test(gsSrc), '규칙 문구(report_rule)에 착수 보고 안내가 실린다');
+}
+
+console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리핑에 안 보인다 (2026-12-03)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHB = 'SHEETidBriefTest001';
+  const HEADB = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const mk = (id, at, source, payload, status) => {
+    const row = new Array(HEADB.length).fill('');
+    row[HEADB.indexOf('id')] = id; row[HEADB.indexOf('created_at')] = at; row[HEADB.indexOf('source')] = source;
+    row[HEADB.indexOf('type')] = 'claude_prompt'; row[HEADB.indexOf('payload')] = JSON.stringify(payload);
+    row[HEADB.indexOf('status')] = status || 'DONE';
+    return row;
+  };
+  const nowIso = new Date(S.sb.Date.now() - 60000).toISOString();   // 가짜 서버 시계 기준 '오늘'
+  S.addSheet(SHB, { 'Command_Queue': [HEADB.slice(0),
+    mk('Q-b1', '2026-11-29T12:43:58+09:00', 'zztest', { prompt: '[시험] 인코딩 확인', mode: 'ask', kind: 'chat', target: 'portal' }),
+    mk('Q-b2', '2026-11-27T16:32:42+09:00', 'audit', { prompt: '🌿어사이드 상태', mode: 'ask', kind: 'chat', target: 'notebook' }),
+    mk('Q-b3', nowIso, 'newbot', { prompt: '[새 비서] 오늘 첫 보고', mode: 'ask', kind: 'chat', target: 'portal' })] });
+  S.props.QUEUE_SHEET_ID = SHB;
+  const ids = post({ action: 'queue_brief', key: KS }).agents.map(a => a.id);
+  ok(ids.indexOf('zztest') < 0 && ids.indexOf('audit') < 0, '며칠 전 한 번 말한 시험 발신자(zztest·audit)는 빠진다');
+  ok(ids.indexOf('newbot') >= 0, '오늘 말한 새 비서는 그대로 보인다');
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 9명은 늘 보인다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
