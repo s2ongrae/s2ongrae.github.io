@@ -1687,6 +1687,19 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   ok(post({ action: 'queue_inbox', key: KB }).ok === false && post({ action: 'queue_inbox', key: KB, as: 'portal' }).ok === false, 'as 가 없거나 portal 이면 거절');
   const gi = JSON.parse(S.sb.doGet({ parameter: { action: 'queue_inbox', key: KB, as: 'keyring' } }).getContent());
   ok(gi.ok === true && gi.as === 'keyring', 'GET queue_inbox 도 읽힌다(주기 확인용)');
+  // 2026-12-03 — 받은편지함 항목은 비서가 쓰는 칸만, 남의 앞 긴 글은 800자에서 자른다(내 앞 말은 전체)
+  const longTxt = '긴 보고 내용입니다. '.repeat(120);                   // 약 1,300자(접수 한도 2,000자 안)
+  const wAll = enq('pi1', chat('all', '@전체 ' + longTxt));
+  const wMine = enq('pi1', chat('keyring', '@키링 ' + longTxt));
+  const slimIb = post({ action: 'queue_inbox', key: KB, as: 'keyring' });
+  const xRef = slimIb.items.find(x => x.id === wAll.item.id), xMine = slimIb.items.find(x => x.id === wMine.item.id);
+  ok(xMine && xMine.summary.length > 1000 && !xMine.ref && !xMine.cut, '내 앞 말은 본문 전체가 내려간다(일을 하려면 다 필요)');
+  ok(xRef && xRef.ref === true && xRef.cut === true && xRef.summary.length <= 801, '@전체(참고용) 긴 글은 800자에서 자르고 ref·cut 으로 알린다');
+  ok(xMine && !('risk_level' in xMine) && !('approval_hash' in xMine) && !('beat_at' in xMine) && !('diff_summary' in xMine) && !('workspace' in xMine),
+    '승인 해시·워커 신호·diff 요약 같은 비서가 안 쓰는 칸은 내려가지 않는다');
+  ok(xMine && xMine.id && xMine.source === 'pi1' && xMine.target === 'keyring' && xMine.kind === 'chat' && xMine.status === 'PENDING' && Array.isArray(xMine.mentions) && Array.isArray(xMine.reactions),
+    '판단·답장에 필요한 칸(id·source·target·kind·status·mentions·reactions)은 그대로');
+  ok(slimIb.shown === slimIb.items.length && slimIb.more === Math.max(0, slimIb.count - slimIb.items.length), '보여 준 건수(shown)와 남은 건수(more)를 알려 준다');
   // 확인 기록 — 받은편지함·queue_head target 을 읽으면 브리핑에 '마지막 확인'이 남는다
   S.sb.doGet({ parameter: { action: 'queue_head', key: KB, target: 'keyring2' } });
   b = post({ action: 'queue_brief', key: KB });
@@ -3047,6 +3060,21 @@ console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요
   ok(JSON.parse(S.sb.doGet({ parameter: { action: 'cal_list', key: kCue } }).getContent()).ok !== true, 'GET 으로는 일정이 열리지 않는다(POST 만)');
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
   ok(/if \(!agentAllowed_\(auth\.id, body\.action\)\)/.test(src), 'POST 문은 비서별 표(agentAllowed_)로 가린다');
+}
+
+console.log('36) 🤝 지시문 8개 — 동료와 일하기·읽기 습관·비밀 없음 (2026-12-03)');
+{
+  const fsx = require('fs'), px = require('path');
+  ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2'].forEach(id => {
+    const md = fsx.readFileSync(px.join(__dirname, '..', 'docs', 'agents', id + '.md'), 'utf8').replace(/\r\n/g, '\n');
+    const blk = (md.match(/## 붙여 넣을 지시문\n\n```\n([\s\S]*?)\n```/) || [])[1] || '';
+    ok(/【동료와 일하기 — 업무 지시·협업】/.test(blk) && /【읽기 습관 — 쓸데없이 읽지 않는다】/.test(blk), id + ': 동료와 일하기·읽기 습관 블록이 있다');
+    ok(/reply_to 는 달지 않는다/.test(blk) && /통째로 다른 비서에게 떠넘기지 않는다/.test(blk) && /ref:true/.test(blk), id + ': 지시에 reply_to 금지·재위임 금지·ref 규칙');
+    ok(blk.indexOf('【동료와 일하기') < blk.indexOf('【하지 않는 것】'), id + ': 하지 않는 것 앞에 들어 있다');
+    ok(!/kr-[A-Za-z0-9_-]{8,}/.test(blk) && !/script\.google\.com/.test(blk) && !/[0-9a-f]{64}/.test(blk), id + ': 열쇠·서버 주소가 없다(공개 저장소)');
+  });
+  const pi = fsx.readFileSync(px.join(__dirname, '..', 'docs', 'agents', 'pi1.md'), 'utf8');
+  ok(/동료 지시\)에는 끼어들지 않는다/.test(pi) && /큰 일"을 한 줄로 올리면/.test(pi), '총괄은 동료 지시에 끼어들지 않고 큰 일은 쪼개 배분한다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

@@ -226,7 +226,7 @@
       var items = Array.isArray(d.items) ? d.items : [];
       var lines = items.map(function(x, i){
         var t = String(x.summary || x.prompt || '').replace(/\s+/g, ' ').slice(0, 300);
-        return (i + 1) + ') id=' + x.id + ' · from=' + (x.source || '') + ' · to=' + (x.target || '') + ' · ' + (x.status || '') + '\n   ' + t;
+        return (i + 1) + ') id=' + x.id + ' · from=' + (x.source || '') + ' · to=' + (x.target || '') + ' · ' + (x.status || '') + (x.ref ? ' · 참고용(내 일 아님 — 반응·답장 안 함)' : '') + '\n   ' + t;
       });
       say('ok', '받은편지함 ' + (Number(d.count) || 0) + '건', lines.join('\n') || '할 일 없음 — 이번 주기는 끝(아무 말도 하지 않는다).');
       return d;

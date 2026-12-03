@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.keys';
+const SERVER_VERSION = '2026-12-03.inbox';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3173,6 +3173,27 @@ function qqCheckMark_(id) {
     CacheService.getScriptCache().put(QQ_CHECK_LOG_KEY, JSON.stringify(cur), 21600);
   } catch (e) { /* 진단용 기록 — 실패해도 읽기에는 영향 없다 */ }
 }
+/**
+ * 받은편지함 항목을 비서가 쓰는 칸만 남기고 줄인다(2026-12-03, 레이 님 "애들이 쓸데없는 걸 읽는다").
+ *  · 한 항목이 30칸(승인 해시·워커 신호·diff 요약 …)으로 내려가 매 주기 토큰을 먹었다 → 비서가 판단·답장에 쓰는 칸만.
+ *  · **내 앞 말·내가 집은 말은 본문 전체**(일을 하려면 다 필요하다). **남의 앞 말(@전체·멘션·협업 알림 = 참고용)은 800자까지만**
+ *    — 긴 보고 20건이 그대로 내려오던 것을 막는다. 참고용은 `ref:true` 로 표시하고, 일을 맡은 게 아니면 더 읽지 않는다.
+ */
+const QQ_INBOX_REF_MAX = 800;
+function qqInboxSlim_(x, me) {
+  const mine = x.target === me || (x.status === 'RUNNING' && x.claimed_by === me);
+  let summary = String(x.summary == null ? '' : x.summary);
+  let cut = false;
+  if (!mine && summary.length > QQ_INBOX_REF_MAX) { summary = summary.slice(0, QQ_INBOX_REF_MAX) + '…'; cut = true; }
+  const o = { id: x.id, status: x.status, source: x.source, target: x.target, kind: x.kind,
+    created_at: x.created_at, mentions: x.mentions, reply_to: x.reply_to || undefined, summary: summary,
+    reactions: x.reactions };
+  if (x.status === 'RUNNING') o.claimed_by = x.claimed_by;
+  if (x.files && x.files.length) o.files = x.files;
+  if (x.approval) o.approval = x.approval;
+  if (!mine) { o.ref = true; if (cut) o.cut = true; }
+  return o;
+}
 /** 내 받은편지함 — {action:'queue_inbox', key, as:'keyring', since?} (GET 도 됨) */
 function queueInbox(body) {
   const me = qqLow_(body && (body.as || body.target));
@@ -3248,6 +3269,7 @@ function queueInbox(body) {
   const rmap = qqReactRead_(ctx);
   qqDeliverMark_(ctx, me, items.map(function (x) { return x.id; }), rmap);
   items.forEach(function (x) { x.reactions = rmap[x.id] || []; });
+  const slim = items.map(function (x) { return qqInboxSlim_(x, me); });   // 2026-12-03 — 비서가 안 쓰는 칸·남의 긴 글을 빼 토큰을 아낀다
   // 2026-12-03 — 총괄(pi1)의 받은편지함에는 팀 현황(일감 수·멈춘 비서·대신할 비서)을 같이 싣는다.
   //  배분할 때 멈춘 비서에게 또 주지 않고, 이미 멈춘 비서의 일은 queue_reassign 으로 넘기게.
   let team = null;
@@ -3261,7 +3283,8 @@ function queueInbox(body) {
     } catch (e) { team = null; }
   }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
-    items: items, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined,
+    shown: slim.length, more: Math.max(0, count - slim.length),
+    items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined,
     how: '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
       '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
       '@전체·@all 요청은 즉시 착수하지 말고 총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧)을 확인한 뒤 담당자만 실행하세요.' };

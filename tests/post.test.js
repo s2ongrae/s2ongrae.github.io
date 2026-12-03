@@ -198,6 +198,10 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(r.calls.length === 1 && r.calls[0].body.action === 'queue_inbox' && r.calls[0].body.as === 'keyring' && r.calls[0].body.key === TK, '#inbox=1 → 비서 열쇠로 queue_inbox 한 번');
     ok(/^받은편지함 1건/.test(r.els.status.textContent) && /id=Q-20261203-103800-abcd · from=pi1 · to=keyring/.test(r.els.detail.textContent), '할 일을 id·보낸 이·대상과 함께 글로 펼친다');
     ok((r.els.detail.textContent + r.els.status.textContent).indexOf(TK) < 0, '열쇠 글자는 화면에 안 나온다');
+    const rref = runPage('#as=keyring&inbox=1', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK },
+      { ok: true, count: 1, items: [{ id: 'Q-ref1', source: 'pi1', target: 'all', status: 'DONE', summary: '@전체 공지', ref: true }] });
+    await new Promise(res => setTimeout(res, 30));
+    ok(/id=Q-ref1 · from=pi1 · to=all · DONE · 참고용/.test(rref.els.detail.textContent), '참고용(ref) 말은 화면에서 "참고용"으로 갈린다');
     const r0 = runPage('#as=keyring&inbox=1', { portal_server_url: URL0, ['portal_agent_key_keyring']: TK }, { ok: true, count: 0, items: [] });
     await new Promise(res => setTimeout(res, 30));
     ok(/할 일 없음/.test(r0.els.detail.textContent), '0건이면 "할 일 없음 — 이번 주기는 끝"');
