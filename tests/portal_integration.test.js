@@ -2126,5 +2126,53 @@ console.log('AL) 📎 파일·이미지 공유 — 붙이기 · 올리기 · 말
   ok(/\.room-file\{/.test(html) && /\.chat-img\{/.test(html) && /\.rf\{/.test(html), '첨부 스타일(버튼·미리보기·사진)');
 }
 
+console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프로젝트 묶음 · 비서 한마디 · 이스케이프 · 폰 CSS (2026-12-03)');
+{
+  const SD = mk();
+  const D = makeDevice(SD);
+  const yIso = new Date(2026, 11, 2, 15, 0, 0).toISOString();
+  const tIso = new Date(2026, 11, 3, 8, 0, 0).toISOString();
+  const items = [
+    { id: 'a1', status: 'DONE', type: 'claude_prompt', workspace: 'smartstore-hub', finished_at: yIso, summary: '상품명 정리', source: 'portal', target: 'notebook', kind: 'order' },
+    { id: 'a2', status: 'DONE', type: 'claude_prompt', workspace: 'smartstore-hub', finished_at: yIso, summary: '가격표', source: 'portal', target: 'notebook', kind: 'order' },
+    { id: 'a3', status: 'DONE', type: 'toss_sync', workspace: '', finished_at: yIso, summary: '토스 동기화', source: 'portal' },
+    { id: 'a4', status: 'DONE', type: 'claude_prompt', workspace: '', finished_at: yIso, summary: '<img src=x onerror=alert(1)>', source: 'portal' },
+    { id: 'a5', status: 'DONE', type: 'claude_prompt', workspace: 'content-hub', finished_at: tIso, summary: '오늘 끝난 일', source: 'portal' },
+    { id: 'a6', status: 'RUNNING', type: 'claude_prompt', workspace: 'gaegyebu', created_at: tIso, summary: '실행 중', source: 'portal' }
+  ];
+  D.run('var __ITEMS = ' + JSON.stringify(items));
+  const ev = { '2026-12-03': [{ title: '11시 미팅', time: '11:00', allDay: false }], '2026-12-05': [{ title: '종일 행사', time: '', allDay: true }], '2026-12-30': [{ title: '먼 일정', time: '', allDay: true }] };
+  const tasks = [{ title: '오늘 마감', done: false, due: '2026-12-03T00:00:00.000Z' }, { title: '다음 주', done: false, due: '2026-12-08T00:00:00.000Z' }, { title: '기한 없음', done: false, due: '' }, { title: '끝난 것', done: true, due: '2026-12-03T00:00:00.000Z' }];
+  const m = D.get('dayModel(new Date(2026,11,3,10,0,0), ' + JSON.stringify(tasks) + ', ' + JSON.stringify(ev) + ', __ITEMS, {count:2})');
+  ok(m.yesterday.total === 4 && m.yesterday.groups.length === 3, '① 어제 끝난 일 4건이 프로젝트 3곳으로 묶인다(오늘 끝난 일은 뺌)');
+  ok(m.yesterday.groups[0].p.k === 'smartstore' && m.yesterday.groups[0].n === 2, '① 스마트스토어 2건');
+  ok(m.yesterday.groups.some(g => g.p.k === 'gaegyebu') && m.yesterday.groups.some(g => g.p.k === 'life'), '① 토스 동기화는 가계부, 작업 위치 없으면 생활·행정');
+  ok(m.today.events.length === 1 && m.today.tasks.length === 1 && m.today.tasks[0].title === '오늘 마감', '② 오늘 일정 1·오늘까지 할 일 1(끝난 것 제외)');
+  ok(m.today.undated === 1 && m.today.running === 1 && m.today.appr === 2, '② 기한 없는 할 일·실행 중·결정 대기');
+  ok(m.soon.events.length === 1 && m.soon.events[0].day === '2026-12-05' && m.soon.tasks.length === 1, '③ 앞으로 7일 안 일정·기한만(30일 뒤 일정은 안 나옴)');
+  ok(m.hint.length === 3 && /결정 대기 2건/.test(m.hint[0]) && /11:00/.test(m.hint[1]), '비서 한마디 — 결정·일정·할 일 순, 최대 3개');
+  const none = D.get('dayModel(new Date(2026,11,3,10,0,0), null, {}, [], null)');
+  ok(none.hint.length === 0 && none.yesterday.total === 0 && none.tasksKnown === false, '재료가 없으면 지어내지 않는다');
+
+  // 화면
+  D.config();
+  D.run('DAY_TASKS = ' + JSON.stringify(tasks) + '; DAY_EV = ' + JSON.stringify(ev) + '; DAY_EV_OK = true; ORD_ITEMS = __ITEMS; APPR = {count:0, items:[]}; dayRender();');
+  const b = D.el('day-body').innerHTML;
+  ok(/day-sec" open><summary>▶️ 오늘/.test(b) && !/day-sec" open><summary>⏪/.test(b), '오늘 칸만 펼쳐서 시작');
+  ok(/묘한살림 2건/.test(b) && /11:00/.test(b) && /오늘 마감/.test(b) && /12\/05/.test(b), '세 칸에 내용이 그려진다');
+  ok(b.indexOf('<img') < 0 && /&lt;img src=x/.test(b), '밖에서 온 글은 esc 로 가린다');
+  ok(/먼저 볼 것/.test(D.el('day-hint').innerHTML) || /급한 것은 없어요/.test(D.el('day-hint').innerHTML), '비서 한마디 줄');
+
+  // 서버 설정 전에는 요청을 안 보낸다
+  const D0 = makeDevice(mk());
+  await D0.run('dayLoad(true)');
+  ok(D0.calls.length === 0, '서버 설정 전에는 dayLoad 가 요청을 보내지 않는다');
+
+  // 배선 · CSS
+  ok(html.indexOf('id="day-card"') > 0 && html.indexOf('id="day-card"') < html.indexOf('id="approval-card"'), '카드는 승인함 위에 있다');
+  ok(/dayLoad\(\); autoSweep\(\)/.test(html) && /DAY_TASKS=tasks/.test(html), 'bootData 와 할 일 그리기에 연결');
+  ok(/\.day-card\{/.test(html) && /\.day-sec>summary\{[^}]*min-height:36px/.test(html) && /@media[^{]*\{[\s\S]*?\.day-card\{padding:16px\}/.test(html), '폰 CSS(터치 높이·여백)');
+}
+
 console.log(`\n포털 통합 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail?1:0);
 })();

@@ -1150,6 +1150,19 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 }
 
 /* ── 📋 오늘 브리핑 (2026-11-26) — 비서 9명이 오늘 뭘 했고 뭐가 밀렸는지 맨 위 한 판 ── */
+.day-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #F5A524;min-width:0}
+.day-hello{font-size:14px;font-weight:700;margin:2px 0 4px}
+.day-hint{font-size:13px;color:var(--muted,#667);margin-bottom:8px;line-height:1.5}
+.day-body{display:grid;gap:8px}
+.day-sec{border:1px solid var(--line,#e6e9f2);border-radius:12px;padding:0 12px}
+.day-sec>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:700;padding:10px 0;display:flex;align-items:center;gap:6px;min-height:36px}
+.day-sec>summary::-webkit-details-marker{display:none}
+.day-sec[open]>summary{border-bottom:1px solid var(--line,#e6e9f2);margin-bottom:6px}
+.day-n{font-weight:600;font-size:12px;color:var(--muted,#667)}
+.day-row{display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:13px;line-height:1.45;min-width:0}
+.day-row .t{flex:0 0 auto;min-width:44px;color:var(--muted,#667);font-variant-numeric:tabular-nums}
+.day-row .x{min-width:0;overflow-wrap:anywhere}
+.day-none{font-size:13px;color:var(--muted,#667);padding:6px 0 10px}
 .brief-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #526DFF;min-width:0}
 .brief-card .section-head{margin-bottom:6px}
 .brief-sum{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
@@ -1233,6 +1246,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .rxc.rx-na{background:#F5F5F7;color:#8995A8;border-color:#E6E8EE}
 @media(max-width:700px){
   .brief-card{padding:16px}
+  .day-card{padding:16px}
   .brief-list{grid-template-columns:minmax(0,1fr)}
 }
 
@@ -1301,6 +1315,20 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 </header>
 
 <div class="page">
+
+  <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
+  <section class="day-card" id="day-card" aria-label="오늘의 브리핑">
+    <div class="section-head">
+      <div class="section-title">☀️ 오늘의 브리핑 <span class="badge badge-blue" id="day-badge"></span></div>
+      <div class="ord-head-right">
+        <button class="ord-refresh" onclick="dayLoad(true)" title="어제·오늘·앞으로를 지금 다시 읽기" aria-label="오늘의 브리핑 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="day-hello" id="day-hello"></div>
+    <div class="day-hint" id="day-hint"></div>
+    <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
+    <div class="brief-note" id="day-note"></div>
+  </section>
 
   <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
   <section class="appr-card empty" id="approval-card" aria-label="승인함">
@@ -4314,6 +4342,120 @@ async function briefLoad(force){
     return null;
   } finally { BRIEF_BUSY = false; }
 }
+/* ☀️ 오늘의 브리핑 (2026-12-03, 레이 님 "일일 브리핑처럼 — 어제 한 프로젝트·오늘 할 일·앞으로 할 일")
+ *  서버를 새로 부르지 않는다: 이미 읽는 할 일(getTasks)·일정(getCalendarEvents)·오더함(ORD_ITEMS)·승인함(APPR)을
+ *  화면에서 합친다. 어제 한 일은 오더함이 주는 최근 목록 안에서만 센다(그래서 '확인된 범위'라고 밝힌다).
+ *  비서 한마디는 규칙으로 뽑은 문장이다(토큰 0원, 지어낸 숫자 없음). */
+const DAY_PROJ = [
+  {k:'smartstore', ic:'🛒', n:'묘한살림', re:/smartstore/}, {k:'content', ic:'🎬', n:'콘텐츠허브', re:/content/},
+  {k:'gaegyebu', ic:'📒', n:'가계부', re:/gaegyebu/}, {k:'insurance', ic:'🏦', n:'보험관리툴', re:/insurance/},
+  {k:'portal', ic:'🖥️', n:'포털·연동', re:/portal|hub-agent|s2ongrae/}
+];
+const DAY_LIFE = {k:'life', ic:'📋', n:'생활·행정'};
+const DAY_TTL = 5 * 60000;
+let DAY_TASKS = null, DAY_EV = {}, DAY_EV_OK = false, DAY_AT = 0, DAY_BUSY = false;
+function dayKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayProjOf(it){
+  const ws = String((it && it.workspace) || '').toLowerCase();
+  if(it && it.type === 'toss_sync') return DAY_PROJ[2];
+  return DAY_PROJ.find(function(p){ return p.re.test(ws); }) || DAY_LIFE;
+}
+function dayEvTxt(ev){ return {t: ev && ev.allDay ? '종일' : String((ev && ev.time) || ''), x: String((ev && ev.title) || '(제목 없음)')}; }
+/** 순수 함수 — 화면 없이 시험한다. nowD: Date, tasks: [{title,done,due}]|null, evMap: {'YYYY-MM-DD':[{title,time,allDay}]}, items: 오더 목록, appr: 승인함 */
+function dayModel(nowD, tasks, evMap, items, appr){
+  const tk = dayKey(nowD), yk = dayKey(new Date(nowD.getTime() - 86400000));
+  const week = []; for(let i = 1; i <= 7; i++) week.push(dayKey(new Date(nowD.getTime() + i * 86400000)));
+  const list = Array.isArray(items) ? items : [];
+  const real = list.filter(function(it){ try { return !ordIsPlainReply(it); } catch(e) { return true; } });
+  const groups = {};
+  let yTotal = 0;
+  real.forEach(function(it){
+    if(String(it.status || '').toUpperCase() !== 'DONE') return;
+    const t = Date.parse(String(it.finished_at || ''));
+    if(!isFinite(t) || dayKey(new Date(t)) !== yk) return;
+    const p = dayProjOf(it); const g = groups[p.k] || (groups[p.k] = {p: p, n: 0, sample: ''});
+    g.n++; yTotal++;
+    if(!g.sample){ try { g.sample = ordShort(ordSumLine(it), 60); } catch(e) { g.sample = ''; } }
+  });
+  const ytasks = Array.isArray(tasks) ? tasks : null;
+  const open = ytasks ? ytasks.filter(function(t){ return !t.done; }) : [];
+  const dueKey = function(t){ return String(t.due || '').slice(0, 10); };
+  const todayTasks = open.filter(function(t){ const d = dueKey(t); return d && d <= tk; });
+  const soonTasks = open.filter(function(t){ const d = dueKey(t); return d && week.indexOf(d) >= 0; });
+  const undated = open.filter(function(t){ return !dueKey(t); }).length;
+  const soonEv = [];
+  week.forEach(function(k){ (evMap && evMap[k] || []).forEach(function(ev){ soonEv.push({day: k, ev: ev}); }); });
+  const running = real.filter(function(it){ return String(it.status || '').toUpperCase() === 'RUNNING'; });
+  const pending = real.filter(function(it){ return String(it.status || '').toUpperCase() === 'PENDING'; });
+  const apprN = appr ? (numOf(appr.count) || 0) : 0;
+  const m = {date: tk, yesterday: {total: yTotal, groups: DAY_PROJ.concat([DAY_LIFE]).map(function(p){ return groups[p.k]; }).filter(Boolean), seen: list.length},
+    today: {events: (evMap && evMap[tk]) || [], tasks: todayTasks, undated: undated, running: running.length, pending: pending.length, appr: apprN},
+    soon: {events: soonEv.slice(0, 8), more: Math.max(0, soonEv.length - 8), tasks: soonTasks.slice(0, 6)}, tasksKnown: !!ytasks};
+  const hint = [];
+  if(apprN) hint.push('결정 대기 ' + apprN + '건');
+  if(m.today.events.length){ const f = dayEvTxt(m.today.events[0]); hint.push('오늘 일정 ' + m.today.events.length + '건' + (f.t && f.t !== '종일' ? '(첫 ' + f.t + ')' : '')); }
+  if(todayTasks.length) hint.push('오늘까지 할 일 ' + todayTasks.length + '개');
+  m.hint = hint.slice(0, 3);
+  return m;
+}
+function dayRender(){
+  const body = document.getElementById('day-body');
+  if(!body) return;
+  if(!serverConfigured()) return;
+  if(DAY_TASKS === null && !DAY_EV_OK && !ORD_ITEMS.length && !APPR) return;     // 아직 아무것도 못 읽음 — 안내 문구 유지
+  const m = dayModel(new Date(), DAY_TASKS, DAY_EV, ORD_ITEMS, APPR);
+  const hello = document.getElementById('day-hello');
+  if(hello) hello.textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DAYS[now.getDay()] + '요일 · 일정 ' + m.today.events.length + ' · 할 일 ' + m.today.tasks.length + ' · 결정 ' + m.today.appr;
+  const hint = document.getElementById('day-hint');
+  if(hint) hint.innerHTML = m.hint.length ? '🧑‍💼 먼저 볼 것: ' + m.hint.map(esc).join(' · ') : '🧑‍💼 급한 것은 없어요. 편하게 시작해요.';
+  const sec = function(open, title, n, inner){
+    return '<details class="day-sec"' + (open ? ' open' : '') + '><summary>' + title + ' <span class="day-n">' + esc(n) + '</span></summary>' + inner + '</details>';
+  };
+  const row = function(t, x){ return '<div class="day-row"><span class="t">' + esc(t) + '</span><span class="x">' + esc(x) + '</span></div>'; };
+  const none = function(t){ return '<div class="day-none">' + esc(t) + '</div>'; };
+  const y = m.yesterday.groups.length
+    ? m.yesterday.groups.map(function(g){ return row(g.p.ic + ' ' + g.p.n + ' ' + g.n + '건', g.sample); }).join('')
+    : none('어제 끝낸 일이 최근 기록 안에 없어요.');
+  const yNote = '<div class="day-none">최근 ' + m.yesterday.seen + '건 기록 안에서 센 결과예요.</div>';
+  let t = '';
+  m.today.events.forEach(function(ev){ const e = dayEvTxt(ev); t += row(e.t, e.x); });
+  m.today.tasks.forEach(function(k){ t += row('☐', k.title); });
+  if(m.today.running) t += row('▶', '지금 실행 중인 일 ' + m.today.running + '건');
+  if(m.today.pending) t += row('⏳', '차례를 기다리는 일 ' + m.today.pending + '건');
+  if(m.today.appr) t += row('🔔', '결정할 승인 ' + m.today.appr + '건 — 아래 승인함에서');
+  if(m.today.undated) t += row('·', '기한 없는 할 일 ' + m.today.undated + '개');
+  if(!t) t = none(m.tasksKnown ? '오늘 잡힌 일정·할 일이 없어요.' : '할 일·일정을 불러오는 중이에요.');
+  let s2 = '';
+  m.soon.events.forEach(function(x){ const e = dayEvTxt(x.ev); s2 += row(x.day.slice(5).replace('-', '/'), (e.t && e.t !== '종일' ? e.t + ' ' : '') + e.x); });
+  if(m.soon.more) s2 += none('…외 ' + m.soon.more + '건');
+  m.soon.tasks.forEach(function(k){ s2 += row(String(k.due).slice(5, 10).replace('-', '/'), '☐ ' + k.title); });
+  if(!s2) s2 = none('이번 주에 잡힌 일정·기한이 없어요.');
+  body.innerHTML = sec(false, '⏪ 어제 한 일', m.yesterday.total + '건', y + yNote) +
+    sec(true, '▶️ 오늘', (m.today.events.length + m.today.tasks.length) ? m.today.events.length + '일정 · ' + m.today.tasks.length + '할 일' : '', t) +
+    sec(false, '⏩ 앞으로 7일', (m.soon.events.length + m.soon.tasks.length) + '건', s2);
+  const badge = document.getElementById('day-badge');
+  if(badge) badge.textContent = m.today.appr ? '결정 ' + m.today.appr : '';
+}
+async function dayLoad(force){
+  if(DAY_BUSY) return;
+  if(!serverConfigured()) return;
+  if(!force && DAY_AT && Date.now() - DAY_AT < DAY_TTL){ dayRender(); return; }
+  DAY_BUSY = true;
+  try{
+    const n = new Date(), months = [n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0')];
+    const e7 = new Date(n.getTime() + 7 * 86400000);
+    if(e7.getMonth() !== n.getMonth()) months.push(e7.getFullYear() + '-' + String(e7.getMonth() + 1).padStart(2, '0'));
+    const ev = {}; let okAny = false;
+    for(const ym of months){
+      const d = await post({action: 'getCalendarEvents', ym: ym});
+      if(d && d.ok){ okAny = true; Object.keys(d.events || {}).forEach(function(k){ ev[k] = d.events[k]; }); }
+    }
+    if(okAny){ DAY_EV = ev; DAY_EV_OK = true; }
+    DAY_AT = Date.now();
+  } catch(e){ /* 일부만 보여 줘도 된다 */ }
+  finally { DAY_BUSY = false; }
+  try { dayRender(); } catch(e) {}
+}
 /* ── 🔔 승인함 (2026-11-27, 사용자 "내가 승인 필요한 것만 딱딱 볼 수 있게") ─────────────
  *  서버 approval_list 한 번으로 ① 비서의 승인 요청(kind:'approval') ② 실행 승인 대기(WAITING_APPROVAL)
  *  ③ 승인을 묻는 대화(자동 감지 — 확실하지 않다고 표시)를 모은다. 결정(✅·⏸·🚫)은 approval_decide 하나로 —
@@ -4380,6 +4522,7 @@ function renderAppr(){
   if(at) at.textContent = clockText(d.at) ? clockText(d.at) + ' 기준' : '';
   box.innerHTML = d.items.length ? d.items.map(apprRow).join('')
     : '<div class="ord-empty" style="padding:4px 0;text-align:left">결정할 것이 없어요 ✓</div>';
+  try { dayRender(); } catch(e) {}
   const note = document.getElementById('appr-note');
   if(note) note.textContent = d.local
     ? '서버가 아직 승인함을 모르는 배포예요 — 지금은 실행 승인 대기만 보여요(Code.gs 재배포 뒤 비서의 승인 요청까지 모여요).'
@@ -4442,6 +4585,7 @@ function briefPick(btn){
 }
 function applyOrderList(d){
   ORD_ITEMS = Array.isArray(d.items) ? d.items : [];
+  try { dayRender(); } catch(e) {}
   // 📋 브리핑 — 예전 배포면 이 목록으로 다시 어림하고, 새 배포면 1분 넘었을 때만 다시 읽는다
   if(BRIEF_MODE === 'local'){ BRIEF = briefFromItems(ORD_ITEMS); try { renderBrief(); } catch(e) {} }
   else if(BRIEF_MODE === 'server' && Date.now() - BRIEF_AT > BRIEF_TTL){ try { briefLoad(); } catch(e) {} }
@@ -5281,6 +5425,7 @@ function renderTasks(tasks){
   document.getElementById('task-count').textContent=`${active.length}개 남음`;
   const all=[...active,...done];
   renderTasks._cache=all;
+  DAY_TASKS=tasks; try{dayRender();}catch(e){}
   if(!all.length){el.innerHTML='<div class="empty">할 일이 없어요 😊</div>';return;}
   el.innerHTML=all.map((t,i)=>`
     <div class="task-item${t.done?' done-item':''}">
@@ -6096,7 +6241,7 @@ async function restoreMemoCheckpoint(id){
   saveLocalMemos(); renderMemos(); closeSettings();
   await forcePushMemos('체크포인트 복원');
 }
-function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); autoSweep(); }
+function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); dayLoad(); autoSweep(); }
 /**
  * 🧹 자동 정리(2026-11-27) — 포털을 열면 6시간에 한 번 서버 queue_sweep {auto:true} 를 부른다.
  *  안전한 갈래만 닫는다: 답장 끝난 말 · 예전 @전체 공지·알림 · 접수(👀) 뒤 3일 방치 · 3일 넘은 보류 브랜치 기록.
