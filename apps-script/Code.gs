@@ -1614,7 +1614,7 @@ const QQ_PROP_WS = 'QUEUE_WORKSPACES';            // (선택) 허용 워크스�
 // AI 엔진 — 노트북 lib/engines.js 의 ENGINE_IDS 와 같아야 한다.
 //   auto 는 claude → agy → freellmapi 순으로 넘어간다(워커가 판단).
 const QQ_ENGINES = ['auto', 'claude', 'agy', 'freellmapi'];
-const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2ongrae.github.io';
+const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2ongrae.github.io,plannermate-app';
 // 오더를 낸 곳(source) — 이 화면은 portal, 피원은 pi1, 피투는 pi2.
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
@@ -1917,7 +1917,7 @@ const QQ_REVIEW = 'REVIEW_NEEDED';
 //  · 되돌릴 수 없거나 비밀값·배포를 건드리는 지시는 프롬프트에 있으면 수동
 //  · 같은 조건표가 노트북(hub-agent lib/approval.js)·게이트웨이(CommandQueue.gs)에도 있어
 //    실행 직전에 한 번 더 검증한다(제로 트러스트).
-const QQ_AUTO_WS = ['gaegyebu', 'content-hub', 'insurance-manager', 'smartstore-hub'];
+const QQ_AUTO_WS = ['gaegyebu', 'content-hub', 'insurance-manager', 'smartstore-hub', 'plannermate-app'];
 const QQ_AUTO_DENY = [
   [/\brm\s+-[a-z]*[rf][a-z]*\b/i, 'rm -rf'],
   [/\bgit\s+reset\s+--hard\b/i, 'git reset --hard'],
