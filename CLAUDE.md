@@ -145,7 +145,8 @@
   **🎨 비서 마크(2026-11-26)**: `agentMark(id)` 한 곳이 아바타·이름 배지·대상 칩·발신 필터·지금 작업 중·사용량 카드·역할표를 모두 그린다. **계열 = 글리프+색**, **호기 = 1호기 채움 / 2호기 밝은 바탕+계열 테두리+숫자 배지**(색을 못 가려도 모양·숫자로 읽힌다). 외부 CDN 없이 인라인 SVG(`MARK_GLYPH`) — 오프라인·작은 화면에서 안 깨진다. `icon`(이모지)은 **데이터·select option·토스트**에만 남는다. 회의실 PWA 는 `roomMark`/`ROOM_GLYPH` 로 같은 규칙을 복제한다(`<ROOM_CORE>` 안, DOM 없음).
   예전처럼 모든 왼쪽 말풍선이 '🏠 집 노트북'으로 보이지 않는다(`ordSenderKey` 가 발신 id 를 명부에서 찾는다).
   **부계정 비서 자동 이름(2026-11-25 v28)**: `cue2` · `vooy2` · `keyring2` · `pi3` · `*_2` 처럼 번호가 붙은 id 는 `agentAutoInfo()` 가 베이스 이름+번호·같은 담당으로 읽고, 마크는 `markInfo()` 가 **같은 계열 + 2호기 테두리 + 숫자 배지**로 그린다(큐/큐투 · 부이/뷔투 · 키링/키투 · 피3). 코드 수정 없이 합류된다.
-- **입력바**: 프리셋(`ORD_PRESETS`, 채우기만) · 대상 칩(`@전체 @피원 @피투 @노트북`) · 모드(💬대화 / 📦오더 / ✏️수정 — 체크박스 `#ord-edit-mode` 와 같은 값을 본다) · 발신 select.
+- **입력바**: 프리셋(`ORD_PRESETS`, 채우기만) · 대상 칩(`@전체 @피원 @피투 @노트북 @제미나이 @클로드 …`) · 모드(💬대화 / 📦오더 / ✏️수정 — 체크박스 `#ord-edit-mode` 와 같은 값을 본다) · 발신 select.
+  **🧩 엔진 이름 대상(2026-12-06 · 통합 비서실 1단계)**: `ORD_ENGINE_TARGETS` 의 `@제미나이`(target=`gemini`→`agy`)·`@클로드`(target=`claude`→`claude`) 칩은 **비서가 아니라 엔진**이다 — 집 노트북에서 돌기 때문에 노트북이 집고(`ordTargetKey`→`notebook`), 화면에는 부른 이름 그대로 보인다(`ordTargetView`); 말풍선 라벨·검색·검색이 그 이름을 쓴다. 보낼 때 엔진도 그 이름에 고정한다(`payload.engine`). 이름을 불렀는데 그 엔진이 막히면 **다른 엔진으로 대신 답하지 않고 사유를 답한다**(워커 `lib/chat.js`). 답장 첫 줄에는 `〔agy · 제미나이〕` 같은 엔진 꼬리표가 붙는다(㉠ · 발신자 분리는 2단계). 회의실 PWA 는 `ROOM_ENGINE_TARGETS` 로 같은 id·이름을 복제한다 — 한쪽만 고치면 이름이 갈라진다.
 - **대화(kind='chat')**: `claude_prompt` + `payload.kind='chat'` + `target`. 노트북(`hub-agent lib/chat.js`)이 코드가 아니라
   "이렇게 하겠습니다" 답장을 `result` 에 쓴다. 같은 큐·같은 시트 규격이라 **Queue 타입 추가 없음**.
 - **참여자 레지스트리(`AGENT_SEED`)**: 새 비서(부이·큐 …)는 배열에 **한 줄**만 넣으면 사용량 카드·@멘션 칩·말풍선 배지가 같이 늘어난다.
@@ -243,6 +244,7 @@
 - **대화는 @노트북을 직접 부를 때만 노트북이 읽는다(2026-11-26)**: 토큰을 아끼기 위해 `kind='chat'` 은 `target==='notebook'` 일 때만 노트북 워커가 집는다.
   `target='all'`·빈 대상·본문 멘션만 있는 대화는 노트북 몫이 아니다(다른 비서가 웹훅·자기 창구로 읽는다). 실행 오더(`git_pull`·`toss_sync`·`content_render`·일반 `claude_prompt`)는 예전대로 빈 대상·notebook·all 이면 노트북이 집는다.
   같은 규칙이 `hub-agent` 의 `lib/targets.js`(`forNotebook`)·`gas/CommandQueue.gs`(`cqForNotebook_`)에 있다. 회의실 **기본 대상은 `all`**(저장 키 `portal_ord_target_v2`) — 노트북을 부르려면 `@노트북` 칩을 직접 고른다.
+  **단, 엔진 이름(`gemini`·`claude`)으로 부른 대화는 노트북이 집는다**(2026-12-06 1단계 — 엔진이 집 노트북에서 돈다. 워커의 `CQ_CHAT_ALIASES`·`targets.js` `isChatEngineAlias`).
 - **피투 상태 파일**: `status/pi2.json`(피원은 지금처럼 `status/agent.json`). 카드 6칸 = 직접·허브·회사PC·피원·피투·오더 큐.
 - **화면 리뉴얼(2026-11-25, v35)**: 머리말(`room-title-wrap` + `#ord-count`) · 접이식 **비서 사용량**(`#room-use`, 요약 숫자는 머리말 `#room-use-sum` 한 곳에서만 — `.use-sum` 은 테스트가 내용을 보므로 남겨 두고 숨긴다) · **역할표**(`#room-roles`/`#role-table`, `renderRoles()` — 명부만 고치면 카드·멘션·표가 같이 바뀐다) · 타임라인(`room-chat` 안 `#ord-list`) · 입력바(`#room-tools` + `#room-plus`).
   폰(≤700px)은 빠른 오더·대상 칸을 `#room-plus`(＋)로 접고(`aria-expanded`), 입력바만 `position:sticky` 로 붙는다 — 카드는 `overflow:clip` 이라 `room-chat` 이 스크롤 컨테이너가 되지 않는다(`overflow:hidden` 으로 바꾸면 sticky 가 죽는다).

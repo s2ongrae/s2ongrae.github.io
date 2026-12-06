@@ -137,7 +137,7 @@ function coreTests() {
   const m = js.match(/\/\/ <ROOM_CORE>([\s\S]*?)\/\/ <\/ROOM_CORE>/);
   ok(!!m, '<ROOM_CORE> 구간 표시가 있음');
   if (!m) return;
-  const names = ['ROOM_AGENTS', 'ROOM_CHIPS', 'ROOM_ALIASES', 'roomAgentById', 'roomMentionMap', 'roomTargetFromText',
+  const names = ['ROOM_AGENTS', 'ROOM_CHIPS', 'ROOM_ALIASES', 'ROOM_ENGINE_TARGETS', 'roomEngineTarget', 'roomTargetView', 'roomAgentById', 'roomMentionMap', 'roomTargetFromText',
     'roomSenderKey', 'roomIsMine', 'roomTargetKey', 'roomTargetLabel', 'roomReplyKey', 'roomReplyWhoKey', 'roomReplyTargetOf',
     'roomNeedsWorker', 'roomIsPlainReply', 'roomShowReply', 'roomMsgText', 'roomStatus', 'roomWhen', 'roomDay',
     'roomAgo', 'roomUseState', 'roomMd', 'roomLinks', 'roomWsPick', 'roomWsName', 'roomJosa', 'roomLastActivity', 'roomOnlineCount', 'esc',
@@ -166,7 +166,15 @@ function coreTests() {
   ok(C.ROOM_AGENTS.length === 9, '편대 9명');
   ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2']), '편대 순서·id');
   ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투']), '편대 호칭(큐투·뷔투·키투)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투']), '멘션 칩 10개·순서');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투']), '멘션 칩 12개·순서(노트북 뒤에 엔진 이름)');
+  // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@제미나이·@클로드)은 편대 9명이 아니라 엔진 대상이다
+  ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
+  ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
+  ok(C.roomEngineTarget('gemini').label === '@제미나이' && C.roomEngineTarget('CLAUDE').label === '@클로드' && C.roomEngineTarget('notebook') === null, '엔진 대상 판정(대소문자·남의 이름)');
+  ok(C.roomTargetLabel('gemini').label === '@제미나이' && C.roomTargetLabel('claude').label === '@클로드', '대상 라벨이 @노트북이 아니라 엔진 이름');
+  ok(C.roomTargetKey({target: 'gemini'}) === 'notebook' && C.roomNeedsWorker({target: 'gemini', kind: 'chat', source: 'portal'}) === true, '엔진 대상 대화는 노트북이 집는다');
+  ok(C.roomTargetView({target: 'gemini'}) === 'gemini' && C.roomTargetView({target: 'cue'}) === 'cue' && C.roomTargetView({}) === 'notebook', '말풍선 표시 — 엔진 이름 그대로, 나머지는 예전 그대로');
+  ok(C.roomTargetFromText('@제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@클로드 PR 봐') === 'claude', '글로 적은 @제미나이·@클로드도 그 엔진 앞으로');
   ok(C.ROOM_AGENTS.every(a => a.duty && a.icon), '모두 역할 한 줄·이모지가 있음');
 
   console.log('G) @멘션 → 대상 (긴 이름 우선 · 조사 허용 · 옛 부름)');

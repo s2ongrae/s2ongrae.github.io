@@ -726,7 +726,14 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   // ② 참여자·대상 칩은 레지스트리에서 나온다
   const ment = D13.el('ord-mentions').innerHTML;
   ok(/@전체/.test(ment) && /@피원/.test(ment) && /@피투/.test(ment) && /@노트북/.test(ment), '@전체·@피원·@피투·@노트북 대상 칩');
-  ok(D13.run('ordTargetList().length') === 7, '대상 목록 = 전체 + 참여 비서 6(피원·피투·큐·부이·키링·노트북)');
+  ok(D13.run('ordTargetList().length') === 9, '대상 목록 = 전체 + 참여 비서 6 + 엔진 2(제미나이·클로드)');
+  // 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상 칩(@제미나이·@클로드)
+  ok(/@제미나이/.test(ment) && /@클로드/.test(ment), '대상 칩에 @제미나이·@클로드가 있다');
+  ok(D13.run("ordTargetLabel('gemini').label") === '@제미나이' && D13.run("ordTargetLabel('claude').label") === '@클로드', '엔진 대상 라벨');
+  ok(D13.run("ordEngineTarget('gemini').engine") === 'agy' && D13.run("ordEngineTarget('claude').engine") === 'claude', '이름 → 엔진 고정 표');
+  ok(D13.run("ordTargetFromText('@제미나이 이 diff 봐줘')") === 'gemini' && D13.run("ordTargetFromText('@클로드 PR 봐')") === 'claude', '글로 적은 @제미나이·@클로드도 그 엔진 앞으로');
+  ok(D13.run("ordTargetKey({target:'gemini', kind:'chat'})") === 'notebook' && D13.run("ordNeedsWorker({target:'gemini', kind:'chat', source:'portal'})") === true, '엔진 대상 대화는 노트북이 집는다(집이 노트북이라서)');
+  ok(D13.run("ordTargetView({target:'gemini'})") === 'gemini' && D13.run("ordTargetLabel(ordTargetView({target:'gemini'})).label") === '@제미나이', '말풍선에는 @노트북이 아니라 @제미나이로 보인다');
   ok(/블로그 초안/.test(D13.el('ord-presets').innerHTML) && /상태 확인/.test(D13.el('ord-presets').innerHTML), '빠른 오더 프리셋 버튼');
   D13.run('ordPreset({dataset:{i:"0"}})');
   ok(/블로그 초안|대전 로컬 맛집/.test(D13.el('ord-inp').value), '프리셋을 누르면 입력칸이 채워진다(자동 전송 없음)');
@@ -889,7 +896,7 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ok(/@큐/.test(ment) && /@부이/.test(ment) && /@키링/.test(ment), '대상 칩에 @큐·@부이·@키링이 기본으로 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>!!agentById(id))"), '명부(AGENT_SEED)에 cue·vooy·keyring 이 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>useDefs().some(d=>d.id===id))"), '사용량 카드에도 셋 다 있다');
-  ok(D14.run('ordTargetList().length') === 7, '대상 목록 = 전체 + 6명(피원·피투·큐·부이·키링·노트북)');
+  ok(D14.run('ordTargetList().length') === 9, '대상 목록 = 전체 + 6명 + 엔진 2(제미나이·클로드)');
   ok(D14.run("ordSenderList().some(a=>a.id==='cue') && !ordSenderList().some(a=>a.id==='notebook')"), '발신 후보에는 큐가 있고 노트북은 뺀다');
   ok(/큐|부이|키링/.test(D14.el('use-grid').innerHTML), '사용량판에 큐·부이·키링 카드가 그려진다');
   ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 9, '사용량 줄 9개(피원·피투·큐·부이·키링·엔진3·회사PC)');
