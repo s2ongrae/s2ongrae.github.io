@@ -3507,12 +3507,16 @@ function queueInbox(body) {
     // 2026-12-03 — 한도 인계 릴레이: 순서·지금 총괄·한도 소진자·내 다음 차례를 모두에게 알려 준다.
     relay = { order: QQ_RELAY, lead: lead, out: outIds, next: qqRelayNext_(me, snap.team) || undefined,
       me_out: !!(meRec && meRec.out) || undefined, me_lead: me === lead || undefined };
-    if (me === QQ_LEAD || me === lead) {
+    // 2026-12-06 — 피투(pi2)도 팀 현황(일감 수·멈춤·한도)을 읽기 전용으로 본다 — 레이 님 지시로 30분마다 편대 상태를 감시한다.
+    if (me === QQ_LEAD || me === lead || me === 'pi2') {
+      const canAssign = (me === QQ_LEAD || me === lead);
       const stalled = snap.team.filter(function (a) { return !!a.stalled; });
-      team = { at: snap.at, members: snap.team, stalled: stalled,
-        how: '배분 전에 load(지금 일감) 가 적고 stalled·out(한도 소진) 이 아닌 비서를 고르세요. stalled 비서 앞 일은 ' +
-          'queue_reassign {id:<그 말 id>, to:<backup>, as:"' + me + '", note:"<왜>"} 로 넘기세요(원래 비서에게 독촉 글 반복 금지). ' +
-          '한도 소진(out) 비서 앞 일은 서버가 다음 차례로 자동 인계해요.' };
+      team = { at: snap.at, members: snap.team, stalled: stalled, read_only: canAssign ? undefined : true,
+        how: canAssign
+          ? '배분 전에 load(지금 일감) 가 적고 stalled·out(한도 소진) 이 아닌 비서를 고르세요. stalled 비서 앞 일은 ' +
+            'queue_reassign {id:<그 말 id>, to:<backup>, as:"' + me + '", note:"<왜>"} 로 넘기세요(원래 비서에게 독촉 글 반복 금지). ' +
+            '한도 소진(out) 비서 앞 일은 서버가 다음 차례로 자동 인계해요.'
+          : '읽기 전용이에요 — 비서별 load·unread·last_check_at·stalled·backup 을 보고만 하고, 배분·재배분(queue_reassign)은 총괄만 해요. 내 앞으로 온 일은 평소처럼 처리하세요.' };
     }
     qqRelaySweep_(rows, snap, rmap);                    // 소진 비서 앞 안 집힌 말 → 다음 비서(60초에 한 번)
     qqStallSweep_(rows, snap, rmap);                    // 멈춘 비서: 1시간 경고 → 2시간 재배분 → 하루 3회 레이 님 알림
