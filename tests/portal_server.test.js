@@ -3057,6 +3057,11 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
   ok(ib.team.members.every(a => a.id !== 'notebook') && /queue_reassign/.test(ib.team.how), '팀 현황에 노트북은 빠지고 재배분 방법이 실린다');
   ok(post({ action: 'queue_inbox', key: KS, as: 'cue2' }).team === undefined, '다른 비서 받은편지함에는 team 이 없다');
+  // 2026-12-06 — 피투(pi2)는 총괄이 아니어도 편대 상태를 읽기 전용으로 본다(30분 감시)
+  const ibP2r = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
+  ok(ibP2r.team && Array.isArray(ibP2r.team.members) && ibP2r.team.members.some(a => a.id === 'pi1'), '피투(pi2)도 팀 현황을 받는다');
+  ok(ibP2r.team.read_only === true && /읽기 전용/.test(ibP2r.team.how) && !/queue_reassign \{/.test(ibP2r.team.how), '피투에게는 읽기 전용으로 안내한다(재배분 방법 없음)');
+  ok(ibP2r.relay && ibP2r.relay.me_lead === undefined, '이때 피투는 총괄이 아니다');
 
   // ③ 재배분 — 총괄이 부이 일을 뷔투에게
   let r = post({ action: 'queue_reassign', key: KS, id: 'Q-t-v1', to: 'vooy2', as: 'pi1', note: '부이 13시간 미확인' });
