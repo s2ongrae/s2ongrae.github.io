@@ -24,8 +24,24 @@ const ROOM_AGENTS = [
   {id: 'keyring',  name: '키링', icon: '🔑', color: 'key',  role: '생활 예약',         duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true},
   {id: 'keyring2', name: '키투', icon: '🔑', color: 'key',  role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true}
 ];
-/** 입력바 빠른 멘션 칩 — 사용자 확정 순서 그대로 */
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투'];
+/** 입력바 빠른 멘션 칩 — 사용자 확정 순서 그대로 + 엔진 이름(2026-12-06 통합 비서실 1단계) */
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투'];
+/* 🧩 엔진 이름으로 부르는 대상 — @제미나이 · @클로드 (2026-12-06 통합 비서실 1단계)
+ *  · 이름이 곧 엔진이다. 둘 다 **집 노트북**에서 돌기 때문에 target 은 gemini·claude 로 보내고
+ *    노트북이 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
+ *  · 포털(index.html)의 ORD_ENGINE_TARGETS 와 같은 id·같은 이름을 유지한다(다른 쪽만 고치면 이름이 갈라진다).
+ *  · 비서가 아니라 엔진이라 편대 명부(ROOM_AGENTS)·사용량에는 넣지 않는다(열쇠·편지함이 없다). */
+const ROOM_ENGINE_TARGETS = [
+  {id: 'gemini', label: '@제미나이', name: '제미나이', icon: '✨', engine: 'agy',    names: ['제미나이', '제미나이agy', 'gemini', 'agy']},
+  {id: 'claude', label: '@클로드',   name: '클로드',   icon: '⚡', engine: 'claude', names: ['클로드', '정품클로드', 'claude']}
+];
+/** 대상 id → 엔진 대상 정의(아니면 null) */
+function roomEngineTarget(id){
+  const k = String(id == null ? '' : id).trim().toLowerCase();
+  if(!k) return null;
+  for(let i = 0; i < ROOM_ENGINE_TARGETS.length; i++) if(ROOM_ENGINE_TARGETS[i].id === k) return ROOM_ENGINE_TARGETS[i];
+  return null;
+}
 /* 옛 부름·영문 id·줄인 이름도 같은 사람으로 (2026-11-26 사용자 확정 — 한 비서를 여러 이름으로 부른다)
  *  · 포털 화면(index.html)의 AGENT_ALIASES 와 같은 목록을 유지합니다. 다른 쪽만 고치면 이름이 갈라집니다.
  *  · '레이'·'포털'처럼 나를 부르는 이름은 'portal' — 대상으로는 잡지 않습니다(roomTargetFromText). */
@@ -75,10 +91,12 @@ const ROOM_MARKS = {
   keyring:  {c: 'mk-key',   g: 'key',  n: 1},
   keyring2: {c: 'mk-key2',  g: 'key',  n: 2},
   notebook: {c: 'mk-nb',    g: 'nb',   n: 0},
+  gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
+  claude:   {c: 'mk-cla',   g: 'cla',  n: 0},
   portal:   {c: 'mk-me',    g: 'me',   n: 0},
   all:      {c: 'mk-all',   g: 'all',  n: 0}
 };
-const ROOM_MARK_BASE = {pi: 'pi', cue: 'cue', vooy: 'vooy', buy: 'vooy', key: 'key', keyring: 'key', nb: 'nb', notebook: 'nb', portal: 'me'};
+const ROOM_MARK_BASE = {pi: 'pi', cue: 'cue', vooy: 'vooy', buy: 'vooy', key: 'key', keyring: 'key', nb: 'nb', notebook: 'nb', portal: 'me', gemini: 'gem', agy: 'gem', claude: 'cla'};
 const ROOM_GLYPH = {
   pi: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">' +
     '<path d="M12 4.1c1.5 0 2.5.8 3.1 2 1.4.3 2.3 1.4 2.5 2.7 1 .6 1.6 1.7 1.6 2.9 0 .9-.4 1.8-1 2.4.5.6.8 1.3.8 2.1 0 1.7-1.3 3-3 3-.6 0-1.2-.2-1.6-.5-.6.6-1.5 1-2.4 1s-1.8-.4-2.4-1c-.5.3-1 .5-1.6.5-1.7 0-3-1.3-3-3 0-.8.3-1.5.8-2.1-.6-.6-1-1.5-1-2.4 0-1.2.6-2.3 1.6-2.9.2-1.3 1.1-2.4 2.5-2.7C9.5 4.9 10.5 4.1 12 4.1z"/>' +
@@ -102,7 +120,13 @@ const ROOM_GLYPH = {
   me: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.8" fill="currentColor"/></svg>',
   all: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">' +
     '<circle cx="12" cy="8.6" r="2.6"/><circle cx="6.2" cy="13.4" r="2"/><circle cx="17.8" cy="13.4" r="2"/>' +
-    '<path d="M7.6 20c0-2.4 2-4.4 4.4-4.4s4.4 2 4.4 4.4z"/></g></svg>'
+    '<path d="M7.6 20c0-2.4 2-4.4 4.4-4.4s4.4 2 4.4 4.4z"/></g></svg>',
+  // 제미나이 — 네 꼭지 반짝이 (포털 index.html 과 같은 그림)
+  gem: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">' +
+    '<path d="M10.2 2.8c.5 4 1.9 5.4 5.9 5.9-4 .5-5.4 1.9-5.9 5.9-.5-4-1.9-5.4-5.9-5.9 4-.5 5.4-1.9 5.9-5.9z"/>' +
+    '<path d="M17.4 13.4c.3 2.2 1 2.9 3.2 3.2-2.2.3-2.9 1-3.2 3.2-.3-2.2-1-2.9-3.2-3.2 2.2-.3 2.9-1 3.2-3.2z"/></g></svg>',
+  // 클로드 — 번개
+  cla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2.4 5.4 13.6h4.9l-1.2 8 8.5-11.4h-5.2z" fill="currentColor"/></svg>'
 };
 /** id → {c: 색 클래스, g: 글리프, n: 호기} — 모르는 id 는 별명표를 거쳐 같은 계열로 */
 function roomMarkInfo(id){
@@ -143,6 +167,12 @@ function roomMentionMap(){
   const map = {'@전체': 'all'};
   ROOM_AGENTS.forEach(a => { map['@' + a.name] = a.id; map['@' + a.id] = a.id; });
   Object.keys(ROOM_ALIASES).forEach(k => { if(!map['@' + k]) map['@' + k] = ROOM_ALIASES[k]; });
+  // 2026-12-06 — 엔진 이름(@제미나이·@클로드)도 멘션으로 읽는다. 본문에만 적어도 그 엔진 앞으로 간다.
+  //  · ROOM_ALIASES 가 아니라 여기에만 넣는다 — 발신자 판정(roomSenderKey)이 이 이름을 '나'로 오해하지 않게.
+  ROOM_ENGINE_TARGETS.forEach(t => {
+    if(!map['@' + t.id]) map['@' + t.id] = t.id;
+    (t.names || []).forEach(nm => { if(!map['@' + nm]) map['@' + nm] = t.id; });
+  });
   return map;
 }
 /** 이름 뒤에 글자가 붙으면(@피원님 은 되고 @피원2 는 다른 사람) 멘션 경계 판정 */
@@ -221,8 +251,15 @@ function roomTargetKey(it){
 function roomTargetLabel(k){
   if(k === 'all') return {id: 'all', label: '@전체', name: '전체 비서', icon: '👥'};
   if(k === 'portal') return {id: 'portal', label: '@레이', name: '레이 님', icon: '🌐'};
+  const et = roomEngineTarget(k);                       // 2026-12-06 — @제미나이·@클로드
+  if(et) return {id: et.id, label: et.label, name: et.name, icon: et.icon, engine: et.engine};
   const a = roomAgentById(k) || roomAgentById('notebook');
   return {id: a.id, label: '@' + a.name, name: a.name, icon: a.icon};
+}
+/** 말풍선에 보일 대상 — 엔진 이름으로 부른 줄은 그 이름 그대로(노트북으로 바꿔 쓰지 않는다). */
+function roomTargetView(it){
+  const raw = String((it && it.target) || '').trim().toLowerCase();
+  return roomEngineTarget(raw) ? raw : roomTargetKey(it);
 }
 /** 답장 말풍선의 주인 — 실제로 답한 비서(replied_by·claimed_by) */
 function roomReplyKey(it){
@@ -1019,7 +1056,7 @@ function roomSearchHit(it, q){
   if(!words.length) return true;
   const s = [roomMsgText(it), it && it.summary, it && it.result, it && it.error, it && it.id,
     it && it.source, it && it.claimed_by, it && it.replied_by, it && it.answer_by,
-    roomTargetLabel(roomTargetKey(it)).label]
+    roomTargetLabel(roomTargetView(it)).label]
     .map(x => String(x == null ? '' : x).toLowerCase()).join(' ');
   return words.every(w => s.indexOf(w) >= 0);
 }
@@ -1403,7 +1440,7 @@ function roomFilesHtml(it){
     const st = roomStatus(it);
     const opt = !!(it && it.opt);
     const failed = opt && String(it.status || '').toUpperCase() === 'FAILED_LOCAL';
-    const tg = roomTargetLabel(roomTargetKey(it));
+    const tg = roomTargetLabel(roomTargetView(it));
     const body = roomMsgText(it) || (mine ? '' : String((it && (it.result || it.error)) || '').trim()) || '(내용 없음)';
     const plain = roomIsPlainReply(it);
     const rep = roomReportChip(it, S.items, Date.now());
@@ -1438,7 +1475,10 @@ function roomFilesHtml(it){
       cls = 'sys';
       const tg = roomTargetKey(it);
       const tl = roomTargetLabel(tg);
-      const wait = (tg === 'notebook')
+      const alias = roomEngineTarget(String((it && it.target) || ''));
+      const wait = alias
+        ? alias.label + ' 차례예요 — 노트북이 ' + alias.engine + ' 로 답해요'
+        : (tg === 'notebook')
         ? '노트북이 60초마다 확인해요'
         : (chat && tg === 'all') ? '등록된 비서들이 다음 확인 때 읽어요'
         : tl.label + roomJosa(tl.name, '이', '가') + ' 다음 확인 때 읽어요';

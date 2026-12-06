@@ -1002,8 +1002,7 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
     payload: {prompt: '보통 오더', mode: 'ask', kind: 'nope', target: 'NOPE!'}});
   ok(!r.item.kind && !r.item.target, '모르는 kind·target 은 싣지 않는다');
 
-  // ②' target=notebook — 기본값이라며 지우면 노트북이 그 대화를 영영 집지 않는다(2026-11-27 회귀)
-  //  노트북은 kind='chat' 이면 target='notebook' 인 줄만 집어 간다(hub-agent cqForNotebook_ · lib/targets.js).
+  // ②' target=notebook — 기본값이라며 지우면 노트북이 그 대화를 영영 집지 않는다(2026-11-27 회귀)  //  노트북은 kind='chat' 이면 target='notebook' 인 줄만 집어 간다(hub-agent cqForNotebook_ · lib/targets.js).
   r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
     payload: {prompt: '🌿어사이드 상태', mode: 'ask', kind: 'chat', target: 'notebook'}});
   ok(r.ok === true && r.item.kind === 'chat' && r.item.target === 'notebook', '@노트북 대화는 목록에도 target=notebook 으로 돌아온다');
@@ -1012,6 +1011,16 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
   r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
     payload: {prompt: '@노트북 오늘 일정 정리해줘', mode: 'ask', kind: 'chat'}});
   ok(JSON.parse(col(last(), 'payload')).target === 'notebook', '본문 @노트북 멘션도 target=notebook 으로 실린다');
+
+  // ②'' 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상(@제미나이·@클로드)도 **서버 재배포 없이** 그대로 실린다
+  //  (qqTargetOf_ 는 영소문자 12자 id 를 받는다 — gemini·claude 가 그 규칙을 통과한다. 점유는 워커가 한다)
+  r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
+    payload: {prompt: '@제미나이 이 diff 맹점 3개', mode: 'ask', kind: 'chat', target: 'gemini'}});
+  ok(r.ok === true && r.item.kind === 'chat' && r.item.target === 'gemini', 'target=gemini 가 목록에 그대로 돌아온다');
+  ok(JSON.parse(col(last(), 'payload')).target === 'gemini', 'payload 에 target:"gemini" 가 남는다(노트북이 이 값으로 엔진을 고른다)');
+  r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
+    payload: {prompt: '@클로드 PR 테스트까지 돌려줘', mode: 'ask', kind: 'chat', target: 'claude'}});
+  ok(r.ok === true && r.item.target === 'claude', 'target=claude 도 그대로');
 
   // ③ @멘션 필터 — 내 앞으로 온 말만
   const mine = post({action: 'queue_list', key: K9, target: 'pi2', limit: 20});
