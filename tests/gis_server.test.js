@@ -213,7 +213,7 @@ ok(r.ok === false && r.error === 'unauthorized', '토큰을 token 필드에 넣�
 r = post({ action: 'loadMemos', session: sess });
 ok(r.ok === false && r.code === 'trial_limited', 'session 필드라도 허용 범위 밖(개인 데이터·비관리자)은 거절 — 상세는 gis_session 시험');
 r = post({ action: 'ping', key: K });
-ok(r.ok === true && /^2026-12-03\./.test(r.version), 'ping 버전 — 2026-12-03 배포');
+ok(r.ok === true && /^2026-12-07\./.test(r.version), 'ping 버전 — 2026-12-07 배포');
 
 console.log('13) 명단 파일이 깨졌을 때 — 덮어쓰지 않고 멈춘다');
 const good = authFile().content;

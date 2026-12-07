@@ -2597,7 +2597,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-03\./.test(ping1.version || ''), 'ping 이 2026-12-03 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-07\./.test(ping1.version || ''), 'ping 이 2026-12-07 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2742,7 +2742,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-03\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-03 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-07\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-07 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
@@ -3341,6 +3341,142 @@ console.log('36) 🤝 지시문 8개 — 동료와 일하기·읽기 습관·비
   });
   const pi = fsx.readFileSync(px.join(__dirname, '..', 'docs', 'agents', 'pi1.md'), 'utf8');
   ok(/동료 지시\)에는 끼어들지 않는다/.test(pi) && /큰 일"을 한 줄로 올리면/.test(pi), '총괄은 동료 지시에 끼어들지 않고 큰 일은 쪼개 배분한다');
+}
+
+console.log('37) 💰 수익 현황 — 설문·퀴즈·출석으로 번 돈 (오늘·누적·내역·실행 중 루틴) (2026-12-07)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT = 'SHEETidReward001';
+  const now = S.sb.Date.now();                      // 2026-10-13T03:00Z = 한국 10-13 12:00
+  const KST = 9 * 3600000;
+  const kday = ms => new Date(ms + KST).toISOString().slice(0, 10);
+  const TODAY = kday(now);
+  const HHMM = new Date(now + KST).toISOString().slice(11, 16);   // 이 기기의 시계(앞 절들이 분 단위로 밀어 뒀다)
+  const YDAY = kday(now - 86400000);
+
+  // ① 시트를 아직 안 붙였으면 noconfig — 화면이 '세팅 대기'로 안내한다
+  delete S.props.QUEUE_SHEET_ID; delete S.props.REWARD_SHEET_ID;
+  let r = post({ action: 'reward_summary', key: KS });
+  ok(r.ok === false && r.code === 'noconfig', '시트 속성이 없으면 noconfig(빈 화면 대신 안내)');
+
+  // ② 오더함과 같은 스프레드시트 — Rewards_Log 탭이 없으면 첫 요청이 머리글과 함께 만든다
+  const book = { 'Command_Queue': [['id', 'status']] };
+  S.addSheet(SHT, book);
+  S.props.QUEUE_SHEET_ID = SHT;
+  r = post({ action: 'reward_summary', key: KS });
+  ok(r.ok === true && r.today.krw === 0 && r.today.count === 0, '처음엔 0원·0건으로 답한다');
+  ok(Array.isArray(book['Rewards_Log']) && book['Rewards_Log'][0][0] === 'id' && book['Rewards_Log'][0].indexOf('dedupe_key') > 0,
+    'Rewards_Log 탭을 머리글 14칸과 함께 자동으로 만든다');
+  ok(r.rows === 0 && Array.isArray(r.recent) && r.recent.length === 0 && r.days.length === 7, '빈 요약 모양(최근 0건 · 7일 막대)');
+  ok(JSON.stringify(r).indexOf(SHT) < 0, '응답에 시트 ID 는 안 나간다');
+
+  // ③ 한 건 기록 — 설문 3,000원
+  r = post({ action: 'reward_add', key: KS, kind: '설문', platform: '카카오 체험단', label: '체험단 사전 설문', amount: '3,000', memo: '1차' });
+  ok(r.ok === true && r.created === true && r.duplicate === false, '설문 한 건 기록(유형은 한글 이름도 받는다)');
+  const first = r.item;
+  ok(/^R-\d{8}-\d{6}-[a-z0-9]{4}$/.test(first.id) && first.date === TODAY && first.at === TODAY + 'T' + HHMM, 'id·날짜·시각(한국)이 채워진다');
+  ok(first.kind === 'survey' && first.kind_name === '설문' && first.platform === '카카오 체험단' && first.amount === 3000 && first.unit === 'KRW' && first.status === 'done',
+    '금액 쉼표는 숫자로 · 단위 기본 KRW · 상태 기본 완료');
+  ok(r.summary.today.krw === 3000 && r.summary.today.count === 1, '응답에 오늘 합계가 함께 온다(한 번 더 안 읽어도 되게)');
+  ok(book['Rewards_Log'].length === 2 && book['Rewards_Log'][1].length === 14, '시트에 한 줄(14칸)이 그대로 들어간다');
+
+  // ④ 중복 방지 키 — 같은 보상을 두 번 보고해도 한 줄
+  r = post({ action: 'reward_add', key: KS, kind: 'quiz', platform: '공공퀴즈', amount: 100, dedupe_key: 'quiz-2026-10-13' });
+  ok(r.ok && r.created === true && r.item.id.charAt(0) === 'R', '중복 키 첫 보고는 새 줄');
+  const dupId = r.item.id;
+  r = post({ action: 'reward_add', key: KS, kind: 'quiz', platform: '공공퀴즈', amount: 100, dedupe_key: 'quiz-2026-10-13' });
+  ok(r.ok === true && r.created === false && r.duplicate === true && r.item.id === dupId, '같은 중복 키는 새 줄을 만들지 않고 기존 줄을 돌려준다');
+  ok(book['Rewards_Log'].length === 3, '중복일 때 시트가 늘지 않는다');
+
+  // ⑤ 포인트와 원은 섞지 않는다
+  r = post({ action: 'reward_add', key: KS, kind: 'attendance', platform: '네이버 출첵', amount: 500, unit: '포인트', status: 'running' });
+  ok(r.ok && r.item.unit === 'POINT' && r.item.status === 'running', '포인트 단위·진행 중 상태로 기록');
+  ok(r.summary.today.krw === 3100 && r.summary.today.point === 0, '진행 중인 출첵은 합계에 안 들어간다(완료만 센다)');
+  ok(r.summary.routines.length === 1 && r.summary.routines[0].platform === '네이버 출첵' && r.summary.routines[0].status_name === '진행 중',
+    '실행 중 루틴 칸에 출첵이 뜬다');
+  r = post({ action: 'reward_add', key: KS, kind: 'attendance', platform: '네이버 출첵', amount: 500, unit: 'POINT' });
+  ok(r.summary.today.point === 500 && r.summary.today.krw === 3100, '출첵 완료 500P 는 포인트로만, 원 합계는 그대로');
+
+  // ⑥ 어제·지난달 — 오늘/이번 달/전체를 갈라 센다
+  r = post({ action: 'reward_add', key: KS, kind: 'survey', platform: '무신사 체험단', amount: 5000, date: YDAY });
+  ok(r.ok && r.item.at === YDAY + 'T00:00', '날짜만 주면 시각은 00:00');
+  ok(r.summary.today.krw === 3100 && r.summary.month_total.krw === 8100, '어제 것은 오늘에 안 들어가고 이번 달에 들어간다');
+  r = post({ action: 'reward_add', key: KS, kind: 'etc', platform: '알리 출첵', amount: 200, date: '2026-09-30' });
+  ok(r.summary.month_total.krw === 8100 && r.summary.all_total.krw === 8300 && r.summary.all_total.from === '2026-09-30',
+    '지난달 것은 이번 달에 안 들어가고 전체 누적에만 들어간다');
+  const dY = r.summary.days.filter(d => d.date === YDAY)[0];
+  ok(dY && dY.krw === 5000 && r.summary.days.length === 7, '7일 막대에 어제 5,000원이 잡힌다');
+  const byK = k => (r.summary.by_kind || []).filter(x => x.kind === k)[0] || {};
+  ok(byK('survey').krw === 8000 && byK('quiz').krw === 100 && byK('attendance').point === 500 && byK('attendance').krw === 0,
+    '유형별 합계(설문·퀴즈·출석 — 포인트는 따로)');
+  ok(r.summary.recent.length === 6 && r.summary.recent[0].platform === '알리 출첵', '최근 내역은 최신이 맨 위');
+
+  // ⑦ 목록 — 기간·유형·플랫폼·검색어
+  r = post({ action: 'reward_list', key: KS });
+  ok(r.ok && r.total === 6 && r.count === 6 && r.items[0].platform === '알리 출첵', '목록은 최신 먼저');
+  ok(r.totals.krw === 8300 && r.totals.point === 500 && r.totals.count === 5, '목록 합계는 완료 줄만');
+  r = post({ action: 'reward_list', key: KS, kind: 'survey' });
+  ok(r.total === 2 && r.items.every(x => x.kind === 'survey'), '유형으로 거른다');
+  r = post({ action: 'reward_list', key: KS, platform: '체험단' });
+  ok(r.total === 2, '플랫폼 이름 일부로 거른다');
+  r = post({ action: 'reward_list', key: KS, q: '사전' });
+  ok(r.total === 1 && r.items[0].label === '체험단 사전 설문', '내용 검색');
+  r = post({ action: 'reward_list', key: KS, from: TODAY, to: TODAY });
+  ok(r.total === 4 && r.totals.krw === 3100, '오늘 하루만 거르기(진행 중 1건 포함 4건)');
+  r = post({ action: 'reward_list', key: KS, limit: 2 });
+  ok(r.count === 2 && r.total === 6, 'limit 은 돌려주는 수만 줄인다(total 은 전체)');
+  r = post({ action: 'reward_list', key: KS, status: 'running' });
+  ok(r.total === 1 && r.items[0].unit === 'POINT', '상태로도 거른다');
+
+  // ⑧ 입력 검사 — 잘못된 값은 code 와 함께 거절(조용히 0원으로 저장하지 않는다)
+  const bad = (body, code, msg) => { const x = post(Object.assign({ action: 'reward_add', key: KS }, body)); ok(x.ok === false && x.code === code, msg); };
+  bad({ platform: 'x' }, 'bad_kind', '유형이 없으면 bad_kind');
+  bad({ kind: 'quiz' }, 'platform_required', '플랫폼이 없으면 platform_required');
+  bad({ kind: 'quiz', platform: 'x'.repeat(41) }, 'bad_platform', '플랫폼 이름 40자 상한');
+  bad({ kind: 'quiz', platform: 'x', amount: -100 }, 'bad_amount', '음수 금액 거절');
+  bad({ kind: 'quiz', platform: 'x', amount: 20000000 }, 'bad_amount', '너무 큰 금액 거절');
+  bad({ kind: 'quiz', platform: 'x', amount: 'abc' }, 'bad_amount', '숫자가 아닌 금액 거절');
+  bad({ kind: 'quiz', platform: 'x', date: '2026-02-30' }, 'bad_date', '없는 날짜 거절');
+  bad({ kind: 'quiz', platform: 'x', date: '20261013' }, 'bad_date', '날짜 형식 거절');
+  bad({ kind: 'quiz', platform: 'x', unit: 'USD' }, 'bad_unit', '모르는 단위 거절');
+  bad({ kind: 'quiz', platform: 'x', status: 'maybe' }, 'bad_status', '모르는 상태 거절');
+  bad({ kind: 'quiz', platform: 'x', status: 'deleted' }, 'bad_status', '지우기는 reward_add 로 못 한다');
+  bad({ kind: 'quiz', platform: 'x', date: TODAY, at: YDAY + 'T10:00' }, 'bad_at', '날짜와 시각의 날이 다르면 거절');
+  bad({ kind: 'quiz', platform: 'x', at: TODAY + 'T25:00' }, 'bad_at', '없는 시각 거절');
+  bad({ kind: 'quiz', platform: 'x', memo: 'x'.repeat(201) }, 'bad_memo', '메모 200자 상한');
+  ok(book['Rewards_Log'].length === 7, '거절된 요청은 한 줄도 남기지 않는다');
+
+  // ⑨ 지우기 — 줄은 남기고 상태만 deleted(오타를 시트에서 되돌릴 수 있게)
+  const delId = first.id;
+  r = post({ action: 'reward_remove', key: KS, id: delId });
+  ok(r.ok && r.removed === true && r.summary.today.krw === 100, '지우면 오늘 합계에서 빠진다(3,100 → 100)');
+  ok(book['Rewards_Log'].filter(x => x[0] === delId)[0][8] === 'deleted', '시트 줄은 남고 상태 칸만 deleted');
+  r = post({ action: 'reward_remove', key: KS, id: delId });
+  ok(r.ok && r.removed === false && r.already === true, '두 번 지워도 오류가 아니라 already');
+  r = post({ action: 'reward_summary', key: KS });
+  ok(r.recent.every(x => x.id !== delId) && r.rows === 5, '지운 줄은 내역·집계에서 빠진다');
+  ok(post({ action: 'reward_remove', key: KS, id: 'R-없는-ID' }).code === 'not_found', '없는 id 는 not_found');
+  ok(post({ action: 'reward_remove', key: KS }).code === 'bad_request', 'id 없이 지우면 bad_request');
+
+  // ⑩ 권한 — 키 없이는 어떤 수익 요청도 안 열린다. 읽기는 GET 도 되고, 쓰기는 GET 으로 안 된다.
+  for (const a of ['reward_summary', 'reward_list', 'reward_add', 'reward_remove']) {
+    ok(post({ action: a }).error === 'unauthorized', '키 없이 ' + a + ' 거절');
+    ok(post({ action: a, key: 'x'.repeat(64) }).error === 'unauthorized', '틀린 키로 ' + a + ' 거절');
+  }
+  const g = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_summary', key: KS } }).getContent());
+  ok(g.ok === true && g.today.krw === 100, 'GET 으로도 요약은 읽힌다(비서가 가볍게 훑는 길)');
+  const gAdd = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_add', key: KS, kind: 'quiz', platform: 'x' } }).getContent());
+  ok(gAdd.ok === false && gAdd.code === 'read_only', 'GET 으로는 기록을 못 넣는다(read_only)');
+
+  // ⑪ 사람이 다른 형식으로 만든 탭은 덮어쓰지 않는다
+  const SHT2 = 'SHEETidReward002';
+  S.addSheet(SHT2, { 'Command_Queue': [['id', 'status']], 'Rewards_Log': [['메모', '금액'], ['손으로 쓴 것', 1000]] });
+  S.props.REWARD_SHEET_ID = SHT2;
+  r = post({ action: 'reward_summary', key: KS });
+  ok(r.ok === false && r.code === 'schema', 'id 칸이 없는 탭은 schema 로 거절(내용을 덮어쓰지 않는다)');
+  ok(S.books[SHT2]['Rewards_Log'][0][0] === '메모', '그 탭 내용은 그대로 남는다');
+  delete S.props.REWARD_SHEET_ID;
+  S.props.QUEUE_SHEET_ID = SHT;
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

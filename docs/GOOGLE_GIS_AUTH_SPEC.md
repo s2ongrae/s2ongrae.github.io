@@ -360,7 +360,7 @@ active ──기간 만료──▶ expired ──연장 승인──▶ active
 | 범위 | 누가 | 액션 |
 |---|---|---|
 | `me` | 로그인한 사람이면 누구나(관리자·정식·체험) | `ping` — 개인정보가 없는 것만 |
-| `owner` | **관리자 역할만** | 메모(`loadMemos`·`saveMemos`) · 일정(`getCalendarEvents`·`cal_*`·`createEvent`·`deleteEvent`) · 할 일(`getTask*`·`addTask`·`completeTask`·`deleteTask`) · 오더함·승인함(`queue_*`·`approval_*`·`webhook_last`·`auth_link`) · 사용량·명부(`usage_*`·`agents_get`·`agent_save`·`agent_beat`) · 파일(`file_upload`·`file_get`) |
+| `owner` | **관리자 역할만** | 메모(`loadMemos`·`saveMemos`) · 일정(`getCalendarEvents`·`cal_*`·`createEvent`·`deleteEvent`) · 할 일(`getTask*`·`addTask`·`completeTask`·`deleteTask`) · 오더함·승인함(`queue_*`·`approval_*`·`webhook_last`·`auth_link`) · 사용량·명부(`usage_*`·`agents_get`·`agent_save`·`agent_beat`) · 파일(`file_upload`·`file_get`) · 수익 기록(`reward_summary`·`reward_list`·`reward_add`·`reward_remove` — 2026-12-07) |
 | `admin` | **관리자 역할만** | `auth_users_list` · `auth_user_set` |
 | (표에 없음) | — | `pair_code` · `agent_key_mint/list/revoke` · `webhook_set` · `auth_session_reset` → `session_scope` · (`auth_config`·`gis_login`·`gis_session` 은 제 문으로) |
 
