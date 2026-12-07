@@ -152,6 +152,7 @@ function coreTests() {
     'ROOM_REP', 'ROOM_LATE_MIN', 'ROOM_REPORT_MIN',
     'ROOM_RX_RANK', 'ROOM_RX_TXT', 'ROOM_RX_CLS', 'roomReactTop', 'roomReactHtml', 'roomIsChat', 'roomApprovalChip', 'roomApprovalBanner',
     'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
+    'ROOM_REPORT_MAX', 'roomReportUrl', 'roomReportLinksHtml',
     'roomUnescapeNl', 'roomNotifyIds', 'roomNotifyHtml',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
     'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong'];
@@ -820,7 +821,8 @@ function coreTests() {
     ok(/ROOM_VER = 'room-v12'/.test(sw), 'sw 캐시 버전 v12(2026-12-03 보기 단순화)');
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
-    ok(/app\.js\?v=23/.test(html) && /app\.css\?v=20/.test(html), '화면 자산 app.js v23 · app.css v20');
+    // 2026-12-07 — 📁 보고자료함(카드 링크 칩·목록 시트)을 넣으며 v24 · css v21
+    ok(/app\.js\?v=24/.test(html) && /app\.css\?v=21/.test(html), '화면 자산 app.js v24 · app.css v21');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
