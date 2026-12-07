@@ -1166,6 +1166,74 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .day-row .t{flex:0 0 auto;min-width:44px;color:var(--muted,#667);font-variant-numeric:tabular-nums}
 .day-row .x{min-width:0;overflow-wrap:anywhere}
 .day-none{font-size:13px;color:var(--muted,#667);padding:6px 0 10px}
+/* ── 💰 수익 현황 (2026-12-07) — 오늘 얼마 벌었는지 한 칸에서 (설문·퀴즈·출석) ── */
+.rw-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #12B886;min-width:0}
+.rw-card .badge:empty{display:none}
+.rw-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:2px 0 12px}
+.rw-tile{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:#FCFDFF;min-width:0}
+.rw-tile.main{background:linear-gradient(140deg,#F1FBF6,#F6FAFF);border-color:#CFEDE1}
+.rw-lab{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
+.rw-big{display:block;font-size:21px;font-weight:800;letter-spacing:-.03em;margin:3px 0 2px;color:#123B2E;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rw-tile:not(.main) .rw-big{font-size:18px;color:#202B43}
+.rw-sub{display:block;font-size:11px;color:var(--hint)}
+.rw-trend{display:flex;align-items:flex-end;gap:6px;height:62px;margin:0 0 10px;padding:0 2px}
+.rw-trend:empty{display:none}
+.rw-bar{flex:1;min-height:3px;border-radius:5px 5px 2px 2px;background:#E6EEF7;position:relative}
+.rw-bar.has{background:linear-gradient(180deg,#34C08A,#12A674)}
+.rw-bar.pt{background:repeating-linear-gradient(45deg,#C9D6FF,#C9D6FF 3px,#E7EDFF 3px,#E7EDFF 6px)}
+.rw-bar.today{box-shadow:0 0 0 2px #12A674 inset}
+.rw-bar i{position:absolute;left:-4px;right:-4px;bottom:-15px;text-align:center;font-size:9.5px;font-style:normal;color:var(--hint);white-space:nowrap;overflow:hidden}
+.rw-routines{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.rw-rt{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:999px;
+  background:#FFF7E8;border:1px solid #FDE7B0;color:#8A5A00;max-width:100%;overflow-wrap:anywhere}
+.rw-rt b{font-weight:800}
+.rw-rt i{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fff;color:#B45309;white-space:nowrap}
+.rw-rt-x{border:0;background:transparent;color:#B45309;cursor:pointer;font-size:12px;padding:0 2px;font-family:inherit;line-height:1}
+.rw-none{font-size:12px;color:var(--hint)}
+.rw-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.rw-table th{font-size:11px;font-weight:700;color:var(--muted);text-align:left;padding:0 8px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
+.rw-table th.rw-num{text-align:right}
+.rw-table td{padding:8px;border-bottom:1px solid #F0F3F8;vertical-align:top;overflow-wrap:anywhere}
+.rw-table tr:last-child td{border-bottom:0}
+.rw-num{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;color:#123B2E}
+.rw-num.dim{color:var(--hint);font-weight:600}
+.rw-k{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#F1F3F7;color:var(--text2);white-space:nowrap}
+.rw-k.k-survey{background:#F4F0FF;color:#5B3AB0}
+.rw-k.k-quiz{background:#EEF2FF;color:#3656D6}
+.rw-k.k-attendance{background:#EAF8F2;color:#078A68}
+.rw-op{width:30px;text-align:right}
+.rw-del{border:0;background:transparent;color:#B7C0D0;cursor:pointer;font-size:13px;font-family:inherit;padding:2px 5px;border-radius:6px;line-height:1}
+.rw-del:hover{background:var(--red-l);color:var(--red)}
+.rw-st{font-style:normal;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#F1F3F7;color:var(--muted);white-space:nowrap}
+.rw-empty{font-size:12.5px;color:var(--hint);padding:10px 2px}
+.rw-add{margin-top:12px;border:1px dashed var(--border2);border-radius:12px;padding:0 12px;background:#FCFDFF}
+.rw-add>summary{cursor:pointer;list-style:none;font-size:12.5px;font-weight:700;color:var(--text2);padding:10px 0;min-height:36px;display:flex;align-items:center;gap:6px}
+.rw-add>summary::-webkit-details-marker{display:none}
+.rw-add[open]{padding-bottom:12px}
+.rw-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;margin-top:2px}
+.rw-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--muted);min-width:0}
+.rw-form .wide{grid-column:1/-1}
+.rw-form input,.rw-form select{font-family:inherit;font-size:12.5px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text);min-width:0;width:100%}
+.rw-form input:focus,.rw-form select:focus{outline:2px solid var(--blue-l);border-color:var(--blue)}
+.rw-save{grid-column:1/-1;font-family:inherit;font-size:13px;font-weight:800;padding:10px;border-radius:10px;border:0;background:#12A674;color:#fff;cursor:pointer;min-height:40px}
+.rw-save:hover{background:#0E8F63}
+@media(max-width:700px){
+  .rw-card{padding:16px}
+  .rw-sum{grid-template-columns:minmax(0,1fr);gap:8px}
+  .rw-big{font-size:19px}
+  .rw-tile{padding:10px 12px}
+  .rw-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rw-table thead{display:none}
+  .rw-table,.rw-table tbody,.rw-table tr,.rw-table td{display:block;width:100%}
+  .rw-table tr{border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:8px;position:relative}
+  .rw-table td{border:0;padding:2px 0;display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+  .rw-table td::before{content:attr(data-l);font-size:10.5px;font-weight:700;color:var(--hint);flex:0 0 auto}
+  .rw-table td.rw-op{position:absolute;right:4px;top:2px;width:auto;justify-content:flex-end}
+  .rw-table td.rw-op::before{content:''}
+  .rw-table td.rw-empty{display:block;border:0}
+  .rw-table td.rw-empty::before{content:''}
+  .rw-num{text-align:right}
+}
 .brief-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #526DFF;min-width:0}
 .brief-card .section-head{margin-bottom:6px}
 .brief-sum{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
@@ -1332,6 +1400,51 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
     <div class="brief-note" id="day-note"></div>
   </section>
+  <!-- 💰 수익 현황 — 설문·퀴즈·출석으로 번 돈 (2026-12-07, 레이 님 "오늘 얼마 벌었는지") -->
+  <section class="rw-card" id="reward-card" aria-label="수익 현황">
+    <div class="section-head">
+      <div class="section-title">💰 수익 현황 <span class="badge badge-blue" id="rw-badge"></span></div>
+      <div class="ord-head-right">
+        <span class="ord-hint" id="rw-at"></span>
+        <button class="ord-refresh" onclick="rewardLoad(true)" title="수익을 지금 다시 읽기" aria-label="수익 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="rw-sum" id="rw-sum"><div class="rw-empty">⚙️ 서버를 연결하면 오늘 번 돈이 여기 보여요</div></div>
+    <div class="rw-trend" id="rw-trend" aria-label="최근 7일 수익"></div>
+    <div class="rw-routines" id="rw-routine"></div>
+    <table class="rw-table" id="rw-table" aria-label="수익 내역">
+      <thead><tr><th>일시</th><th>유형</th><th>플랫폼</th><th>내용</th><th class="rw-num">금액</th><th></th></tr></thead>
+      <tbody id="rw-rows"><tr><td colspan="6" class="rw-empty">아직 기록이 없어요</td></tr></tbody>
+    </table>
+    <details class="rw-add" id="rw-add">
+      <summary>＋ 직접 기록하기</summary>
+      <div class="rw-form">
+        <label>유형<select id="rw-kind">
+          <option value="survey">설문</option>
+          <option value="quiz">퀴즈</option>
+          <option value="attendance">출석</option>
+          <option value="etc">기타</option>
+        </select></label>
+        <label>플랫폼<input id="rw-plat" maxlength="40" placeholder="카카오 체험단" autocomplete="off"></label>
+        <label>내용<input id="rw-label" maxlength="80" placeholder="사전 설문 1건" autocomplete="off"></label>
+        <label>금액<input id="rw-amt" inputmode="numeric" maxlength="12" placeholder="3000" autocomplete="off"></label>
+        <label>단위<select id="rw-unit">
+          <option value="KRW">원</option>
+          <option value="POINT">포인트</option>
+        </select></label>
+        <label>상태<select id="rw-status">
+          <option value="done">완료</option>
+          <option value="running">진행 중</option>
+          <option value="planned">예정</option>
+        </select></label>
+        <label>날짜<input id="rw-date" type="date"></label>
+        <label class="wide">메모<input id="rw-memo" maxlength="200" placeholder="선택" autocomplete="off"></label>
+        <button class="rw-save" onclick="rewardAdd()">기록 추가</button>
+      </div>
+    </details>
+    <div class="brief-note" id="rw-note"></div>
+  </section>
+
 
   <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
   <section class="appr-card empty" id="approval-card" aria-label="승인함">
@@ -4520,6 +4633,171 @@ async function dayLoad(force){
   finally { DAY_BUSY = false; }
   try { dayRender(); } catch(e) {}
 }
+/* ── 💰 수익 현황 (2026-12-07, 레이 님 "오늘 얼마 벌었는지 / 무엇을 해서 / 누적은") ─────────
+ *  서버 `reward_summary` 한 번으로 오늘·이번 달·누적·최근 내역·실행 중 루틴을 그린다.
+ *  · 금액은 '원'과 '포인트'를 **섞지 않는다** — 1P 를 1원으로 더하면 거짓 숫자가 된다.
+ *  · 합계는 서버가 '완료' 줄만 센다. 진행 중·예정은 루틴 칸과 내역에만 보인다.
+ *  · 기록 추가·지우기는 이 화면에서 바로(서버 `reward_add`·`reward_remove`). 지우기는 상태만 바뀐다.
+ *  · 서버가 아직 이 기능을 모르는 배포면 '재배포하면 켜져요'로 안내하고 빈 칸으로 남긴다(빨간 오류 아님).
+ */
+const RW_TTL = 60000;
+const RW_KIND = { survey: ['설문', '📝'], quiz: ['퀴즈', '🧠'], attendance: ['출석', '📅'], etc: ['기타', '💼'] };
+let RW = null, RW_BUSY = false, RW_AT = 0;
+function rwComma(n){ return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+/** {krw, point} → '₩3,100' · '₩3,100 + 500P' · '500P' · '0원' */
+function rwAmountLine(b){
+  const krw = Math.max(0, Math.round(Number(b && b.krw) || 0));
+  const pt = Math.max(0, Math.round(Number(b && b.point) || 0));
+  if(!krw && !pt) return '0원';
+  return (krw ? '₩' + rwComma(krw) : '') + (krw && pt ? ' + ' : '') + (pt ? rwComma(pt) + 'P' : '');
+}
+function rwMoney(n, unit){ return unit === 'POINT' ? rwComma(n) + 'P' : '₩' + rwComma(n); }
+/** 일시 — 오늘은 '오늘 12:00', 같은 해는 '10/13 09:00', 그 전은 '2025-12-31' */
+function rwWhen(it){
+  const at = String((it && it.at) || '');
+  const d = String((it && it.date) || at.slice(0, 10));
+  const t = at.slice(11, 16);
+  const today = (RW && RW.day) || '';
+  if(!d) return '—';
+  const tail = t && t !== '00:00' ? ' ' + t : '';
+  if(d === today) return '오늘' + tail;
+  if(d.slice(0, 4) === String(today).slice(0, 4)) return d.slice(5, 7) + '/' + d.slice(8, 10) + tail;
+  return d;
+}
+function renderReward(){
+  const d = RW;
+  const badge = document.getElementById('rw-badge'), atEl = document.getElementById('rw-at');
+  const sum = document.getElementById('rw-sum'), trend = document.getElementById('rw-trend');
+  const rout = document.getElementById('rw-routine'), tbody = document.getElementById('rw-rows');
+  if(!d || d.ok !== true){
+    if(sum) sum.innerHTML = '<div class="rw-empty">⚙️ 서버를 연결하고 Code.gs 를 다시 배포하면 오늘 번 돈이 여기 보여요</div>';
+    if(trend) trend.innerHTML = '';
+    if(rout) rout.innerHTML = '';
+    if(tbody) tbody.innerHTML = '<tr><td colspan="6" class="rw-empty">아직 기록이 없어요</td></tr>';
+    if(badge) badge.textContent = '';
+    if(atEl) atEl.textContent = '';
+    return;
+  }
+  const t = d.today || {}, m = d.month_total || {}, a = d.all_total || {};
+  const tile = function(lab, b, cls, sub){
+    return '<div class="rw-tile' + (cls ? ' ' + cls : '') + '"><span class="rw-lab">' + esc(lab) + '</span>' +
+      '<b class="rw-big">' + esc(rwAmountLine(b)) + '</b><span class="rw-sub">' + esc(sub) + '</span></div>';
+  };
+  if(sum) sum.innerHTML =
+    tile('오늘', t, 'main', (Number(t.count) || 0) + '건') +
+    tile('이번 달', m, '', (Number(m.count) || 0) + '건') +
+    tile('누적', a, '', (Number(a.count) || 0) + '건' + (a.from ? ' · ' + a.from.slice(5, 7) + '/' + a.from.slice(8, 10) + '부터' : ''));
+  if(badge) badge.textContent = (Number(t.count) || 0) > 0 ? rwAmountLine(t) : '';
+  if(atEl) atEl.textContent = clockText(d.at) ? clockText(d.at) + ' 기준' : '';
+
+  const days = Array.isArray(d.days) ? d.days : [];
+  const maxK = days.reduce(function(n, x){ return Math.max(n, Number(x.krw) || 0); }, 0);
+  if(trend) trend.innerHTML = days.length ? days.map(function(x){
+    const k = Number(x.krw) || 0, p = Number(x.point) || 0;
+    const h = k && maxK ? Math.max(10, Math.round(k / maxK * 100)) : (p ? 32 : 4);
+    const cls = 'rw-bar' + (k ? ' has' : (p ? ' pt' : '')) + (x.date === d.day ? ' today' : '');
+    const lab = String(x.date || '').slice(8).replace(/^0/, '') + (x.date === d.day ? '·오늘' : '');
+    const tip = String(x.date || '') + ' · ' + rwAmountLine(x) + ' · ' + (Number(x.count) || 0) + '건';
+    return '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(tip) + '"><i>' + esc(lab) + '</i></span>';
+  }).join('') : '';
+
+  if(rout) rout.innerHTML = (Array.isArray(d.routines) && d.routines.length)
+    ? d.routines.map(function(it){
+        return '<span class="rw-rt"><b>' + esc(it.kind_name || '기타') + '</b> ' + esc(it.platform) +
+          ' <i>' + esc(it.status_name || '진행 중') + '</i>' +
+          (it.amount ? ' ' + esc(rwMoney(it.amount, it.unit)) : '') +
+          '<button class="rw-rt-x" data-id="' + esc(it.id) + '" onclick="rewardRemove(this.dataset.id,1)"' +
+          ' title="이 루틴 표시를 정리해요(수익 기록은 그대로)" aria-label="루틴 표시 정리">✕</button></span>';
+      }).join('')
+    : '<span class="rw-none">지금 실행 중인 수익 루틴이 없어요</span>';
+
+  if(tbody) tbody.innerHTML = (Array.isArray(d.recent) && d.recent.length)
+    ? d.recent.map(function(it){
+        const done = it.status === 'done';
+        return '<tr data-rw="' + esc(it.id) + '">' +
+          '<td data-l="일시">' + esc(rwWhen(it)) + '</td>' +
+          '<td data-l="유형"><span class="rw-k k-' + esc(it.kind) + '">' + esc((RW_KIND[it.kind] || ['', '•'])[1] + ' ' + (it.kind_name || '기타')) + '</span></td>' +
+          '<td data-l="플랫폼">' + esc(it.platform) + '</td>' +
+          '<td data-l="내용">' + esc(it.label || it.memo || '—') + '</td>' +
+          '<td data-l="금액" class="rw-num' + (done ? '' : ' dim') + '">' + esc(rwMoney(it.amount, it.unit)) +
+            (done ? '' : ' <i class="rw-st">' + esc(it.status_name || '진행 중') + '</i>') + '</td>' +
+          '<td class="rw-op"><button class="rw-del" data-id="' + esc(it.id) + '" onclick="rewardRemove(this.dataset.id)"' +
+            ' title="이 기록 지우기(상태만 지움 — 시트에 남아요)" aria-label="기록 지우기">✕</button></td></tr>';
+      }).join('')
+    : '<tr><td colspan="6" class="rw-empty">아직 기록이 없어요 — ‘＋ 직접 기록하기’로 첫 건을 넣어 보세요</td></tr>';
+}
+/** 실패 이유 → 화면 말(빨간 오류 대신 '무엇을 하면 되는지'). */
+function rwNote(d){
+  const note = document.getElementById('rw-note');
+  if(d === null){ if(note) note.textContent = ''; return; }   // 성공 — 지난 실패 안내를 지운다
+  const code = d && d.code, err = String((d && d.error) || '');
+  let msg = '';
+  if(!d) msg = '수익을 불러오지 못했어요 — 잠시 뒤 ⟳ 로 다시 확인해 주세요.';
+  else if(code === 'noconfig') msg = '서버에 수익 기록 시트가 아직 연결되지 않았어요 — Apps Script 스크립트 속성 QUEUE_SHEET_ID(또는 REWARD_SHEET_ID)를 넣으면 켜져요.';
+  else if(code === 'schema') msg = err || 'Rewards_Log 탭의 머리글이 예전 형식이에요 — 그 탭을 비우면 자동으로 다시 만들어 드려요.';
+  else if(code === 'unreachable') msg = '수익 기록 시트를 열지 못했어요 — 시트 공유·권한을 확인해 주세요.';
+  else if(/알 수 없는 요청/.test(err)) msg = '서버가 아직 수익 현황을 모르는 배포예요 — apps-script/Code.gs 를 다시 배포하면 켜져요.';
+  else if(code === 'session_scope') msg = '이 배포는 아직 수익 현황을 모르거나 이 계정에 열리지 않은 화면이에요 — 관리자 계정인지, Code.gs 를 다시 배포했는지 확인해 주세요.';
+  else if(code === 'trial_limited') msg = '수익은 관리자 계정에서만 보여요 — 개인 수익이라 체험 계정에는 열리지 않아요.';
+  else msg = '수익을 불러오지 못했어요 — ' + (err || '잠시 뒤 ⟳ 로 다시 확인해 주세요.');
+  if(note) note.textContent = msg;
+}
+async function rewardLoad(force){
+  if(RW_BUSY) return null;
+  if(!serverConfigured()){
+    const sum = document.getElementById('rw-sum');
+    if(sum) sum.innerHTML = '<div class="rw-empty">⚙️ 서버를 연결하면 오늘 번 돈이 여기 보여요</div>';
+    return null;
+  }
+  if(!force && RW && Date.now() - RW_AT < RW_TTL) return RW;
+  RW_BUSY = true;
+  try{
+    const d = await post({ action: 'reward_summary' });
+    if(d && d.ok === true && d.today){
+      RW = d; RW_AT = Date.now(); renderReward(); rwNote(null); return d;
+    }
+    RW = null; RW_AT = Date.now(); renderReward(); rwNote(d); return null;
+  } catch(e){ RW = null; renderReward(); rwNote({ error: '연결 실패' }); return null; }
+  finally { RW_BUSY = false; }
+}
+/** 폼 → 서버. 성공하면 입력칸을 비우고 응답에 실려 온 요약으로 바로 다시 그린다(한 번 더 안 읽어도 되게). */
+async function rewardAdd(){
+  const el = function(id){ return document.getElementById(id); };
+  const val = function(id){ const e = el(id); return e && e.value != null ? String(e.value) : ''; };
+  const platform = val('rw-plat').trim();
+  if(!platform){ sync('플랫폼 이름을 넣어주세요 (예: 카카오 체험단)', 4000); try{ el('rw-plat').focus(); }catch(e){} return null; }
+  const body = {
+    action: 'reward_add', kind: val('rw-kind') || 'survey', platform: platform,
+    label: val('rw-label').trim(), amount: val('rw-amt').trim() || 0,
+    unit: val('rw-unit') || 'KRW', status: val('rw-status') || 'done',
+    memo: val('rw-memo').trim(), date: val('rw-date').trim()
+  };
+  if(!body.date) delete body.date;
+  sync('기록하는 중...', 0);
+  const d = await post(body);
+  if(d && d.ok === true){
+    ['rw-plat', 'rw-label', 'rw-amt', 'rw-memo', 'rw-date'].forEach(function(id){ const e = el(id); if(e) e.value = ''; });
+    RW = d.summary || RW; RW_AT = Date.now(); renderReward(); rwNote(null);
+    sync(d.duplicate ? '이미 기록된 항목이에요(중복 키)' : '기록했어요 ✓', 4000);
+    return d;
+  }
+  sync('기록하지 못했어요 — ' + String((d && d.error) || '잠시 뒤 다시'), 6000);
+  return d;
+}
+/** 지우기 — 줄을 지우지 않고 상태만 '지움'. 루틴 표시(진행 중)도 같은 길로 정리한다. */
+async function rewardRemove(id, isRoutine){
+  if(!id) return null;
+  const ask = isRoutine ? '이 루틴 표시를 정리할까요?\n(수익 기록은 시트에 그대로 남아요)'
+                        : '이 수익 기록을 지울까요?\n(시트에서 상태만 \'지움\'으로 바뀌고, 되돌릴 수 있어요)';
+  if(!confirm(ask)) return null;
+  const d = await post({ action: 'reward_remove', id: id });
+  if(d && d.ok === true){
+    RW = d.summary || RW; RW_AT = Date.now(); renderReward();
+    sync(d.removed ? '지웠어요' : '이미 지운 기록이에요', 3000);
+  } else sync('지우지 못했어요 — ' + String((d && d.error) || '잠시 뒤 다시'), 6000);
+  return d;
+}
+
 /* ── 🔔 승인함 (2026-11-27, 사용자 "내가 승인 필요한 것만 딱딱 볼 수 있게") ─────────────
  *  서버 approval_list 한 번으로 ① 비서의 승인 요청(kind:'approval') ② 실행 승인 대기(WAITING_APPROVAL)
  *  ③ 승인을 묻는 대화(자동 감지 — 확실하지 않다고 표시)를 모은다. 결정(✅·⏸·🚫)은 approval_decide 하나로 —
@@ -6309,7 +6587,7 @@ async function restoreMemoCheckpoint(id){
   saveLocalMemos(); renderMemos(); closeSettings();
   await forcePushMemos('체크포인트 복원');
 }
-function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); dayLoad(); autoSweep(); }
+function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); dayLoad(); autoSweep(); rewardLoad(); }
 /**
  * 🧹 자동 정리(2026-11-27) — 포털을 열면 6시간에 한 번 서버 queue_sweep {auto:true} 를 부른다.
  *  안전한 갈래만 닫는다: 답장 끝난 말 · 예전 @전체 공지·알림 · 접수(👀) 뒤 3일 방치 · 3일 넘은 보류 브랜치 기록.

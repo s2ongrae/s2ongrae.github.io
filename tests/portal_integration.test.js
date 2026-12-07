@@ -2188,5 +2188,97 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   ok(/\.day-card\{/.test(html) && /\.day-sec>summary\{[^}]*min-height:36px/.test(html) && /@media[^{]*\{[\s\S]*?\.day-card\{padding:16px\}/.test(html), '폰 CSS(터치 높이·여백)');
 }
 
+console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · 직접 기록 · 지우기 · 예전 배포 안내 (2026-12-07)');
+{
+  // ① 카드 자리 — 오늘의 브리핑 바로 아래(승인함 위)
+  ok(html.indexOf('id="reward-card"') > 0 && html.indexOf('id="reward-card"') > html.indexOf('id="day-card"') &&
+     html.indexOf('id="reward-card"') < html.indexOf('id="approval-card"'), '수익 카드는 오늘의 브리핑 아래·승인함 위에 있다');
+  ok(/id="rw-sum"/.test(html) && /id="rw-rows"/.test(html) && /id="rw-routine"/.test(html) && /id="rw-trend"/.test(html),
+    '요약·7일 막대·루틴·내역 표 자리가 있다');
+  ok(/autoSweep\(\); rewardLoad\(\)/.test(html), 'bootData 가 수익을 함께 읽는다');
+  ok(/\.rw-card\{/.test(html) && /\.rw-table thead\{display:none\}/.test(html) && /@media[^{]*\{[\s\S]*?\.rw-card\{padding:16px\}/.test(html),
+    '폰 CSS(표 → 카드, 여백 16px)');
+
+  // ② 서버 설정 전 — 요청 없이 안내만
+  const D0 = makeDevice(mk());
+  await D0.run('rewardLoad(true)');
+  ok(D0.calls.length === 0 && /서버를 연결하면/.test(D0.el('rw-sum').innerHTML), '서버 설정 전에는 요청을 안 보내고 안내만 남긴다');
+
+  // ③ 서버는 있는데 수익 시트가 아직 없음 → noconfig 안내(빨간 오류 아님)
+  const SD = mk();
+  const D = makeDevice(SD);
+  D.config();
+  await D.run('rewardLoad(true)');
+  ok(/QUEUE_SHEET_ID/.test(D.el('rw-note').textContent), '시트 속성이 없으면 무엇을 넣어야 하는지 알려준다');
+
+  // ④ 기록이 있는 서버 — 요약·내역·루틴·포인트 분리
+  const book = { 'Command_Queue': [['id', 'status']] };
+  SD.addSheet('SHEETidRewardUI', book);
+  SD.props.QUEUE_SHEET_ID = 'SHEETidRewardUI';
+  const now = SD.sb.Date.now();
+  const KST = 9 * 3600000;
+  const today = new Date(now + KST).toISOString().slice(0, 10);
+  SD.post({ action: 'reward_add', key: SD.KEY, kind: 'survey', platform: '카카오 체험단', label: '사전 설문 1건', amount: 3000, date: today });
+  SD.post({ action: 'reward_add', key: SD.KEY, kind: 'quiz', platform: '공공퀴즈', amount: 100, date: today });
+  SD.post({ action: 'reward_add', key: SD.KEY, kind: 'attendance', platform: '네이버 출첵', amount: 500, unit: 'POINT', status: 'running' });
+  SD.post({ action: 'reward_add', key: SD.KEY, kind: 'survey', platform: '<img src=x onerror=alert(1)>', label: '밖에서 온 글', amount: 0, date: today });
+  await D.run('rewardLoad(true)');
+  const sum = D.el('rw-sum').innerHTML;
+  ok(/오늘/.test(sum) && /₩3,100/.test(sum) && /3건/.test(sum), '오늘 합계 — 3,100원 · 3건(진행 중 출첵은 빠진다)');
+  ok(/이번 달/.test(sum) && /누적/.test(sum) && /0원/.test(sum) === false, '이번 달·누적 타일');
+  ok(/수익 현황/.test(html) && D.el('rw-badge').textContent === '₩3,100', '배지에 오늘 금액');
+  const rows = D.el('rw-rows').innerHTML;
+  ok(/카카오 체험단/.test(rows) && /공공퀴즈/.test(rows) && /사전 설문 1건/.test(rows), '내역 표에 플랫폼·내용');
+  ok(/rw-k k-survey/.test(rows) && /설문/.test(rows) && /rw-k k-quiz/.test(rows), '유형 칩(설문·퀴즈)');
+  ok(rows.indexOf('<img') < 0 && /&lt;img src=x/.test(rows), '밖에서 온 이름은 esc 로 가린다');
+  ok(/data-l="일시"/.test(rows) && /data-l="금액"/.test(rows), '폰에서 카드로 접히도록 칸 이름(data-l)을 붙인다');
+  const rout = D.el('rw-routine').innerHTML;
+  ok(/네이버 출첵/.test(rout) && /진행 중/.test(rout) && /500P/.test(rout), '실행 중인 루틴 칸(진행 중 · 500P)');
+  ok(/rw-bar/.test(D.el('rw-trend').innerHTML), '최근 7일 막대를 그린다');
+
+  // ⑤ 1분 캐시 — 같은 화면을 다시 열어도 서버를 두 번 부르지 않는다
+  const before = D.calls.length;
+  await D.run('rewardLoad()');
+  ok(D.calls.length === before, '1분 안에는 다시 부르지 않는다(⟳ 은 강제)');
+  await D.run('rewardLoad(true)');
+  ok(D.calls.length === before + 1, '⟳ 는 강제로 다시 읽는다');
+
+  // ⑥ 직접 기록 — 폼 값이 그대로 서버로 가고, 성공하면 요약으로 다시 그린다
+  D.el('rw-kind').value = 'attendance';
+  D.el('rw-plat').value = '알리 출첵';
+  D.el('rw-label').value = '오늘 출첵';
+  D.el('rw-amt').value = '300';
+  D.el('rw-unit').value = 'POINT';
+  D.el('rw-status').value = 'done';
+  const nAdd = D.calls.length;
+  const res = await D.run('rewardAdd()');
+  ok(res && res.ok === true && res.created === true, '폼으로 한 건 기록');
+  const sent = JSON.parse(D.calls[nAdd].opts.body);
+  ok(sent.action === 'reward_add' && sent.kind === 'attendance' && sent.platform === '알리 출첵' && sent.amount === '300' && sent.unit === 'POINT',
+    '보낸 본문에 유형·플랫폼·금액·단위가 그대로 실린다');
+  ok(D.el('rw-plat').value === '' && D.el('rw-amt').value === '', '성공하면 입력칸을 비운다');
+  ok(/\+ 300P/.test(D.el('rw-sum').innerHTML) && /₩3,100/.test(D.el('rw-sum').innerHTML), '포인트는 원과 섞지 않고 P 로만 더한다');
+
+  // ⑦ 플랫폼이 비면 요청을 보내지 않는다
+  D.el('rw-plat').value = '   ';
+  const n2 = D.calls.length;
+  const bad = await D.run('rewardAdd()');
+  ok(bad === null && D.calls.length === n2, '플랫폼이 비면 서버로 보내지 않는다');
+
+  // ⑧ 지우기 — 확인창을 거쳐 상태만 지움, 내역에서 빠진다
+  const rowsNow = D.get('(RW.recent||[]).map(function(x){return x.platform;})');
+  const victim = D.get('(RW.recent||[]).filter(function(x){return x.platform==="공공퀴즈";})[0].id');
+  const n3 = D.calls.length;
+  await D.run('rewardRemove(' + JSON.stringify(victim) + ')');
+  ok(JSON.parse(D.calls[n3].opts.body).action === 'reward_remove', '지우기는 reward_remove 로 간다');
+  ok(D.el('rw-rows').innerHTML.indexOf('공공퀴즈') < 0 && rowsNow.indexOf('공공퀴즈') >= 0, '지운 줄은 내역에서 빠진다');
+
+  // ⑨ 예전 배포 — 모르는 요청이면 재배포 안내로 남고 화면은 살아 있다
+  D.run('post = async function(){ return {ok:false, error:"알 수 없는 요청이에요."}; }; RW = null;');
+  await D.run('rewardLoad(true)');
+  ok(/다시 배포/.test(D.el('rw-note').textContent), '서버가 수익 현황을 모르면 Code.gs 재배포를 안내한다');
+  ok(/아직 기록이 없어요/.test(D.el('rw-rows').innerHTML), '그래도 화면은 빈 칸으로 남는다(빨간 오류 아님)');
+}
+
 console.log(`\n포털 통합 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail?1:0);
 })();

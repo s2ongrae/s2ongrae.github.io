@@ -40,12 +40,12 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 //          2026-12-01 — 키링처럼 브라우저·플랫폼만 있는 비서는 `POST` 가 발신 전 자동 확인에
 //          막혀(11/29·12/1 실측) 회의실에 말을 못 걸고 사람이 복붙해야 했다. 그래서 **비서 열쇠에 한해**
 //          오더 접수·반응·완료 3종을 GET 폴백으로도 연다. 판정·발신자 고정은 POST 와 **같은 함수**를 탄다.
-const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link'];
+const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link', 'reward_summary'];
 // GET 으로도 열리는 쓰기 — 비서 발신 키(scope:'agent')만. 마스터 키는 여기 있어도 거절된다(read_only).
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-03.digest';
+const SERVER_VERSION = '2026-12-07.reward';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -99,6 +99,7 @@ function doGet(e) {
       case 'agents_get':   return out(agentListGet());
       case 'webhook_last': return out(queueWebhookLast());
       case 'auth_link':    return out(queueAuthLink());
+      case 'reward_summary': return out(rewardSummary({}));
       default:             return out({ ok: false, error: '알 수 없는 요청이에요.' });
     }
   } catch (err) {
@@ -202,6 +203,10 @@ function portalAction_(body) {
     // 2026-12-02 — GET 에만 있던 초경량 확인용을 POST 에도 연다(브라우저·일반 HTTP 로만 도는 비서가 queue_head 를 못 쓰던 구멍).
     case 'queue_head':        return queueHead({ target: body.target });
     case 'daily_digest':      return queueDigest(body);     // ☀️ 어제 한 일 집계(읽기 전용) — 포털 오늘의 브리핑
+    case 'reward_summary':    return rewardSummary(body);   // 💰 수익 현황 — 오늘·이번 달·전체·최근 내역·실행 중 루틴(2026-12-07)
+    case 'reward_list':       return rewardList(body);      // 💰 수익 목록 — 기간·유형·플랫폼·검색
+    case 'reward_add':        return rewardAdd(body);       // 💰 수익 한 건 기록(중복 방지 키)
+    case 'reward_remove':     return rewardRemove(body);    // 💰 수익 한 건 지우기(상태만 deleted)
     case 'queue_brief':       return queueBrief(body);     // 📋 오늘 브리핑 — 비서별 받은 일·처리·밀림(읽기 전용)
     case 'queue_inbox':       return queueInbox(body);     // 📥 내 받은편지함 — 지금 처리할 말만(주기 확인형 비서용)
     case 'queue_react':       return qqReactGuarded_(function () { return queueReact(body); },   // 👀 이모지 반응 — 확인 답장 대신
@@ -2990,6 +2995,386 @@ function queueDigest(body) {
     groups: Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return b.n - a.n; }) };
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 💰 수익 현황 — 설문·퀴즈·출석으로 번 돈 (2026-12-07)
+//
+//  레이 님 요청: "오늘 얼마 벌었는지 / 무엇을 해서 얼마 벌었는지 / 누적 수익"을 포털 대시보드 한 칸에서.
+//  · 저장은 Google Sheets 한 탭(`Rewards_Log`). 시트 ID 는 **스크립트 속성에만** 둔다(이 저장소는 공개다).
+//      REWARD_SHEET_ID  : (선택) 수익 기록 전용 스프레드시트
+//      QUEUE_SHEET_ID   : 위가 없으면 오더함과 같은 스프레드시트를 쓰고 `Rewards_Log` 탭만 따로 만든다
+//  · 탭이 없으면 **첫 요청이 머리글과 함께 만든다**(자동 초기화). 머리글에 `id` 가 없으면 덮어쓰지 않고 `schema` 로 거절한다.
+//  · 금액은 '원(KRW)'과 '포인트(POINT)'를 **섞지 않는다** — 합계도 따로 센다(1P 를 1원으로 더하면 거짓 숫자가 된다).
+//    합계에 들어가는 것은 상태가 `done`(완료)인 줄뿐이다. 진행 중·예정·실패는 '루틴 상태'로만 보여 준다.
+//  · 읽기는 잠금 없이, 쓰기는 잠금 안에서만. 같은 `dedupe_key` 는 두 번 넣지 않는다(자동화가 같은 보상을 두 번 보고해도 한 줄).
+//  · 응답에 시트 ID·키는 넣지 않는다. 예외는 code 만(qqErr_ 규칙 그대로).
+// ═══════════════════════════════════════════════════════════════
+const RW_PROP_SHEET = 'REWARD_SHEET_ID';
+const RW_TAB        = 'Rewards_Log';
+const RW_HEAD       = ['id', 'date', 'at', 'kind', 'platform', 'label', 'amount', 'unit', 'status',
+                       'memo', 'dedupe_key', 'source', 'created_at', 'updated_at'];
+// 유형 코드 → 화면 이름. 표(portal)와 반드시 같아야 한다 — 다르면 두 화면이 다른 이름으로 부른다.
+const RW_KINDS = { survey: '설문', quiz: '퀴즈', attendance: '출석', etc: '기타' };
+const RW_STATUS = { done: '완료', running: '진행 중', planned: '예정', failed: '실패', deleted: '지움' };
+const RW_MAX_AMOUNT = 10000000;     // 한 건 1,000만 — 0 여러 개 오타를 막는 상한(부동산이 아니라 설문·퀴즈 보상이다)
+const RW_MAX_ROWS   = 5000;         // 아주 긴 시트는 최근 이만큼만 읽는다(합계도 그 안에서)
+const RW_RECENT     = 12;           // 화면 표에 보여 줄 최근 건수
+const RW_DAYS       = 7;            // 최근 7일 막대
+const RW_TEXT_MAX   = { platform: 40, label: 80, memo: 200, dedupe: 80 };
+
+function rwErr_(code, msg) { const e = new Error(msg); e.code = code; return e; }
+/** 밀리초 → 한국 날짜 'YYYY-MM-DD' */
+function rwDay_(ms) {
+  const d = new Date(Number(ms) + 9 * 3600000);
+  return qqTwo_(d.getUTCFullYear(), 4) + '-' + qqTwo_(d.getUTCMonth() + 1) + '-' + qqTwo_(d.getUTCDate());
+}
+/** 밀리초 → 한국 시각 'HH:mm' */
+function rwTime_(ms) {
+  const d = new Date(Number(ms) + 9 * 3600000);
+  return qqTwo_(d.getUTCHours()) + ':' + qqTwo_(d.getUTCMinutes());
+}
+/** 실제로 있는 날짜인가(2026-02-30 같은 값 거절) */
+function rwDateOk_(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10));
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+/** 유형: 코드·한글 이름 둘 다 받는다. 모르는 값은 '' (부르는 쪽이 거절 여부를 정한다) */
+function rwKind_(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (!s) return '';
+  if (RW_KINDS[s]) return s;
+  const byName = { '설문': 'survey', '퀴즈': 'quiz', '출석': 'attendance', '출첵': 'attendance', '출석체크': 'attendance', '기타': 'etc', 'other': 'etc' };
+  return byName[s] || '';
+}
+/** 상태: 코드·한글 이름 둘 다. 모르는 값은 '' */
+function rwStatus_(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (!s) return '';
+  if (RW_STATUS[s]) return s;
+  const byName = { '완료': 'done', '진행': 'running', '진행중': 'running', '진행 중': 'running', '예정': 'planned', '실패': 'failed', '지움': 'deleted', '삭제': 'deleted' };
+  return byName[s] || '';
+}
+function rwNum_(v) {
+  const n = Number(String(v == null ? '' : v).replace(/[, ]/g, ''));
+  return isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+/** 응답에 내보내는 모양 — 시트 행 번호(_row)는 뺀다 */
+function rwPublic_(it) {
+  return {
+    id: it.id, date: it.date, at: it.at, kind: it.kind, kind_name: RW_KINDS[it.kind] || '기타',
+    platform: it.platform, label: it.label, amount: it.amount, unit: it.unit,
+    status: it.status, status_name: RW_STATUS[it.status] || it.status,
+    memo: it.memo, dedupe_key: it.dedupe_key, source: it.source,
+    created_at: it.created_at, updated_at: it.updated_at
+  };
+}
+
+/** 시트를 열고 머리글을 확인한다. 탭이 없으면 머리글과 함께 만든다(자동 초기화). */
+function rwOpen_() {
+  const id = qqProp_(RW_PROP_SHEET) || qqProp_(QS_PROP_SHEET);
+  if (!id) {
+    throw rwErr_('noconfig', '수익 기록 시트가 아직 연결되지 않았어요 — Apps Script 스크립트 속성에 QUEUE_SHEET_ID(또는 REWARD_SHEET_ID)를 넣어 주세요.');
+  }
+  let ss;
+  try { ss = SpreadsheetApp.openById(id); }
+  catch (_) { throw rwErr_('unreachable', '수익 기록 시트를 열지 못했어요 — 시트 공유·권한을 확인해 주세요.'); }
+  let sh = ss.getSheetByName(RW_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(RW_TAB);
+    sh.getRange(1, 1, 1, RW_HEAD.length).setValues([RW_HEAD.slice(0)]);
+    sh.setFrozenRows(1);
+  }
+  const last = Number(sh.getLastRow()) || 0;
+  let head = [];
+  if (last >= 1) {
+    const width = Math.max(Number(sh.getLastColumn()) || 0, RW_HEAD.length);
+    head = sh.getRange(1, 1, 1, width).getValues()[0].map(function (v) { return String(v == null ? '' : v).trim(); });
+  }
+  const named = head.filter(function (v) { return !!v; });
+  if (!named.length) {
+    // 사람이 빈 탭만 만들어 둔 경우 — 여기서 머리글을 쓴다.
+    sh.getRange(1, 1, 1, RW_HEAD.length).setValues([RW_HEAD.slice(0)]);
+    head = RW_HEAD.slice(0);
+  } else if (head.indexOf('id') < 0) {
+    // 다른 내용이 들어 있는 탭을 덮어쓰지 않는다 — 이름을 바꾸거나 머리글을 맞춰 달라고 안내만.
+    throw rwErr_('schema', '`' + RW_TAB + '` 탭의 머리글이 예전 형식이에요(id 칸 없음) — 그 탭을 비우면 자동으로 다시 만들어 드려요.');
+  }
+  return { sh: sh, head: head };
+}
+
+/** 사람이 시트에 직접 넣은 값이 Date 칸이어도 글자로 맞춘다(날짜면 10자, 시각이면 16자) */
+function rwCellText_(v, withTime) {
+  if (Object.prototype.toString.call(v) === '[object Date]') {   // 시험(다른 컨텍스트)의 Date 도 잡는다
+    const t = v.getTime();
+    return isFinite(t) ? qqIso_(t).slice(0, withTime ? 16 : 10) : '';
+  }
+  return String(v == null ? '' : v).trim();
+}
+/** 시트 → 항목 배열(오래된 순). _row 는 시트 행 번호(지우기가 그 칸만 고친다) */
+function rwItems_(ctx) {
+  const last = Number(ctx.sh.getLastRow()) || 0;
+  if (last < 2) return [];
+  const from = Math.max(2, last - RW_MAX_ROWS + 1);
+  const vals = ctx.sh.getRange(from, 1, last - from + 1, ctx.head.length).getValues();
+  const at = function (n) { return ctx.head.indexOf(n); };
+  const out = [];
+  for (let i = 0; i < vals.length; i++) {
+    const r = vals[i] || [];
+    const g = function (n) { const k = at(n); return k < 0 ? '' : r[k]; };
+    const id = String(g('id') || '').trim();
+    if (!id) continue;
+    const unit = String(g('unit') || 'KRW').trim().toUpperCase();
+    const st = rwStatus_(g('status')) || 'done';      // 사람이 '완료'·'진행 중' 으로 적어도 읽는다
+    out.push({
+      _row: from + i,
+      id: id,
+      date: clip(rwCellText_(g('date'), false), 10),
+      at: clip(rwCellText_(g('at'), true), 16),
+      kind: rwKind_(g('kind')) || 'etc',
+      platform: clip(g('platform'), RW_TEXT_MAX.platform),
+      label: clip(g('label'), RW_TEXT_MAX.label),
+      amount: rwNum_(g('amount')),
+      unit: unit === 'POINT' ? 'POINT' : 'KRW',
+      status: st,
+      memo: clip(g('memo'), RW_TEXT_MAX.memo),
+      dedupe_key: clip(g('dedupe_key'), RW_TEXT_MAX.dedupe),
+      source: clip(g('source'), 20),
+      created_at: clip(g('created_at'), 40),
+      updated_at: clip(g('updated_at'), 40)
+    });
+  }
+  return out;
+}
+
+/** 항목 → 시트 한 줄(머리글 순서대로) */
+function rwVec_(ctx, it) {
+  return ctx.head.map(function (n) {
+    if (n === 'id') return it.id;
+    if (n === 'date') return it.date;
+    if (n === 'at') return it.at;
+    if (n === 'kind') return it.kind;
+    if (n === 'platform') return it.platform;
+    if (n === 'label') return it.label;
+    if (n === 'amount') return it.amount;
+    if (n === 'unit') return it.unit;
+    if (n === 'status') return it.status;
+    if (n === 'memo') return it.memo;
+    if (n === 'dedupe_key') return it.dedupe_key;
+    if (n === 'source') return it.source;
+    if (n === 'created_at') return it.created_at;
+    if (n === 'updated_at') return it.updated_at;
+    return '';
+  });
+}
+
+/** 본문 → 저장할 항목(검사까지). 잘못된 값은 code 와 함께 거절한다. */
+function rwItem_(body, nowMs) {
+  const b = isObj(body) ? body : {};
+  const kind = rwKind_(b.kind);
+  if (!kind) throw rwErr_('bad_kind', '항목 유형은 survey(설문)·quiz(퀴즈)·attendance(출석)·etc(기타) 중 하나예요.');
+  const platform = clip(b.platform, RW_TEXT_MAX.platform + 1).trim();
+  if (!platform) throw rwErr_('platform_required', '서비스·플랫폼 이름이 필요해요(예: 카카오 체험단).');
+  if (platform.length > RW_TEXT_MAX.platform) throw rwErr_('bad_platform', '플랫폼 이름은 ' + RW_TEXT_MAX.platform + '자까지예요.');
+  const labelRaw = String(b.label == null ? '' : b.label).trim();
+  if (labelRaw.length > RW_TEXT_MAX.label) throw rwErr_('bad_label', '내용은 ' + RW_TEXT_MAX.label + '자까지예요.');
+  const memoRaw = String(b.memo == null ? '' : b.memo).trim();
+  if (memoRaw.length > RW_TEXT_MAX.memo) throw rwErr_('bad_memo', '메모는 ' + RW_TEXT_MAX.memo + '자까지예요.');
+  const dkRaw = String(b.dedupe_key == null ? '' : b.dedupe_key).trim();
+  if (dkRaw.length > RW_TEXT_MAX.dedupe) throw rwErr_('bad_dedupe', '중복 방지 키는 ' + RW_TEXT_MAX.dedupe + '자까지예요.');
+
+  const amtRaw = String(b.amount == null ? '' : b.amount).replace(/[, ]/g, '');
+  let amount = 0;
+  if (amtRaw !== '') {
+    const n = Number(amtRaw);
+    if (!isFinite(n) || n < 0) throw rwErr_('bad_amount', '금액은 0 이상 숫자로 넣어주세요.');
+    if (n > RW_MAX_AMOUNT) throw rwErr_('bad_amount', '한 건 금액이 너무 커요 — ' + RW_MAX_AMOUNT.toLocaleString() + '원까지예요.');
+    amount = Math.round(n);
+  }
+
+  let unit = String(b.unit == null ? '' : b.unit).trim().toUpperCase();
+  if (!unit) unit = 'KRW';
+  if (unit === 'P' || unit === 'POINT' || unit === '포인트') unit = 'POINT';
+  else if (unit === 'KRW' || unit === 'WON' || unit === '원') unit = 'KRW';
+  else throw rwErr_('bad_unit', '단위는 KRW(원)·POINT(포인트) 중 하나예요.');
+
+  let status = 'done';
+  if (b.status !== undefined && String(b.status).trim() !== '') {
+    const st = rwStatus_(b.status);
+    if (!st) throw rwErr_('bad_status', '상태는 done(완료)·running(진행 중)·planned(예정)·failed(실패) 중 하나예요.');
+    if (st === 'deleted') throw rwErr_('bad_status', '지우기는 reward_remove 로 해요.');
+    status = st;
+  }
+
+  let date = '';
+  if (b.date !== undefined && String(b.date).trim() !== '') {
+    if (!rwDateOk_(b.date)) throw rwErr_('bad_date', '날짜는 YYYY-MM-DD 형식이에요.');
+    date = String(b.date).trim();
+  }
+  let time = '';
+  const atIn = String(b.at == null ? '' : b.at).trim();
+  if (atIn) {
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?$/.exec(atIn);
+    if (!m || !rwDateOk_(m[1])) throw rwErr_('bad_at', '시각은 YYYY-MM-DDTHH:mm 형식이에요.');
+    if (date && date !== m[1]) throw rwErr_('bad_at', '날짜(date)와 시각(at)의 날이 달라요 — 하나만 보내주세요.');
+    if (!date) date = m[1];
+    if (m[2] !== undefined) {
+      const hh = Number(m[2]), mm = Number(m[3]);
+      if (hh > 23 || mm > 59) throw rwErr_('bad_at', '시각은 00:00~23:59 사이예요.');
+      time = qqTwo_(hh) + ':' + qqTwo_(mm);
+    }
+  }
+  if (!date) date = rwDay_(nowMs);
+  if (!time) time = date === rwDay_(nowMs) ? rwTime_(nowMs) : '00:00';
+
+  const stamp = qqNow_();
+  return {
+    id: 'R-' + rwDay_(nowMs).replace(/-/g, '') + '-' + qqTwo_(new Date(nowMs + 9 * 3600000).getUTCHours()) +
+        qqTwo_(new Date(nowMs + 9 * 3600000).getUTCMinutes()) + qqTwo_(new Date(nowMs + 9 * 3600000).getUTCSeconds()) +
+        '-' + Math.random().toString(36).slice(2, 6),
+    date: date, at: date + 'T' + time, kind: kind,
+    platform: platform, label: labelRaw, amount: amount, unit: unit, status: status,
+    memo: memoRaw, dedupe_key: dkRaw, source: clip(b.source == null ? 'portal' : b.source, 20) || 'portal',
+    created_at: stamp, updated_at: stamp
+  };
+}
+
+/** 항목들 → 화면이 바로 그릴 수 있는 요약(오늘·이번 달·전체·유형별·7일·루틴·최근) */
+function rwSummaryFrom_(items, nowMs) {
+  const day = rwDay_(nowMs), month = day.slice(0, 7);
+  const live = items.filter(function (it) { return it.status !== 'deleted'; });
+  const done = live.filter(function (it) { return it.status === 'done'; });
+  const bucket = function () { return { krw: 0, point: 0, count: 0 }; };
+  const add = function (b, it) {
+    if (it.unit === 'POINT') b.point += it.amount; else b.krw += it.amount;
+    b.count += 1;
+  };
+  const today = bucket(), monthB = bucket(), all = bucket();
+  const byKind = {}, days = {}, dayList = [];
+  for (let i = RW_DAYS - 1; i >= 0; i--) { const d = rwDay_(nowMs - i * 86400000); dayList.push(d); days[d] = bucket(); }
+  let from = '';
+  done.forEach(function (it) {
+    const d = it.date || String(it.at || '').slice(0, 10);
+    if (d === day) add(today, it);
+    if (d.slice(0, 7) === month) add(monthB, it);
+    add(all, it);
+    if (!from || (d && d < from)) from = d;
+    const k = RW_KINDS[it.kind] ? it.kind : 'etc';
+    if (!byKind[k]) byKind[k] = bucket();
+    add(byKind[k], it);
+    if (days[d]) add(days[d], it);
+  });
+  // 실행 중인 루틴 — 완료가 아닌 줄을 '유형+플랫폼'으로 묶어 가장 최근 것 하나씩.
+  const rout = {};
+  live.forEach(function (it) {
+    if (it.status === 'done') return;
+    const k = it.kind + '|' + it.platform;
+    const cur = rout[k];
+    if (!cur || String(it.at || it.date) >= String(cur.at || cur.date)) rout[k] = it;
+  });
+  const routines = Object.keys(rout).map(function (k) { return rout[k]; })
+    .sort(function (a, b) { return String(b.at || b.date).localeCompare(String(a.at || a.date)); });
+  const recent = live.slice(-RW_RECENT).reverse();
+  return {
+    ok: true, at: qqNow_(), day: day, month: month, counting: 'done',
+    today: Object.assign({ date: day }, today),
+    month_total: Object.assign({ month: month }, monthB),
+    all_total: Object.assign({ from: from }, all),
+    by_kind: Object.keys(RW_KINDS).map(function (k) {
+      const b = byKind[k] || bucket();
+      return { kind: k, name: RW_KINDS[k], krw: b.krw, point: b.point, count: b.count };
+    }),
+    days: dayList.map(function (d) { return Object.assign({ date: d }, days[d]); }),
+    routines: routines.slice(0, 8).map(rwPublic_),
+    recent: recent.map(rwPublic_),
+    rows: live.length
+  };
+}
+
+/** 💰 조회 — 오늘·이번 달·전체 수익 + 최근 내역 + 실행 중인 루틴 (읽기 전용) */
+function rewardSummary(body) {
+  const ctx = rwOpen_();
+  return rwSummaryFrom_(rwItems_(ctx), Date.now());
+}
+
+/** 💰 목록 — 기간·유형·플랫폼·상태·검색어로 거른 내역(최신 먼저). total 은 거른 전체, count 는 돌려준 수. */
+function rewardList(body) {
+  const b = isObj(body) ? body : {};
+  const ctx = rwOpen_();
+  let items = rwItems_(ctx).filter(function (it) { return it.status !== 'deleted'; });
+  const kind = rwKind_(b.kind);
+  const status = rwStatus_(b.status);
+  const platform = String(b.platform == null ? '' : b.platform).trim().toLowerCase();
+  const q = String(b.q == null ? '' : b.q).trim().toLowerCase();
+  const from = rwDateOk_(b.from) ? String(b.from) : '';
+  const to = rwDateOk_(b.to) ? String(b.to) : '';
+  if (kind) items = items.filter(function (it) { return it.kind === kind; });
+  if (status && status !== 'deleted') items = items.filter(function (it) { return it.status === status; });
+  if (platform) items = items.filter(function (it) { return it.platform.toLowerCase().indexOf(platform) >= 0; });
+  if (q) {
+    items = items.filter(function (it) {
+      return (it.platform + ' ' + it.label + ' ' + it.memo).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  if (from) items = items.filter(function (it) { return (it.date || '') >= from; });
+  if (to) items = items.filter(function (it) { return (it.date || '') <= to; });
+  const totals = { krw: 0, point: 0, count: 0 };
+  items.forEach(function (it) {
+    if (it.status !== 'done') return;
+    if (it.unit === 'POINT') totals.point += it.amount; else totals.krw += it.amount;
+    totals.count += 1;
+  });
+  const limit = qqInt_(b.limit, 1, 200, 50);
+  const rows = items.slice().reverse();          // 최신 먼저
+  return { ok: true, at: qqNow_(), total: rows.length, count: Math.min(limit, rows.length),
+    totals: totals, items: rows.slice(0, limit).map(rwPublic_) };
+}
+
+/** 💰 기록 — 한 건 저장. 같은 dedupe_key 가 이미 있으면 새로 넣지 않고 기존 줄을 돌려준다. */
+function rewardAdd(body) {
+  const nowMs = Date.now();
+  const it = rwItem_(body, nowMs);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw rwErr_('busy', '다른 저장이 진행 중이에요 — 잠시 뒤 다시 시도해 주세요.');
+  try {
+    const ctx = rwOpen_();
+    const items = rwItems_(ctx);
+    if (it.dedupe_key) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i].dedupe_key && items[i].dedupe_key === it.dedupe_key && items[i].status !== 'deleted') {
+          return { ok: true, created: false, duplicate: true, item: rwPublic_(items[i]), summary: rwSummaryFrom_(items, nowMs) };
+        }
+      }
+    }
+    ctx.sh.appendRow(rwVec_(ctx, it));
+    items.push(it);
+    return { ok: true, created: true, duplicate: false, item: rwPublic_(it), summary: rwSummaryFrom_(items, nowMs) };
+  } finally { lock.releaseLock(); }
+}
+
+/** 💰 지우기 — 줄을 지우지 않고 상태를 `deleted` 로 바꾼다(오타를 되돌릴 수 있게 시트에 남긴다). */
+function rewardRemove(body) {
+  const id = clip(isObj(body) ? body.id : '', 40).trim();
+  if (!id) throw rwErr_('bad_request', 'id 가 필요해요.');
+  const nowMs = Date.now();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw rwErr_('busy', '다른 저장이 진행 중이에요 — 잠시 뒤 다시 시도해 주세요.');
+  try {
+    const ctx = rwOpen_();
+    const items = rwItems_(ctx);
+    const hit = items.filter(function (it) { return it.id === id; })[0];
+    if (!hit) throw rwErr_('not_found', '그 기록을 찾지 못했어요 — 이미 지웠거나 id 가 달라요.');
+    if (hit.status === 'deleted') return { ok: true, removed: false, already: true, id: id, summary: rwSummaryFrom_(items, nowMs) };
+    const si = ctx.head.indexOf('status'), ui = ctx.head.indexOf('updated_at');
+    if (si >= 0) ctx.sh.getRange(hit._row, si + 1, 1, 1).setValues([['deleted']]);
+    if (ui >= 0) ctx.sh.getRange(hit._row, ui + 1, 1, 1).setValues([[qqNow_()]]);
+    hit.status = 'deleted';
+    hit.updated_at = qqNow_();
+    return { ok: true, removed: true, id: id, summary: rwSummaryFrom_(items, nowMs) };
+  } finally { lock.releaseLock(); }
+}
+
 /** 최근 오더 목록 + 건수 + 고를 수 있는 작업 위치. payload 는 요약만 나간다. */
 function queueList(body) {
   const ctx = qqOpen_();
@@ -5440,7 +5825,8 @@ const SESSION_SCOPE = {
   createEvent: 'owner', deleteEvent: 'owner',
   getTaskLists: 'owner', getTasks: 'owner', addTask: 'owner', completeTask: 'owner', deleteTask: 'owner',
   queue_status: 'owner', agent_status: 'owner', queue_list: 'owner',
-  daily_digest: 'owner', queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner', queue_reassign: 'owner',
+  daily_digest: 'owner', reward_summary: 'owner', reward_list: 'owner', reward_add: 'owner', reward_remove: 'owner',
+  queue_brief: 'owner', queue_inbox: 'owner', queue_react: 'owner', queue_sweep: 'owner', queue_reassign: 'owner',
   queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',

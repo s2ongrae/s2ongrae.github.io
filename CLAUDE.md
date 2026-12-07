@@ -321,7 +321,7 @@
 ## 서버 (Code.gs)
 
 - POST 전용, 모든 요청에 비밀 키. `doGet` 은 안내 문구만.
-- 동작: `ping`, `getTaskLists`, `getTasks`, `addTask`, `completeTask`, `deleteTask`, `getCalendarEvents`(ym), `createEvent`, `deleteEvent`, `cal_list` / `cal_create` / `cal_update`(🗓️ 비서·큐 전담 일정 API — 2026-11-26, **삭제는 없다**), `loadMemos`, `saveMemos`(baseRev, force), `queue_status`(읽기 전용), `agent_status`(읽기 전용 — 드라이브 피클 상태 + `direct`·`pc` 비트 + `beat_targets`), `queue_list` / `queue_enqueue` / `queue_decide` / `queue_claim` / `queue_done`(오더함), `agent_beat`(기기 상태 비트 — `target:'direct'|'pc'`, `stale_min` 5~240, `source`), `usage_get` / `usage_set` / `usage_report`(📊 비서 사용량), `agents_get` / `agent_save`(👥 참여 비서 명부·담당), `webhook_set`(🔔 외부 비서 웹훅 주소 — ScriptProperties). GET 읽기는 `ping`·`queue_status`·`queue_list`·`queue_head`·`queue_brief`·`queue_inbox`·`usage_get`·`agents_get`·`webhook_last`·`auth_link` 열 개(`GET_ACTIONS`).
+- 동작: `ping`, `getTaskLists`, `getTasks`, `addTask`, `completeTask`, `deleteTask`, `getCalendarEvents`(ym), `createEvent`, `deleteEvent`, `cal_list` / `cal_create` / `cal_update`(🗓️ 비서·큐 전담 일정 API — 2026-11-26, **삭제는 없다**), `loadMemos`, `saveMemos`(baseRev, force), `queue_status`(읽기 전용), `agent_status`(읽기 전용 — 드라이브 피클 상태 + `direct`·`pc` 비트 + `beat_targets`), `queue_list` / `queue_enqueue` / `queue_decide` / `queue_claim` / `queue_done`(오더함), `agent_beat`(기기 상태 비트 — `target:'direct'|'pc'`, `stale_min` 5~240, `source`), `usage_get` / `usage_set` / `usage_report`(📊 비서 사용량), `agents_get` / `agent_save`(👥 참여 비서 명부·담당), `webhook_set`(🔔 외부 비서 웹훅 주소 — ScriptProperties), `reward_summary` / `reward_list` / `reward_add` / `reward_remove`(💰 수익 기록 — 2026-12-07, 아래 「💰 수익 현황」). GET 읽기는 `ping`·`queue_status`·`queue_list`·`queue_head`·`queue_brief`·`queue_inbox`·`approval_list`·`usage_get`·`agents_get`·`webhook_last`·`auth_link`·`reward_summary` 열두 개(`GET_ACTIONS`).
 - **일정 API(2026-11-26)**: 큐가 직접 부른다. 날짜는 'YYYY-MM-DD'(종일)·'YYYY-MM-DDTHH:mm'·공백 형식, 시간대 생략 시 `Asia/Seoul`. **종일 `end` 는 마지막 날(포함)** — `cal_list` 결과를 `cal_update` 에 그대로 넣어도 하루 밀리지 않는다. `cal_create` 는 같은 제목·같은 시작이면 `duplicate:true` 로 기존 id 를 돌려주고(`allowDuplicate:true` 로 해제), `cal_update` 는 안 보낸 값을 그대로 둔다. 기간 상한 62일. **삭제 액션은 없다** — 지우는 일은 화면(`deleteEvent`)에서만.
 - **`agent_beat`(2026-11-18)**: `target` 이 없으면 `direct` — 예전 `$PROFILE free` 함수와 그대로 호환된다. 파일은 `포털_agent_직접.json` / `포털_agent_pc.json` 두 장(같은 스키마·이력 8건·`qqMask_` 가림). `agent_status` 는 둘을 `direct`·`pc` 블록으로 내려주고 `beat_targets` 로 **이 배포가 pc 를 아는지** 알려준다(화면이 재배포 안내를 고를 때 씀).
 - **오더함은 `work/hub-agent/gas/CommandQueue.gs` 와 100% 호환**이어야 한다: 같은 22칸(`CQ_COLS`), 같은 상태값(`PENDING`·`WAITING_APPROVAL`·`RUNNING`·`DONE`·`FAILED`·`REJECTED`·`EXPIRED`·`TIMEOUT_REVIEW`), 같은 `Audit_Log` 11칸, 같은 payload 해시(canonical JSON 의 SHA-256 — 워커 `lib/approval.js` 와 같은 값). 바꿀 때는 양쪽을 같이 고친다.
@@ -333,6 +333,20 @@
 - 입력 검사: 월·날짜·시간 형식, ID 길이, 제목 길이. 종료 시간이 없거나 시작보다 빠르면 1시간짜리로.
 - 메모 저장: 잠금, rev 확인, 절반 아래로 줄면 `shrink` 거부, 하루 1회 백업(14일), 손상 파일 보호.
 - Apps Script 서비스(+)에 **Tasks API** 가 추가돼 있어야 한다.
+
+## 💰 수익 현황 (2026-12-07, 레이 님 "오늘 얼마 벌었는지 / 무엇을 해서 / 누적은")
+
+- 오늘의 브리핑 **바로 아래** `#reward-card`. 서버 `reward_summary` 한 번으로 ⓐ 오늘·이번 달·누적 타일 ⓑ 최근 7일 막대 ⓒ 실행 중인 루틴 칩 ⓓ 내역 표(일시·유형·플랫폼·내용·금액)를 그린다. ⟳ 은 `rewardLoad(true)`, 1분 캐시(`RW_TTL`).
+- **저장은 Google Sheets 한 탭 `Rewards_Log`** — 14칸 `id·date·at·kind·platform·label·amount·unit·status·memo·dedupe_key·source·created_at·updated_at`. 탭이 없으면 **첫 요청이 머리글과 함께 만든다**(자동 초기화). 다른 내용이 든 탭은 덮어쓰지 않고 `schema` 로 거절한다.
+- 시트 ID 는 **스크립트 속성에만**: `REWARD_SHEET_ID`(전용 시트) → 없으면 `QUEUE_SHEET_ID`(오더함과 같은 스프레드시트에 탭만 추가). 둘 다 없으면 `noconfig` — 화면은 "QUEUE_SHEET_ID 를 넣으면 켜져요"로 안내한다.
+- **원과 포인트를 섞지 않는다**: `amount` + `unit`(`KRW`|`POINT`)로 저장하고 합계도 따로 센다(`today:{krw,point,count}`). 합계에 드는 것은 상태 `done` 뿐 — `running`·`planned`·`failed` 는 루틴 칩과 내역에만 보이고 금액은 흐리게 표시한다.
+- 유형 코드는 `survey`·`quiz`·`attendance`·`etc`(설문·퀴즈·출석·기타), 한글 이름도 받는다. 서버 `RW_KINDS`·`RW_STATUS` 와 화면 `RW_KIND` 의 이름이 같아야 한다(다르면 두 화면이 다르게 부른다).
+- `reward_add`: 날짜(`date` YYYY-MM-DD, 없으면 오늘)·시각(`at` YYYY-MM-DDTHH:mm, 없으면 지금 — 다른 날이면 00:00)·금액 0~1,000만·`dedupe_key`(80자). **같은 dedupe_key 는 새 줄을 만들지 않고 기존 줄을 돌려준다**(자동화가 같은 보상을 두 번 보고해도 한 줄). 응답에 갱신된 `summary` 가 실려 화면이 한 번 더 읽지 않는다.
+- `reward_remove`: 줄을 지우지 않고 `status='deleted'` 로만 바꾼다(오타를 시트에서 되돌릴 수 있게). 두 번 지워도 `already:true`, 없는 id 는 `not_found`.
+- 쓰기는 `LockService` 잠금 안에서만, 읽기는 잠금 없이. 시트는 최근 `RW_MAX_ROWS`(5,000)줄까지만 읽는다. 응답에 시트 ID 는 없다.
+- **세션 권한**: 네 액션 모두 `SESSION_SCOPE` `owner`(관리자 역할만) — 체험 계정에 레이 님 수익이 새지 않게. 읽기 `reward_summary` 만 `GET_ACTIONS` 에 있다(비서가 가볍게 훑는 길), 쓰기 2종은 POST 전용.
+- 예전 배포면 "알 수 없는 요청" → 화면이 **Code.gs 재배포**를 안내하고 빈 칸으로 남는다(빨간 오류 아님). `SERVER_VERSION` 은 `2026-12-07.reward`.
+- 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · `portal_integration` **AN)절**(카드 자리·요약·내역·루틴·esc·1분 캐시·폼 기록·지우기·예전 배포).
 
 ## 배포
 
