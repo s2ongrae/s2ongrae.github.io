@@ -1186,6 +1186,33 @@ function roomFilesHtml(it){
   }).join('');
   return rows ? '<div class="cfs">' + rows + '</div>' : '';
 }
+/* ── 📁 보고자료(드라이브) 링크 (2026-12-07) — 순수 부분 ──────────────────────────
+ *  AI 가 끝낸 일의 보고서는 서버(report_upload)가 드라이브 「AI비서실_보고자료」에 올리고,
+ *  말에는 payload.report_links([{id,n,url,author,at}]) 만 실린다. 여기서는 그 링크를 칩으로 그린다.
+ *  · 외부에서 온 이름·주소다 — 반드시 esc(), 링크는 https 만(javascript:·data: 는 그리지 않는다).
+ *  · 새 탭으로 드라이브에서 연다(rel=noopener noreferrer).
+ */
+const ROOM_REPORT_MAX = 4;
+/** 링크로 쓸 수 있는 주소(https 만) — 아니면 ''. */
+function roomReportUrl(u){
+  const s = String(u == null ? '' : u).trim();
+  return /^https:\/\/[^\s"'<>]{4,300}$/i.test(s) ? s : '';
+}
+/** 말풍선 안의 보고자료 — 누르면 드라이브에서 열리는 칩 */
+function roomReportLinksHtml(it){
+  const list = Array.isArray(it && it.report_links) ? it.report_links : [];
+  const rows = list.slice(0, ROOM_REPORT_MAX).map(x => {
+    const u = roomReportUrl(x && (x.url || x.u));
+    if(!u) return '';
+    const name = String((x && (x.n || x.name)) || '보고자료');
+    const who = String((x && (x.author || x.a)) || '');
+    return '<a class="crl" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' +
+      esc(name + (who ? ' · ' + who : '') + ' — 드라이브에서 열기') + '">' +
+      '<span aria-hidden="true">📁</span><span class="crl-n">' + esc(name) + '</span>' +
+      (who ? '<small>' + esc(who) + '</small>' : '') + '</a>';
+  }).join('');
+  return rows ? '<div class="crs" aria-label="보고자료">' + rows + '</div>' : '';
+}
 // </ROOM_CORE>
 
 /* ─────────────────────────────────────────────────────────
@@ -1201,6 +1228,7 @@ function roomFilesHtml(it){
     busy: false, sending: false, err: '', sig: '', painted: false,
     loaded: false,     // 첫 목록을 한 번이라도 받아 봤나 — 그 전엔 '빈 방'이 아니라 '불러오는 중'(첫 호출이 10초를 넘기도 한다)
     lastFetch: 0, statusAt: 0, usageAt: 0, sigAt: 0, chatOk: null,
+    reports: null,          // 📁 보고자료함 — report_list 결과(열 때 한 번, ⟳ 로 새로)
     wss: [], ws: lsGet('room_ws')
   };
   let pinned = true, toastTimer = null;
@@ -1460,7 +1488,7 @@ function roomFilesHtml(it){
     const err = failed ? '<div class="op-err">' + esc(it.error || '보내지 못했어요') + '</div>' : '';
     return '<div class="msg ' + (mine ? 'me' : 'them') + (opt ? ' op' : '') + (failed ? ' bad' : '') + '"' + (aid ? ' id="m-' + esc(aid) + '"' : '') + '>' + av +
       '<div class="bwrap ' + agentCls(key) + '"><div class="meta">' + meta + '</div>' +
-      '<div class="bub">' + quoteBox(it) + longTxt(aid, roomMd(body)) + roomNotifyHtml(it) + roomFilesHtml(it) + err + '</div>' +
+      '<div class="bub">' + quoteBox(it) + longTxt(aid, roomMd(body)) + roomNotifyHtml(it) + roomFilesHtml(it) + roomReportLinksHtml(it) + err + '</div>' +
       roomReactHtml(it) + (opt ? '' : bubbleActs(it)) + '</div></div>';
   }
   function bubbleReply(it){
@@ -1519,7 +1547,7 @@ function roomFilesHtml(it){
       '<div class="meta"><span class="nm">' + roomMark(key, {mini: true}) + esc((who && who.name) || '노트북') + '</span>' +
       (badge || '') + (rep ? '<span class="chip ' + rep.c + '">' + esc(rep.t) + '</span>' : '') +
       '<span class="tm">' + esc(roomWhen(bot)) + '</span></div>' +
-      '<div class="bub ' + cls + '">' + quoteBox(it) + longTxt(aid ? 'r-' + aid : '', inner) + '</div>' +
+      '<div class="bub ' + cls + '">' + quoteBox(it) + longTxt(aid ? 'r-' + aid : '', inner) + roomFilesHtml(it) + roomReportLinksHtml(it) + '</div>' +
       bubbleActs(it) + '</div></div>';
   }
   function sigOf(){
@@ -1602,7 +1630,7 @@ function roomFilesHtml(it){
     const it = S.items.filter(x => x && x.id === String(id || ''))[0];
     if(!it) return;
     REPLY = {id: it.id, who: roomQuoteAuthor(it), text: roomShort(roomQuoteText(it), 60)};
-    const box = $('rep');
+    const box = $('rpt');
     if(box){
       box.hidden = false;
       $('rep-who').textContent = REPLY.who + '에게 답장';
@@ -1615,7 +1643,7 @@ function roomFilesHtml(it){
   }
   function clearReply(){
     REPLY = null;
-    const box = $('rep');
+    const box = $('rpt');
     if(box) box.hidden = true;
     onInput();                                  // → 칩을 원래 규칙(@멘션·@전체)으로 되돌린다
   }
@@ -1659,6 +1687,68 @@ function roomFilesHtml(it){
     box.classList.add('on');
   }
   function closeThreads(){ const b = $('thlist'); if(b) b.classList.remove('on'); }
+  /* ── 📁 보고자료함 (2026-12-07) — 드라이브 「AI비서실_보고자료」의 최근 보고서 ──
+   *  말풍선의 보고 링크는 그 말에 붙은 것만 보이고, 지나간 보고서는 여기서 찾는다.
+   *  주소는 서버(report_list)가 준 https 드라이브 링크만 — 그래도 한 번 더 거른다(roomReportUrl).
+   */
+  function repRow(x){
+    const u = roomReportUrl(x && x.url);
+    if(!u) return '';
+    const name = String((x && (x.title || x.name)) || '보고자료');
+    const who = String((x && x.author) || '');
+    const when = roomWhen((x && (x.modifiedAt || x.createdAt)) || '');
+    const qid = String((x && x.queueId) || '');
+    const size = (x && x.size) ? roomFileSize(x.size) : '';
+    const sub = [when, size, qid].filter(Boolean).join(' · ');
+    return '<a class="rpl" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' +
+      esc(name + ' — 드라이브에서 열기') + '">' +
+      '<span class="rpl-h"><b>' + esc(name) + '</b>' + (who ? '<i>' + esc(who) + '</i>' : '') + '</span>' +
+      (sub ? '<span class="rpl-b">' + esc(sub) + '</span>' : '') + '</a>';
+  }
+  function paintReports(){
+    const list = $('rpt-list');
+    if(!list) return;
+    const rows = (S.reports || []).map(repRow).join('');
+    list.innerHTML = rows || '<div class="th-empty">아직 올라온 보고서가 없어요 — AI 가 보고를 마치면 여기에 모여요.</div>';
+  }
+  function renderReports(force){
+    const list = $('rpt-list'), note = $('rpt-note');
+    if(!list) return;
+    if(!configured()){
+      if(note) note.textContent = '서버 설정이 필요해요 — ⚙️ 에서 주소·열쇠를 넣어 주세요.';
+      list.innerHTML = '<div class="th-empty">서버 설정 전이에요</div>';
+      return;
+    }
+    if(S.reports && !force){ paintReports(); return; }
+    list.innerHTML = '<div class="th-empty">불러오는 중…</div>';
+    api('report_list', {limit: 20}).then(d => {
+      if(!d || d.ok !== true){
+        const code = String((d && d.code) || '');
+        const why = code === 'report_folder_missing' ? '드라이브 폴더를 열지 못했어요 — 폴더 ID·권한을 확인해 주세요.'
+          : code === 'report_folder' ? '보고자료 폴더 ID 가 올바르지 않아요.'
+          : (d && d.error ? String(d.error) : '목록을 받지 못했어요');
+        if(note) note.textContent = why;
+        list.innerHTML = '<div class="th-empty">목록을 받지 못했어요</div>';
+        return;
+      }
+      S.reports = Array.isArray(d.items) ? d.items : [];
+      if(note) note.textContent = '드라이브 「' + String((d.folder && d.folder.name) || 'AI비서실_보고자료') +
+        '」의 최근 보고서예요 — 누르면 드라이브에서 열립니다.';
+      paintReports();
+    }).catch(e => {
+      const noconfig = !!(e && e.code === 'noconfig');
+      if(note) note.textContent = noconfig ? '서버 설정이 필요해요 — ⚙️ 에서 주소·열쇠를 넣어 주세요.'
+        : '불러오지 못했어요 — 예전 배포면 서버 재배포가 필요해요.';
+      list.innerHTML = '<div class="th-empty">' + (noconfig ? '서버 설정 전이에요' : '목록을 받지 못했어요') + '</div>';
+    });
+  }
+  function openReports(){
+    const box = $('rpt');
+    if(!box) return;
+    box.classList.add('on');
+    renderReports(false);
+  }
+  function closeReports(){ const b = $('rpt'); if(b) b.classList.remove('on'); }
   function closeThread(){
     THREAD = '';
     const box = $('thread');
@@ -2744,6 +2834,9 @@ function roomFilesHtml(it){
     if($('rep-x')) $('rep-x').onclick = clearReply;
     if($('rep-go')) $('rep-go').onclick = () => { if(REPLY && REPLY.id) jumpToMsg(REPLY.id); };   // ↩ 원문으로
     if($('thb')) $('thb').onclick = openThreads;                                               // 🧵 모아보기
+    if($('rptb')) $('rptb').onclick = openReports;                                              // 📁 보고자료함(2026-12-07)
+    if($('rpt-bg')) $('rpt-bg').onclick = closeReports;
+    if($('rpt-x')) $('rpt-x').onclick = closeReports;
     if($('thlist-bg')) $('thlist-bg').onclick = closeThreads;
     if($('thlist-x')) $('thlist-x').onclick = closeThreads;
     const tll = $('thlist-list');
@@ -2757,6 +2850,7 @@ function roomFilesHtml(it){
     }
     if($('thread-bg')) $('thread-bg').onclick = closeThread;
     if($('thread-x')) $('thread-x').onclick = closeThread;
+    if($('rpt-refresh')) $('rpt-refresh').onclick = () => renderReports(true);
     const tl = $('thread-list');
     if(tl && tl.addEventListener){
       tl.addEventListener('click', e => {
@@ -2789,6 +2883,7 @@ function roomFilesHtml(it){
       if(e.key !== 'Escape') return;
       if($('sheet').classList.contains('on')) closeSheet();
       else if($('thlist').classList.contains('on')) closeThreads();
+      else if($('rpt') && $('rpt').classList.contains('on')) closeReports();
       else if($('thread').classList.contains('on')) closeThread();
       else if($('drawer').classList.contains('on')) drawerClose();
       else if(FOLD) applyFold(false, true);

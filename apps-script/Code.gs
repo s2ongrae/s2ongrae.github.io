@@ -40,12 +40,12 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 //          2026-12-01 — 키링처럼 브라우저·플랫폼만 있는 비서는 `POST` 가 발신 전 자동 확인에
 //          막혀(11/29·12/1 실측) 회의실에 말을 못 걸고 사람이 복붙해야 했다. 그래서 **비서 열쇠에 한해**
 //          오더 접수·반응·완료 3종을 GET 폴백으로도 연다. 판정·발신자 고정은 POST 와 **같은 함수**를 탄다.
-const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link', 'reward_summary'];
+const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link', 'reward_summary', 'report_list'];
 // GET 으로도 열리는 쓰기 — 비서 발신 키(scope:'agent')만. 마스터 키는 여기 있어도 거절된다(read_only).
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-07.reward';
+const SERVER_VERSION = '2026-12-07.reports';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -100,6 +100,7 @@ function doGet(e) {
       case 'webhook_last': return out(queueWebhookLast());
       case 'auth_link':    return out(queueAuthLink());
       case 'reward_summary': return out(rewardSummary({}));
+      case 'report_list':  return out(reportList_({ limit: p.limit, q: p.q }));   // 📁 보고자료 목록(읽기 전용 — 2026-12-07)
       default:             return out({ ok: false, error: '알 수 없는 요청이에요.' });
     }
   } catch (err) {
@@ -229,6 +230,9 @@ function portalAction_(body) {
     case 'agent_save':        return agentSave_(body);     // 👥 참여 비서 명부(추가·이름 변경·제거)
     case 'file_upload':       return queueFileUpload_(body); // 📎 파일·이미지 공유 — Drive 에 올리고 id 만 받는다
     case 'file_get':          return queueFileGet_(body);    // 📎 공유한 파일 다시 받기(화면이 blob 으로 그린다)
+    // 📁 AI비서실 보고자료(2026-12-07) — 드라이브 폴더에 보고서를 모으고 링크를 회의실 카드에 단다
+    case 'report_upload':     return reportUpload_(body, { author: String(body.source == null ? '' : body.source).trim(), queueId: body.queue_id || body.queueId });
+    case 'report_list':       return reportList_(body);
     case 'pair_code':         return pairCode_(body);         // 🔑 짝짓기 코드(사람만)
     case 'agent_key_mint':    return agentKeyMintApi_(body);  // 🔑 비서 발신 키 발급(사람만)
     case 'agent_key_list':    return agentKeyList_();         // 🔑 발급 현황(원문 없음)
@@ -305,7 +309,10 @@ const AGENT_ALLOWED = {
   ping: 1, queue_enqueue: 1, queue_inbox: 1, queue_done: 1, queue_react: 1,
   queue_claim: 1, queue_list: 1, queue_head: 1, agents_get: 1, usage_report: 1,
   queue_reassign: 1,         // 2026-12-03 — 열쇠에 묶인 비서가 총괄(pi1)일 때만 실제로 된다(queueReassign 이 판정)
-  file_get: 1                // 2026-12-03 — 회의실 첨부(레이 님이 이 방에 올린 것)만 읽는다. 마스터 키 없이도 첨부를 열게
+  file_get: 1,               // 2026-12-03 — 회의실 첨부(레이 님이 이 방에 올린 것)만 읽는다. 마스터 키 없이도 첨부를 열게
+  // 2026-12-07 — 📁 보고자료: 비서가 끝낸 일의 보고서를 드라이브 폴더에 올리고 목록을 본다.
+  //  올리는 것은 자기 보고서 한정(작성자는 서버가 발신자로 못박음) · 지우기·덮어쓰기 창구는 열지 않는다.
+  report_upload: 1, report_list: 1
 };
 // 2026-12-03 — 비서마다 맡은 일에 꼭 필요한 것만 더 연다(전원 개별 열쇠 전환 · 사용자 "개별 열쇠로 진행").
 //  마스터 키를 쓰던 때 이 비서들이 실제로 부르던 것: 피원 아침 스캔(cal_list)·브리핑·승인함 보기, 큐·큐투 일정 전담(cal_*).
@@ -2323,6 +2330,8 @@ function qqItem_(r) {
     summary: qqSummary_(type, p),
     // 📎 첨부(2026-11-27) — 화면이 말풍선에 사진·파일 칩을 그린다. 본체는 Drive 에 있다(file_get).
     files: qqFileVec_(p.files, false),
+    // 📁 보고자료(2026-12-07) — 드라이브 폴더에 올린 보고서 링크. 화면이 말풍선에 링크 칩으로 그린다.
+    report_links: qqReportLinksVec_(p.report_links),
     // 🔔 레이 님이 결정해야 하는가 — 실행 승인 대기 + 아직 결정 안 한 승인 요청(2026-11-27)
     needs_decision: st === 'WAITING_APPROVAL' ||
       (String(p.kind || '').toLowerCase() === 'approval' && st === 'PENDING'),
@@ -2354,7 +2363,7 @@ function qqCheckWorkspace_(name) {
 
 // ── 오더 접수 payload ────────────────────────────────
 /** 워커가 읽는 payload 모양으로 만든다(JSON 문자열). git_pull·toss_sync 는 빈 객체. */
-function qqPayloadOf_(type, p) {
+function qqPayloadOf_(type, p, queueId, srcHint) {
   if (type === 'content_render') return qqRenderPayloadOf_(p);
   if (type !== 'claude_prompt') return '{}';
   const raw = isObj(p) ? String(p.prompt == null ? '' : p.prompt) : String(p == null ? '' : p);
@@ -2397,13 +2406,44 @@ function qqPayloadOf_(type, p) {
   }
   // 📎 첨부(2026-11-27) — 사진·서류는 Drive 에 있고 여기에는 {id,n,s,m} 만 싣는다.
   //  payload 상한(4,000자)이 있어 본체를 실을 수 없다. 대화·오더 어느 쪽에도 붙일 수 있다.
-  if (isObj(p) && p.files) {
-    const fl = qqFileVec_(p.files, true);
+  //  2026-12-07 — 📁 인라인 보고서({name, content})는 **드라이브 보고자료 폴더에 올리고 링크만** 싣는다
+  //   (payload.report_links). `files` 가 문자열 URL 배열이던 옛 창구도 그대로 받는다.
+  if (isObj(p) && (p.files != null || p.report_files != null || p.report_links != null)) {
+    if (p.files != null && !Array.isArray(p.files)) throw qqErr_('bad_request', '첨부(files)는 목록이어야 해요.');
+    if (p.report_files != null && !Array.isArray(p.report_files)) throw qqErr_('bad_request', '보고자료(report_files)는 목록이어야 해요.');
+    const all = (Array.isArray(p.files) ? p.files : []).concat(Array.isArray(p.report_files) ? p.report_files : []);
+    const split = qqSplitFiles_(all, true);
+    const fl = qqFileVec_(split.files, true);
+    let links = qqReportLinksVec_(p.report_links);
+    if (split.reports.length || split.links.length) {
+      // 보고서 본문은 payload 로 내려가지 않는다 — 링크 JSON 만 늘어난다(링크 하나 ≤ 200자 + 이름 120자).
+      //  지금 한도(대화 10,000자/12,000자 · 오더 2,000자/4,000자)에서는 최대치끼리도 들어가지만,
+      //  한도를 나중에 좁히면 **드라이브에 파일을 만들기 전에** 막아야 한다(실패한 접수에 고아 파일을 남기지 않게).
+      const nRep = Math.min(REPORT_MAX_FILES, split.reports.length) + split.links.length;
+      const payloadRoom = (chatKind ? QQ_MAX_PAYLOAD_CHAT : QQ_MAX_PAYLOAD) - prompt.length - 200;
+      if ((200 + REPORT_NAME_MAX) * nRep > payloadRoom) {
+        throw qqErr_('too_long', '말이 너무 길어요 — 보고자료를 붙이려면 본문을 줄이거나 파일 수를 줄여주세요.');
+      }
+      const reps = split.reports.slice(0, REPORT_MAX_FILES);
+      for (let i = 0; i < reps.length; i++) {
+        const r = reps[i];
+        const up = reportUpload_(r, { author: (isObj(p) && p.source) || srcHint, queueId: queueId });
+        links.push({ id: up.id, n: up.name, url: up.url, author: up.author, at: up.at });
+      }
+      for (let i = 0; i < split.links.length; i++) links.push({ url: split.links[i].url, n: split.links[i].n });
+      links = qqReportLinksVec_(links);
+    }
     if (fl.length) {
       if (JSON.stringify(fl).length > QQ_FILE_FILES_CHARS) {
         throw qqErr_('too_long', '첨부 이름이 너무 길어요 — 이름을 짧게 바꾸거나 파일 수를 줄여주세요.');
       }
       out.files = fl;
+    }
+    if (links.length) {
+      if (JSON.stringify(links).length > REPORT_LINKS_CHARS) {
+        throw qqErr_('too_long', '보고자료 링크가 너무 많아요 — 한 번에 ' + REPORT_LINKS_MAX + '개까지 붙일 수 있어요.');
+      }
+      out.report_links = links;
     }
   }
   // 2026-11-27 — 'notebook' 도 그대로 싣는다(예전에는 기본값이라며 지웠다).
@@ -4045,6 +4085,12 @@ function qqEnvelopeOf_(body) {
   if (!p.prompt && b.summary) p.prompt = String(b.summary);
   return p;
 }
+/** 보고자료 작성자로 쓸 발신자 힌트 — 봉투의 source(비서 발신 키는 agentPin_ 이 서버에서 못박는다). */
+function qqSourceHint_(env, body) {
+  const b = isObj(body) ? body : {};
+  const raw = String((isObj(env) && (env.source || env.replied_by)) || b.source || b.client_id || '').trim().toLowerCase();
+  return /^[a-z0-9_-]{2,20}$/.test(raw) ? raw : 'portal';
+}
 /** AI 가 쓴 4항목 보고서 모양인가(`1. 프로젝트:` … ) — 답장 주인을 가릴 때 쓴다. */
 const QQ_AI_REPORT_RE = /(?:^|\n)[ \t]*(?:1[.)][ \t]*)?프로젝트[ \t]*[:：]|(?:^|\n)[ \t]*(?:2[.)][ \t]*)?완료[ \t]*작업[ \t]*[:：]/;
 /**
@@ -5178,7 +5224,10 @@ function queueEnqueue(body) {
   if (workspace) qqCheckWorkspace_(workspace);
   else workspace = '';
   const envelope = qqEnvelopeOf_(body);
-  const payload = qqWithWorkerNote_(type, qqPayloadOf_(type, envelope));
+  // 2026-12-07 — 📁 보고자료 파일에 **오더 id 를 미리 달아야** 해서 id·시각을 여기서 먼저 만든다(아래 row 도 같은 값을 쓴다).
+  const nowMs = Date.now();
+  const rowId = qqMakeId_(nowMs);
+  const payload = qqWithWorkerNote_(type, qqPayloadOf_(type, envelope, rowId, qqSourceHint_(envelope, body)));
   const payloadMax = (type === 'claude_prompt' && qqLow_(qqParse_(payload).kind) === 'chat') ? QQ_MAX_PAYLOAD_CHAT : QQ_MAX_PAYLOAD;
   if (payload.length > payloadMax) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
 
@@ -5189,7 +5238,6 @@ function queueEnqueue(body) {
   const verdict = (risk === 'HIGH' && !asideExternal) ? qqAutoDelegation_(type, qqParse_(payload), workspace) : { auto: false, reason: '' };
   const autoBy = risk === 'HIGH' && verdict.auto ? 'auto' : '';
   const needsApproval = risk === 'HIGH' && !verdict.auto;
-  const nowMs = Date.now();
   const ttlMin = Math.round(QQ_APPROVAL_TTL_MS / 60000);
   // 사람(포털) 앞으로 온 대화는 아무도 실행하지 않는다 — 접수 순간에 전달 완료로 닫는다(2026-11-25).
   const delivered = qqDeliveredOnly_(type, payload);
@@ -5244,7 +5292,7 @@ function queueEnqueue(body) {
       // source = 누가 낸 오더인가(portal·pi1·pi2·vooy·cue …). 모르는 모양이면 portal.
       // 2026-11-26 — 어떤 비서는 최상위 source 대신 payload.source 에만 발신자를 넣는다(그러면 남의 말이
       //  '내 말(portal)'로 찍혀 오른쪽 파란 말풍선이 됐다). 세 자리를 이 순서로 본다: source → client_id → payload.source.
-      id: qqMakeId_(nowMs), created_at: qqIso_(nowMs), source: srcNow, type: type, workspace: workspace,
+      id: rowId, created_at: qqIso_(nowMs), source: srcNow, type: type, workspace: workspace,
       payload: pay, status: delivered ? 'DONE' : (needsApproval ? 'WAITING_APPROVAL' : 'PENDING'), attempts: 0,
       claimed_at: '', claimed_by: '', finished_at: delivered ? qqIso_(nowMs) : '', duration_ms: delivered ? 0 : '', exit_code: '', result: '', error: '', detail: '',
       risk_level: risk, approval_expires_at: needsApproval ? qqIso_(nowMs + QQ_APPROVAL_TTL_MS) : '',
@@ -5764,6 +5812,303 @@ function queueFileGet_(body) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// 📁 AI비서실 보고자료 — 구글 드라이브 폴더 연동 (2026-12-07 · 오더 Q-20261207-134916-kxw6)
+//
+//  왜: AI 가 끝낸 일의 보고서(.md)가 회의실 말풍선 안에만 남아, 레이 님이 나중에 다시 찾거나
+//      다른 일에 붙여 쓰기 어려웠다. 보고서는 드라이브 폴더 「AI비서실_보고자료」에 모으고,
+//      회의실 카드에는 그 파일의 **드라이브 링크**를 단다(말풍선 본문은 그대로 짧게).
+//
+//  창구 3개
+//   · report_upload : 보고서 파일 하나를 만든다(안전 확장자·크기·이름 규칙). 작성자·오더 id·요약은
+//                     파일 **설명(description)** 에 JSON 으로 남긴다 — 폴더에 색인 파일을 두지 않는다.
+//   · report_list   : 폴더의 최근 보고서 목록(이름·작성자·오더 id·수정일·드라이브 링크).
+//   · queue_enqueue : payload.report_files(또는 files 안의 `{name, content}`)를 자동으로 올리고,
+//                     만든 링크를 payload.report_links 에 실어 보낸다 → 회의실 카드에 링크 칩이 바로 뜬다.
+//                     (examples: `files` 가 문자열 URL 배열이던 옛 창구도 계속 받는다)
+//
+//  · 폴더: 스크립트 속성 REPORT_FOLDER_ID 우선, 없으면 기본 폴더. 폴더 ID 는 공개 저장소에 있어도 되는
+//    식별자(비밀 아님)지만, 다른 드라이브로 옮길 때는 속성만 바꾸면 된다.
+//  · 읽기·쓰기는 DriveApp 한 곳으로만 한다(어댑터 = reportFolder_ · reportCreate_ · folder.getFiles).
+//    시험(tests/drive_reports.test.js)은 tests/lib/portal_fake_server.js 의 가짜 DriveApp 으로 같은 코드를 돌린다.
+//  · 외부에서 온 이름·링크는 여기서 걸러 낸다(확장자·글자·길이·https). 화면에서도 한 번 더 거른다(room/app.js).
+// ═══════════════════════════════════════════════════════════════
+const REPORT_FOLDER_PROP    = 'REPORT_FOLDER_ID';
+const REPORT_FOLDER_DEFAULT = '1CRu2IRzsEytk8FgeeLarO-y_ggzZOZTs';   // AI비서실_보고자료
+const REPORT_FOLDER_LABEL   = 'AI비서실_보고자료';
+// 안전 확장자만 — html·svg·exe·js 는 받지 않는다(드라이브에서 열었을 때 스크립트가 도는 종류).
+const REPORT_EXTS = { md: 1, txt: 1, json: 1, csv: 1 };
+const REPORT_BYTES = 256 * 1024;                 // 한 파일 256KB(보고서는 길어도 이 정도)
+const REPORT_NAME_MAX = 120;                     // 드라이브 파일 이름 상한(우리 규칙)
+const REPORT_MAX_FILES = 4;                      // 한 오더에 함께 올릴 수 있는 인라인 보고서 수
+const REPORT_LIST_MAX = 50;                      // report_list 한 번에 돌려주는 최대 건수
+const REPORT_LIST_DEFAULT = 20;
+const REPORT_SCAN_MAX = 300;                     // 폴더를 훑는 파일 수 상한(큰 폴더에서 시간을 쓰지 않게)
+const REPORT_LINKS_MAX = 4;                      // 말풍선에 다는 링크 칩 수(첨부 4개와 같은 규칙)
+const REPORT_LINKS_CHARS = 1600;                 // payload 안 report_links 글자 상한(첨부 1,200자와 같은 취지)
+const REPORT_AUTHOR_MAX = 20;
+
+/** 보고자료 폴더 ID — 속성이 있으면 그것, 없으면 기본 폴더. */
+function reportFolderId_() {
+  return qqProp_(REPORT_FOLDER_PROP) || REPORT_FOLDER_DEFAULT;
+}
+/** 보고자료 폴더를 연다. 못 열면 화면이 안내를 고를 수 있게 code 를 붙여 던진다. */
+function reportFolder_() {
+  const id = reportFolderId_();
+  if (!QQ_FILE_ID_RE.test(id)) throw qqErr_('report_folder', '보고자료 폴더 ID가 올바르지 않아요 — 스크립트 속성 ' + REPORT_FOLDER_PROP + ' 를 확인해 주세요.');
+  let f = null;
+  try { f = DriveApp.getFolderById(id); } catch (e) { f = null; }
+  if (!f) {
+    throw qqErr_('report_folder_missing', '드라이브 「' + REPORT_FOLDER_LABEL + '」 폴더를 열지 못했어요 — ' +
+      '폴더 ID(' + id + ')와 이 스크립트 계정의 드라이브 접근 권한을 확인해 주세요.');
+  }
+  return f;
+}
+/** 이름의 확장자 — 허용 목록(REPORT_EXTS) 안이면 소문자 확장자, 아니면 ''. */
+function reportExtOf_(name) {
+  const m = /\.([A-Za-z0-9]{1,7})$/.exec(String(name == null ? '' : name).trim());
+  const ext = m ? m[1].toLowerCase() : '';
+  return ext && REPORT_EXTS[ext] ? ext : '';
+}
+/** 작성자 표기 — 영소문자·숫자·한글·_ . - 만, 20자. 비면 'portal'. */
+function reportAuthorOf_(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase().replace(/[^a-z0-9가-힣_.-]/g, '').slice(0, REPORT_AUTHOR_MAX);
+  return s || 'portal';
+}
+/** 링크로 쓸 수 있는 주소인가 — https 만(카드에 그대로 href 로 들어간다). */
+function reportUrlOf_(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (!/^https:\/\/[^\s"'<>]{4,300}$/i.test(s)) return '';
+  return s;
+}
+/** 링크에서 보여 줄 이름 — 드라이브 주소는 이름이 없으니 '드라이브 보고자료'. */
+function reportNameFromUrl_(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (/^https:\/\/(drive|docs)\.google\.com\//i.test(s)) return '드라이브 보고자료';
+  const m = /\/([^/?#]{1,80})(?:[?#]|$)/.exec(s.replace(/\/+$/, ''));
+  let n = m ? m[1] : '보고자료';
+  try { n = decodeURIComponent(n); } catch (e) { /* 그대로 */ }
+  return clip(n, REPORT_NAME_MAX);
+}
+/** 오더 id 모양(Q-YYYYMMDD-HHMMSS-xxxx)인가 — 아니면 ''. */
+function reportQueueIdOf_(v) {
+  const s = String(v == null ? '' : v).trim();
+  return /^Q-\d{8}-\d{6}-[A-Za-z0-9]{1,8}$/.test(s) ? s : '';
+}
+/** 경로·제어문자·위험 글자를 지운 이름 뼈대('..'·숨김 파일이 되지 않게). */
+function reportBaseName_(raw) {
+  let n = String(raw == null ? '' : raw).replace(/\\/g, '/').split('/').pop();
+  n = n.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, ' ').replace(/\s+/g, ' ').trim();
+  n = n.replace(/^[.\s]+/, '').replace(/[.\s]+$/, '');
+  return n;
+}
+/**
+ * 드라이브에 남길 파일 이름 — `2026-12-07_1432_pi1_제목.md`.
+ *  앞의 날짜·시각 덕분에 드라이브에서 이름순 = 최신순이 되고, 작성자가 이름에 보인다.
+ *  확장자는 허용 목록만(모르는 확장자는 **거절** — 조용히 .md 로 바꾸면 무슨 파일인지 잃는다).
+ */
+function reportFileName_(raw, author, nowMs) {
+  const base0 = reportBaseName_(raw) || '보고서';
+  const m = /\.([A-Za-z0-9]{1,7})$/.exec(base0);
+  let ext = 'md';
+  if (m) {
+    const e = m[1].toLowerCase();
+    if (!REPORT_EXTS[e]) {
+      throw qqErr_('bad_request', '보고자료는 ' + Object.keys(REPORT_EXTS).map(function (x) { return '.' + x; }).join('·') +
+        ' 만 올릴 수 있어요(받은 이름: ' + clip(base0, 60) + ').');
+    }
+    ext = e;
+  }
+  let stem = (m ? base0.slice(0, base0.length - m[0].length) : base0).replace(/\s+/g, ' ').trim() || '보고서';
+  const d = new Date(Number(nowMs) + 9 * 3600000);
+  const stamp = qqTwo_(d.getUTCFullYear(), 4) + '-' + qqTwo_(d.getUTCMonth() + 1) + '-' + qqTwo_(d.getUTCDate()) +
+    '_' + qqTwo_(d.getUTCHours()) + qqTwo_(d.getUTCMinutes());
+  const tail = '.' + ext;
+  const head = stamp + '_' + reportAuthorOf_(author) + '_';
+  const room = Math.max(8, REPORT_NAME_MAX - tail.length - head.length);
+  return head + clip(stem, room) + tail;
+}
+/** 파일 설명에 남긴 메타(작성자·오더 id·제목·요약) — 없거나 깨졌으면 {}. */
+function reportMetaOf_(file) {
+  let meta = null;
+  try { meta = JSON.parse(String(file.getDescription() || '')); } catch (e) { meta = null; }
+  return isObj(meta) ? meta : {};
+}
+/** 드라이브 파일 하나 → 화면·비서가 쓰는 모양. */
+function reportItemOf_(file) {
+  const id = String(file.getId() || '');
+  const name = clip(String(file.getName() || ''), REPORT_NAME_MAX);
+  const meta = reportMetaOf_(file);
+  let url = '';
+  try { url = reportUrlOf_(file.getUrl()); } catch (e) { url = ''; }
+  if (!url && QQ_FILE_ID_RE.test(id)) url = 'https://drive.google.com/file/d/' + id + '/view';
+  let size = 0;
+  try { size = Math.max(0, Number(file.getSize()) || 0); } catch (e) { size = 0; }
+  let created = '', modified = '';
+  try { created = new Date(file.getDateCreated()).toISOString(); } catch (e) { created = ''; }
+  try { modified = new Date(file.getLastUpdated()).toISOString(); } catch (e) { modified = ''; }
+  const ext = reportExtOf_(name);
+  return {
+    id: id,
+    name: name,
+    title: clip(String(meta.title || name.replace(/\.[A-Za-z0-9]{1,7}$/, '')), 120),
+    ext: ext,
+    author: clip(String(meta.author || ''), REPORT_AUTHOR_MAX),
+    queueId: clip(String(meta.queueId || ''), 60),
+    summary: clip(String(meta.summary || ''), 300),
+    size: size,
+    createdAt: created,
+    modifiedAt: modified,
+    url: url,
+    webViewLink: url
+  };
+}
+/**
+ * 파일 하나를 만든다. 같은 이름이 이미 있고 **우리가 만든 파일(설명 v:1)** 이면 새로 만들지 않고
+ * 내용을 바꾼다 — 비서가 같은 보고를 두 번 보내(재시도) 폴더에 사본이 쌓이지 않게. 사용자가 만든
+ * 같은 이름의 파일은 건드리지 않는다(설명이 없으면 새 파일).
+ */
+function reportCreate_(name, content, meta) {
+  const folder = reportFolder_();
+  const m = isObj(meta) ? meta : {};
+  const desc = JSON.stringify({
+    v: 1,
+    author: reportAuthorOf_(m.author),
+    queueId: reportQueueIdOf_(m.queueId),
+    title: clip(String(m.title || ''), 120),
+    summary: clip(String(m.summary || ''), 300),
+    at: qqNow_()
+  });
+  let file = null, updated = false;
+  const it = folder.getFilesByName(name);
+  if (it.hasNext()) {
+    const old = it.next();
+    if (reportMetaOf_(old).v === 1) {
+      try { old.setContent(content); old.setDescription(desc); file = old; updated = true; } catch (e) { file = null; }
+    }
+  }
+  if (!file) {
+    file = folder.createFile(name, content, MimeType.PLAIN_TEXT);
+    try { file.setDescription(desc); } catch (e) { /* 설명은 덤 — 파일은 남는다 */ }
+  }
+  const item = reportItemOf_(file);
+  item.updated = updated;
+  return item;
+}
+/**
+ * 📁 report_upload — 보고서 파일 하나.
+ *  본문: {name|title, content, summary?, queue_id?, author?(비서 키는 서버가 못박는다)}
+ *  돌려줌: {ok, id, name, url, webViewLink, createdAt, author, queueId, size, updated}
+ *  opts.author·opts.queueId 는 서버가 아는 값(발신자·오더 id)이 이긴다.
+ */
+function reportUpload_(body, opts) {
+  const b = isObj(body) ? body : {};
+  const o = isObj(opts) ? opts : {};
+  const content = String(b.content != null ? b.content
+    : (b.body != null ? b.body : (b.markdown != null ? b.markdown : '')));
+  if (!content.trim()) throw qqErr_('bad_request', '보고자료 내용이 비어 있어요.');
+  if (content.length > REPORT_BYTES) {
+    throw qqErr_('too_large', '보고자료가 너무 커요 — 한 파일 ' + qqFileSize_(REPORT_BYTES) + '까지예요(지금 ' + qqFileSize_(content.length) + ' 이상).');
+  }
+  let bytes = content.length;
+  try { bytes = Utilities.newBlob(content, 'text/plain').getBytes().length; } catch (e) { bytes = content.length; }
+  if (bytes > REPORT_BYTES) {
+    throw qqErr_('too_large', '보고자료가 너무 커요 — 한 파일 ' + qqFileSize_(REPORT_BYTES) + '까지예요(지금 ' + qqFileSize_(bytes) + ').');
+  }
+  const author = reportAuthorOf_(o.author || b.author);
+  const askName = String(b.name != null ? b.name : (b.title != null ? b.title : (b.fileName || '')));
+  const name = reportFileName_(askName, author, Date.now());
+  const queueId = reportQueueIdOf_(o.queueId || b.queue_id || b.queueId);
+  const item = reportCreate_(name, content, {
+    author: author, queueId: queueId,
+    title: String(b.title != null ? b.title : askName), summary: b.summary
+  });
+  return {
+    ok: true, at: qqNow_(),
+    id: item.id, name: item.name, url: item.url, webViewLink: item.webViewLink,
+    createdAt: item.createdAt, modifiedAt: item.modifiedAt, size: item.size,
+    author: author, queueId: queueId, updated: !!item.updated,
+    note: '드라이브 「' + REPORT_FOLDER_LABEL + '」에 보관했어요.' + (item.updated ? ' (같은 이름이 있어 내용을 바꿨어요)' : '')
+  };
+}
+/**
+ * 📁 report_list — 폴더의 최근 보고서.
+ *  본문: {limit?(1~50, 기본 20), q?(이름에 들어간 글자)}
+ *  돌려줌: {ok, folder:{id,name}, items:[…], count, scanned, truncated}
+ *  · 메타(작성자·오더 id)는 파일 설명을 읽어 채운다 — 돌려주는 건 limit 건뿐이라 호출 수가 제한된다.
+ */
+function reportList_(body) {
+  const b = isObj(body) ? body : {};
+  const limit = qqInt_(b.limit, 1, REPORT_LIST_MAX, REPORT_LIST_DEFAULT);
+  const q = String(b.q != null ? b.q : (b.query != null ? b.query : '')).trim().toLowerCase().slice(0, 60);
+  const folder = reportFolder_();
+  let name = '';
+  try { name = String(folder.getName() || ''); } catch (e) { name = REPORT_FOLDER_LABEL; }
+  const it = folder.getFiles();
+  const rows = [];
+  let scanned = 0;
+  while (it.hasNext() && scanned < REPORT_SCAN_MAX) {
+    scanned++;
+    const f = it.next();
+    const fn = String(f.getName() || '');
+    if (!reportExtOf_(fn)) continue;                       // 보고서 확장자만(사진·PDF 는 목록에서 뺀다)
+    if (q && fn.toLowerCase().indexOf(q) < 0) continue;
+    let at = 0;
+    try { at = new Date(f.getLastUpdated()).getTime() || 0; } catch (e) { at = 0; }
+    rows.push({ f: f, at: at });
+  }
+  rows.sort(function (a, b2) { return (b2.at || 0) - (a.at || 0); });
+  const items = rows.slice(0, limit).map(function (r) { return reportItemOf_(r.f); });
+  return {
+    ok: true, at: qqNow_(),
+    folder: { id: reportFolderId_(), name: name },
+    items: items, count: items.length, scanned: scanned, truncated: rows.length > limit
+  };
+}
+/**
+ * payload 의 첨부 → 세 갈래: ⑴ 이미 Drive 에 있는 파일 {id,n,s,m} ⑵ 인라인 보고서 {name|title, content}
+ * ⑶ 링크(문자열 URL — 옛 창구 호환). strict 면 모양이 틀린 것을 거절한다(접수할 때).
+ */
+function qqSplitFiles_(raw, strict) {
+  const arr = Array.isArray(raw) ? raw : [];
+  const files = [], reports = [], links = [];
+  for (let i = 0; i < arr.length; i++) {
+    const x = arr[i];
+    if (typeof x === 'string') {
+      const u = reportUrlOf_(x);
+      if (u) { links.push({ url: u, n: reportNameFromUrl_(u) }); continue; }
+      if (strict) throw qqErr_('bad_request', '첨부 모양이 올바르지 않아요.');
+      continue;
+    }
+    if (!isObj(x)) { if (strict) throw qqErr_('bad_request', '첨부 모양이 올바르지 않아요.'); continue; }
+    const text = x.content != null ? x.content : (x.body != null ? x.body : (x.text != null ? x.text : null));
+    if (!x.id && text != null && String(text).length) { reports.push(x); continue; }
+    files.push(x);
+  }
+  return { files: files, reports: reports, links: links };
+}
+/** payload.report_links 정규화 — https 만, 이름·작성자 길이 제한, 모양 [{id,n,url,author,at}]. */
+function qqReportLinksVec_(raw) {
+  const arr = Array.isArray(raw) ? raw : [];
+  const out = [];
+  for (let i = 0; i < arr.length && out.length < REPORT_LINKS_MAX; i++) {
+    const x = isObj(arr[i]) ? arr[i] : (typeof arr[i] === 'string' ? { url: arr[i] } : null);
+    if (!x) continue;
+    const url = reportUrlOf_(x.url != null ? x.url : (x.u != null ? x.u : (x.webViewLink != null ? x.webViewLink : x.web_view_link)));
+    if (!url) continue;
+    const id = String(x.id == null ? '' : x.id).trim();
+    const who = String(x.author != null ? x.author : (x.a != null ? x.a : '')).trim().toLowerCase().replace(/[^a-z0-9가-힣_.-]/g, '').slice(0, REPORT_AUTHOR_MAX);
+    out.push({
+      id: QQ_FILE_ID_RE.test(id) ? id : '',
+      n: clip(String(x.n != null ? x.n : (x.name != null ? x.name : reportNameFromUrl_(url))), 80),
+      url: url,
+      author: who,
+      at: clip(String(x.at != null ? x.at : (x.createdAt || '')), 40)
+    });
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════
 // 🔐 구글 원클릭 로그인(GIS) · 3일 무료체험 · 관리자 승인 — 2026-12-01
 //
 //  설계·발급 절차·보안 체크리스트: docs/GOOGLE_GIS_AUTH_SPEC.md
@@ -5831,6 +6176,7 @@ const SESSION_SCOPE = {
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',
   agents_get: 'owner', agent_save: 'owner', file_upload: 'owner', file_get: 'owner',
+  report_upload: 'owner', report_list: 'owner',
   auth_users_list: 'admin', auth_user_set: 'admin'
 };
 

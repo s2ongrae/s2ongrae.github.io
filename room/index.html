@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="app.css?v=21">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -76,6 +76,8 @@
       <div class="fcnt" id="fcnt"></div>
       <!-- 🧵 답장으로 이어진 말 모아보기 (2026-12-03) — 누르면 스레드 목록 시트 -->
       <button class="thb" id="thb" type="button" hidden title="답장으로 이어진 말을 한눈에">🧵 스레드 <b id="thb-n">0</b></button>
+      <!-- 📁 보고자료함 (2026-12-07) — 드라이브 「AI비서실_보고자료」의 최근 보고서 -->
+      <button class="thb" id="rptb" type="button" title="AI비서실 보고자료 — 드라이브에서 열기">📁 보고자료</button>
     </section>
   </div>
 
@@ -217,6 +219,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=23" defer></script>
+<!-- 📁 보고자료함 (2026-12-07) — AI 들이 올린 보고서(.md)를 드라이브에서 열어요. app.js renderReports() 가 그림 -->
+<div class="sheet" id="rpt" role="dialog" aria-modal="true" aria-labelledby="rpt-t">
+  <div class="bg" id="rpt-bg"></div>
+  <div class="card th-card">
+    <h2 id="rpt-t">📁 보고자료함</h2>
+    <p class="rpt-note" id="rpt-note">AI 들이 올린 보고자료를 드라이브에서 열어요.</p>
+    <div class="th-list" id="rpt-list"></div>
+    <div class="acts">
+      <button type="button" id="rpt-refresh">⟳ 새로고침</button>
+      <button type="button" id="rpt-x">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=24" defer></script>
 </body>
 </html>

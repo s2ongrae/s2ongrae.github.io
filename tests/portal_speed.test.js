@@ -186,7 +186,8 @@ console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10
   const KB = S.props.SECRET_KEY;
   useSheet('SHEETidSpeed0501', [HEAD.slice()]);
   const p = post({ action: 'ping', key: KB });
-  ok(/^2026-12-07\./.test(p.version || '') && p.version === '2026-12-07.reward', 'SERVER_VERSION = 2026-12-07.reward(수익 현황)');
+  // 2026-12-07 — 순번은 마지막에 바꾼 것이 이긴다. 같은 날 두 번 올렸으므로 가장 뒤(.reports)를 기대한다.
+  ok(/^2026-12-07\./.test(p.version || '') && p.version === '2026-12-07.reports', 'SERVER_VERSION = 2026-12-07.reports(보고자료 연동)');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });

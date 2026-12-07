@@ -11,15 +11,20 @@ module.exports = function makePortalServer(){
       this.type=String(type||'text/plain'); this.name=String(name||''); }
     getBytes(){return Array.from(this.bytes);} getDataAsString(){return this.bytes.toString('utf8');}
     getContentType(){return this.type;} getName(){return this.name;} setName(n){this.name=String(n);} }
-  class FakeFile{ constructor(n,c,p,mime){this.name=n;this.content=c;this.parent=p;this.mime=mime||'text/plain';this.trashed=false;this.created=CLOCK;this.id='1AbCfake'+(++fileSeq)+'XyZ0123456789';this.updated=CLOCK;}
+  class FakeFile{ constructor(n,c,p,mime){this.name=n;this.content=c;this.parent=p;this.mime=mime||'text/plain';this.trashed=false;this.created=CLOCK;this.id='1AbCfake'+(++fileSeq)+'XyZ0123456789';this.updated=CLOCK;this.desc='';}
     getId(){return this.id;} getName(){return this.name;} setName(n){this.name=String(n);return this;} getLastUpdated(){return new Date(this.updated);}
+    // 📁 보고자료(2026-12-07) — 파일 설명(메타 JSON)·크기·웹 링크. 가짜 DriveApp 도 실제와 같은 창구를 준다.
+    getDescription(){return this.desc||'';} setDescription(d){this.desc=String(d==null?'':d);return this;}
+    getSize(){return this.bytesLen==null?Buffer.byteLength(String(this.content==null?'':this.content),'utf8'):this.bytesLen;}
+    getUrl(){return 'https://drive.google.com/file/d/'+this.id+'/view?usp=drivesdk';}
     getBlob(){const f=this; if(Buffer.isBuffer(f.content)) return new FakeBlob(f.content, f.mime, f.name);
       return{getDataAsString:()=>f.content, getBytes:()=>Array.from(Buffer.from(String(f.content),'utf8')), getContentType:()=>f.mime, getName:()=>f.name};}
     setContent(c){this.content=c;this.updated=CLOCK;return this;}
     getDateCreated(){return new Date(this.created);} setTrashed(t){this.trashed=t;return this;}
     getParents(){const p=this.parent; let i=0; return {hasNext:()=>!!p&&i<1, next:()=>{i++;return p;}};}
     makeCopy(n,f){const x=new FakeFile(n,this.content,f,this.mime);f.files.push(x);return x;} }
-  class FakeFolder{ constructor(n,p){this.name=n;this.parent=p;this.files=[];this.folders=[];}
+  class FakeFolder{ constructor(n,p,id){this.name=n;this.parent=p;this.files=[];this.folders=[];if(id) this.id=id;}
+    getId(){return this.id||('1FakeFolder'+(++folderSeq)+'XyZ0123456789');}
     getName(){return this.name;}
     _it(a){let i=0;return{hasNext:()=>i<a.length,next:()=>a[i++]};}
     getFilesByName(n){return this._it(this.files.filter(f=>!f.trashed&&f.name===n));} getFiles(){return this._it(this.files.filter(f=>!f.trashed));}
@@ -28,7 +33,7 @@ module.exports = function makePortalServer(){
     createFile(n,c,mime){ let name=n, content=c, type=mime;
       if(n instanceof FakeBlob){ name=n.getName(); content=Buffer.from(n.getBytes()); type=n.getContentType(); }
       const f=new FakeFile(name,content,this,type); this.files.push(f); return f; } }
-  const ROOT=new FakeFolder('',null), props={}; let lockBusy=false;
+  const ROOT=new FakeFolder('',null), props={}; let lockBusy=false; let folderSeq=0;
   const fetchCalls=[]; let fetchFail=false;   // 웹훅 호출 기록 / 실패 주입 스위치
   const cacheStore=new Map();                   // CacheService(웹훅 발사 결과 기록)
   // 2026-12-01 — 구글 로그인 시험용: id_token → tokeninfo 응답, 응답 코드. 실제 네트워크는 부르지 않는다.
@@ -61,6 +66,7 @@ module.exports = function makePortalServer(){
     getSheets:()=>Object.keys(tabs).map(n=>new FakeSheet(n,tabs[n])) });
   const SpreadsheetApp={ openById:id=>{ const b=books[id]; if(!b) throw new Error('스프레드시트를 찾을 수 없어요'); return bookOf(b); } };
   const allFiles=()=>{ const out=[]; (function walk(f){ out.push(...f.files); f.folders.forEach(walk); })(ROOT); return out; };
+  const allFolders=()=>{ const out=[]; (function walk(f){ f.folders.forEach(x=>{ out.push(x); walk(x); }); })(ROOT); return out; };
   // 캘린더
   let evSeq=0; const events=[];
   const mkEv=(title,start,end,allDay)=>{ const e={id:'ev'+(++evSeq),title,start,end,allDay,desc:'',loc:''};
@@ -90,7 +96,9 @@ module.exports = function makePortalServer(){
           text=JSON.stringify(tokeninfo[tok] || { error:'invalid_token' }); }
         return {getResponseCode:()=>fetchCode, getContentText:()=>text}; } },
     DriveApp:{getFoldersByName:n=>ROOT._it(ROOT.folders.filter(f=>f.name===n)),createFolder:n=>ROOT.createFolder(n),
-      getFileById:id=>allFiles().find(f=>f.id===id)||null},
+      getFileById:id=>allFiles().find(f=>f.id===id)||null,
+      // 📁 보고자료 시험용(2026-12-07) — 폴더를 id 로 연다. 없는 id 는 GAS 처럼 예외.
+      getFolderById:id=>{ const f=allFolders().find(x=>x.getId()===String(id)); if(!f) throw new Error('folder not found: '+id); return f; }},
     MimeType:{PLAIN_TEXT:'t'}, PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]===undefined?null:props[k],setProperty:(k,v)=>{props[k]=v;}})},
     LockService:{getScriptLock:()=>({tryLock:()=>!lockBusy,releaseLock(){}})},
     CacheService:{getScriptCache:()=>({get:k=>cacheStore.has(k)?cacheStore.get(k):null,put:(k,v,sec)=>{cacheStore.set(k,String(v));},
@@ -117,6 +125,9 @@ module.exports = function makePortalServer(){
   const memoFile = ()=>{ const r=ROOT.folders.find(f=>f.name==='김성래포털'); return r&&r.files.find(f=>f.name==='포털_메모.json'); };
   return { post, KEY, ROOT, props, sb, events, taskStore, memoFile, books, fetchCalls, setFetchFail:b=>{fetchFail=!!b;}, addSheet:(id,tabs)=>{books[id]=tabs;},
     addTokeninfo:(tok,info)=>{tokeninfo[tok]=info;}, setFetchCode:c=>{fetchCode=Number(c)||0;},
+    // 📁 보고자료 시험용(2026-12-07) — 정해진 id 의 폴더를 만들고, 그 안의 파일을 들여다본다.
+    addFolder:(id,name)=>{ const f=new FakeFolder(String(name||'폴더'),ROOT,String(id)); ROOT.folders.push(f); return f; },
+    allFolders:allFolders,
     tick:ms=>{CLOCK+=ms;}, setLock:b=>{lockBusy=b;}, doGet:()=>JSON.parse(sb.doGet({}).getContent()), run:c=>vm.runInContext(c,sb),
     cells:()=>sb.__cells, resetCells:()=>{ sb.__cells=0; }, cache:()=>sb.CacheService.getScriptCache() };
 };
