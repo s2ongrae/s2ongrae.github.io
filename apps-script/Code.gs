@@ -3104,6 +3104,14 @@ function rwOpen_() {
   return { sh: sh, head: head };
 }
 
+/** 사람이 시트에 직접 넣은 값이 Date 칸이어도 글자로 맞춘다(날짜면 10자, 시각이면 16자) */
+function rwCellText_(v, withTime) {
+  if (Object.prototype.toString.call(v) === '[object Date]') {   // 시험(다른 컨텍스트)의 Date 도 잡는다
+    const t = v.getTime();
+    return isFinite(t) ? qqIso_(t).slice(0, withTime ? 16 : 10) : '';
+  }
+  return String(v == null ? '' : v).trim();
+}
 /** 시트 → 항목 배열(오래된 순). _row 는 시트 행 번호(지우기가 그 칸만 고친다) */
 function rwItems_(ctx) {
   const last = Number(ctx.sh.getLastRow()) || 0;
@@ -3118,18 +3126,18 @@ function rwItems_(ctx) {
     const id = String(g('id') || '').trim();
     if (!id) continue;
     const unit = String(g('unit') || 'KRW').trim().toUpperCase();
-    const st = String(g('status') || 'done').trim().toLowerCase();
+    const st = rwStatus_(g('status')) || 'done';      // 사람이 '완료'·'진행 중' 으로 적어도 읽는다
     out.push({
       _row: from + i,
       id: id,
-      date: clip(g('date'), 10),
-      at: clip(g('at'), 16),
-      kind: RW_KINDS[String(g('kind') || '').trim().toLowerCase()] ? String(g('kind')).trim().toLowerCase() : 'etc',
+      date: clip(rwCellText_(g('date'), false), 10),
+      at: clip(rwCellText_(g('at'), true), 16),
+      kind: rwKind_(g('kind')) || 'etc',
       platform: clip(g('platform'), RW_TEXT_MAX.platform),
       label: clip(g('label'), RW_TEXT_MAX.label),
       amount: rwNum_(g('amount')),
       unit: unit === 'POINT' ? 'POINT' : 'KRW',
-      status: RW_STATUS[st] ? st : 'done',
+      status: st,
       memo: clip(g('memo'), RW_TEXT_MAX.memo),
       dedupe_key: clip(g('dedupe_key'), RW_TEXT_MAX.dedupe),
       source: clip(g('source'), 20),

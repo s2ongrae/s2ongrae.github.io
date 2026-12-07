@@ -3468,6 +3468,20 @@ console.log('37) 💰 수익 현황 — 설문·퀴즈·출석으로 번 돈 (�
   const gAdd = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_add', key: KS, kind: 'quiz', platform: 'x' } }).getContent());
   ok(gAdd.ok === false && gAdd.code === 'read_only', 'GET 으로는 기록을 못 넣는다(read_only)');
 
+  // ⑩-2 사람이 시트에 직접 넣은 줄(날짜 칸이 Date)도 읽는다
+  const HR = book['Rewards_Log'][0];
+  const handmade = new Array(HR.length).fill('');
+  const put = (n, v) => { handmade[HR.indexOf(n)] = v; };
+  put('id', 'R-hand-1'); put('date', new Date(now)); put('at', new Date(now)); put('kind', '설문');
+  put('platform', '손으로 넣은 것'); put('amount', 1000); put('unit', '원'); put('status', '완료');
+  book['Rewards_Log'].push(handmade);
+  r = post({ action: 'reward_summary', key: KS });
+  const hand = (r.recent || []).filter(x => x.id === 'R-hand-1')[0] || {};
+  ok(hand.date === TODAY && hand.at === TODAY + 'T' + HHMM && hand.kind === 'survey' && hand.unit === 'KRW' && hand.amount === 1000,
+    '사람이 넣은 Date 칸·한글 코드도 읽는다');
+  ok(r.today.krw === 1100, '합계에도 들어간다');
+  book['Rewards_Log'].pop();
+
   // ⑪ 사람이 다른 형식으로 만든 탭은 덮어쓰지 않는다
   const SHT2 = 'SHEETidReward002';
   S.addSheet(SHT2, { 'Command_Queue': [['id', 'status']], 'Rewards_Log': [['메모', '금액'], ['손으로 쓴 것', 1000]] });
