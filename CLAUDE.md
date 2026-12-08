@@ -342,13 +342,13 @@
 - **저장은 Google Sheets 한 탭 `Rewards_Log`** — 14칸 `id·date·at·kind·platform·label·amount·unit·status·memo·dedupe_key·source·created_at·updated_at`. 탭이 없으면 **첫 요청이 머리글과 함께 만든다**(자동 초기화). 다른 내용이 든 탭은 덮어쓰지 않고 `schema` 로 거절한다.
 - 시트 ID 는 **스크립트 속성에만**: `REWARD_SHEET_ID`(전용 시트) → 없으면 `QUEUE_SHEET_ID`(오더함과 같은 스프레드시트에 탭만 추가). 둘 다 없으면 `noconfig` — 화면은 "QUEUE_SHEET_ID 를 넣으면 켜져요"로 안내한다.
 - **원과 포인트를 섞지 않는다**: `amount` + `unit`(`KRW`|`POINT`)로 저장하고 합계도 따로 센다(`today:{krw,point,count}`). 합계에 드는 것은 상태 `done` 뿐 — `running`·`planned`·`failed` 는 루틴 칩과 내역에만 보이고 금액은 흐리게 표시한다.
-- 유형 코드는 `survey`·`quiz`·`attendance`·`etc`(설문·퀴즈·출석·기타), 한글 이름도 받는다. 서버 `RW_KINDS`·`RW_STATUS` 와 화면 `RW_KIND` 의 이름이 같아야 한다(다르면 두 화면이 다르게 부른다).
+- 유형 코드는 `survey`·`quiz`·`attendance`·`affiliate`·`etc`(설문·퀴즈·출석·제휴·기타), 한글 이름도 받는다(`제휴`·`파트너스` → `affiliate`). **제휴는 파트너스 정산 수익이라 `unit:'KRW'` 로만 넣는다**(포인트와 섞으면 거짓 숫자가 된다). `dedupe_key` 는 정산 확정 건 기준 `aff:{프로그램}:{정산월}:{정산ID}`. 서버 `RW_KINDS`·`RW_STATUS` 와 화면 `RW_KIND` 의 이름이 같아야 한다(다르면 두 화면이 다르게 부른다).
 - `reward_add`: 날짜(`date` YYYY-MM-DD, 없으면 오늘)·시각(`at` YYYY-MM-DDTHH:mm, 없으면 지금 — 다른 날이면 00:00)·금액 0~1,000만·`dedupe_key`(80자). **같은 dedupe_key 는 새 줄을 만들지 않고 기존 줄을 돌려준다**(자동화가 같은 보상을 두 번 보고해도 한 줄). 응답에 갱신된 `summary` 가 실려 화면이 한 번 더 읽지 않는다.
 - `reward_remove`: 줄을 지우지 않고 `status='deleted'` 로만 바꾼다(오타를 시트에서 되돌릴 수 있게). 두 번 지워도 `already:true`, 없는 id 는 `not_found`.
 - 쓰기는 `LockService` 잠금 안에서만, 읽기는 잠금 없이. 시트는 최근 `RW_MAX_ROWS`(5,000)줄까지만 읽는다. 응답에 시트 ID 는 없다.
 - **세션 권한**: 네 액션 모두 `SESSION_SCOPE` `owner`(관리자 역할만) — 체험 계정에 레이 님 수익이 새지 않게. 읽기 `reward_summary` 만 `GET_ACTIONS` 에 있다(비서가 가볍게 훑는 길), 쓰기 2종은 POST 전용.
-- 예전 배포면 "알 수 없는 요청" → 화면이 **Code.gs 재배포**를 안내하고 빈 칸으로 남는다(빨간 오류 아님). `SERVER_VERSION` 은 `2026-12-07.reward`.
-- 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · `portal_integration` **AN)절**(카드 자리·요약·내역·루틴·esc·1분 캐시·폼 기록·지우기·예전 배포).
+- 예전 배포면 "알 수 없는 요청" → 화면이 **Code.gs 재배포**를 안내하고 빈 칸으로 남는다(빨간 오류 아님). `SERVER_VERSION` 은 `2026-12-08.reward-affiliate`.
+- 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · **37-2)절**(제휴 유형 — 한글 이름·별칭·유형별 합계·중복 키·목록 필터·손으로 넣은 줄·모르는 유형 거절) · `portal_integration` **AN)절**(카드 자리·요약·내역·루틴·제휴 칩·esc·1분 캐시·폼 기록·지우기·예전 배포).
 
 ## 배포
 

@@ -2198,6 +2198,8 @@ console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · �
   ok(/autoSweep\(\); rewardLoad\(\)/.test(html), 'bootData 가 수익을 함께 읽는다');
   ok(/\.rw-card\{/.test(html) && /\.rw-table thead\{display:none\}/.test(html) && /@media[^{]*\{[\s\S]*?\.rw-card\{padding:16px\}/.test(html),
     '폰 CSS(표 → 카드, 여백 16px)');
+  ok(/<option value="affiliate">제휴<\/option>/.test(html) && /affiliate: \['제휴'/.test(html) && /\.rw-k\.k-affiliate\{/.test(html),
+    '유형 고르기·칩에 제휴가 있고, 화면 표(RW_KIND)와 서버 이름이 같다(2026-12-08)');
 
   // ② 서버 설정 전 — 요청 없이 안내만
   const D0 = makeDevice(mk());
@@ -2222,6 +2224,7 @@ console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · �
   SD.post({ action: 'reward_add', key: SD.KEY, kind: 'quiz', platform: '공공퀴즈', amount: 100, date: today });
   SD.post({ action: 'reward_add', key: SD.KEY, kind: 'attendance', platform: '네이버 출첵', amount: 500, unit: 'POINT', status: 'running' });
   SD.post({ action: 'reward_add', key: SD.KEY, kind: 'survey', platform: '<img src=x onerror=alert(1)>', label: '밖에서 온 글', amount: 0, date: today });
+  SD.post({ action: 'reward_add', key: SD.KEY, kind: 'affiliate', platform: '네이버 쇼핑커넥트', label: '12월 정산', amount: 12500, status: 'running', date: today });
   await D.run('rewardLoad(true)');
   const sum = D.el('rw-sum').innerHTML;
   ok(/오늘/.test(sum) && /₩3,100/.test(sum) && /3건/.test(sum), '오늘 합계 — 3,100원 · 3건(진행 중 출첵은 빠진다)');
@@ -2230,10 +2233,12 @@ console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · �
   const rows = D.el('rw-rows').innerHTML;
   ok(/카카오 체험단/.test(rows) && /공공퀴즈/.test(rows) && /사전 설문 1건/.test(rows), '내역 표에 플랫폼·내용');
   ok(/rw-k k-survey/.test(rows) && /설문/.test(rows) && /rw-k k-quiz/.test(rows), '유형 칩(설문·퀴즈)');
+  ok(/rw-k k-affiliate/.test(rows) && /제휴/.test(rows), '유형 칩(제휴 — 파트너스 수익)');
   ok(rows.indexOf('<img') < 0 && /&lt;img src=x/.test(rows), '밖에서 온 이름은 esc 로 가린다');
   ok(/data-l="일시"/.test(rows) && /data-l="금액"/.test(rows), '폰에서 카드로 접히도록 칸 이름(data-l)을 붙인다');
   const rout = D.el('rw-routine').innerHTML;
   ok(/네이버 출첵/.test(rout) && /진행 중/.test(rout) && /500P/.test(rout), '실행 중인 루틴 칸(진행 중 · 500P)');
+  ok(/네이버 쇼핑커넥트/.test(rout) && /₩12,500/.test(rout) && /₩3,100/.test(sum), '정산 대기 제휴는 루틴 칸에만 보이고 오늘 합계는 안 늘어난다');
   ok(/rw-bar/.test(D.el('rw-trend').innerHTML), '최근 7일 막대를 그린다');
 
   // ⑤ 1분 캐시 — 같은 화면을 다시 열어도 서버를 두 번 부르지 않는다

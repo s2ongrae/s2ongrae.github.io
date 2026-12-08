@@ -1203,6 +1203,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .rw-k.k-survey{background:#F4F0FF;color:#5B3AB0}
 .rw-k.k-quiz{background:#EEF2FF;color:#3656D6}
 .rw-k.k-attendance{background:#EAF8F2;color:#078A68}
+.rw-k.k-affiliate{background:#FFF4E5;color:#A85B00}
 .rw-op{width:30px;text-align:right}
 .rw-del{border:0;background:transparent;color:#B7C0D0;cursor:pointer;font-size:13px;font-family:inherit;padding:2px 5px;border-radius:6px;line-height:1}
 .rw-del:hover{background:var(--red-l);color:var(--red)}
@@ -1438,6 +1439,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
           <option value="survey">설문</option>
           <option value="quiz">퀴즈</option>
           <option value="attendance">출석</option>
+          <option value="affiliate">제휴</option>
           <option value="etc">기타</option>
         </select></label>
         <label>플랫폼<input id="rw-plat" maxlength="40" placeholder="카카오 체험단" autocomplete="off"></label>
@@ -4651,7 +4653,7 @@ async function dayLoad(force){
  *  · 서버가 아직 이 기능을 모르는 배포면 '재배포하면 켜져요'로 안내하고 빈 칸으로 남긴다(빨간 오류 아님).
  */
 const RW_TTL = 60000;
-const RW_KIND = { survey: ['설문', '📝'], quiz: ['퀴즈', '🧠'], attendance: ['출석', '📅'], etc: ['기타', '💼'] };
+const RW_KIND = { survey: ['설문', '📝'], quiz: ['퀴즈', '🧠'], attendance: ['출석', '📅'], affiliate: ['제휴', '🤝'], etc: ['기타', '💼'] };
 let RW = null, RW_BUSY = false, RW_AT = 0;
 function rwComma(n){ return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 /** {krw, point} → '₩3,100' · '₩3,100 + 500P' · '500P' · '0원' */

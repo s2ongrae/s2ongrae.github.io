@@ -3535,5 +3535,55 @@ console.log('37) 💰 수익 현황 — 설문·퀴즈·출석으로 번 돈 (�
   S.props.QUEUE_SHEET_ID = SHT;
 }
 
+console.log('37-2) 💰 제휴(affiliate) 유형 — 파트너스 수익을 설문·포인트와 섞지 않고 기록 (2026-12-08)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT3 = 'SHEETidRewardAff';
+  S.addSheet(SHT3, { 'Command_Queue': [['id', 'status']] });
+  S.props.QUEUE_SHEET_ID = SHT3;
+  delete S.props.REWARD_SHEET_ID;
+  const book = S.books[SHT3];
+
+  // ① 한글 이름·영문 코드 둘 다 '제휴' 로 들어간다
+  let r = post({ action: 'reward_add', key: KS, kind: '제휴', platform: '네이버 쇼핑커넥트', label: '12월 정산 1건', amount: '12,500', dedupe_key: 'aff:naver_connect:2026-12:SETTLE-1' });
+  ok(r.ok === true && r.created === true && r.item.kind === 'affiliate' && r.item.kind_name === '제휴',
+    '한글 이름 \'제휴\' 도 affiliate 로 받는다');
+  ok(r.item.unit === 'KRW' && r.item.amount === 12500, '제휴 수익은 기본 단위가 원(KRW)');
+  r = post({ action: 'reward_add', key: KS, kind: 'affiliate', platform: '쿠팡 파트너스', amount: 3000, status: 'running', dedupe_key: 'aff:쿠팡:2027-01:UNPAID-1' });
+  ok(r.ok === true && r.item.kind === 'affiliate' && r.item.status === 'running', '코드 affiliate 도 그대로 받는다(정산 대기는 running)');
+  r = post({ action: 'reward_add', key: KS, kind: '파트너스', platform: '오늘의집', amount: 900 });
+  ok(r.ok === true && r.item.kind === 'affiliate', '별칭 \'파트너스\' 도 같은 유형으로 들어간다');
+
+  // ② 합계 — 완료만, 포인트와 분리
+  ok(r.summary.today.krw === 13400 && r.summary.today.point === 0, '오늘 합계는 완료된 제휴만 원으로 센다(12,500+900)');
+  const byK = k => (r.summary.by_kind || []).filter(x => x.kind === k)[0] || {};
+  ok(byK('affiliate').name === '제휴' && byK('affiliate').krw === 13400 && byK('affiliate').count === 2, '유형별 합계에 제휴가 따로 잡힌다');
+  ok((r.summary.by_kind || []).map(x => x.kind).join(',') === 'survey,quiz,attendance,affiliate,etc', '유형 순서는 설문→퀴즈→출석→제휴→기타');
+
+  // ③ 중복 키 — 같은 정산을 두 번 보고해도 한 줄
+  r = post({ action: 'reward_add', key: KS, kind: 'affiliate', platform: '네이버 쇼핑커넥트', amount: 12500, dedupe_key: 'aff:naver_connect:2026-12:SETTLE-1' });
+  ok(r.ok === true && r.created === false && r.duplicate === true, '같은 정산 키는 새 줄을 만들지 않는다');
+  ok(book['Rewards_Log'].length === 4, '시트에는 제휴 3줄만(중복 1건은 안 늘었다)');
+
+  // ④ 목록 거르기 — 유형 필터가 제휴를 집어낸다
+  r = post({ action: 'reward_list', key: KS, kind: 'affiliate' });
+  ok(r.ok === true && r.total === 3 && r.items.every(x => x.kind === 'affiliate' && x.kind_name === '제휴'), '목록에서 유형 \'제휴\' 로 거른다');
+
+  // ⑤ 시트를 직접 본 사람도 읽는다 — kind 칸에 '제휴' 로 적힌 줄
+  const HR = book['Rewards_Log'][0];
+  const hand = new Array(HR.length).fill('');
+  const put = (n, v) => { hand[HR.indexOf(n)] = v; };
+  put('id', 'R-hand-aff'); put('date', new Date(S.sb.Date.now())); put('at', new Date(S.sb.Date.now()));
+  put('kind', '제휴'); put('platform', '링크프라이스'); put('amount', 5000); put('unit', '원'); put('status', '완료');
+  book['Rewards_Log'].push(hand);
+  r = post({ action: 'reward_summary', key: KS });
+  const handRow = (r.recent || []).filter(x => x.id === 'R-hand-aff')[0] || {};
+  ok(handRow.kind === 'affiliate' && handRow.kind_name === '제휴', '사람이 시트에 \'제휴\' 로 넣은 줄도 제휴로 읽는다');
+
+  // ⑥ 예전 배포와 섞이지 않게 — 모르는 유형은 여전히 거절
+  const bad = post({ action: 'reward_add', key: KS, kind: '파트너', platform: 'x', amount: 1 });
+  ok(bad.ok === false && bad.code === 'bad_kind', '모르는 유형은 여전히 bad_kind(아무 글자나 받지 않는다)');
+}
+
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);
