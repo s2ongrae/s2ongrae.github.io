@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-08.thread-notify';
+const SERVER_VERSION = '2026-12-08.reward-affiliate';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3071,7 +3071,8 @@ const RW_TAB        = 'Rewards_Log';
 const RW_HEAD       = ['id', 'date', 'at', 'kind', 'platform', 'label', 'amount', 'unit', 'status',
                        'memo', 'dedupe_key', 'source', 'created_at', 'updated_at'];
 // 유형 코드 → 화면 이름. 표(portal)와 반드시 같아야 한다 — 다르면 두 화면이 다른 이름으로 부른다.
-const RW_KINDS = { survey: '설문', quiz: '퀴즈', attendance: '출석', etc: '기타' };
+//  2026-12-08: 제휴(`affiliate`) 추가 — 파트너스 수익은 `unit:'KRW'` 로만 넣는다(포인트와 섞으면 거짓 숫자가 된다).
+const RW_KINDS = { survey: '설문', quiz: '퀴즈', attendance: '출석', affiliate: '제휴', etc: '기타' };
 const RW_STATUS = { done: '완료', running: '진행 중', planned: '예정', failed: '실패', deleted: '지움' };
 const RW_MAX_AMOUNT = 10000000;     // 한 건 1,000만 — 0 여러 개 오타를 막는 상한(부동산이 아니라 설문·퀴즈 보상이다)
 const RW_MAX_ROWS   = 5000;         // 아주 긴 시트는 최근 이만큼만 읽는다(합계도 그 안에서)
@@ -3103,7 +3104,9 @@ function rwKind_(v) {
   const s = String(v == null ? '' : v).trim().toLowerCase();
   if (!s) return '';
   if (RW_KINDS[s]) return s;
-  const byName = { '설문': 'survey', '퀴즈': 'quiz', '출석': 'attendance', '출첵': 'attendance', '출석체크': 'attendance', '기타': 'etc', 'other': 'etc' };
+  const byName = { '설문': 'survey', '퀴즈': 'quiz', '출석': 'attendance', '출첵': 'attendance', '출석체크': 'attendance',
+    '제휴': 'affiliate', '파트너스': 'affiliate', '어필리에이트': 'affiliate',
+    '기타': 'etc', 'other': 'etc' };
   return byName[s] || '';
 }
 /** 상태: 코드·한글 이름 둘 다. 모르는 값은 '' */
