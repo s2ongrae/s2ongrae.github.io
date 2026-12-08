@@ -31,7 +31,10 @@ const RULES = [
   { id: 'google-api-key', why: '구글 API 키', re: /AIza[0-9A-Za-z_-]{35}/g },
   { id: 'sheet-drive-url', why: '구글 시트·문서·드라이브 주소',
     re: /(docs\.google\.com\/(?:spreadsheets|document|presentation)\/d\/[\w-]{25,}|drive\.google\.com\/(?:file\/d\/|drive\/folders\/|open\?id=)[\w-]{20,})/g },
-  { id: 'hex-secret', why: '32·64자리 비밀 키 모양', re: /(?<![0-9a-fA-F])(?:[0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-fA-F])/g },
+  { id: 'hex-secret', why: '32·64자리 비밀 키 모양', re: /(?<![0-9a-fA-F])(?:[0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-fA-F])/g,
+    // 2026-12-08: `SHA-256: <64자리>` 처럼 **체크섬이라고 적힌 줄**은 비밀값이 아니다(해시는 자격증명으로 못 쓴다).
+    //  다른 64자리 16진수(키로 쓰일 수 있는 값)는 그대로 잡는다 — 예외는 이 라벨 하나뿐이다.
+    skip: (m, line) => /\bsha-?256\s*[:=]/i.test(String(line || '')) },
   { id: 'rrn', why: '주민등록번호 모양', re: /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-?[1-4]\d{6}(?!\d)/g },
   { id: 'phone', why: '휴대전화 번호', re: /(?<!\d)01[016789]-\d{3,4}-\d{4}(?!\d)/g,
     skip: m => /^010-0000-0000$/.test(m[0]) },
@@ -95,7 +98,7 @@ function main() {
         r.re.lastIndex = 0;
         let m;
         while ((m = r.re.exec(line))) {
-          if (r.skip && r.skip(m)) continue;
+          if (r.skip && r.skip(m, line)) continue;
           const shown = m[0].length > 14 ? m[0].slice(0, 6) + '…' + m[0].slice(-4) : m[0].replace(/\d(?=\d{2})/g, '•');
           hits.push(`${rel}:${i + 1}  ←  ${r.why} (${shown})`);
         }
