@@ -621,9 +621,10 @@ function roomMentionHtml(s){
     return out;
   }).join('\n');
 }
-/** 🤝 협업 답장이 부른 원 요청자 — 서버가 payload.notify 로 내려준 id 배열(2026-12-03)
- *  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려 알림을 받고
- *   내용을 바로 볼 수 있게" — 본문에 @를 다시 쓰지 않아도 서버가 원 요청자를 실어 보낸다. */
+/** 🤝 답장이 부른 스레드 참여자 — 서버가 payload.notify 로 내려준 id 배열(2026-12-03 → 2026-12-08)
+ *  2026-12-03: "협업 요청 후 답장을 남길 때 … 원 요청자도 @멘션 태그가 달려 알림을 받고 내용을 바로 볼 수 있게".
+ *  2026-12-08: 원 요청자 한 명이 아니라 **reply_to 스레드에 참여한 비서 전부**가 알림을 받는다
+ *   (레이 님 Q-20261208-115638-7ycm) — 본문에 @를 다시 쓰지 않아도 서버가 참여자를 실어 보낸다. */
 function roomNotifyIds(it){
   const raw = it && it.notify;
   const m = Array.isArray(raw) ? raw : (raw == null || raw === '' ? [] : [raw]);   // 문자 하나로 와도 읽는다(모양 방어)
@@ -633,16 +634,16 @@ function roomNotifyIds(it){
     if(!k || k === 'portal' || k === 'all' || k === 'notebook') return;
     if(out.indexOf(k) < 0) out.push(k);
   });
-  return out.slice(0, 3);
+  return out.slice(0, 5);   // 서버 QQ_NOTIFY_MAX 와 같은 상한
 }
-/** 답장 말풍선 아래 `@부이 원 요청자` 칩 — 알림이 간 사람을 보이게(없으면 빈 문자열) */
+/** 답장 말풍선 아래 `@부이 스레드 알림` 칩 — 알림이 간 사람을 보이게(없으면 빈 문자열) */
 function roomNotifyHtml(it){
   const list = roomNotifyIds(it);
   if(!list.length) return '';
-  return '<div class="ntf" aria-label="원 요청자 알림">' + list.map(id => {
+  return '<div class="ntf" aria-label="스레드 참여자 알림">' + list.map(id => {
     const a = roomAgentById(id);
     const nm = a ? a.name : id;
-    return '<span class="ntf-c" title="협업 요청을 낸 원 요청자에게 이 답장이 바로 알려졌어요"><b class="mt">@' + esc(nm) + '</b> 원 요청자</span>';
+    return '<span class="ntf-c" title="이 답장이 그 스레드에 참여한 비서에게 바로 알려졌어요"><b class="mt">@' + esc(nm) + '</b> 스레드 알림</span>';
   }).join('') + '</div>';
 }
 /** 링크 — [이름](주소) 과 맨 주소를 둘 다 <a> 로. 두 번 감싸지 않게 자리표시자를 거친다 */

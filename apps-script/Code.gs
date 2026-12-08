@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-07.reports';
+const SERVER_VERSION = '2026-12-08.thread-notify';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1841,16 +1841,19 @@ function qqIsAiId_(v) {
   return !!t && t !== 'portal' && t !== 'all' && QQ_AGENT_ID_RE.test(t);
 }
 
-// ── 🤝 협업 답장 → 원 요청자에게도 알림 (2026-12-03, 회의실 요청 Q-20261203-141352-3up7) ──
-//  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려
-//   알림을 받고 내용을 바로 볼 수 있게 개선"
-//  · 답장 본문에 @이름을 다시 적지 않아도, 서버가 **원 요청자**(그 협업 요청을 낸 비서 = '협업 필요' 줄을 쓴 비서)를
-//    payload.notify 에 실어 준다. 그러면 mentions·웹훅·받은편지함·목록이 늘 같은 규칙(qqCalledIds_)으로 그 비서를 부르고,
-//    회의실은 말풍선에 `@부이 원 요청자` 칩을 그린다.
-//  · 답장의 답장(스레드 후속)도 같은 협업 줄을 거슬러 올라가 원 요청자를 찾는다(최대 6칸).
+// ── 🤝 답장(reply_to) → 스레드 참여자 전부에게 알림 (2026-12-03 → 2026-12-08 확장) ──
+//  2026-12-03 (회의실 요청 Q-20261203-141352-3up7) — "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에,
+//   원 요청자도 @멘션 태그가 달려 알림을 받고 내용을 바로 볼 수 있게". 그때는 '협업 요청' 줄이 있는
+//   스레드의 **원 요청자 한 명**만 payload.notify 에 실었다.
+//  2026-12-08 (레이 님 지시 Q-20261208-115638-7ycm) — reply_to 로 스레드가 이어지거나 완료 보고가 올라올 때
+//   **그 스레드에 참여한 모든 AI**(각 줄의 source · target · 본문 @멘션 · payload.notify · 선행 참여자)가
+//   알림을 받아야 한다. 협업 요청이 아닌 일반 스레드의 선행 참여자는 답장이 올라가도 조용했다.
+//  · 서버가 답장의 payload.notify 에 참여자를 실어 준다. 그러면 mentions·웹훅·받은편지함·목록이 늘 같은
+//    규칙(qqCalledIds_)으로 그 비서를 부르고, 회의실은 말풍선에 `@이름 스레드 알림` 칩을 그린다.
 //  · 빼는 것: 나(source) 자신 · 이미 target/본문 @멘션으로 부른 비서 · 사람(portal) · @전체 · 노트북(실행은 오더로).
-//    자기 알림·같은 깨움 두 번을 막는 방어다. 받은편지함에서는 참고용(ref)으로만 보여 일감으로 세지 않는다.
-const QQ_NOTIFY_MAX = 3;
+//    자기 알림·같은 깨움 두 번을 막는 방어다(무한 핑퐁 방지). 받은편지함에서는 참고용(ref)으로만 보여 일감으로 세지 않는다.
+const QQ_NOTIFY_MAX = 5;      // payload.notify 에 싣는 최대 인원(스레드가 길어도 이만큼)
+const QQ_THREAD_HOPS = 8;     // reply_to 사슬을 거슬러 올라가는 최대 칸(순환·무한 참조 방어)
 /** payload.notify → 부를 비서 id 배열(모양이 깨져도 빈 배열). */
 function qqNotifyIds_(p) {
   const raw = isObj(p) ? p.notify : null;
@@ -1880,27 +1883,42 @@ function qqCalledIds_(p, source) {
   return out;
 }
 /**
- * 이 답장이 이어진 스레드에 협업 요청(payload.collab:true)이 있으면 그 요청을 낸 비서(원 요청자) id.
- *  rows 는 이미 읽은 최근·열린 줄(qqScan_)을 그대로 쓰고, 창 밖이면 그때만 시트에서 한 줄 찾는다.
+ * reply_to 사슬을 거슬러 올라가며 이 스레드에 참여한 비서 id — 가까운 줄(직전 원글)부터.
+ *  2026-12-08 — 예전 qqCollabRequesterOf_ 는 '협업 요청' 줄의 원 요청자 한 명만 찾았다. 이제 각 줄에서
+ *  ①발신자(source) ②받는 비서(target) ③본문 @멘션 ④payload.notify 를 모두 모아 **참여자 전부**를 준다.
+ *  · 사람(portal)·@전체·노트북·나(self)는 뺀다 — 자기 알림·실행 오더 깨움을 막는 방어.
+ *  · rows 는 이미 읽은 최근·열린 줄(qqScan_)을 그대로 쓰고, 창 밖이면 그때만 시트에서 한 줄 찾는다.
  */
-function qqCollabRequesterOf_(ctx, rows, replyTo) {
+function qqThreadParticipantsOf_(ctx, rows, replyTo, self) {
   const byId = {};
-  (rows || []).forEach(function (r) { const id = String(r && r.id != null ? r.id : ''); if (id) byId[id] = r; });
+  (rows || []).forEach(function (r) {
+    const id = String(r && r.id != null ? r.id : '');
+    if (id && !byId[id]) byId[id] = r;
+  });
+  const me = qqLow_(self);
+  const out = [];
+  const add = function (v) {
+    const id = qqLow_(v);
+    if (!qqIsAiId_(id) || id === 'notebook' || id === me || out.indexOf(id) >= 0) return;
+    if (out.length < QQ_NOTIFY_MAX) out.push(id);   // 가까운 참여자 먼저 — 넘치면 먼 쪽이 빠진다
+  };
   const seen = {};
   let cur = String(replyTo == null ? '' : replyTo).trim();
-  for (let hop = 0; cur && !seen[cur] && hop < 6; hop++) {
+  for (let hop = 0; cur && !seen[cur] && hop < QQ_THREAD_HOPS; hop++) {
     seen[cur] = 1;
     let row = byId[cur];
     if (!row && ctx) { try { row = qqFindRow_(ctx, cur); } catch (e) { row = null; } }
-    if (!row) return '';
+    if (!row) break;
+    add(row.source);
     const p = qqParse_(row.payload);
-    if (p.collab === true) {
-      const src = String(row.source == null ? '' : row.source).trim().toLowerCase();
-      return qqIsAiId_(src) ? src : '';
-    }
+    add(p.target);
+    //  본문 @이름만 — '협업 필요: ○○' 목록은 참여가 아니라 배분이라 그 비서 앞에 **자기 자식 줄**이 따로 생긴다.
+    //  그 이름까지 스레드 참여자로 세면 형제 스레드의 답장이 남의 알림으로 새어 나간다(중복 깨움).
+    qqMentionAll_(p.prompt, QQ_MENTION_MAX, false).forEach(add);
+    qqNotifyIds_(p).forEach(add);
     cur = String(p.reply_to == null ? '' : p.reply_to).trim();
   }
-  return '';
+  return out;
 }
 const QQ_LIST_DEFAULT = 15;
 const QQ_LIST_MAX = 20;
@@ -3624,8 +3642,9 @@ var QQ_REPORT_RULE = '끝나면 회의실에 한 줄 보고를 남겨 주세요 
   '⑧대화에는 대상을 꼭 실으세요 — payload.target("portal"·"notebook"·비서 id) 또는 본문 @이름 한 명. 대상이 없으면 접수되지 않아요(missing_target). ' +
   // 2026-12-03 — 총괄 배분 규칙: 멈춘 비서에게 또 주거나 한 명에게 몰아주지 않게.
   '⑨총괄(pi1)은 배분 전에 queue_inbox 의 team(load·stalled·backup)을 보고 멈추지 않은 비서 중 일감이 적은 쪽에 주세요. 멈춘(stalled) 비서 앞 일은 queue_reassign {id, to:<backup>, as:"pi1", note} 로 넘기고 독촉 글은 반복하지 마세요. ' +
-  // 2026-12-03 — 협업 요청의 답장은 원 요청자에게도 가야 한다(회의실 요청 Q-20261203-141352-3up7).
-  '⑩협업 요청(「협업 요청 · 자동」)에 reply_to 로 답하면 서버가 원 요청자에게 자동으로 @알림(payload.notify)을 붙여요 — 답장 본문에 @이름을 다시 적지 않아도 그 비서가 회의실에서 바로 봅니다.';
+  // 2026-12-03 — 답장은 원 요청자에게도 가야 한다(회의실 요청 Q-20261203-141352-3up7).
+  // 2026-12-08 — 그 원 요청자 하나가 아니라 **스레드 참여자 전부**에게 간다(레이 님 지시 Q-20261208-115638-7ycm).
+  '⑩reply_to 로 답하면 서버가 그 스레드에 참여한 비서들(원 요청자·이전 참여자)에게 자동으로 @알림(payload.notify)을 붙여요 — 답장 본문에 @이름을 다시 적지 않아도 회의실에서 바로 봅니다. 내 앞 말이 아닌 참고용 알림에는 답장하지 말고, 답이 필요할 때만 그 말의 id 를 reply_to 로 쓰세요.';
 function qqStripWorkerNote_(s) {
   return String(s == null ? '' : s).replace(QQ_WORKER_NOTE_RE, '').trim();
 }
@@ -5276,14 +5295,19 @@ function queueEnqueue(body) {
         };
       }
     }
-    // 🤝 협업 요청의 답장이면 원 요청자도 부른다 — 스레드는 원 보고에만 이어지고 그 사람은 조용했다(2026-12-03).
+    // 🤝 reply_to 답장이면 **스레드 참여자 전부**를 부른다 (2026-12-08 · 원 요청 Q-20261208-115638-7ycm).
+    //  · 예전(2026-12-03)은 '협업 요청' 스레드의 원 요청자 한 명만 챙겨, 일반 스레드의 선행 참여자·
+    //    완료 보고를 기다리는 사람은 답장이 올라가도 회의실에서 조용했다.
     //  · 이미 target·본문 @멘션으로 부른 사람은 빠진다(같은 깨움 두 번 없음). 내가 낸 요청에 내가 답하면 아무도 안 부른다.
     //  · payload 길이 상한을 넘게 되면 notify 는 포기한다(알림은 덤 — 답장 접수를 막지 않는다).
-    //  · 레이 님(사람)이 회의실에서 단 답장은 원 요청자가 아니므로 건드리지 않는다(스캔도 아긴다).
+    //  · 레이 님(사람)이 회의실에서 단 답장은 참여자 알림을 만들지 않는다.
     if (type === 'claude_prompt' && qqLow_(pNow.kind) === 'chat' && replyNow && qqIsAiId_(srcNow)) {
-      const requester = qqCollabRequesterOf_(ctx, scanOf(), replyNow);
-      if (requester && requester !== qqLow_(srcNow) && qqCalledIds_(pNow, srcNow).indexOf(requester) < 0) {
-        const withNotify = Object.assign({}, pNow, { notify: [requester] });
+      const already = qqCalledIds_(pNow, srcNow);
+      const folks = qqThreadParticipantsOf_(ctx, scanOf(), replyNow, srcNow).filter(function (id) {
+        return already.indexOf(id) < 0;
+      });
+      if (folks.length) {
+        const withNotify = Object.assign({}, pNow, { notify: folks });
         const s = JSON.stringify(withNotify);
         if (s.length <= payloadMax) pay = s;
       }
