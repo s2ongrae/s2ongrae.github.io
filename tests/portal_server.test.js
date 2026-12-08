@@ -2188,9 +2188,9 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   ok(kr.closed && kr.closed.id === kid && stC(kid) === 'DONE', '협업 요청에 reply_to 로 답하면 닫힌다');
   ok(!(kr.collab && kr.collab.length), '답장·협업 요청 자체는 또 협업 요청을 만들지 않는다(무한 연쇄 없음)');
 
-  // 🤝 협업 답장 → 원 요청자에게도 알림 (2026-12-03, 회의실 요청 Q-20261203-141352-3up7)
+  // 🤝 답장 → 스레드 참여자 전부에게 알림 (2026-12-03 시작 · 2026-12-08 확장 Q-20261208-115638-7ycm)
   //  "협업 요청 후 답장을 남길 때 스레드로 이어지는 것 외에, 원 요청자도 @멘션 태그가 달려
-  //   알림을 받고 내용을 바로 볼 수 있게" — 답장 본문에 @이름을 새로 쓰지 않아도 서버가 원 요청자를 부른다.
+  //   알림을 받고 내용을 바로 볼 수 있게" — 이제 원 요청자 한 명이 아니라 그 스레드에 참여한 비서 전부가 부른다.
   ok(!(kr.item.notify || []).length && (kr.item.mentions || []).filter(x => x === 'vooy').length === 1,
     '이미 원 요청자를 target 으로 부른 답장엔 notify 를 겹쳐 붙이지 않는다(중복 멘션 없음)');
   const kidT = kids.find(k => k.to === 'cue2').id;
@@ -2209,10 +2209,11 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   ok(JSON.stringify(fu.item.notify) === JSON.stringify(['vooy']), '답장의 답장(스레드 후속)도 원 요청자를 찾아 부른다');
   const kidP = kids.find(k => k.to === 'pi1').id;
   const selfR = enq('vooy', chat('portal', '내가 낸 협업 요청에 내가 답합니다', { reply_to: kidP }));
-  ok(!(selfR.item.notify || []).length && (selfR.item.mentions || []).indexOf('vooy') < 0,
-    '원 요청자 본인 답장에는 자기 알림·자기 멘션이 없다(무한 루프 방어)');
+  ok(JSON.stringify(selfR.item.notify) === JSON.stringify(['pi1']) && (selfR.item.mentions || []).indexOf('vooy') < 0,
+    '내가 낸 말에 내가 답하면 나는 알림에서 빠지고, 그 말을 받은 비서(피원)만 알린다(자기 알림 방어)');
   const plainR = enq('keyring2', chat('portal', '그냥 보고입니다', { reply_to: rep.item.id }));
-  ok(!(plainR.item.notify || []).length, '협업 요청이 아닌 원글의 답장엔 notify 를 붙이지 않는다(예전 그대로)');
+  ok(JSON.stringify(plainR.item.notify) === JSON.stringify(['vooy']),
+    '협업 요청이 아닌 일반 스레드의 답장도 그 말을 낸 비서(부이)에게 알림이 간다(2026-12-08 확장)');
   // 원 요청자는 웹훅으로도 바로 깨어진다
   S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2', vooy: 'https://hook.test/vooy' });
   const rep2 = enq('vooy', chat('portal', '1. 프로젝트: 협업 알림\n4. 협업 필요: 큐투(확인)'));
@@ -2230,6 +2231,47 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   ok(!(none.collab && none.collab.length), '협업 필요: 없음 → 아무것도 안 만든다');
   const direct = enq('pi2', chat('cue2', '@큐투 이거 봐줘\n4. 협업 필요: 큐투'));
   ok(!(direct.collab && direct.collab.length), '이미 받는 사람인 비서에겐 협업 요청을 따로 안 만든다');
+
+  // 🤝 2026-12-08 — reply_to 스레드 참여자 전부에게 알림 (레이 님 Q-20261208-115638-7ycm)
+  //  스레드: 피투(pi2)가 큐(cue)에게 → 큐 완료 보고(→피투) → 큐투(cue2)가 그 보고에 후속 답장
+  const th1 = enq('pi2', chat('cue', '자료 정리해 줘'));
+  ok(!(th1.item.notify || []).length && (th1.item.mentions || []).join() === 'cue', '원글에는 붙일 선행 참여자가 없다(대상만)');
+  const th2 = enq('cue', chat('portal', '정리 끝났어요 — 초안 링크', { reply_to: th1.item.id, done: true }));
+  ok(JSON.stringify(th2.item.notify) === JSON.stringify(['pi2']), '완료 보고(done:true) 답장 → 원 요청자(피투)에게 알림');
+  const th3 = enq('cue2', chat('portal', '그 초안에 숫자 하나 고쳤어요', { reply_to: th2.item.id }));
+  ok(JSON.stringify(th3.item.notify) === JSON.stringify(['cue', 'pi2']), '스레드 후속 답장 → 선행 참여자(큐·피투) 전부에게 알림');
+  ok((th3.item.mentions || []).join() === 'cue,pi2', 'mentions 도 같은 목록 — 웹훅·받은편지함·목록이 한 규칙으로 부른다');
+  const ibpi = post({ action: 'queue_inbox', key: KC, as: 'pi2' });
+  const inline = (ibpi.items || []).filter(x => x.id === th3.item.id)[0];
+  ok(!!inline && inline.ref === true, '스레드 참여자(피투) 받은편지함에 참고용(ref)으로 온다 — 일감으로는 안 센다');
+  const th4 = enq('cue', chat('cue2', '@큐투 확인 부탁', { reply_to: th3.item.id }));
+  ok((th4.item.notify || []).join() === 'pi2' && (th4.item.mentions || []).join() === 'cue2,pi2',
+    '이미 target·본문 @로 부른 비서(큐투)는 notify 에 겹치지 않는다(중복 깨움 없음)');
+  S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', pi2: 'https://hook.test/pi2' });
+  S.fetchCalls.length = 0;
+  const th5 = enq('cue2', chat('portal', '둘 다 확인해 주세요', { reply_to: th1.item.id }));
+  const hooked = S.fetchCalls.map(c => c.url).sort().join();
+  ok(th5.ok === true && hooked === 'https://hook.test/cue,https://hook.test/pi2',
+    '스레드 참여자(큐·피투) 웹훅이 각각 한 번 깨어진다');
+  S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2' });
+  //  참여자 목록 자체 — 사슬·중복 제거·제외·상한 (단위)
+  const rowsP = [
+    {id:'Q-t1', source:'portal', payload: JSON.stringify({kind:'chat', target:'cue', prompt:'@큐 @큐투 자료 정리'})},
+    {id:'Q-t2', source:'cue', payload: JSON.stringify({kind:'chat', target:'portal', prompt:'했어요', reply_to:'Q-t1', notify:['pi1','cue']})}
+  ];
+  ok(S.sb.qqThreadParticipantsOf_(null, rowsP, 'Q-t2', 'cue2').join() === 'cue,pi1',
+    '참여자 = 발신자·대상·본문 @·선행 notify — 나와 사람(portal)은 뺀다');
+  const cyc = [
+    {id:'Q-y1', source:'cue', payload: JSON.stringify({kind:'chat', target:'pi1', reply_to:'Q-y2'})},
+    {id:'Q-y2', source:'pi1', payload: JSON.stringify({kind:'chat', target:'cue', reply_to:'Q-y1'})}
+  ];
+  ok(S.sb.qqThreadParticipantsOf_(null, cyc, 'Q-y1', 'cue2').join() === 'cue,pi1', '사슬이 서로를 가리켜도 끝난다(순환 방어)');
+  const longRows = [];
+  ['cue', 'cue2', 'keyring', 'keyring2', 'pi1', 'vooy', 'vooy2'].forEach((a, i) => {
+    longRows.push({ id: 'Q-L' + i, source: a, payload: JSON.stringify({ kind: 'chat', target: 'portal', reply_to: i ? 'Q-L' + (i - 1) : '' }) });
+  });
+  ok(S.sb.qqThreadParticipantsOf_(null, longRows, 'Q-L6', 'pi2').join() === 'vooy2,vooy,pi1,keyring2,keyring',
+    '긴 스레드도 최대 5명 — 가까운 참여자부터(먼 쪽은 빠진다)');
 
   // ③ 결정 알림 — 이름으로·notice 로(대기로 안 남는다)
   const ask = enq('vooy2', { kind: 'approval', prompt: '@피원 @피투 [뷔투 · 허락 요청] 상품명 1안으로 바꿀게요\n근거는 검색량' });
@@ -2597,7 +2639,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-07\./.test(ping1.version || ''), 'ping 이 2026-12-07 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-08\./.test(ping1.version || ''), 'ping 이 2026-12-08 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2742,7 +2784,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-07\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-07 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-08\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-08 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
