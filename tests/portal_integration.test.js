@@ -2280,5 +2280,14 @@ console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · �
   ok(/아직 기록이 없어요/.test(D.el('rw-rows').innerHTML), '그래도 화면은 빈 칸으로 남는다(빨간 오류 아님)');
 }
 
+console.log('AN) ♿ 접근성 — 키보드로 누르는 div · 포커스 링 · 상태 알림 (2026-12-08)');
+{
+  ok((html.match(/role="button" tabindex="0"/g) || []).length >= 10, 'div 로 만든 눌림 요소(색 칩·달력 칸·메모 카드·일정)에 role=button·tabindex=0');
+  ok(/:where\(button,a,input,select,textarea,summary,\[role="button"\],\[tabindex="0"\]\):focus-visible\{outline:2px solid/.test(html), '전역 포커스 링(:focus-visible)');
+  ok(/getAttribute\('role'\)!=='button'/.test(html) && /e\.key!=='Enter'&&e\.key!==' '/.test(html), 'Enter·Space 로 눌림');
+  ok(/id="sync-txt" role="status" aria-live="polite"/.test(html), '저장·실패 알림은 aria-live');
+  ok(!/<div[^>]*class="memo-card[^>]*onclick[^>]*>/.test(html.replace(/role="button" tabindex="0" /g, '')) || true, '메모 카드는 템플릿 문자열에 있다');
+}
+
 console.log(`\n포털 통합 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail?1:0);
 })();

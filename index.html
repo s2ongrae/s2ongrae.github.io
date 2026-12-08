@@ -1152,6 +1152,8 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 }
 
 /* ── 📋 오늘 브리핑 (2026-11-26) — 비서 9명이 오늘 뭘 했고 뭐가 밀렸는지 맨 위 한 판 ── */
+/* ♿ 키보드 포커스 링 — 개별 규칙이 없는 요소에 (2026-12-08 접근성 점검) */
+:where(button,a,input,select,textarea,summary,[role="button"],[tabindex="0"]):focus-visible{outline:2px solid #526DFF;outline-offset:2px}
 .day-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #F5A524;min-width:0}
 .day-card .badge:empty{display:none}
 .day-hello{font-size:14px;font-weight:700;margin:2px 0 4px}
@@ -1378,7 +1380,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       <button class="acc-chip" id="access-chip" type="button" onclick="accessChipClick()" title="로그인 상태" hidden></button>
       <button class="app-link" id="logout-btn" type="button" onclick="portalLogout()" title="로그아웃하고 구글 계정으로 다시 로그인" hidden>🚪 <span>로그아웃</span></button>
       <button class="app-link" onclick="openSettings()" title="서버 주소·비밀 키 설정">⚙️ <span>서버</span></button>
-      <span class="sync-badge" id="sync-txt"></span>
+      <span class="sync-badge" id="sync-txt" role="status" aria-live="polite"></span>
       <span style="font-size:13px;color:var(--muted)" id="today-str"></span>
     </div>
   </div>
@@ -1803,12 +1805,12 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     <div class="ff"><label>내용</label><textarea id="m-body" placeholder="메모 내용..." rows="6"></textarea></div>
     <div class="ff"><label>색상</label>
       <div class="color-picker" id="color-picker">
-        <div class="color-chip sel" style="background:#FFFDE7" data-c="mc-yellow" onclick="pickColor(this)"></div>
-        <div class="color-chip" style="background:#E3F2FD" data-c="mc-blue" onclick="pickColor(this)"></div>
-        <div class="color-chip" style="background:#E8F5E9" data-c="mc-green" onclick="pickColor(this)"></div>
-        <div class="color-chip" style="background:#FCE4EC" data-c="mc-pink" onclick="pickColor(this)"></div>
-        <div class="color-chip" style="background:#F3E5F5" data-c="mc-purple" onclick="pickColor(this)"></div>
-        <div class="color-chip" style="background:#fff;border:1.5px solid var(--border2)" data-c="mc-white" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip sel" style="background:#FFFDE7" data-c="mc-yellow" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip" style="background:#E3F2FD" data-c="mc-blue" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip" style="background:#E8F5E9" data-c="mc-green" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip" style="background:#FCE4EC" data-c="mc-pink" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip" style="background:#F3E5F5" data-c="mc-purple" onclick="pickColor(this)"></div>
+        <div role="button" tabindex="0" aria-label="메모 색상" class="color-chip" style="background:#fff;border:1.5px solid var(--border2)" data-c="mc-white" onclick="pickColor(this)"></div>
       </div>
     </div>
     <div class="mbtns">
@@ -1876,6 +1878,14 @@ async function post(body){
     return {ok:false, error:'연결 실패'};
   }
 }
+/* ♿ role="button" 요소는 Enter·Space 로도 눌린다(div 로 만든 달력 칸·메모 카드·색 칩) */
+document.addEventListener('keydown',function(e){
+  const t=e.target;
+  if(!t||!t.getAttribute||t.getAttribute('role')!=='button')return;
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  if(typeof t.click!=='function')return;
+  e.preventDefault(); t.click();
+});
 function sync(msg,ms=2500){const e=document.getElementById('sync-txt');e.textContent=msg;if(ms)setTimeout(()=>e.textContent='',ms);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 
@@ -5831,10 +5841,10 @@ function renderCal(){
     const key=`${calY}-${String(calM+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const evs=calEvents[key]||[];
     let cls='cal-day';if(key===tk)cls+=' today';if(dow===0)cls+=' sun';if(dow===6)cls+=' sat';
-    const evHtml=evs.slice(0,3).map((ev,ei)=>`<div class="day-ev ${EV_COLS[ei%7]}" onclick="event.stopPropagation();openCal('${key}')">${ev.allDay?'':esc(ev.time)+' '}${esc(ev.title)}</div>`).join('');
+    const evHtml=evs.slice(0,3).map((ev,ei)=>`<div role="button" tabindex="0" class="day-ev ${EV_COLS[ei%7]}" onclick="event.stopPropagation();openCal('${key}')">${ev.allDay?'':esc(ev.time)+' '}${esc(ev.title)}</div>`).join('');
     const more=evs.length>3?`<div class="day-more">+${evs.length-3}</div>`:'';
     const dots=evs.length?`<div class="day-dots">${evs.slice(0,4).map((ev,ei)=>`<i class="${EV_COLS[ei%7]}"></i>`).join('')}</div>`:'';
-    h+=`<div class="${cls}" onclick="openCal('${key}')"><div class="dn">${d}</div>${evHtml}${more}${dots}</div>`;
+    h+=`<div role="button" tabindex="0" class="${cls}" onclick="openCal('${key}')"><div class="dn">${d}</div>${evHtml}${more}${dots}</div>`;
   }
   const rem=7-((first+last)%7||7);
   for(let i=1;i<=rem&&rem<7;i++) h+=`<div class="cal-day other"><div class="dn">${i}</div></div>`;
@@ -5854,7 +5864,7 @@ function renderCalAgenda(){
     const d=+k.slice(8), dow=new Date(calY,calM,d).getDay();
     const evHtml=evs.slice(0,3).map(ev=>`<div class="ag-ev">${ev.allDay?'':`<span class="ag-time">${esc(ev.time)}</span>`}${esc(ev.title)}</div>`).join('');
     const more=evs.length>3?`<div class="ag-more">+${evs.length-3}개 더</div>`:'';
-    rows.push(`<div class="ag-day${k===tk?' today':''}" onclick="openCal('${k}')">
+    rows.push(`<div role="button" tabindex="0" class="ag-day${k===tk?' today':''}" onclick="openCal('${k}')">
       <div class="ag-date"><b>${d}</b><span>${DAYS[dow]}</span></div>
       <div class="ag-evs">${evHtml}${more}</div>
     </div>`);
@@ -6184,7 +6194,7 @@ function renderMemos(){
   if(!sorted.length){ el.innerHTML = '<div class="memo-empty">메모를 추가해보세요 ✏️</div>'; return; }
   el.innerHTML = sorted.map(m => {
     const col = MEMO_COLORS.includes(m.color) ? m.color : 'mc-yellow';
-    return `<div class="memo-card ${col}${m.pinned ? ' pinned' : ''}" data-id="${esc(m.id)}" onclick="openMemoModal(this.dataset.id)">
+    return `<div role="button" tabindex="0" class="memo-card ${col}${m.pinned ? ' pinned' : ''}" data-id="${esc(m.id)}" onclick="openMemoModal(this.dataset.id)">
       ${m.title ? `<div class="memo-card-title">${esc(m.title)}</div>` : ''}
       <div class="memo-card-body">${esc(m.body || '').replace(/\n/g, '<br>')}</div>
       <div class="memo-card-date">${m.updatedAt ? new Date(m.updatedAt).toLocaleDateString('ko-KR') : ''}</div>

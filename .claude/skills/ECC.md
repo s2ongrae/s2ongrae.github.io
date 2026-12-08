@@ -13,3 +13,8 @@
 
 - **갱신**: 원본 `skills/<이름>/SKILL.md`와 각 폴더 원문 본문(구분선 아래)을 비교. 원본 SHA가 달라지면 `upstream_commit`도 같이.
 - **제거**: `ecc-*` 폴더 삭제로 끝. `npm test`(정적 검사 + 5종)는 이 폴더를 읽지 않는다.
+
+## 외부 스킬 2개 추가 (2026-12-08, 레이 님 승인)
+- `accessibility-review` — anthropics/knowledge-work-plugins `design/skills/accessibility-review` (WCAG 2.1 AA 점검).
+- `web-design-guidelines` — vercel-labs/agent-skills `skills/web-design-guidelines` (references/command.md SHA-256 d246b026…0e38234 로 고정, 읽기 전용 UI 점검).
+- 둘 다 SKILL.md·참조 파일을 전부 읽고(스크립트 없음, 외부 주소 없음) 넣었다. 갱신할 때도 같은 확인을 한다.
