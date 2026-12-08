@@ -2183,7 +2183,7 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   ok(D0.calls.length === 0, '서버 설정 전에는 dayLoad 가 요청을 보내지 않는다');
 
   // 배선 · CSS
-  ok(html.indexOf('id="day-card"') > 0 && html.indexOf('id="day-card"') < html.indexOf('id="approval-card"'), '카드는 승인함 위에 있다');
+  ok(html.indexOf('id="approval-card"') > 0 && html.indexOf('id="approval-card"') < html.indexOf('id="day-card"') && html.indexOf('id="day-card"') < html.indexOf('id="brief-card"'), '순서: 결정할 것(승인함) → 오늘의 브리핑 → 비서 현황');
   ok(/dayLoad\(\); autoSweep\(\)/.test(html) && /DAY_TASKS=tasks/.test(html), 'bootData 와 할 일 그리기에 연결');
   ok(/\.day-card\{/.test(html) && /\.day-sec>summary\{[^}]*min-height:36px/.test(html) && /@media[^{]*\{[\s\S]*?\.day-card\{padding:16px\}/.test(html), '폰 CSS(터치 높이·여백)');
 }
@@ -2192,7 +2192,7 @@ console.log('AN) 💰 수익 현황 — 오늘 얼마 벌었는지 한 칸 · �
 {
   // ① 카드 자리 — 오늘의 브리핑 바로 아래(승인함 위)
   ok(html.indexOf('id="reward-card"') > 0 && html.indexOf('id="reward-card"') > html.indexOf('id="day-card"') &&
-     html.indexOf('id="reward-card"') < html.indexOf('id="approval-card"'), '수익 카드는 오늘의 브리핑 아래·승인함 위에 있다');
+     html.indexOf('id="reward-card"') < html.indexOf('id="brief-card"'), '수익 카드는 오늘의 브리핑 아래·비서 현황 위에 있다');
   ok(/id="rw-sum"/.test(html) && /id="rw-rows"/.test(html) && /id="rw-routine"/.test(html) && /id="rw-trend"/.test(html),
     '요약·7일 막대·루틴·내역 표 자리가 있다');
   ok(/autoSweep\(\); rewardLoad\(\)/.test(html), 'bootData 가 수익을 함께 읽는다');

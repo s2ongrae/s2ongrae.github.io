@@ -1387,6 +1387,19 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 
 <div class="page">
 
+  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
+  <section class="appr-card empty" id="approval-card" aria-label="승인함">
+    <div class="section-head">
+      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
+      <div class="ord-head-right">
+        <span class="ord-hint" id="appr-at"></span>
+        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
+    <div class="brief-note" id="appr-note"></div>
+  </section>
+
   <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
   <section class="day-card" id="day-card" aria-label="오늘의 브리핑">
     <div class="section-head">
@@ -1446,23 +1459,10 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   </section>
 
 
-  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
-  <section class="appr-card empty" id="approval-card" aria-label="승인함">
-    <div class="section-head">
-      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
-      <div class="ord-head-right">
-        <span class="ord-hint" id="appr-at"></span>
-        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
-      </div>
-    </div>
-    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
-    <div class="brief-note" id="appr-note"></div>
-  </section>
-
   <!-- 📋 오늘 브리핑 — 비서 9명이 오늘 뭘 했고, 뭐가 밀렸는지 맨 위 한 판 (2026-11-26) -->
-  <section class="brief-card" id="brief-card" aria-label="오늘 브리핑">
+  <section class="brief-card" id="brief-card" aria-label="비서 현황">
     <div class="section-head">
-      <div class="section-title">📋 오늘 브리핑 <span class="badge badge-blue" id="brief-badge"></span></div>
+      <div class="section-title">🤖 비서 현황 <span class="badge badge-blue" id="brief-badge"></span></div>
       <div class="ord-head-right">
         <span class="ord-hint" id="brief-at"></span>
         <button class="ord-refresh" onclick="briefLoad(true)" title="비서들 상황을 지금 다시 읽기" aria-label="브리핑 새로고침">⟳</button>
