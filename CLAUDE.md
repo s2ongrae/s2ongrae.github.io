@@ -350,6 +350,16 @@
 - 예전 배포면 "알 수 없는 요청" → 화면이 **Code.gs 재배포**를 안내하고 빈 칸으로 남는다(빨간 오류 아님). `SERVER_VERSION` 은 `2026-12-08.reward-affiliate`.
 - 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · **37-2)절**(제휴 유형 — 한글 이름·별칭·유형별 합계·중복 키·목록 필터·손으로 넣은 줄·모르는 유형 거절) · `portal_integration` **AN)절**(카드 자리·요약·내역·루틴·제휴 칩·esc·1분 캐시·폼 기록·지우기·예전 배포).
 
+## 🤝 파트너스 정산 대사 (2026-12-08, 레이 님 `Q-20261208-155316-4xxb`)
+
+- 매월 **15일 네이버 쇼핑커넥트(22일 마감 → 익월 15일 입금) · 25일 쿠팡/세시간전** 정산서와 `Rewards_Log` 제휴 기록을 **±0원**으로 맞춘다. 도구 `tools/partner_reconcile.js`, 스펙 `docs/PARTNER_SETTLEMENT_RECONCILIATION_SPEC.md`, 예시 `docs/examples/partner-settlement-2026-11.sample.json`.
+- 차액 3분류: **원천세 3.3%**(기록을 세전으로 넣음) · **취소·반품**(done 으로 남은 취소 건) · **이월**(다음 달로 넘어감 / 지난달 이월분 입금). 후보 금액의 **정확한 조합**이 맞을 때만 설명으로 인정하고, 아니면 `unexplained`(종료 코드 2)로 남긴다 — 억지 분류 금지, 모르는 값은 사람에게.
+- 입력: 정산서 JSON(`net_krw` 지급액 · `gross/tax/cancel/carry/carry_in` 선택 · `items[].id` 면 건별 대사) + `Rewards_Log` CSV(14칸 머리글까지 복사). 기록의 정산 키는 `aff:{프로그램}:{정산월}:{정산ID}` 이고, 정산ID 로 찾은 줄은 키의 월이 달라도 인정하되 경고한다.
+- **읽기 전용** — `reward_add`/`reward_remove` 를 대신 부르지 않는다. 리포트의 `actions` 로 무엇을 할지(넣을 금액·정산 키·지울 id)만 알려 준다. 쓰기는 레이 님 승인 뒤(설계안 §5.3 `reward_report`).
+- 정산서·CSV 에는 계좌·주민번호가 섞이기 쉽다 — 공개 저장소·슬랙·포털에 올리지 않고 작업 공간에서만 쓴다.
+- 쿠팡·세시간전의 마감일·정산 대상 월은 **확인 전이라 비워 둔다**(`PROGRAMS.coupang.close_day === null`) — 지어내지 않는다.
+- 시험: `tests/partner_reconcile.test.js` **69건**(표·달력·±0원·3분류·조합·건별·CSV·CLI·입력 오류). `npm test` 에 포함.
+
 ## 배포
 
 - 앱: `index.html` 을 GitHub 에 올리면 끝.
