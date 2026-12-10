@@ -3281,7 +3281,7 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
   ok(S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 18, 59, 0)) === Date.UTC(2026, 11, 2, 19, 0, 0) && S.sb.qqResetMs_(Date.UTC(2026, 11, 3, 19, 1, 0)) === Date.UTC(2026, 11, 3, 19, 0, 0), '리셋 경계(03:59 / 04:01 KST)');
 }
 
-console.log('34-c) 🚦 멈춘 비서 자동 관리 3단계 — 1시간 경고 · 2시간 재배분 · 하루 3회 알림 (2026-12-03)');
+console.log('34-c) 🚦 멈춘 비서 자동 관리 — 1시간 경고 · 2시간 재배분 (하루 3회 승인요청은 2026-12-10 폐지)');
 {
   const KS = S.props.SECRET_KEY;
   const SHT = 'SHEETidStall001';
@@ -3338,17 +3338,19 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 3단계 — 1시간 경고 �
   wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
   ok(count(/자동 경고\] @부이/) === 1, '① 6시간 안에는 같은 비서에게 경고를 또 안 보낸다');
 
-  // ③ 하루 3회 — 부이 기록을 2회로 두고 6시간 지난 경고로 만들면 이번 경고가 3회째
+  // ③ 폐지(2026-12-10 레이 님 지시) — 하루 3회 이상 쌓여도 승인함에 approval 을 만들지 않는다
   const lg = JSON.parse(S.props.QQ_STALL_LOG_JSON);
-  lg.a.vooy = { n: 2, w: now - 7 * 3600000, al: false };
+  lg.a.vooy = { n: 2, w: now - 7 * 3600000 };
   S.props.QQ_STALL_LOG_JSON = JSON.stringify(lg);
   wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
   ok(count(/자동 경고\] @부이/) === 2, '6시간이 지나면 다시 경고');
-  ok(count(/오늘 3번 멈춤/) === 1, '③ 하루 3회째 — 승인함에 레이 님 알림 1건');
+  ok(JSON.parse(S.props.QQ_STALL_LOG_JSON).a.vooy.n >= 3, '3회째 조치는 기록에는 남는다');
+  ok(count(/오늘 \d+번 멈춤/) === 0, '③ 3회 이상 멈춰도 승인함 알림은 만들지 않는다');
+  ok(count(/"kind":"approval"/) === 0, '③ approval 오더가 아예 생기지 않는다');
   const ap = post({ action: 'approval_list', key: KS });
-  ok(JSON.stringify(ap).indexOf('오늘 3번 멈춤') >= 0, '③ 알림이 포털 승인함 목록에 보인다');
+  ok(JSON.stringify(ap).indexOf('번 멈춤') < 0, '③ 승인함 목록에도 안 보인다');
   wipe(); post({ action: 'queue_inbox', key: KS, as: 'pi1' });
-  ok(count(/오늘 3번 멈춤/) === 1, '③ 같은 비서에게 하루 한 번만');
+  ok(count(/오늘 \d+번 멈춤/) === 0, '③ 다음 회차에도 그대로 없다');
 
   // 어제 기록은 오늘 횟수에 안 센다
   const lg2 = JSON.parse(S.props.QQ_STALL_LOG_JSON); lg2.reset -= 86400000; S.props.QQ_STALL_LOG_JSON = JSON.stringify(lg2);
