@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-10.muse2-nostall';
+const SERVER_VERSION = '2026-12-10.reward-agent';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -312,7 +312,12 @@ const AGENT_ALLOWED = {
   file_get: 1,               // 2026-12-03 — 회의실 첨부(레이 님이 이 방에 올린 것)만 읽는다. 마스터 키 없이도 첨부를 열게
   // 2026-12-07 — 📁 보고자료: 비서가 끝낸 일의 보고서를 드라이브 폴더에 올리고 목록을 본다.
   //  올리는 것은 자기 보고서 한정(작성자는 서버가 발신자로 못박음) · 지우기·덮어쓰기 창구는 열지 않는다.
-  report_upload: 1, report_list: 1
+  report_upload: 1, report_list: 1,
+  // 2026-12-10 — 💰 수익 기록(Rewards_Log): 비서가 오늘·누적을 읽고, 자기가 번 설문·출석·제휴를 한 줄로 남긴다.
+  //  읽기(reward_summary·reward_list)는 오늘·누적 요약까지, 쓰기(reward_add)는 **자기 이름으로만** —
+  //  출처는 agentPin_ 이 `agent:<id>` 로 못박고(사칭 불가), 중복 방지 키(dedupe_key)도 그대로 탄다.
+  //  ⚠️ 지우기(reward_remove)·상태 deleted 는 여전히 사람 몫(AGENT_ALLOWED 밖 · rwItem_ 이 bad_status 로 거절).
+  reward_summary: 1, reward_list: 1, reward_add: 1
 };
 // 2026-12-03 — 비서마다 맡은 일에 꼭 필요한 것만 더 연다(전원 개별 열쇠 전환 · 사용자 "개별 열쇠로 진행").
 //  마스터 키를 쓰던 때 이 비서들이 실제로 부르던 것: 피원 아침 스캔(cal_list)·브리핑·승인함 보기, 큐·큐투 일정 전담(cal_*).
@@ -390,6 +395,9 @@ function agentPin_(body, id) {
   const a = String(b.action || '');
   if (a === 'queue_inbox' || a === 'queue_done' || a === 'queue_react' || a === 'queue_claim' || a === 'usage_report' || a === 'queue_reassign') b.as = id;
   if (a === 'queue_list' || a === 'queue_head') b.target = id;
+  // 2026-12-10 — 💰 수익 기록의 출처는 `agent:<id>` — 시트에서 사람이 쓴 줄(source:'portal')과 갈라 보이고,
+  //  비서가 남의 이름(portal·다른 비서)을 적어도 키가 정한 id 로 덮인다(20자 상한 안 — agent id 는 12자까지).
+  if (a === 'reward_add') b.source = 'agent:' + id;
   return b;
 }
 /** 10분 창 접수 수 — 넘으면 false. */
