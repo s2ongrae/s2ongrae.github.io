@@ -12,7 +12,7 @@
    순수 로직 (DOM 없음) — 표시를 지우면 테스트가 못 찾아요
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
-/** 편대 10명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤즈는 2026-12-10 합류해 맨 뒤 */
+/** 편대 11명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10 합류해 맨 뒤 */
 const ROOM_AGENTS = [
   {id: 'pi1',      name: '피원', icon: '🍋', color: 'pi1',  role: '총괄 비서',        duty: '총괄 조율·스케줄·블로그/콘텐츠/보험툴/포털 지휘', quota: true},
   {id: 'pi2',      name: '피투', icon: '🤖', color: 'pi2',  role: '부계정 비서',       duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
@@ -23,10 +23,11 @@ const ROOM_AGENTS = [
   {id: 'vooy2',    name: '뷔투', icon: '🫛', color: 'vooy', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true},
   {id: 'keyring',  name: '키링', icon: '🔑', color: 'key',  role: '생활 예약',         duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true},
   {id: 'keyring2', name: '키투', icon: '🔑', color: 'key',  role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true},
-  {id: 'muse',     name: '뮤즈', icon: '🎵', color: 'muse', role: '개인 에이전트',     duty: '메타 뮤즈 — 예약·쇼핑·메일·일정 대행(승인형)', quota: true}
+  {id: 'muse',     name: '뮤원', icon: '🎵', color: 'muse', role: '개인 에이전트',     duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
+  {id: 'muse2',    name: '뮤투', icon: '🎵', color: 'muse', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true}
 ];
 /** 입력바 빠른 멘션 칩 — 사용자 확정 순서 그대로 + 엔진 이름(2026-12-06 통합 비서실 1단계) */
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤즈'];
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투'];
 /* 🧩 엔진 이름으로 부르는 대상 — @제미나이 · @클로드 (2026-12-06 통합 비서실 1단계)
  *  · 이름이 곧 엔진이다. 둘 다 **집 노트북**에서 돌기 때문에 target 은 gemini·claude 로 보내고
  *    노트북이 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
@@ -55,7 +56,8 @@ const ROOM_ALIASES = {
   '뷔투': 'vooy2', '부이2': 'vooy2', '부이투': 'vooy2', 'vooy2': 'vooy2',
   '키링': 'keyring', 'keyring': 'keyring',
   '키투': 'keyring2', '키링2': 'keyring2', '키링투': 'keyring2', 'keyring2': 'keyring2',
-  '뮤즈': 'muse', 'muse': 'muse',
+  '뮤원': 'muse', '뮤즈': 'muse', 'muse': 'muse',
+  '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'
 };
@@ -80,7 +82,7 @@ function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 10명이 안 구분돼서 (포털 index.html 과 같은 규칙)
+/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 11명이 안 구분돼서 (포털 index.html 과 같은 규칙)
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
@@ -93,6 +95,7 @@ const ROOM_MARKS = {
   keyring:  {c: 'mk-key',   g: 'key',  n: 1},
   keyring2: {c: 'mk-key2',  g: 'key',  n: 2},
   muse:     {c: 'mk-muse',  g: 'muse', n: 1},
+  muse2:    {c: 'mk-muse2', g: 'muse', n: 2},
   notebook: {c: 'mk-nb',    g: 'nb',   n: 0},
   gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
   claude:   {c: 'mk-cla',   g: 'cla',  n: 0},
@@ -1413,7 +1416,7 @@ function roomReportLinksHtml(it){
       '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
   }
   function emptyChat(){
-    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 10명이 기다리고 있어요</h3>' +
+    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 11명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
       '<div class="eg">' +
       '<button type="button" data-fill="@노트북 지금 큐에 밀린 것 3줄로 알려줘"><b>지금 상황 3줄로</b><i>@노트북 · 바로 답해요</i></button>' +
@@ -1865,7 +1868,7 @@ function roomReportLinksHtml(it){
   }
 
   /* ── 🧭 1:1 방 — 방 전환·그 비서가 한 일 (2026-12-03) ──────────────────
-   *  · 방 칩: 전체 회의실 + 비서 10명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
+   *  · 방 칩: 전체 회의실 + 비서 11명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
    *  · 작업 판: 실행 중 · 승인·검토 · 차례 대기 · 최근 완료 네 칸. 접힌 채로도 건수가 보이고,
    *    펼치면 한 줄씩 — 누르면 그 말로 내려간다(1초마다 경과 글자만 새로 쓴다).
    */
@@ -2917,7 +2920,7 @@ function roomReportLinksHtml(it){
     loadLocalSignals();
     renderHead();
     renderFilters();
-    renderRooms();                   // 🧭 전체 회의실 + 비서 10명 방 칩
+    renderRooms();                   // 🧭 전체 회의실 + 비서 11명 방 칩
     renderDmWork();                  // 🧭 이 기기에 남은 1:1 방이 있으면 그 비서의 일 판
     renderFeed(true);
     renderDrawer();

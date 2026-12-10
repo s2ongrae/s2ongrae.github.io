@@ -163,11 +163,11 @@ function coreTests() {
   const C = mod.exports;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  console.log('F) 편대 10명 · 멘션 칩 13개');
-  ok(C.ROOM_AGENTS.length === 10, '편대 10명');
-  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤즈']), '편대 호칭(큐투·뷔투·키투·뮤즈)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤즈']), '멘션 칩 13개·순서(노트북 뒤에 엔진 이름, 뮤즈는 맨 뒤)');
+  console.log('F) 편대 11명 · 멘션 칩 14개');
+  ok(C.ROOM_AGENTS.length === 11, '편대 11명');
+  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2']), '편대 순서·id');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투']), '멘션 칩 14개·순서(노트북 뒤에 엔진 이름, 뮤원·뮤투는 맨 뒤)');
   // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@제미나이·@클로드)은 편대 9명이 아니라 엔진 대상이다
   ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
   ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
@@ -184,9 +184,13 @@ function coreTests() {
   ok(C.roomTargetFromText('@큐2 봐줘') === 'cue2', '@큐2(옛 부름) → cue2');
   ok(C.roomTargetFromText('@부이2 정리') === 'vooy2', '@부이2 → vooy2');
   ok(C.roomTargetFromText('@키투 예약') === 'keyring2', '@키투 → keyring2');
-  ok(C.roomTargetFromText('@뮤즈 예약 확인') === 'muse', '@뮤즈 → muse');
+  ok(C.roomTargetFromText('@뮤원 예약 확인') === 'muse', '@뮤원 → muse');
+  ok(C.roomTargetFromText('@뮤즈 예약 확인') === 'muse', '@뮤즈(옛 부름) → muse');
   ok(C.roomTargetFromText('@muse booking') === 'muse', '@muse(영문 id) → muse');
   ok(C.roomTargetFromText('@뮤즈님 봐줘') === 'muse', '@뮤즈님(조사 붙음) → muse');
+  ok(C.roomTargetFromText('@뮤투 예약 확인') === 'muse2', '@뮤투 → muse2 ( = @뮤원 으로 새지 않는다)');
+  ok(C.roomTargetFromText('@뮤즈투 봐줘') === 'muse2', '@뮤즈투(옛 부름) → muse2');
+  ok(C.roomTargetFromText('@muse2 booking') === 'muse2', '@muse2(영문 id) → muse2');
   ok(C.roomTargetFromText('@전체 모여라') === 'all', '@전체 → all');
   ok(C.roomTargetFromText('안녕 @피원님') === 'pi1', '@피원님(조사 붙음) → pi1');
   ok(C.roomTargetFromText('@노트북 이거 봐') === 'notebook', '@노트북 → notebook');
@@ -667,13 +671,15 @@ function coreTests() {
     const mark = id => C.roomMark(id);
     const IDS = C.ROOM_AGENTS.map(a => a.id);
     const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-    ok(new Set(sigs).size === 10, '편대 10명의 마크가 모두 다르다');
+    ok(new Set(sigs).size === 11, '편대 11명의 마크가 모두 다르다');
     ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피원은 초록 채움 · 피투는 청록 테두리');
     ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐는 다크 채움 · 큐투는 밝은 테두리');
     ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이는 보라 채움 · 뷔투는 테두리');
     ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링은 앰버 채움 · 키투는 테두리');
     ok(/class="mk mk-nb"/.test(mark('notebook')) && !/mk-b/.test(mark('notebook')), '노트북은 블루 모니터 마크·배지 없음');
-    ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤즈는 분홍 음표 마크·1호기 배지');
+    ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 마크·1호기 배지');
+    ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열의 2호기(테두리·② 배지)');
+    ok(C.roomMarkInfo('뮤투').c === 'mk-muse2' && C.roomMarkInfo('muse2').n === 2, '옛 부름(뮤즈투)도 같은 마크');
     ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('cue2')), '1·2 숫자 배지로 호기를 가른다');
     ok(!/mk-b/.test(C.roomMark('cue2', {mini: true})), '작은 칩(mini)은 배지를 뻐다');
     ok(/<svg/.test(mark('keyring')) && !/<img|https?:\/\//.test(IDS.map(mark).join('')), '외부 이미지 없이 인라인 SVG');
@@ -684,7 +690,7 @@ function coreTests() {
     ok(C.roomMarkInfo('모르는이름').g === 'me' && C.roomMarkInfo('portal').c === 'mk-me', '모르는 id 는 내 마크로 안전하게');
     // 화면 곳곳이 같은 마크를 쓴다
     ok(/roomMark\(/.test(js) && (js.match(/roomMark\(/g) || []).length >= 8, '아바타·이름·칩·관제·서람이 모두 roomMark 를 쓴다');
-    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css), '마크·테두리·계열 색 스타일');
+    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css) && /\.mk-muse2\{/.test(css), '마크·테두리·계열 색 스타일(뮤투 색 포함)');
     // 2026-11-27 — 첨부 사진은 <img> 로 그리지만 주소는 서버(file_get)가 준 data URL 뿐이다.
     ok(!/<img[^>]+src=\\s*["']?https?:/i.test(js) && !/cdn\.[a-z]/i.test(css), '바깥 CDN 이미지에 기대지 않는다(첨부는 서버에서 받는다)');
   }

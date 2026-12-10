@@ -720,13 +720,13 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(/위험/.test(sum) && /임박/.test(sum) && /정상/.test(sum) && /미확인/.test(sum), '사용량 요약(위험·임박·정상·미확인)');
   // 2026-11-25 v34 리뉴얼 — 남는 말은 표로, 폰 입력바는 ＋로 접는다
   ok(/id="room-roles"/.test(html) && /id="role-table"/.test(html), '역할표(누가 무엇을 맡나) 패널이 있다');
-  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 7, '역할표에 참여 비서 7명(피원·피투·큐·부이·키링·뮤즈·노트북)이 그려진다');
+  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 8, '역할표에 참여 비서 8명(피원·피투·큐·부이·키링·뮤원·뮤투·노트북)이 그려진다');
   ok(/총괄 조율/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
 
   // ② 참여자·대상 칩은 레지스트리에서 나온다
   const ment = D13.el('ord-mentions').innerHTML;
   ok(/@전체/.test(ment) && /@피원/.test(ment) && /@피투/.test(ment) && /@노트북/.test(ment), '@전체·@피원·@피투·@노트북 대상 칩');
-  ok(D13.run('ordTargetList().length') === 10, '대상 목록 = 전체 + 참여 비서 7 + 엔진 2(제미나이·클로드)');
+  ok(D13.run('ordTargetList().length') === 11, '대상 목록 = 전체 + 참여 비서 8 + 엔진 2(제미나이·클로드)');
   // 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상 칩(@제미나이·@클로드)
   ok(/@제미나이/.test(ment) && /@클로드/.test(ment), '대상 칩에 @제미나이·@클로드가 있다');
   ok(D13.run("ordTargetLabel('gemini').label") === '@제미나이' && D13.run("ordTargetLabel('claude').label") === '@클로드', '엔진 대상 라벨');
@@ -896,11 +896,11 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ok(/@큐/.test(ment) && /@부이/.test(ment) && /@키링/.test(ment), '대상 칩에 @큐·@부이·@키링이 기본으로 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>!!agentById(id))"), '명부(AGENT_SEED)에 cue·vooy·keyring 이 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>useDefs().some(d=>d.id===id))"), '사용량 카드에도 셋 다 있다');
-  ok(D14.run('ordTargetList().length') === 10, '대상 목록 = 전체 + 7명 + 엔진 2(제미나이·클로드)');
+  ok(D14.run('ordTargetList().length') === 11, '대상 목록 = 전체 + 8명 + 엔진 2(제미나이·클로드)');
   ok(D14.run("ordSenderList().some(a=>a.id==='cue') && !ordSenderList().some(a=>a.id==='notebook')"), '발신 후보에는 큐가 있고 노트북은 뺀다');
   ok(/큐|부이|키링/.test(D14.el('use-grid').innerHTML), '사용량판에 큐·부이·키링 카드가 그려진다');
-  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 10, '사용량 줄 10개(피원·피투·큐·부이·키링·뮤즈·엔진3·회사PC)');
-  ok(D14.run("useDefs().some(d=>d.id==='muse')"), '사용량판에 뮤즈 줄도 있다');
+  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 11, '사용량 줄 11개(피원·피투·큐·부이·키링·뮤원·뮤투·엔진3·회사PC)');
+  ok(D14.run("useDefs().some(d=>d.id==='muse') && useDefs().some(d=>d.id==='muse2')"), '사용량판에 뮤원·뮤투 줄도 있다');
 
   // ② 큐·키링이 낸 말은 '나'가 아니라 왼쪽 말풍선 + 전용 배지
   ok(/who w-cue/.test(feed14()) && /who w-key/.test(feed14()), '큐(w-cue)·키링(w-key) 전용 배지');
@@ -1488,16 +1488,17 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
 {
   const P = makeDevice(S);
   const mark = id => P.run(`agentMark('${id}')`);
-  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse'];
-  // ① 10명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
+  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2'];
+  // ① 11명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
   const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-  ok(new Set(sigs).size === 10, '편대 10명의 마크가 모두 다르다');
+  ok(new Set(sigs).size === 11, '편대 11명의 마크가 모두 다르다');
   // ② 계열 = 색, 호기 = 채움(1) vs 테두리(2)
   ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피클 계열 pi1은 에메랄드 · pi2는 청록 테두리');
   ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐 계열 cue는 다크 슬레이트 · cue2는 밝은 테두리');
   ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이 계열 vooy는 바이올렛 · vooy2는 밝은 테두리');
   ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링 계열 keyring은 앰버 · keyring2는 밝은 테두리');
-  ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤즈는 분홍 음표 · 1호기 배지');
+  ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 · 1호기 배지');
+  ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열 2호기(테두리·② 배지)');
   ok(/class="mk mk-nb"/.test(mark('notebook')), '집 노트북은 블루 모니터 마크');
   // ③ 숫자 배지 — 2호기는 2, 1호기도 1 (작은 글씨·색 구분이 어려운 눈에도 읽힌다)
   ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('pi2')), '1호기 1 · 2호기 2 배지');
@@ -1509,6 +1510,7 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
   // ⑤ 모르는 id·새 부계정도 같은 규칙 — 큐3은 큐 계열
   ok(P.run("markInfo('cue3').c") === 'mk-cue' && P.run("markInfo('cue3').n") === 3, '새 부계정 cue3 도 큐 계열·3호기');
   ok(P.run("markInfo('pi4').c") === 'mk-pi1', 'pi4 도 피클 계열');
+  ok(P.run("markInfo('muse2').c") === 'mk-muse2' && P.run("markInfo('muse2').n") === 2, '뮤투는 뮤즈 계열 2호기(muse2)');
   ok(P.run("markInfo('portal').c") === 'mk-me', '나(포털)는 내 마크');
   // ⑥ 이름에 HTML이 섞여도 글자로만(data-mark·title 모두 esc)
   const evil = P.run(`agentMark('x"><img src=x onerror=alert(1)>')`);
@@ -1526,13 +1528,13 @@ console.log('AD) 🎨 마크를 쓰는 화면들 — 칩·관제·사용량·역
   const chips = Q.el('ord-filters').innerHTML;
   const use = Q.el('use-grid').innerHTML;
   const roles = Q.el('role-table').innerHTML;
-  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse']
-    .every(id => ment.indexOf('data-mark="' + id + '"') >= 0), '대상 칩(@전체~@뮤즈)마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse']
+  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2']
+    .every(id => ment.indexOf('data-mark="' + id + '"') >= 0), '대상 칩(@전체~@뮤투)마다 마크가 붙는다');
+  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2']
     .every(id => chips.indexOf('data-mark="' + id + '"') >= 0), '발신 필터 칩마다 마크가 붙는다');
   ok(['pi1', 'pi2', 'cue', 'vooy', 'keyring'].every(id => use.indexOf('data-mark="' + id + '"') >= 0),
     '사용량 카드마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'keyring2', 'muse'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'keyring2', 'muse', 'muse2'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
     '역할표에도 같은 마크');
   const b = Q.run(`chatOut({id: 'X1', source: 'cue', target: 'portal', kind: 'chat', status: 'DONE', prompt: '@큐 확인', result: 'ok'}, true)`);
   ok(/class="chat-av" role="img" aria-label="큐"><span class="mk mk-cue"/.test(b) && /<span class="who w-cue"><span class="mk mk-cue mini"/.test(b),
@@ -1799,8 +1801,9 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
   // ① 서버 브리핑 — 9명이 정해진 순서로, 누가 밀렸는지
   ok(DB.run('BRIEF_MODE') === 'server' && DB.calls.some(c => JSON.parse(c.opts.body).action === 'queue_brief'), '서버 queue_brief 로 읽는다(POST·키)');
   const order = [...list().matchAll(/data-brief="([a-z0-9_-]+)"/g)].map(m => m[1]);
-  ok(order.slice(0, 10).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,notebook', '비서 10명이 정해진 순서로 그려진다');
-  ok(/data-brief="muse"/.test(list()) && /뮤즈/.test(list()), '뮤즈 줄도 브리핑에 그려진다');
+  ok(order.slice(0, 11).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,notebook', '비서 11명이 정해진 순서로 그려진다');
+  ok(/data-brief="muse"/.test(list()) && /뮤원/.test(list()), '뮤원 줄도 브리핑에 그려진다');
+  ok(/data-brief="muse2"/.test(list()) && /뮤투/.test(list()), '뮤투 줄도 브리핑에 그려진다');
   ok(/data-brief="cue"[^>]*>[\s\S]*?미전달 1/.test(list()), '큐 줄에 미전달 1(새 서버는 안 읽음을 미전달·전달됨·접수로 가른다)');
   ok(/가장 오래 미전달된 말 · 피원/.test(list()), '가장 오래 미전달된 말 — 누가 보냈는지 이름으로');
   ok(!/<img src=x/.test(list()) && /&lt;img src=x/.test(list()), '비서가 쓴 말은 이스케이프한다(XSS)');
