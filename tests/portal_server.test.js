@@ -3639,6 +3639,80 @@ console.log('37-2) 💰 제휴(affiliate) 유형 — 파트너스 수익을 설�
   ok(bad.ok === false && bad.code === 'bad_kind', '모르는 유형은 여전히 bad_kind(아무 글자나 받지 않는다)');
 }
 
+console.log('37-3) 💰 수익 기록 — 비서 열쇠(agent scope)도 읽고 남긴다 · 지우기는 사람 몫 (2026-12-10)');
+{
+  const KS = S.props.SECRET_KEY;
+  const SHT4 = 'SHEETidRewardAgent';
+  S.addSheet(SHT4, { 'Command_Queue': [['id', 'status']] });
+  S.props.QUEUE_SHEET_ID = SHT4;
+  delete S.props.REWARD_SHEET_ID;
+  const book = S.books[SHT4];
+  const mint = id => post({ action: 'agent_key_mint', key: KS, as: id }).token;
+  const kPi1 = mint('pi1'), kPi2 = mint('pi2'), kKey = mint('keyring'), kVooy = mint('vooy');
+
+  // ① 허용 목록 — 요약·목록·기록 셋만. 지우기는 목록에 없다.
+  const T = S.run('({ AGENT_ALLOWED, GET_ACTIONS, SESSION_SCOPE })');
+  ok(T.AGENT_ALLOWED.reward_summary === 1 && T.AGENT_ALLOWED.reward_list === 1 && T.AGENT_ALLOWED.reward_add === 1,
+    '비서 열쇠 허용 목록에 수익 요약·목록·기록 셋이 들어간다');
+  ok(!T.AGENT_ALLOWED.reward_remove, '지우기(reward_remove)는 비서 열쇠 허용 목록에 없다');
+  ok(T.GET_ACTIONS.indexOf('reward_summary') >= 0 && T.GET_ACTIONS.indexOf('reward_list') < 0 && T.GET_ACTIONS.indexOf('reward_add') < 0,
+    'GET 은 요약만 — 목록·기록은 POST 그대로');
+  ok(T.SESSION_SCOPE.reward_add === 'owner' && T.SESSION_SCOPE.reward_summary === 'owner',
+    '구글 로그인 세션은 여전히 관리자만(체험 계정에 수익이 새지 않게)');
+
+  // ② 읽기 — 사람이 넣은 한 줄을 비서 열쇠로 읽는다(예전엔 code:scope 로 막혔다)
+  let r = post({ action: 'reward_add', key: KS, kind: 'survey', platform: '사람이 넣은 설문', amount: 1000 });
+  ok(r.ok === true && r.item.source === 'portal', '사람(마스터 키)이 넣은 줄의 출처는 예전처럼 portal');
+  ok(post({ action: 'reward_summary', key: kPi1 }).ok === true, '피원 열쇠로 reward_summary 가 열린다(scope 거절 아님)');
+  r = post({ action: 'reward_summary', key: kPi2 });
+  ok(r.ok === true && r.today.krw === 1000 && r.all_total.krw === 1000, '피투 열쇠로도 오늘·누적 요약을 읽는다');
+  r = post({ action: 'reward_list', key: kKey });
+  ok(r.ok === true && r.total === 1 && r.items[0].platform === '사람이 넣은 설문', '키링 열쇠로 목록도 읽는다');
+  ok(post({ action: 'reward_summary', key: 'kr-' + 'x'.repeat(40) }).error === 'unauthorized', '엉뚱한 kr- 열쇠는 여전히 unauthorized');
+
+  // ③ 쓰기 — 남긴 줄의 출처는 키가 정한 `agent:<id>`. 본문에 적어도 덮인다.
+  const srcAt = book['Rewards_Log'][0].indexOf('source');
+  ok(srcAt > 0, 'Rewards_Log 에 source 칸이 있다');
+  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', label: '키링이 대신한 출첵' });
+  ok(r.ok === true && r.created === true && r.item.source === 'agent:keyring', '키링 열쇠로 남긴 줄의 출처는 agent:keyring');
+  ok(book['Rewards_Log'][book['Rewards_Log'].length - 1][srcAt] === 'agent:keyring', '시트 source 칸에도 agent:keyring 으로 남는다');
+  r = post({ action: 'reward_add', key: kPi1, kind: 'survey', platform: '카카오 체험단', amount: 2000, source: 'portal' });
+  ok(r.ok === true && r.item.source === 'agent:pi1', '본문에 source:portal 을 적어도 피원 이름이 남는다(사칭 불가)');
+  r = post({ action: 'reward_add', key: kPi2, kind: 'survey', platform: '무신사 체험단', amount: 500, source: 'keyring' });
+  ok(r.ok === true && r.item.source === 'agent:pi2', '다른 비서 이름을 적어도 자기 이름(agent:pi2)으로 남는다');
+  const t = (r.summary || {}).today || {};
+  ok(r.ok === true && t.krw === 3500 && t.point === 300, '응답에 갱신된 오늘 합계가 함께 온다(원·포인트 따로)');
+
+  // ④ 중복 방지 키 — 비서가 같은 보상을 두 번 보고해도 한 줄(비서 사이에서도 하나)
+  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  const dupId = r.item.id, rowsAt = book['Rewards_Log'].length;
+  ok(r.created === true, '중복 키 첫 보고는 새 줄');
+  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  ok(r.ok === true && r.created === false && r.duplicate === true && r.item.id === dupId, '같은 중복 키는 새 줄을 만들지 않고 기존 줄을 돌려준다(비서 열쇠도 같은 규칙)');
+  r = post({ action: 'reward_add', key: kVooy, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  ok(r.created === false && r.duplicate === true, '다른 비서가 같은 키로 보고해도 한 줄');
+  ok(book['Rewards_Log'].length === rowsAt, '중복일 때 시트가 늘지 않는다');
+
+  // ⑤ 지우기는 사람 몫 — 비서 열쇠는 scope, 상태 deleted 로도 못 지운다
+  ok(post({ action: 'reward_remove', key: kKey, id: dupId }).code === 'scope', '키링 열쇠로 지우기는 scope 로 막힌다');
+  ok(post({ action: 'reward_remove', key: kPi1, id: dupId }).code === 'scope', '총괄(피원) 열쇠로도 지우기는 안 된다');
+  ok(post({ action: 'reward_add', key: kKey, kind: 'quiz', platform: 'x', status: 'deleted' }).code === 'bad_status', '비서도 상태 deleted 로는 못 지운다(지우기 문은 하나)');
+  r = post({ action: 'reward_summary', key: KS });
+  ok((r.recent || []).some(x => x.id === dupId), '막힌 지우기는 줄을 건드리지 않는다');
+
+  // ⑥ GET — 요약만 열린다(가볍게 훑는 비서). 목록·기록은 POST 전용 그대로
+  const g = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_summary', key: kPi1 } }).getContent());
+  ok(g.ok === true && g.today.krw === 3500 && g.today.point === 600, 'GET 으로도 비서가 오늘 요약을 읽는다');
+  const gl = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_list', key: kPi1 } }).getContent());
+  ok(gl.ok === false && gl.code === 'read_only', 'GET 으로는 목록이 안 열린다(POST 전용)');
+  const ga = JSON.parse(S.sb.doGet({ parameter: { action: 'reward_add', key: kPi1, kind: 'quiz', platform: 'x' } }).getContent());
+  ok(ga.ok === false && ga.code === 'read_only', 'GET 으로는 기록도 못 넣는다');
+
+  // ⑦ 사람의 문은 그대로 — 마스터 키는 네 액션 모두 된다
+  r = post({ action: 'reward_remove', key: KS, id: dupId });
+  ok(r.ok === true && r.removed === true, '사람(마스터 키)은 예전처럼 지울 수 있다');
+}
+
 console.log('36) 🎵 뮤원·뮤투 쌍둥이 — 한쪽이 멈추면 다른 쪽이 대신한다 (2026-12-10)');
 {
   const KS = S.props.SECRET_KEY;
