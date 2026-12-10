@@ -163,11 +163,11 @@ function coreTests() {
   const C = mod.exports;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  console.log('F) 편대 9명 · 멘션 칩 10개');
-  ok(C.ROOM_AGENTS.length === 9, '편대 9명');
-  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투']), '편대 호칭(큐투·뷔투·키투)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투']), '멘션 칩 12개·순서(노트북 뒤에 엔진 이름)');
+  console.log('F) 편대 10명 · 멘션 칩 13개');
+  ok(C.ROOM_AGENTS.length === 10, '편대 10명');
+  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse']), '편대 순서·id');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤즈']), '편대 호칭(큐투·뷔투·키투·뮤즈)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤즈']), '멘션 칩 13개·순서(노트북 뒤에 엔진 이름, 뮤즈는 맨 뒤)');
   // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@제미나이·@클로드)은 편대 9명이 아니라 엔진 대상이다
   ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
   ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
@@ -184,6 +184,9 @@ function coreTests() {
   ok(C.roomTargetFromText('@큐2 봐줘') === 'cue2', '@큐2(옛 부름) → cue2');
   ok(C.roomTargetFromText('@부이2 정리') === 'vooy2', '@부이2 → vooy2');
   ok(C.roomTargetFromText('@키투 예약') === 'keyring2', '@키투 → keyring2');
+  ok(C.roomTargetFromText('@뮤즈 예약 확인') === 'muse', '@뮤즈 → muse');
+  ok(C.roomTargetFromText('@muse booking') === 'muse', '@muse(영문 id) → muse');
+  ok(C.roomTargetFromText('@뮤즈님 봐줘') === 'muse', '@뮤즈님(조사 붙음) → muse');
   ok(C.roomTargetFromText('@전체 모여라') === 'all', '@전체 → all');
   ok(C.roomTargetFromText('안녕 @피원님') === 'pi1', '@피원님(조사 붙음) → pi1');
   ok(C.roomTargetFromText('@노트북 이거 봐') === 'notebook', '@노트북 → notebook');
@@ -664,12 +667,13 @@ function coreTests() {
     const mark = id => C.roomMark(id);
     const IDS = C.ROOM_AGENTS.map(a => a.id);
     const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-    ok(new Set(sigs).size === 9, '편대 9명의 마크가 모두 다르다');
+    ok(new Set(sigs).size === 10, '편대 10명의 마크가 모두 다르다');
     ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피원은 초록 채움 · 피투는 청록 테두리');
     ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐는 다크 채움 · 큐투는 밝은 테두리');
     ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이는 보라 채움 · 뷔투는 테두리');
     ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링은 앰버 채움 · 키투는 테두리');
     ok(/class="mk mk-nb"/.test(mark('notebook')) && !/mk-b/.test(mark('notebook')), '노트북은 블루 모니터 마크·배지 없음');
+    ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤즈는 분홍 음표 마크·1호기 배지');
     ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('cue2')), '1·2 숫자 배지로 호기를 가른다');
     ok(!/mk-b/.test(C.roomMark('cue2', {mini: true})), '작은 칩(mini)은 배지를 뻐다');
     ok(/<svg/.test(mark('keyring')) && !/<img|https?:\/\//.test(IDS.map(mark).join('')), '외부 이미지 없이 인라인 SVG');

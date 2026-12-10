@@ -1164,10 +1164,12 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   const agItems = () => post({action: 'agents_get', key: KS}).items;
   const cust = () => agItems().filter(x => !x.builtin);
 
-  // ① 기본 참여자 6명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28)
+  // ① 기본 참여자 7명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28 · 2026-12-10 뮤즈)
   let r = post({action: 'agents_get', key: KS});
-  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 6 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 6명만');
+  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 7 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 7명만');
   ok(r.items.every(x => /^[a-z0-9_-]{2,12}$/.test(x.id) && typeof x.duty === 'string' && x.duty.length > 5), '기본 참여자 모두 담당(duty)이 있다');
+  const museRow = r.items.filter(x => x.id === 'muse')[0] || {};
+  ok(museRow.name === '뮤즈' && museRow.icon === '🎵' && /뮤즈/.test(museRow.duty || ''), '뮤즈(muse)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
   ok(r.max === 24, '명부 상한(24명)을 알려준다');
 
   // ② 화면 ＋추가 — 한 기기에서 넣은 비서가 다른 기기에서도 보인다
@@ -1250,9 +1252,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.sources_seen.indexOf('portal') < 0, '내(portal) 말은 합류 후보가 아니다');
   ok(r.sources_seen.indexOf('cue2') >= 0, '새 비서(cue2)도 큐에 말을 걸면 후보로 온다');
   ok(r.sources_seen.indexOf('pickle') < 0, '피원 별칭(pickle)은 사람이 아니라 후보에서 뺀다');
-  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring']),
-    'targets 목록에 큐·부이·키링이 들어간다');
-  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0, 'sources 목록에도 들어간다');
+  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse']),
+    'targets 목록에 큐·부이·키링·뮤즈가 들어간다');
+  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0, 'sources 목록에도 들어간다');
 
   // ⑨ 본문에 @이름만 적어도 그 비서 앞으로 — 화면 칩과 같은 규칙(서버도 한 번 더 본다)
   const enq = (prompt, extra) => post(Object.assign({action: 'queue_enqueue', key: KS, type: 'claude_prompt',
@@ -1283,6 +1285,13 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.item.target === 'cue2', '@cue2 → cue2');
   r = enq('@vooy2 확인해줘');
   ok(r.item.target === 'vooy2', '@vooy2 → vooy2');
+  // 2026-12-10 — 새로 합류한 뮤즈도 본문 멘션만으로 그 앞에 간다(한글 호칭·영문 id 둘 다)
+  r = enq('@뮤즈 이번 주 여행 예약 후보만 추려줘');
+  ok(r.item.target === 'muse', '@뮤즈 → target=muse');
+  r = enq('@muse 예약 확인해줘');
+  ok(r.item.target === 'muse', '@muse(영문 id) → muse');
+  r = enq('@뮤즈님 확인해줘');
+  ok(r.item.target === 'muse', '@뮤즈님(조사 붙음)도 muse');
   post({action: 'agent_save', key: KS, items: [{id: 'cue2', name: '큐2'}]});
   r = enq('@큐2 그것도 봐줘');
   ok(r.item.target === 'cue2', '명부에 올린 비서 이름(@큐2)도 대상으로 잡힌다');
@@ -1632,7 +1641,8 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   let b = post({ action: 'queue_brief', key: KB });
   const ag = id => (b.agents || []).find(a => a.id === id) || {};
   ok(b.ok === true && b.scanned === 10 && b.version === p.version, '브리핑 응답 — 훑은 줄 수·버전');
-  ok((b.agents || []).slice(0, 9).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,notebook', '비서 9명이 정해진 순서로 온다(기록이 없어도)');
+  ok((b.agents || []).slice(0, 10).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,notebook', '비서 10명이 정해진 순서로 온다(기록이 없어도)');
+  ok(ag('muse') && ag('muse').name === '뮤즈' && ag('muse').wake === 'poll', '뮤즈 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('cue').unread === 1 && ag('cue').replied_open === 1, '큐 — 안 읽음 1 · 답만 하고 안 닫음 1 을 가른다');
   ok(ag('cue').oldest_unread && ag('cue').oldest_unread.id === 'Q-b1' && ag('cue').oldest_unread.from === 'pi1' && /임명/.test(ag('cue').oldest_unread.text), '가장 오래 안 읽은 말 — 누가·무슨 말');
   ok(ag('vooy2').unread === 1 && ag('pi1').unread === 0, '뷔투 안 읽음 1 · 피원은 다 처리');
@@ -2639,7 +2649,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-08\./.test(ping1.version || ''), 'ping 이 2026-12-08 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-10\./.test(ping1.version || ''), 'ping 이 2026-12-10 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2778,13 +2788,28 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_enqueue', key: '', workspace: 's2ongrae.github.io', kind: 'chat', prompt: '키 없음' }).error === 'unauthorized',
     '열새 없이 GET 쓰기는 unauthorized');
   ok(get({ action: 'queue_done', key: 'kr-' + 'a'.repeat(40), id: order2 }).error === 'unauthorized', '모르는 비서 열새는 unauthorized');
-  ok(get({ action: 'queue_brief', key: TK }).code === 'scope', '비서 열새로 GET 전체 브리핑은 거절(scope)');
-  ok(get({ action: 'saveMemos', key: TK, baseRev: 0, memos: [] }).code === 'read_only', '비서 열새로 GET 메모 저장은 거절(read_only)');
-  ok(get({ action: 'queue_decide', key: TK, id: order3, decision: 'approve' }).code === 'read_only', '비서 열새로 GET 승인/거절은 거절');
+  ok(get({ action: 'queue_brief', key: TK }).code === 'scope', '비서 열쇠로 GET 전체 브리핑은 거절(scope)');
+  ok(get({ action: 'saveMemos', key: TK, baseRev: 0, memos: [] }).code === 'read_only', '비서 열쇠로 GET 메모 저장은 거절(read_only)');
+  ok(get({ action: 'queue_decide', key: TK, id: order3, decision: 'approve' }).code === 'read_only', '비서 열쇠로 GET 승인/거절은 거절');
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-08\./.test(pingG.version || ''), '비서 열새 GET ping 이 2026-12-08 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-10\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 2026-12-10 배포 버전을 알려준다(' + pingG.version + ')');
+
+  // ⑩-2 2026-12-10 — 새 비서 뮤즈: 열쇠는 as:'muse' 로 발급하고, 그 열쇠로 한 말은 source 가 muse 로 못박힌다.
+  const TM = post({ action: 'agent_key_mint', key: KG, as: 'muse' }).token;
+  ok(/^kr-/.test(TM || ''), '뮤즈 전용 열쇠 발급(as:\'muse\')');
+  const kl = post({ action: 'agent_key_list', key: KG });
+  ok(kl.ok === true && kl.agents.some(x => x.id === 'muse' && x.keys >= 1), '발급 현황에 뮤즈가 보인다(원문·해시는 돌려주지 않는다)');
+  g = post({ action: 'queue_enqueue', key: TM, type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '뮤즈 첫 보고입니다', kind: 'chat', target: 'portal' } });
+  ok(g.ok === true && g.item.source === 'muse', '뮤즈 열쇠로 올린 말의 source 가 muse 다(POST)');
+  const qMuse = post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 's2ongrae.github.io', source: 'portal',
+    payload: { prompt: '@뮤즈 예약 후보 확인', kind: 'chat', target: 'muse' } }).item.id;
+  g = post({ action: 'queue_inbox', key: TM });
+  ok(g.ok === true && g.as === 'muse' && (g.items || []).some(x => x.id === qMuse), '뮤즈 앞으로 온 말이 뮤즈 받은편지함에 온다');
+  g = post({ action: 'queue_react', key: TM, id: qMuse, emoji: '👀' });
+  ok(g.ok === true && g.as === 'muse', '뮤즈가 접수(👀)해도 as 는 열쇠가 정한 muse');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
@@ -3047,7 +3072,7 @@ console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리�
   const ids = post({ action: 'queue_brief', key: KS }).agents.map(a => a.id);
   ok(ids.indexOf('zztest') < 0 && ids.indexOf('audit') < 0, '며칠 전 한 번 말한 시험 발신자(zztest·audit)는 빠진다');
   ok(ids.indexOf('newbot') >= 0, '오늘 말한 새 비서는 그대로 보인다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 9명은 늘 보인다');
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 10명은 늘 보인다');
 }
 
 console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배분 (2026-12-03)');
