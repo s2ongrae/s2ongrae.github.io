@@ -45,7 +45,7 @@ const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-10.muse2';
+const SERVER_VERSION = '2026-12-10.muse2-nostall';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -3972,7 +3972,7 @@ function queueInbox(body) {
           : '읽기 전용이에요 — 비서별 load·unread·last_check_at·stalled·backup 을 보고만 하고, 배분·재배분(queue_reassign)은 총괄만 해요. 내 앞으로 온 일은 평소처럼 처리하세요.' };
     }
     qqRelaySweep_(rows, snap, rmap);                    // 소진 비서 앞 안 집힌 말 → 다음 비서(60초에 한 번)
-    qqStallSweep_(rows, snap, rmap);                    // 멈춘 비서: 1시간 경고 → 2시간 재배분 → 하루 3회 레이 님 알림
+    qqStallSweep_(rows, snap, rmap);                    // 멈춘 비서: 1시간 경고 → 2시간 재배분 (승인함 알림은 2026-12-10 폐지)
   } catch (e) { team = null; relay = null; }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
@@ -5159,15 +5159,16 @@ function qqRelaySweep_(rows, snap, rmap) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 🚦 멈춘·일 안 하는 비서 자동 관리 3단계 (2026-12-03, 레이 님 승인)
+// 🚦 멈춘·일 안 하는 비서 자동 관리 2단계 (2026-12-03 레이 님 승인 · 2026-12-10 ③ 폐지)
 //  ① 1시간(QQ_WARN_MIN) — 그 비서 앞으로 [자동 경고] 알림 1건(같은 비서에게 6시간에 한 번, notice 라 일감으로 안 센다)
 //  ② 2시간(= stalled) — 안 집힌·접수 없는 대화를 대신할 비서(qqBackupOf_)에게 자동 재배분(by:auto, 한 번에 최대 5건)
-//  ③ 하루(04:00 리셋 기준) 조치가 3회 이상 쌓이면 포털 승인함에 레이 님 알림 1건(비서당 하루 한 번)
+//  ③ 폐지(2026-12-10, 레이 님 지시) — 하루 3회 이상 쌓여도 **승인함(kind:'approval') 알림을 만들지 않는다**.
+//     '오늘 N번 멈춤 — 점검 필요' 요청이 승인함에 매일 쌓여 손이 갔고, 자동 경고·재배분(①②)만으로 충분하다.
+//     조치 횟수(rec.n)는 기록으로만 남긴다 — 멈춤 빈도를 눈으로 보려고. 다시 켜려면 ②·③ 사이에 approval Enqueue 를 되살린다.
 //  횟수·마지막 경고 시각은 ScriptProperties(QQ_STALL_LOG_JSON) — 캐시만 쓰면 사라진다. 받은편지함을 열 때 60초에 한 번만 돈다.
 // ═══════════════════════════════════════════════════════════════
 const QQ_WARN_MIN = 60;
 const QQ_WARN_GAP_MS = 6 * 3600000;
-const QQ_STALL_ALERT_N = 3;
 const QQ_STALL_KEY = 'qq_stall_sweep_v1';
 const QQ_STALL_PROP = 'QQ_STALL_LOG_JSON';
 function qqStallLogRead_(nowMs) {
@@ -5196,7 +5197,7 @@ function qqStallSweep_(rows, snap, rmap) {
       if (a.id === 'notebook' || !qqIsAiId_(a.id) || a.out) return;
       const st = a.stalled || a.warn;
       if (!st) return;
-      const rec = log.a[a.id] || (log.a[a.id] = { n: 0, w: 0, al: false });
+      const rec = log.a[a.id] || (log.a[a.id] = { n: 0, w: 0 });   // al(알림 보냄)은 ③ 폐지로 더 안 쓴다 — 옛 기록에 있어도 무시
       // ① 경고
       if (nowMs - (rec.w || 0) >= QQ_WARN_GAP_MS) {
         try {
@@ -5225,14 +5226,8 @@ function qqStallSweep_(rows, snap, rmap) {
           if (moved) rec.n++;
         }
       }
-      // ③ 하루 3회 이상이면 레이 님 알림
-      if (rec.n >= QQ_STALL_ALERT_N && !rec.al) {
-        try {
-          queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'pi1', payload: { kind: 'approval', title: (a.name || a.id) + ' 오늘 ' + rec.n + '번 멈춤 — 점검 필요',
-            risk: '중간', prompt: '@' + (a.name || a.id) + ' 가 오늘 자동 경고·재배분을 ' + rec.n + '번 받았어요(' + st.text + '). 한도·설정·웹훅을 확인하거나 당분간 일감을 빼 주세요. 확인했으면 승인(확인) 눌러 주세요.' } });
-          rec.al = true; acts.push({ id: a.id, step: 'alert' });
-        } catch (e) { /* 다음 기회에 */ }
-      }
+      // ③ 폐지(2026-12-10) — 예전엔 하루 3회 이상이면 승인함에 '오늘 N번 멈춤 — 점검 필요' approval 을 만들었다.
+      //    레이 님 지시로 승인함 자동 요청을 더 이상 만들지 않는다. rec.n 은 기록으로만 남긴다(경고·재배분 횟수).
     });
     qqStallLogWrite_(log);
     if (acts.length) qqTeamDrop_();
