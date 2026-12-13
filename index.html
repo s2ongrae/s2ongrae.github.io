@@ -2125,7 +2125,7 @@ const ORD_DECIDING = {};
 //  · status   : 상태 카드가 읽을 공개 파일(status/agent.json · status/pi2.json)
 //  사용자가 화면에서 추가한 비서는 localStorage(portal_agents_v1)에 쌓여 이 목록 뒤에 붙는다.
 const AGENT_SEED = [
-  {id: 'pi1',        name: '피원',                 icon: '🍋', role: '비서', color: 'pi1', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '총괄 조율·스케줄·블로그/콘텐츠/보험툴/포털 지휘', status: 'agent.json'},
+  {id: 'pi1',        name: '피원',                 icon: '🍋', role: '비서', color: 'pi1', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', status: 'agent.json'},
   {id: 'pi2',        name: '피투',                 icon: '🤖', role: '비서', color: 'pi2', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조', status: 'pi2.json'},
   // 2026-11-25(v27) — 폰 부계정 비서 셋. 여기 한 줄씩 있으면 @멘션 칩·말풍선 배지·사용량 카드가 같이 생긴다.
   {id: 'cue',        name: '큐',                   icon: '🌀', role: '비서', color: 'cue', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '일정 전담·리서치 (cue)', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
@@ -2357,7 +2357,7 @@ const AGENT_BASES = {
 /** id → {name, icon, duty}. 모르는 이름은 id 그대로 */
 function agentAutoInfo(id){
   const k = String(id || '').toLowerCase();
-  if(k === 'pi1') return {name: '피원', icon: '🍋', duty: '총괄 조율·스케줄·블로그/콘텐츠/보험툴/포털 지휘'};
+  if(k === 'pi1') return {name: '피원', icon: '🍋', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈'};
   if(k === 'pi2') return {name: '피투', icon: '🤖', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조'};
   if(k === 'muse') return {name: '뮤원', icon: '🎵', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'};
   const sec = agentSecondaryById(k);          // 사용자 확정 호칭: cue2→큐투 · vooy2→뷔투 · keyring2→키투 · muse2→뮤투

@@ -14,7 +14,7 @@
 // <ROOM_CORE>
 /** 편대 11명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10 합류해 맨 뒤 */
 const ROOM_AGENTS = [
-  {id: 'pi1',      name: '피원', icon: '🍋', color: 'pi1',  role: '총괄 비서',        duty: '총괄 조율·스케줄·블로그/콘텐츠/보험툴/포털 지휘', quota: true},
+  {id: 'pi1',      name: '피원', icon: '🍋', color: 'pi1',  role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true},
   {id: 'pi2',      name: '피투', icon: '🤖', color: 'pi2',  role: '부계정 비서',       duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
   {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb',  role: '실행 엔진',        duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false},
   {id: 'cue',      name: '큐',   icon: '🌀', color: 'cue',  role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true},

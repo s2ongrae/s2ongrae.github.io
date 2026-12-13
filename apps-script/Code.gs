@@ -43,9 +43,13 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link', 'reward_summary', 'report_list'];
 // GET 으로도 열리는 쓰기 — 비서 발신 키(scope:'agent')만. 마스터 키는 여기 있어도 거절된다(read_only).
 const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
+// 2026-12-14 (총책 Claude 권한 정리) — GET 쓰기 폴백은 POST 가 막히는 플랫폼의 비서만 쓴다.
+//  실제로 GET 폴백을 쓰는 곳은 키링(post.html 도 POST 다). 다른 비서 열쇠가 새도 주소창 한 줄로 글을 못 쓰게 좁힌다.
+//  새 비서가 꼭 필요하면 이 목록에 id 를 더한다(PR 로).
+const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-const SERVER_VERSION = '2026-12-10.reward-agent';
+const SERVER_VERSION = '2026-12-14.chief-claude';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -65,6 +69,10 @@ function doGet(e) {
   if (auth.scope === 'agent') {
     if (!AGENT_ALLOWED[action]) {
       return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
+    }
+    if (getWrite && GET_WRITE_AGENTS.indexOf(String(auth.id || '').toLowerCase()) < 0) {
+      return out({ ok: false, code: 'read_only',
+        error: 'GET 으로 쓰기는 POST 가 막히는 비서만 돼요 — post.html 이나 POST 로 보내주세요.' });
     }
     if (action === 'queue_list' || action === 'queue_head') p.target = auth.id;
     if (action === 'queue_inbox') p.as = auth.id;
@@ -317,13 +325,15 @@ const AGENT_ALLOWED = {
   //  읽기(reward_summary·reward_list)는 오늘·누적 요약까지, 쓰기(reward_add)는 **자기 이름으로만** —
   //  출처는 agentPin_ 이 `agent:<id>` 로 못박고(사칭 불가), 중복 방지 키(dedupe_key)도 그대로 탄다.
   //  ⚠️ 지우기(reward_remove)·상태 deleted 는 여전히 사람 몫(AGENT_ALLOWED 밖 · rwItem_ 이 bad_status 로 거절).
-  reward_summary: 1, reward_list: 1, reward_add: 1
+  //  2026-12-14 (총책 Claude 권한 정리) — 쓰기(reward_add)는 실제로 적립을 기록하는 피원·피투만(AGENT_EXTRA). 읽기는 전원.
+  reward_summary: 1, reward_list: 1
 };
 // 2026-12-03 — 비서마다 맡은 일에 꼭 필요한 것만 더 연다(전원 개별 열쇠 전환 · 사용자 "개별 열쇠로 진행").
 //  마스터 키를 쓰던 때 이 비서들이 실제로 부르던 것: 피원 아침 스캔(cal_list)·브리핑·승인함 보기, 큐·큐투 일정 전담(cal_*).
 //  POST 에서만 연다(GET 은 지금처럼 쓰기 3종 + 읽기 목록만). 일정 '삭제'·메모·할 일·승인 결정·명부·웹훅은 여전히 사람 몫.
 const AGENT_EXTRA = {
-  pi1: { cal_list: 1, queue_brief: 1, approval_list: 1 },
+  pi1: { cal_list: 1, queue_brief: 1, approval_list: 1, reward_add: 1 },
+  pi2: { reward_add: 1 },     // 2026-12-14 — 설문·출석 적립을 기록하는 두 비서만 수익 기록 쓰기
   cue: { cal_list: 1, cal_create: 1, cal_update: 1 },
   cue2: { cal_list: 1, cal_create: 1, cal_update: 1 }
 };
@@ -1412,7 +1422,7 @@ const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'p
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
 //  화면(AGENT_SEED.duty)과 같은 글이다. 바뀌면 양쪽을 같이 고친다.
 const AG_BUILTINS = [
-  { id: 'pi1', name: '피원', icon: '🍋', group: '일일', duty: '총괄 조율·스케줄·블로그/콘텐츠/보험툴/포털 지휘' },
+  { id: 'pi1', name: '피원', icon: '🍋', group: '일일', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈' },
   { id: 'pi2', name: '피투', icon: '🤖', group: '일일', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조' },
   { id: 'cue', name: '큐', icon: '🌀', group: '일일', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크' },
   { id: 'vooy', name: '부이', icon: '🫛', group: '일일', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기' },
@@ -1642,7 +1652,7 @@ const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2o
 // 오더를 낸 곳(source) — 이 화면은 portal, 피원은 pi1, 피투는 pi2.
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
-const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2'];   // 2026-11-25 큐·부이·키링 · 2026-12-10 뮤원·뮤투 합류
+const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude'];   // 2026-12-14 총책 Claude(보낼 함)   // 2026-11-25 큐·부이·키링 · 2026-12-10 뮤원·뮤투 합류
 // 사람이 아닌 별칭(피원이 쓰던 이름) — 자동 합류 후보에서 뺀다.
 const QQ_SRC_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
 const QQ_AGENT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,11}$/;
@@ -3969,8 +3979,9 @@ function queueInbox(body) {
     // 2026-12-03 — 한도 인계 릴레이: 순서·지금 총괄·한도 소진자·내 다음 차례를 모두에게 알려 준다.
     relay = { order: QQ_RELAY, lead: lead, out: outIds, next: qqRelayNext_(me, snap.team) || undefined,
       me_out: !!(meRec && meRec.out) || undefined, me_lead: me === lead || undefined };
-    // 2026-12-06 — 피투(pi2)도 팀 현황(일감 수·멈춤·한도)을 읽기 전용으로 본다 — 레이 님 지시로 30분마다 편대 상태를 감시한다.
-    if (me === QQ_LEAD || me === lead || me === 'pi2') {
+    // 2026-12-06 — 피투(pi2)도 팀 현황을 읽기 전용으로 봤다.
+    // 2026-12-14 (총책 Claude 권한 정리) — 편대 감시는 총책(Claude)이 맡는다. 팀 현황은 배분하는 쪽(피원·지금 총괄)만 본다.
+    if (me === QQ_LEAD || me === lead) {
       const canAssign = (me === QQ_LEAD || me === lead);
       const stalled = snap.team.filter(function (a) { return !!a.stalled; });
       team = { at: snap.at, members: snap.team, stalled: stalled, read_only: canAssign ? undefined : true,
@@ -5223,6 +5234,13 @@ function qqStallLogRead_(nowMs) {
 function qqStallLogWrite_(v) {
   try { PropertiesService.getScriptProperties().setProperty(QQ_STALL_PROP, JSON.stringify(v)); } catch (e) { /* 기록 실패는 다음 기회에 */ }
 }
+/** 이 말이 이미 서버 자동 재배분(by:'auto')으로 한 번 옮겨졌나. payload 가 깨졌어도 false. */
+function qqAutoMoved_(payload) {
+  let p = payload;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return false; } }
+  const trail = isObj(p) && Array.isArray(p.reassigned) ? p.reassigned : [];
+  return trail.some(function (t) { return isObj(t) && String(t.by || '') === 'auto'; });
+}
 function qqStallSweep_(rows, snap, rmap) {
   const acts = [];
   try {
@@ -5259,6 +5277,9 @@ function qqStallSweep_(rows, snap, rmap) {
             if (qqLow_(r.claimed_by) || qqRowTarget_(r) !== a.id) continue;
             if (!/"kind"\s*:\s*"chat"/.test(String(r.payload == null ? '' : r.payload))) continue;
             if (/"notice"\s*:\s*true/.test(String(r.payload))) continue;
+            // 2026-12-14 — 이미 한 번 자동으로 넘어온 말은 다시 넘기지 않는다(쌍둥이 비서가 둘 다 멈추면 2시간마다 서로 주고받았다:
+            //  부이↔뷔투 사이만 1,580번). 두 번째 멈춤은 자동 경고와 총괄·총책의 배분에 맡긴다.
+            if (qqAutoMoved_(r.payload)) continue;
             if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_STALL_MIN * 60000) continue;
             const seen = (rmap && rmap[String(r.id)]) || [];
             if (seen.some(function (x) { return x.by === a.id && x.e !== QQ_DELIVERED; })) continue;
@@ -6566,4 +6587,119 @@ function authSessionReset() {
   PropertiesService.getScriptProperties().setProperty(GIS_PROP_SESSION_SEC, newKey());
   return { ok: true, at: new Date().toISOString(),
     note: '세션 서명 키를 바꿨어요 — 모든 기기가 다시 구글 로그인해야 합니다(등록·권한은 그대로예요).' };
+}
+
+// ── 📮 총책 Claude 보낼 함 (2026-12-14) ─────────────────────────────
+//  레이 님 지시("니가 최종 책임자") — 총책 Claude 는 비서 열쇠를 안전하게 둘 곳이 없다. 대신 Command Hub 시트의
+//  'Claude_Outbox' 탭에 한 줄(받는 비서·본문)을 적으면, 이 함수가 5분마다 읽어 회의실에 source:'claude' 대화로 올린다.
+//  · 대화(chat)만 — 실행 오더·승인 요청은 못 만든다. 받는 곳은 비서 id·all·portal 만.
+//  · 한 번에 최대 CO_MAX_PER_RUN 줄. 올린 줄은 status=sent + queue_id, 실패한 줄은 status=error + note.
+//  · 시간 트리거는 레이 님이 편집기에서 installClaudeOutboxTrigger() 를 한 번 실행해야 생긴다(Claude 가 켤 수 없다).
+const CO_TAB = 'Claude_Outbox';
+const CO_HEAD = ['at', 'target', 'prompt', 'reply_to', 'status', 'queue_id', 'note'];
+const CO_MAX_PER_RUN = 10;
+const CO_BUSY_KEY = 'claude_outbox_busy';
+/** 받는 곳 검사 — 비서 id·all·portal. 이름(@피원)도 id 로 바꿔 받는다. */
+function coTargetOf_(v) {
+  const raw = String(v == null ? '' : v).trim().replace(/^@/, '');
+  if (!raw) return '';
+  const low = raw.toLowerCase();
+  if (low === 'all' || low === 'portal') return low;
+  if (QQ_TARGET_NAMES[raw]) return QQ_TARGET_NAMES[raw];
+  return qqIsAiId_(low) ? low : '';
+}
+/** 한 줄 → 회의실 대화 접수 봉투. 잘못된 줄이면 { error } */
+function coEnvelopeOf_(row, ws) {
+  const target = coTargetOf_(row.target);
+  if (!target) return { error: '받는 곳이 올바르지 않아요' };
+  const prompt = String(row.prompt == null ? '' : row.prompt).trim();
+  if (!prompt) return { error: '본문이 비었어요' };
+  if (prompt.length > QQ_MAX_PROMPT_CHAT) return { error: '본문이 너무 길어요(' + QQ_MAX_PROMPT_CHAT + '자 이내)' };
+  const payload = { kind: 'chat', target: target, prompt: prompt };
+  const re = String(row.reply_to == null ? '' : row.reply_to).trim();
+  if (re) {
+    if (!/^Q-[0-9A-Za-z-]{6,40}$/.test(re)) return { error: 'reply_to 모양이 올바르지 않아요' };
+    payload.reply_to = re;
+  }
+  return { body: { type: 'claude_prompt', workspace: ws, source: 'claude', payload: payload } };
+}
+/** 탭을 열고(없으면 머리글과 함께 만들고) 머리글 위치를 돌려준다. */
+function coOpen_() {
+  const id = qqProp_(QS_PROP_SHEET);
+  if (!id) throw qqErr_('noconfig', '오더함이 아직 시트에 연결되지 않았어요.');
+  const ss = SpreadsheetApp.openById(id);
+  let sh = ss.getSheetByName(CO_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(CO_TAB);
+    sh.getRange(1, 1, 1, CO_HEAD.length).setValues([CO_HEAD.slice(0)]);
+    sh.setFrozenRows(1);
+  }
+  const width = Math.max(Number(sh.getLastColumn()) || 0, CO_HEAD.length);
+  let head = sh.getRange(1, 1, 1, width).getValues()[0].map(function (v) { return String(v == null ? '' : v).trim(); });
+  if (!head.filter(function (v) { return !!v; }).length) {
+    sh.getRange(1, 1, 1, CO_HEAD.length).setValues([CO_HEAD.slice(0)]);
+    head = CO_HEAD.slice(0);
+  }
+  const col = {};
+  CO_HEAD.forEach(function (k) { col[k] = head.indexOf(k); });
+  if (col.target < 0 || col.prompt < 0 || col.status < 0) throw qqErr_('schema', CO_TAB + ' 탭 머리글이 달라요.');
+  return { sh: sh, col: col, width: width };
+}
+/** ⏱ 5분 트리거가 부른다 — 새 줄을 회의실에 올린다. 결과 요약을 돌려준다(편집기에서 직접 실행해도 된다). */
+function claudeOutboxPump() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get(CO_BUSY_KEY)) return { ok: true, skipped: 'busy' };
+  cache.put(CO_BUSY_KEY, '1', 240);
+  const res = { ok: true, sent: [], errors: [] };
+  try {
+    const box = coOpen_();
+    const last = Number(box.sh.getLastRow()) || 0;
+    if (last < 2) return res;
+    const vals = box.sh.getRange(2, 1, last - 1, box.width).getValues();
+    const ws = qqWorkspaces_()[0] || '';
+    let done = 0;
+    for (let i = 0; i < vals.length && done < CO_MAX_PER_RUN; i++) {
+      const v = vals[i];
+      const pick = function (k) { return box.col[k] >= 0 ? v[box.col[k]] : ''; };
+      if (String(pick('status') || '').trim()) continue;
+      if (!String(pick('target') || '').trim() && !String(pick('prompt') || '').trim()) continue;
+      const rowNo = i + 2;
+      const env = coEnvelopeOf_({ target: pick('target'), prompt: pick('prompt'), reply_to: pick('reply_to') }, ws);
+      let status = 'error', qid = '', note = '';
+      if (env.error) note = env.error;
+      else {
+        try {
+          const r = queueEnqueue(env.body);
+          qid = String((r && (r.id || (r.item && r.item.id))) || '');
+          status = 'sent';
+        } catch (e) { note = clip(String((e && e.message) || e), 120); }
+      }
+      // 줄 전체를 한 번에 되쓴다(칸 위치가 어디든 같은 줄 안에서만 바뀐다).
+      v[box.col.status] = status;
+      if (box.col.queue_id >= 0) v[box.col.queue_id] = qid;
+      if (box.col.note >= 0) v[box.col.note] = note;
+      box.sh.getRange(rowNo, 1, 1, box.width).setValues([v]);
+      if (status === 'sent') res.sent.push(qid); else res.errors.push({ row: rowNo, note: note });
+      done++;
+    }
+  } finally {
+    cache.remove(CO_BUSY_KEY);
+  }
+  return res;
+}
+/** 레이 님이 편집기에서 한 번 실행 — 탭을 만들고 5분 트리거를 건다(두 번 실행해도 트리거는 하나). */
+function installClaudeOutboxTrigger() {
+  coOpen_();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'claudeOutboxPump') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('claudeOutboxPump').timeBased().everyMinutes(5).create();
+  Logger.log('Claude 보낼 함 연결 완료 — ' + CO_TAB + ' 탭을 5분마다 읽어 회의실에 올려요.');
+}
+/** 끄기 — 트리거만 지운다(탭과 기록은 그대로). */
+function removeClaudeOutboxTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'claudeOutboxPump') ScriptApp.deleteTrigger(t);
+  });
+  Logger.log('Claude 보낼 함 트리거를 껐어요.');
 }
