@@ -1164,14 +1164,18 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   const agItems = () => post({action: 'agents_get', key: KS}).items;
   const cust = () => agItems().filter(x => !x.builtin);
 
-  // ① 기본 참여자 8명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28 · 2026-12-10 뮤원·뮤투)
+  // ① 기본 참여자 9명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28 · 2026-12-10 뮤원·뮤투 · 2026-12-14 클로드)
   let r = post({action: 'agents_get', key: KS});
-  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 8 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 8명만');
+  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 9 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 9명만');
   ok(r.items.every(x => /^[a-z0-9_-]{2,12}$/.test(x.id) && typeof x.duty === 'string' && x.duty.length > 5), '기본 참여자 모두 담당(duty)이 있다');
   const museRow = r.items.filter(x => x.id === 'muse')[0] || {};
   ok(museRow.name === '뮤원' && museRow.icon === '🎵' && /뮤즈/.test(museRow.duty || ''), '뮤원(muse)이 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
   const muse2Row = r.items.filter(x => x.id === 'muse2')[0] || {};
   ok(muse2Row.name === '뮤투' && muse2Row.icon === '🎵' && /쌍둥이/.test(muse2Row.duty || ''), '쌍둥이 뮤투(muse2)도 기본 참여자로 들어온다');
+  // 2026-12-14 — 클로드 듀엣. id 는 claude_duet(엔진 id claude 와 다른 칸)
+  const cdRow = r.items.filter(x => x.id === 'claude_duet')[0] || {};
+  ok(cdRow.name === '클로드' && cdRow.icon === '⚡' && /플래너북/.test(cdRow.duty || ''), '클로드(claude_duet)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
+  ok(!r.items.some(x => x.id === 'claude') && !r.items.some(x => x.id === 'agy'), '엔진(claude·agy)은 비서 명부에 들어오지 않는다 — 클로드 듀엣과 섞이지 않는다');
   ok(r.max === 24, '명부 상한(24명)을 알려준다');
 
   // ② 화면 ＋추가 — 한 기기에서 넣은 비서가 다른 기기에서도 보인다
@@ -1254,9 +1258,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.sources_seen.indexOf('portal') < 0, '내(portal) 말은 합류 후보가 아니다');
   ok(r.sources_seen.indexOf('cue2') >= 0, '새 비서(cue2)도 큐에 말을 걸면 후보로 온다');
   ok(r.sources_seen.indexOf('pickle') < 0, '피원 별칭(pickle)은 사람이 아니라 후보에서 뺀다');
-  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2']),
-    'targets 목록에 큐·부이·키링·뮤원·뮤투가 들어간다');
-  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0 && r.sources.indexOf('muse2') >= 0, 'sources 목록에도 들어간다');
+  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet']),
+    'targets 목록에 큐·부이·키링·뮤원·뮤투·클로드가 들어간다');
+  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0 && r.sources.indexOf('muse2') >= 0 && r.sources.indexOf('claude_duet') >= 0, 'sources 목록에도 들어간다');
 
   // ⑨ 본문에 @이름만 적어도 그 비서 앞으로 — 화면 칩과 같은 규칙(서버도 한 번 더 본다)
   const enq = (prompt, extra) => post(Object.assign({action: 'queue_enqueue', key: KS, type: 'claude_prompt',
@@ -1302,6 +1306,18 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.item.target === 'muse2', '@뮤즈투(옛 부름) → muse2');
   r = enq('@muse2 확인해줘');
   ok(r.item.target === 'muse2', '@muse2(영문 id) → muse2');
+  // 2026-12-14 — 클로드 듀엣. 클로드로 부르면 비서(claude_duet) 앞이다(엔진은 payload.engine='claude')
+  r = enq('@클로드 플래너북 PR 정리해서 올려줘');
+  ok(r.item.target === 'claude_duet', '@클로드 → target=claude_duet(비서)');
+  r = enq('@클로드듀엣 이거 봐줘');
+  ok(r.item.target === 'claude_duet', '@클로드듀엣(풀네임) → claude_duet');
+  r = enq('@듀엣 확인해줘');
+  ok(r.item.target === 'claude_duet', '@듀엣(짧은 부름) → claude_duet');
+  r = enq('@claude_duet 상태');
+  ok(r.item.target === 'claude_duet', '@claude_duet(영문 id) → claude_duet');
+  //  · 같은 오더에 엔진(claude)을 함께 실어도 접수된다 — target 은 비서, payload.engine 은 엔진(두 칸이 따로 산다)
+  const mixed = enq('@클로드 일이야', {payload: {prompt: '@클로드 일이야', mode: 'ask', engine: 'claude'}});
+  ok(mixed.ok === true && mixed.item.target === 'claude_duet', '@클로드 + 엔진 claude 를 함께 실어도 대상은 비서(claude_duet)로 접수된다');
   post({action: 'agent_save', key: KS, items: [{id: 'cue2', name: '큐2'}]});
   r = enq('@큐2 그것도 봐줘');
   ok(r.item.target === 'cue2', '명부에 올린 비서 이름(@큐2)도 대상으로 잡힌다');
@@ -1651,9 +1667,10 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   let b = post({ action: 'queue_brief', key: KB });
   const ag = id => (b.agents || []).find(a => a.id === id) || {};
   ok(b.ok === true && b.scanned === 10 && b.version === p.version, '브리핑 응답 — 훑은 줄 수·버전');
-  ok((b.agents || []).slice(0, 11).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,notebook', '비서 11명이 정해진 순서로 온다(기록이 없어도)');
+  ok((b.agents || []).slice(0, 12).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,notebook', '비서 12명이 정해진 순서로 온다(기록이 없어도)');
   ok(ag('muse') && ag('muse').name === '뮤원' && ag('muse').wake === 'poll', '뮤원 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('muse2') && ag('muse2').name === '뮤투' && ag('muse2').wake === 'poll', '뮤투 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
+  ok(ag('claude_duet') && ag('claude_duet').name === '클로드' && ag('claude_duet').wake === 'poll', '클로드 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('cue').unread === 1 && ag('cue').replied_open === 1, '큐 — 안 읽음 1 · 답만 하고 안 닫음 1 을 가른다');
   ok(ag('cue').oldest_unread && ag('cue').oldest_unread.id === 'Q-b1' && ag('cue').oldest_unread.from === 'pi1' && /임명/.test(ag('cue').oldest_unread.text), '가장 오래 안 읽은 말 — 누가·무슨 말');
   ok(ag('vooy2').unread === 1 && ag('pi1').unread === 0, '뷔투 안 읽음 1 · 피원은 다 처리');
@@ -2896,6 +2913,26 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   g = post({ action: 'queue_react', key: TM2, id: qMuse2, emoji: '👀' });
   ok(g.ok === true && g.as === 'muse2', '뮤투가 접수(👀)해도 as 는 열쇠가 정한 muse2');
 
+  // ⑩-4 2026-12-14 — 클로드 듀엣(claude_duet)도 같은 문으로: 열쇠 발급 → source 못박힘 → 받은편지함 → 접수
+  //  · id 가 claude 가 아니라 claude_duet 인 이유가 여기에도 있다 — 엔진 열쇠라는 칸이 따로 없어 섞이면 안 된다.
+  const TCD = post({ action: 'agent_key_mint', key: KG, as: 'claude_duet' }).token;
+  ok(/^kr-/.test(TCD || ''), '클로드 전용 열쇠 발급(as:\'claude_duet\')');
+  const kl3 = post({ action: 'agent_key_list', key: KG });
+  ok(kl3.ok === true && kl3.agents.some(x => x.id === 'claude_duet' && x.keys >= 1), '발급 현황에 클로드도 보인다');
+  g = post({ action: 'queue_enqueue', key: TCD, type: 'claude_prompt', workspace: 'plannermate-app',
+    payload: { prompt: '클로드 첫 보고입니다', kind: 'chat', target: 'portal' } });
+  ok(g.ok === true && g.item.source === 'claude_duet', '클로드 열쇠로 올린 말의 source 가 claude_duet 다');
+  const qCd = post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 'plannermate-app', source: 'portal',
+    payload: { prompt: '@클로드 플래너북 PR 준비', kind: 'chat', target: 'claude_duet' } }).item.id;
+  g = post({ action: 'queue_inbox', key: TCD });
+  ok(g.ok === true && g.as === 'claude_duet' && (g.items || []).some(x => x.id === qCd), '클로드 앞으로 온 말이 클로드 받은편지함에 온다');
+  g = post({ action: 'queue_react', key: TCD, id: qCd, emoji: '👀' });
+  ok(g.ok === true && g.as === 'claude_duet', '클로드가 접수(👀)해도 as 는 열쇠가 정한 claude_duet');
+  //  · 열쇠가 묶인 비서는 남의 이름으로 못 말한다 — 엔진 이름(claude)으로도 못 바꾼다
+  g = post({ action: 'queue_enqueue', key: TCD, type: 'claude_prompt', workspace: 'plannermate-app', source: 'claude',
+    payload: { prompt: '엔진 이름으로 보내기 시도', kind: 'chat', target: 'portal' } });
+  ok(g.ok === true && g.item.source === 'claude_duet', '열쇠 주인은 claude_duet 로 못박힌다(source=claude 로 위조 불가)');
+
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'keyring2' }).token;   // GET 쓰기는 키링·키투만(2026-12-14)
   try { S.sb.CacheService.getScriptCache().remove('ag_post_keyring2'); } catch (e) {}   // 앞 절에서 키투가 쓴 몫을 비우고 센다
@@ -3158,7 +3195,7 @@ console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리�
   const ids = post({ action: 'queue_brief', key: KS }).agents.map(a => a.id);
   ok(ids.indexOf('zztest') < 0 && ids.indexOf('audit') < 0, '며칠 전 한 번 말한 시험 발신자(zztest·audit)는 빠진다');
   ok(ids.indexOf('newbot') >= 0, '오늘 말한 새 비서는 그대로 보인다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 11명은 늘 보인다');
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 12명은 늘 보인다');
 }
 
 console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배분 (2026-12-03)');
@@ -3292,7 +3329,7 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
   post({ action: 'usage_set', key: KS, items: [{ id: 'pi1', pct: 80, at: iso(F + 1000) }, { id: 'pi2', pct: 60, at: iso(F + 1000) }] });
   let ib = post({ action: 'queue_inbox', key: KS, as: 'cue' });
   ok(ib.relay && ib.relay.order.slice(0, 4).join() === 'pi1,pi2,cue,cue2', '순서는 피원→피투→큐→큐투→…');
-  ok(ib.relay.order.slice(-2).join() === 'muse,muse2', '순서 맨 뒤는 뮤원→뮤투(새 비서가 기존 차례를 흔들지 않는다)');
+  ok(ib.relay.order.slice(-3).join() === 'muse,muse2,claude_duet', '순서 맨 뒤는 뮤원→뮤투→클로드(새 비서가 기존 차례를 흔들지 않는다)');
   ok(ib.relay.lead === 'pi1' && ib.relay.out.length === 0, '한도가 남아 있으면 총괄은 피원');
   ok(ib.relay.next === 'cue2', '큐 다음 차례는 큐투');
 
@@ -3808,6 +3845,8 @@ console.log('36) 🎵 뮤원·뮤투 쌍둥이 — 한쪽이 멈추면 다른 �
   ok(a2('muse').stalled && a2('muse').stalled.reason === 'no_check' && a2('muse').stalled.id === 'Q-twin-m1' && /안 읽은 말 1/.test(a2('muse').stalled.text || ''), '뮤원 — 받은편지함 확인이 끊겨 멈춤(no_check) 판정');
   ok(a2('muse').backup === 'muse2', '멈춘 뮤원을 대신할 비서 = 쌍둥이 뮤투(같은 사람의 두 번째 계정)');
   ok(a2('muse2') && !a2('muse2').stalled && a2('muse2').backup === '', '뮤투는 멀쩡하니 대신할 비서를 따로 두지 않는다');
+  // 2026-12-14 — 클로드 듀엣은 쌍둥이가 없다: 멈춰도 backup 은 쌍둥이가 아니라 빈 값, 대신할 비서는 순서로만 고른다
+  ok(a2('claude_duet') && a2('claude_duet').backup === '', '클로드(듀엣)는 쌍둥이가 없어 backup 을 따로 두지 않는다');
 }
 
 console.log('38) 📮 총책 Claude 보낼 함 — 시트 한 줄 → 회의실 대화(source:claude) (2026-12-14)');

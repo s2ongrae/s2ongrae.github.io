@@ -80,12 +80,12 @@
 ## 📋 오늘 브리핑 · 응답 구조 (2026-11-26, 사용자 "얘네가 뭐 하고 있는지 모르겠어")
 
 - **실측(2026-11-26 17시)**: 최근 400행 대기 45건 중 절반이 '답장은 했는데 `queue_done` 안 찍은' 원글이었다(큐 4/8 · 큐투 3/4 · 피투 5/8 · 뷔투 2/7). 피원은 응답 중간값 3분, 큐·피투는 13시간. 부이↔피원 사이에 내용 없는 "확인했어요 / 수신 완료" 왕복이 20초에 5번.
-- **맨 위 `#brief-card`(📋 오늘 브리핑)**: 서버 `queue_brief` 한 번으로 비서 11명(`BRIEF_ORDER` = 피원·피투·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·노트북, 순서 고정)마다 안 읽음 · 답만 함 · 실행 중 · 오늘 처리 · 실패 · 보낸 말(확인만 N) · 가장 오래 안 읽은 말(누가·언제·무슨 말) · 마지막 활동 · 깨우는 방식(⚡ 즉시 웹훅 / ⏱ 주기 확인 / 🖥️ 워커) · 마지막 확인. 색 = 2시간 넘은 안 읽음·실패 빨강 / 밀림 노랑 / 초록(`briefLevel`). 줄을 누르면 회의실 필터가 그 비서(`briefPick` → `ordFilterSet`). 1분 캐시(`BRIEF_TTL`), `bootData`·관제 ⟳ 에서 읽는다.
+- **맨 위 `#brief-card`(📋 오늘 브리핑)**: 서버 `queue_brief` 한 번으로 비서 12명(`BRIEF_ORDER` = 피원·피투·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·클로드·노트북, 순서 고정)마다 안 읽음 · 답만 함 · 실행 중 · 오늘 처리 · 실패 · 보낸 말(확인만 N) · 가장 오래 안 읽은 말(누가·언제·무슨 말) · 마지막 활동 · 깨우는 방식(⚡ 즉시 웹훅 / ⏱ 주기 확인 / 🖥️ 워커) · 마지막 확인. 색 = 2시간 넘은 안 읽음·실패 빨강 / 밀림 노랑 / 초록(`briefLevel`). 줄을 누르면 회의실 필터가 그 비서(`briefPick` → `ordFilterSet`). 1분 캐시(`BRIEF_TTL`), `bootData`·관제 ⟳ 에서 읽는다.
   - 예전 배포(queue_brief 모름)면 `briefFromItems(ORD_ITEMS)` 로 어림하고 안내줄에 **어림이라고 밝힌다**. 숫자를 지어내지 않는다.
 - **↩ 답장하면 원글을 닫는다(`qqCloseOnReply_`)**: `reply_to` 를 단 비서의 말이 오면 원글을 `DONE`·결과칸 `↩ 답장 <id>` 로 닫는다. **2026-11-30 부터 발신자가 원글 주인(PENDING=target, RUNNING=claimed_by)과 달라도 닫는다** — 한 사람이 두 계정(cue/cue2·vooy/vooy2·keyring/keyring2)을 쓰고 총괄(pi1)이 대신 답하는 일이 잦아, 주인만 인정하면 원글이 PENDING 으로 남아 대기 건수·'가장 오래된 대기'를 계속 부풀렸다(11/26 뷔투 미답 건). 주인이 아닌 비서가 닫으면 결과칸에 `↩ 답장 <id> · 대리 <by>` 로 누가 닫았는지 남기고, 이미 다른 비서가 집은 오더면 그 `claimed_by` 점유 기록은 덮지 않는다. `@전체` 원글·노트북 앞/노트북이 집은 오더·사람(portal)의 답장·노트북의 답장은 그대로 두거나 닫지 않는다. 그 뒤 `queue_done` 으로 결과를 주면 그 결과로 바꿔 준다(`QQ_REPLY_CLOSE_MARK` 로 시작할 때만). `queue_enqueue` 응답에 `closed:{id,by,owner,stand_in}`.
 - **📥 주기 확인형 비서(키링·키투·부이·뷔투 — 웹훅 없음, 5~30분 주기)**: `queue_inbox {as, since?}`(POST·GET) = **지금 처리할 말만**(내 앞·@전체 PENDING 중 내가 아직 답 안 한 것 + 내가 집고 안 끝낸 것), `count`·`replied_open`·`cast`·답하는 법(`how`). **내 앞 말은 답하거나 닫힐 때까지 계속, @전체·본문 @멘션·협업 줄로만 부른 말은 내가 마지막 확인한 뒤 온 것만 한 번**(경계는 `<` — 같은 초에 온 말을 놓치지 않는다). 비서가 자기 앞을 읽으면(`queue_inbox`·`queue_head target`·`queue_list target`·`queue_claim`) **마지막 확인 시각**을 CacheService(`qq_check_log_v1`, 6시간)에 남기고 브리핑이 보여 준다 — 확인이 꾸준한데 밀리면 '느린 것', 확인도 끊기면 '멈춘 것'. 주기 자체는 각 비서 플랫폼 설정이라 포털이 바꿀 수 없다.
 - **🔧 착수 보고는 원글을 닫지 않는다(2026-12-03, 사용자 "일을 안 하거나 한 척하는 애들이 있더라")**: 위 답장-닫기 규칙이 "착수했습니다·하겠습니다" 한 줄에도 원글을 `DONE`(완료·보고됨)으로 만들었다(12/03 피투·피원 실측). `qqReplyIsProgress_` 가 착수·진행 보고(착수·예정 표현 있음 + 결과 표현 없음 + 4항목 보고서 아님)를 가려 **원글을 열어 두고 답한 비서의 🔧 반응만** 남긴다(`qqMarkProgress_`, 응답 `progress:{id,hint}`). 비서가 `payload.done:true`(닫음)·`progress:true`(열어 둠)로 직접 밝히면 그게 먼저다(`qqPayloadOf_` 가 실어 둔다). `queue_sweep` 의 answered 갈래도 착수 보고는 근거로 안 쓴다. 애매하면 예전처럼 닫는다(보수적). 테스트: `portal_server` **32)절**.
-  · 브리핑의 11명 밖 비서(명부·큐 발신자)는 **지금 일이 있거나 오늘 움직였을 때만** 보인다 — 예전엔 마지막 말만 있어도 넣어 시험 발신자(audit·zztest)가 남았다. **33)절**.
+  · 브리핑의 12명 밖 비서(명부·큐 발신자)는 **지금 일이 있거나 오늘 움직였을 때만** 보인다 — 예전엔 마지막 말만 있어도 넣어 시험 발신자(audit·zztest)가 남았다. **33)절**.
   · **🚨 멈춘 비서·재배분(서버 `2026-12-03.team`)**: `queue_brief` 비서마다 `load`·`stalled{reason:no_check|undelivered|not_acting}`·`backup`(쌍둥이 계정 → 일감 적은 비서) — `qqStallOf_`·`qqBackupOf_`. 총괄(`QQ_LEAD`=pi1)의 `queue_inbox` 에 `team`(5분 캐시 `qq_team_v1`). `queue_reassign {id,to,as,note}` = 레이 님·총괄만, 대기 중 대화만(집힌 일·@전체·portal 앞·승인·실행 오더 불가), id 그대로 target 만 바꾸고 `payload.reassigned` 기록·Audit_Log·새 비서만 웹훅. 비서 열쇠는 pi1 것만 통한다. 규칙 ⑨. 테스트 **34)절**. 재합류 지시문은 `docs/AGENT_ONBOARDING.md`.
   · **🔑 비서마다 개별 열쇠(서버 `2026-12-03.keys`)**: 모든 비서는 자기 kr- 열쇠(`agent_key_mint`)로만 들어온다 — 열쇠가 발신자를 못박아 이름 사칭·오기가 사라진다. 공통 권한 `AGENT_ALLOWED`(+`file_get`·`queue_reassign`·`report_upload`·`report_list`·`reward_summary`·`reward_list`·`reward_add` — 수익 쓰기는 출처를 `agent:<id>` 로 못박고 지우기는 열지 않는다) 에 비서별 추가 `AGENT_EXTRA`(pi1: `cal_list`·`queue_brief`·`approval_list` / cue·cue2: `cal_list`·`cal_create`·`cal_update`) — `agentAllowed_`(POST). 발급은 회의실 ⚙️ 서버 설정 → **🔑 비서 열쇠 발급**(`#akey`, 열쇠는 저장·기록하지 않음, 짝짓기 코드 지원). 브라우저만 쓰는 비서는 `room/post.html` 의 `inbox=1`·`emoji=`·`re=`·`done=1`·`progress=1` 로 한 주기를 다 돈다(`react=` 는 `t=` 파싱과 겹쳐 못 씀). 비서별 지시문은 `docs/agents/<id>.md`(테스트 35)절·`post` 9~10)절).
   · **📥 받은편지함 다이어트 · 🤝 동료 직접 지시(서버 `2026-12-03.inbox`, 레이 님 "채팅이 쌓여 애들이 쓸데없는 걸 읽는다 · 서로 지시·협업")**: `queue_inbox` 항목을 `qqInboxSlim_` 이 비서가 쓰는 칸만 남기고(예전 30칸 → 12칸 안팎), **내 앞이 아닌 말(@전체·멘션·협업 알림)은 `ref:true`·800자 컷(`cut:true`)**, 내 앞 말은 전체. 응답에 `shown`·`more`. 지시문 8개(`docs/agents/*.md`)에 【동료와 일하기】(누가 뭘 맡나 표 · 담당 밖 일은 `target:<담당>` 으로 직접 지시 · **지시에 `reply_to` 금지(내 원글이 닫힌다)** · 재위임·핑퐁·직접 지시+협업 줄 중복 금지 · 검토 상대) · 【읽기 습관】(`queue_inbox` 로만, `ref:true` 는 반응·답장 없음) 공통 블록을 넣었다. 테스트: `portal_server` **36)절**(+ 11~12절 inbox 칸·컷) · `post` 10)절 `참고용` 표시.
@@ -131,7 +131,7 @@
 - **비서 운영 규칙**: `docs/AGENT_PROTOCOL.md`(8개 규칙). 핵심 3줄은 서버가 `queue_enqueue`·`queue_claim`·`queue_done`·`queue_inbox` 응답의 `report_rule` 로 매번 실어 준다.
 - **@전체 중복 착수 금지(2026-11-30, 레이 님 지시 · 피원 요청 `Q-20261130-134533-br68`)**: `@전체`·`@all` 요청에 다 같이 달려들어 같은 일을 여러 번 했다 → `QQ_REPORT_RULE` ⑦ · `queue_inbox` 의 `how` · `AGENT_PROTOCOL` 규칙 8 에 **"총괄(pi1)의 1차 배분이나 다른 비서의 선점(👀·🔧) 확인 뒤 담당자만 실행"** 을 박았다(서버 버전 `2026-11-30.atall1`). 서버가 자동으로 막지는 않는다(중복은 문맥이라 서버가 판정할 수 없고, 정상 답장을 삼킬 위험 — 규칙 문구로만). 테스트: `portal_server` **19)절** · **20)절**.
 - **서버 버전**: `SERVER_VERSION`(Code.gs 맨 위) — `ping`·`queue_brief` 가 돌려주고 브리핑 안내줄에 보인다. **배포할 때마다 올린다**("재배포 필요"가 진짜 반영됐는지 확인용).
-- 테스트: `portal_server` **20)절**(브리핑 집계·답장 닫기 규칙·결과 덧붙이기·받은편지함·확인 기록·웹훅 주소 비노출) · `portal_integration` **AH)절**(11명 순서·색·XSS·캐시·줄 누르기·어림 안내·설정 전 무요청).
+- 테스트: `portal_server` **20)절**(브리핑 집계·답장 닫기 규칙·결과 덧붙이기·받은편지함·확인 기록·웹훅 주소 비노출) · `portal_integration` **AH)절**(12명 순서·색·XSS·캐시·줄 누르기·어림 안내·설정 전 무요청).
 
 ## 💬 비서 통합 회의실 (2026-11-25) — 오더함이 카톡방이 됐다
 
@@ -147,8 +147,8 @@
   **🎨 비서 마크(2026-11-26)**: `agentMark(id)` 한 곳이 아바타·이름 배지·대상 칩·발신 필터·지금 작업 중·사용량 카드·역할표를 모두 그린다. **계열 = 글리프+색**, **호기 = 1호기 채움 / 2호기 밝은 바탕+계열 테두리+숫자 배지**(색을 못 가려도 모양·숫자로 읽힌다). 외부 CDN 없이 인라인 SVG(`MARK_GLYPH`) — 오프라인·작은 화면에서 안 깨진다. `icon`(이모지)은 **데이터·select option·토스트**에만 남는다. 회의실 PWA 는 `roomMark`/`ROOM_GLYPH` 로 같은 규칙을 복제한다(`<ROOM_CORE>` 안, DOM 없음).
   예전처럼 모든 왼쪽 말풍선이 '🏠 집 노트북'으로 보이지 않는다(`ordSenderKey` 가 발신 id 를 명부에서 찾는다).
   **부계정 비서 자동 이름(2026-11-25 v28)**: `cue2` · `vooy2` · `keyring2` · `pi3` · `*_2` 처럼 번호가 붙은 id 는 `agentAutoInfo()` 가 베이스 이름+번호·같은 담당으로 읽고, 마크는 `markInfo()` 가 **같은 계열 + 2호기 테두리 + 숫자 배지**로 그린다(큐/큐투 · 부이/뷔투 · 키링/키투 · 피3). 코드 수정 없이 합류된다.
-- **입력바**: 프리셋(`ORD_PRESETS`, 채우기만) · 대상 칩(`@전체 @피원 @피투 @노트북 @제미나이 @클로드 …`) · 모드(💬대화 / 📦오더 / ✏️수정 — 체크박스 `#ord-edit-mode` 와 같은 값을 본다) · 발신 select.
-  **🧩 엔진 이름 대상(2026-12-06 · 통합 비서실 1단계)**: `ORD_ENGINE_TARGETS` 의 `@제미나이`(target=`gemini`→`agy`)·`@클로드`(target=`claude`→`claude`) 칩은 **비서가 아니라 엔진**이다 — 집 노트북에서 돌기 때문에 노트북이 집고(`ordTargetKey`→`notebook`), 화면에는 부른 이름 그대로 보인다(`ordTargetView`); 말풍선 라벨·검색·검색이 그 이름을 쓴다. 보낼 때 엔진도 그 이름에 고정한다(`payload.engine`). 이름을 불렀는데 그 엔진이 막히면 **다른 엔진으로 대신 답하지 않고 사유를 답한다**(워커 `lib/chat.js`). 답장 첫 줄에는 `〔agy · 제미나이〕` 같은 엔진 꼬리표가 붙는다(㉠ · 발신자 분리는 2단계). 회의실 PWA 는 `ROOM_ENGINE_TARGETS` 로 같은 id·이름을 복제한다 — 한쪽만 고치면 이름이 갈라진다.
+- **입력바**: 프리셋(`ORD_PRESETS`, 채우기만) · 대상 칩(`@전체 @피원 @피투 @노트북 @제미나이 @정품클로드 … @클로드`) · 모드(💬대화 / 📦오더 / ✏️수정 — 체크박스 `#ord-edit-mode` 와 같은 값을 본다) · 발신 select.
+  **🧩 엔진 이름 대상(2026-12-06 · 통합 비서실 1단계)**: `ORD_ENGINE_TARGETS` 의 `@제미나이`(target=`gemini`→`agy`)·`@정품클로드`(target=`claude`→`claude` — 2026-12-14 부터 이 이름표; `@클로드` 는 비서 `claude_duet`) 칩은 **비서가 아니라 엔진**이다 — 집 노트북에서 돌기 때문에 노트북이 집고(`ordTargetKey`→`notebook`), 화면에는 부른 이름 그대로 보인다(`ordTargetView`); 말풍선 라벨·검색·검색이 그 이름을 쓴다. 보낼 때 엔진도 그 이름에 고정한다(`payload.engine`). 이름을 불렀는데 그 엔진이 막히면 **다른 엔진으로 대신 답하지 않고 사유를 답한다**(워커 `lib/chat.js`). 답장 첫 줄에는 `〔agy · 제미나이〕` 같은 엔진 꼬리표가 붙는다(㉠ · 발신자 분리는 2단계). 회의실 PWA 는 `ROOM_ENGINE_TARGETS` 로 같은 id·이름을 복제한다 — 한쪽만 고치면 이름이 갈라진다.
 - **대화(kind='chat')**: `claude_prompt` + `payload.kind='chat'` + `target`. 노트북(`hub-agent lib/chat.js`)이 코드가 아니라
   "이렇게 하겠습니다" 답장을 `result` 에 쓴다. 같은 큐·같은 시트 규격이라 **Queue 타입 추가 없음**.
 - **참여자 레지스트리(`AGENT_SEED`)**: 새 비서(부이·큐 …)는 배열에 **한 줄**만 넣으면 사용량 카드·@멘션 칩·말풍선 배지가 같이 늘어난다.
@@ -429,13 +429,21 @@
 - `affaan-m/ECC` v2.2.3에서 포털에 맞는 2개만 골라 `.claude/skills/ecc-*/`에 넣었다 — `ecc-security-review`(공개 저장소·GAS 키·`esc()` 누락·민감정보 노출) · `ecc-make-interfaces-feel-better`(폰 헤더·칩·달력의 여백·터치·모션).
 - 본문은 영어 원문 그대로, 앞머리에 이 레포 기준 한국어 메모. 고른 이유·갱신은 `.claude/skills/ECC.md`. **부딪히면 이 CLAUDE.md의 폰 화면·메모 동기화 규칙이 우선한다.**
 
+## 🎭 클로드 듀엣 합류 — 핸들 `claude_duet` (2026-12-14, 레이 님 "클로드 듀엣용 새 포털 핸들")
+
+- **왜 id 가 `claude` 가 아닌가**: `claude` 는 이미 **엔진 이름**이다 — `payload.engine`(`QQ_ENGINES`·`ORD_ENGINES`) · 노트북 `notebook-agent/lib/engines.js` `ENGINE_IDS` · 사용량 칸 `US_IDS` · `AGENT_SEED` 의 `{id:'claude', name:'집 노트북 · Claude', role:'엔진'}` · `ORD_ENGINE_TARGETS`/`ROOM_ENGINE_TARGETS` 의 `@클로드` 칩. 같은 값을 쓰면 `agentById`·사용량 카드·대상 칩·노트북 워커가 엔진과 비서를 구분하지 못한다(엔진을 가리키던 `@클로드` 오더가 비서 앞으로 새거나 그 반대).
+- 그래서 비서는 **`claude_duet`**(표시명 `클로드`, 마크 `mk-cla2` = 번개 계열 2호기 · 12자 id 규칙 안)로 넣었고, 엔진 칩은 원래 별칭이던 **`@정품클로드`** 로 이름표만 바꿨다(id·`payload.engine='claude'` 는 그대로 — 노트북 동작 불변). `@클로드`·`@클로드듀엣`·`@듀엣` → `claude_duet`, `@정품클로드`·`@claude` → 엔진 `claude`.
+- 붙인 곳(PR #35 뮤투와 같은 구조): 서버 `AG_BUILTINS`·`AG_RESERVED`·`QQ_SOURCES`·`QQ_TARGETS`·`QQ_TARGET_NAMES`·`QQ_SECONDARY`·`QQ_BRIEF_ORDER`·`QQ_RELAY`(맨 뒤) · 포털 `AGENT_SEED`·`AGENT_ALIASES`·`AGENT_SECONDARY`·`MARK_SEED`+CSS `mk-cla2`·`BRIEF_ORDER` · 회의실 `ROOM_AGENTS`·`ROOM_CHIPS`·`ROOM_ALIASES`·`ROOM_MARKS`+CSS · 문서 `docs/agents/claude_duet.md`·`AGENT_ONBOARDING`·`AGENT_PROTOCOL`·`docs/agents/*` · 시험.
+- **쌍둥이가 없다**: `QQ_TWIN` 에 넣지 않았다(멈추면 `QQ_RELAY` 순서로 일감 적은 비서가 대신한다). 두 앱이 같은 열쇠로 같이 돌면 **같은 말을 두 번 집을 수 있어** 지시문에 "한 앱만 주기 확인"을 적었다. 둘 다 항상 돌려야 하면 `claude_duet2`(클로드2)를 같은 방식으로 더한다 — 그때 `QQ_TWIN`·마크 3호기·`QQ_SECONDARY` 를 같이.
+- **배포**: `Code.gs` 가 바뀌었으니 머지 뒤 `gas-deploy` → `ping` 의 `version` 이 `2026-12-14.chief-claude-duet` 인지 확인한다(#39 총책 Claude 권한 정리 + 이 PR 이 한 배포 — 2026-12-14). 열쇠 발급은 `agent_key_mint {as:'claude_duet'}`(사람만).
+
 ## 전용 앱 — AI 비서 회의실 (`room/`, 2026-11-25)
 
 - 포털 회의실을 **폰 홈 화면 앱**으로 따로 띄우는 화면이다: `https://s2ongrae.github.io/room/`. 포털의 다른 메뉴(달력·주식·보험)는 없다 — 방 제목·편대/사용량 서랍·타임라인·입력바뿐.
 - **회의실 규칙은 세 곳이 같아야 한다(2026-11-26 개정)**: 포털 회의실(`index.html`) · 서버(`apps-script/Code.gs`) · 전용 앱(`room/`). 예전에는 "room/ 안에서만 고친다"였지만, 완료 보고·스레드·히스토리 필터처럼 **규칙이 걸린 기능**은 세 곳을 같이 고친다 — 한쪽만 고치면 두 화면이 다른 말을 한다(`tests/room.test.js` N-2)절과 `portal_integration` AF·AG)절이 잡는다. 전용 앱만의 화면·스타일(매니페스트·SW·아이콘 등)은 지금처럼 `room/` 안에서 끝낸다.
 - 회의실 상단 `#fbar`(검색 `#srch` + `#fchips` + `#fcnt`)로 비서·상태(보고누락 포함)·키워드를 한 번에 거른다. 말풍선 `data-rep`(↩ 답장 → `#rep` 배너, `payload.reply_to`) · `data-th`(💬 스레드 → `#thread` 시트) · `data-go`(원문으로 이동). 인라인 `onclick` 은 쓰지 않는다(테스트).
 - 같은 큐·같은 키를 쓴다: `queue_list`(limit ≤ 20) · `usage_get` · `queue_status` · 전송은 `queue_enqueue`(`type:'claude_prompt'`, `payload.kind:'chat'`, `payload.target`). 인증은 포털과 같은 localStorage `portal_server_url`·`portal_server_key` 라서 포털에 넣은 기기면 자동 인식된다. **주소·키는 코드에 넣지 않는다.**
-- 편대 11명(피원·피투·노트북·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투)과 `@전체` 멘션 칩은 `app.js` 의 `ROOM_AGENTS`·`ROOM_CHIPS` 한 곳에서만 고친다.
+- 편대 12명(피원·피투·노트북·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·클로드)과 `@전체` 멘션 칩은 `app.js` 의 `ROOM_AGENTS`·`ROOM_CHIPS` 한 곳에서만 고친다.
 - 앱 안에서 승인·오더 실행은 하지 않는다(대화 전용). 승인은 포털 회의실에서.
 - `sw.js` 는 **네트워크 우선**이라 예전 화면이 남지 않는다(캐시는 오프라인 껍데기용, `room-` 접두사만 지운다).
 - 테스트: `node tests/room.test.js` (매니페스트·아이콘·SW·문법·`<ROOM_CORE>` 순수 로직 150건). `npm test` 에 포함돼 있다.
