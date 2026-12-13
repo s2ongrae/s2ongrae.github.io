@@ -2713,7 +2713,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-10\./.test(ping1.version || ''), 'ping 이 2026-12-10 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-14\./.test(ping1.version || ''), 'ping 이 2026-12-14 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2836,8 +2836,14 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   const TKv = post({ action: 'agent_key_mint', key: KG, as: 'vooy' }).token;
   const order3 = mkOrder('keyring');
   post({ action: 'queue_claim', key: KG, as: 'keyring', id: order3 });
-  ok(get({ action: 'queue_done', key: TKv, id: order3 }).code === 'not_mine', '다른 비서 열새로는 남이 집은 오더를 못 끝낸다');
-  ok(get({ action: 'queue_react', key: TKv, id: order3, emoji: '✅' }).ok === true, '반응은 남이 집은 오더에도 남길 수 있다(기존 규칙 그대로)');
+  ok(post({ action: 'queue_done', key: TKv, id: order3 }).code === 'not_mine', '다른 비서 열새로는 남이 집은 오더를 못 끝낸다');
+  ok(post({ action: 'queue_react', key: TKv, id: order3, emoji: '✅' }).ok === true, '반응은 남이 집은 오더에도 남길 수 있다(기존 규칙 그대로)');
+  // 2026-12-14 — GET 쓰기 폴백은 POST 가 막히는 비서(키링·키투)만. 부이 열쇠의 GET 쓰기 3종은 read_only.
+  ['queue_enqueue', 'queue_react', 'queue_done'].forEach(a => {
+    const x = get({ action: a, key: TKv, id: order3, emoji: '👀', workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal', prompt: 'GET 시도' });
+    ok(x.ok === false && x.code === 'read_only', '부이 열쇠의 GET ' + a + ' 는 read_only(키링만 GET 쓰기)');
+  });
+  ok(get({ action: 'queue_inbox', key: TKv }).ok === true, '부이 열쇠도 GET 읽기(받은편지함)는 그대로 된다');
 
   // ⑨ 사람(마스터 64자) 키 — GET 쓰기는 여전히 금지
   const before = sheetRows().length;
@@ -2858,7 +2864,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-10\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 2026-12-10 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-14\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 2026-12-14 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑩-2 2026-12-10 — 새 비서 뮤즈: 열쇠는 as:'muse' 로 발급하고, 그 열쇠로 한 말은 source 가 muse 로 못박힌다.
   const TM = post({ action: 'agent_key_mint', key: KG, as: 'muse' }).token;
@@ -2891,7 +2897,8 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(g.ok === true && g.as === 'muse2', '뮤투가 접수(👀)해도 as 는 열쇠가 정한 muse2');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
-  const TKr = post({ action: 'agent_key_mint', key: KG, as: 'k9get' }).token;
+  const TKr = post({ action: 'agent_key_mint', key: KG, as: 'keyring2' }).token;   // GET 쓰기는 키링·키투만(2026-12-14)
+  try { S.sb.CacheService.getScriptCache().remove('ag_post_keyring2'); } catch (e) {}   // 앞 절에서 키투가 쓴 몫을 비우고 센다
   let sentG = 0, limitedG = false;
   for (let i = 0; i < 43; i++) {
     const x = get({ action: 'queue_enqueue', key: TKr, workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal', prompt: 'GET 상한 ' + i });
@@ -3212,10 +3219,9 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
   ok(ib.team.members.every(a => a.id !== 'notebook') && /queue_reassign/.test(ib.team.how), '팀 현황에 노트북은 빠지고 재배분 방법이 실린다');
   ok(post({ action: 'queue_inbox', key: KS, as: 'cue2' }).team === undefined, '다른 비서 받은편지함에는 team 이 없다');
-  // 2026-12-06 — 피투(pi2)는 총괄이 아니어도 편대 상태를 읽기 전용으로 본다(30분 감시)
+  // 2026-12-14 — 편대 감시는 총책(Claude)이 맡는다. 피투(pi2)는 총괄이 아니면 팀 현황을 받지 않는다.
   const ibP2r = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
-  ok(ibP2r.team && Array.isArray(ibP2r.team.members) && ibP2r.team.members.some(a => a.id === 'pi1'), '피투(pi2)도 팀 현황을 받는다');
-  ok(ibP2r.team.read_only === true && /읽기 전용/.test(ibP2r.team.how) && !/queue_reassign \{/.test(ibP2r.team.how), '피투에게는 읽기 전용으로 안내한다(재배분 방법 없음)');
+  ok(ibP2r.team === undefined, '총괄이 아닌 피투(pi2) 받은편지함에는 team 이 없다(2026-12-14)');
   ok(ibP2r.relay && ibP2r.relay.me_lead === undefined, '이때 피투는 총괄이 아니다');
 
   // ③ 재배분 — 총괄이 부이 일을 뷔투에게
@@ -3361,7 +3367,10 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 — 1시간 경고 · 2시�
     mk('Q-w-v1', 90, 'pi1', { prompt: '[배분 → @부이] 90분째 미전달', target: 'vooy' }),                // 경고만 (1시간~2시간)
     mk('Q-w-k1', 150, 'pi1', { prompt: '[배분 → @키링] 150분째 미전달', target: 'keyring' }),            // 경고 + 재배분
     mk('Q-w-k2', 150, 'pi1', { prompt: '[배분 → @키링] 집힌 일', target: 'keyring' }),
-    mk('Q-w-c1', 30, 'pi1', { prompt: '[배분 → @큐] 30분 — 아직 괜찮다', target: 'cue' })
+    mk('Q-w-c1', 30, 'pi1', { prompt: '[배분 → @큐] 30분 — 아직 괜찮다', target: 'cue' }),
+    // 2026-12-14 — 이미 키투→키링으로 한 번 자동으로 넘어온 말. 다시 키투로 돌려보내면 쌍둥이 핑퐁이다.
+    mk('Q-w-k3', 150, 'pi1', { prompt: '[배분 → @키링] 이미 자동으로 넘어온 일', target: 'keyring',
+      reassigned: [{ from: 'keyring2', to: 'keyring', by: 'auto', at: iso(now - 140 * 60000), note: '자동 재배분 — keyring2 2시간 넘게 미접수' }] })
   ], 'Reactions': [['at', 'order_id', 'agent', 'emoji']] });
   cq()[3][HEADT.indexOf('claimed_by')] = 'keyring';       // Q-w-k2 는 이미 집힘 → 재배분 대상 아님
   S.props.QUEUE_SHEET_ID = SHT;
@@ -3382,6 +3391,9 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 — 1시간 경고 · 2시�
   ok(tgt('Q-w-v1') === 'vooy', '② 90분짜리는 재배분하지 않는다(경고만)');
   ok(tgt('Q-w-k1') === 'keyring2', '② 150분 미접수 키링 일은 쌍둥이 키투에게 자동 재배분');
   ok(tgt('Q-w-k2') === 'keyring', '② 이미 집힌 일은 안 넘긴다');
+  ok(tgt('Q-w-k3') === 'keyring', '② 이미 한 번 자동으로 넘어온 일은 다시 넘기지 않는다(쌍둥이 핑퐁 방지 · 2026-12-14)');
+  ok(S.run("qqAutoMoved_('{\"reassigned\":[{\"by\":\"auto\"}]}')") === true && S.run("qqAutoMoved_('{\"reassigned\":[{\"by\":\"pi1\"}]}')") === false &&
+    S.run("qqAutoMoved_('깨진 글')") === false, 'qqAutoMoved_ — 자동 이동 흔적만 본다(총괄 손 배분·깨진 payload 는 false)');
   const plk = JSON.parse(rowOf('Q-w-k1')[HEADT.indexOf('payload')]);
   ok(Array.isArray(plk.reassigned) && /자동 재배분/.test(plk.reassigned[0].note), '② payload.reassigned 에 자동 재배분 사유');
   ok(/"n":2/.test(S.props.QQ_STALL_LOG_JSON) || /"keyring":\{"n":2/.test(S.props.QQ_STALL_LOG_JSON), '키링 오늘 조치 2회(경고+재배분)가 영속 기록에 남는다');
@@ -3705,8 +3717,10 @@ console.log('37-3) 💰 수익 기록 — 비서 열쇠(agent scope)도 읽고 �
 
   // ① 허용 목록 — 요약·목록·기록 셋만. 지우기는 목록에 없다.
   const T = S.run('({ AGENT_ALLOWED, GET_ACTIONS, SESSION_SCOPE })');
-  ok(T.AGENT_ALLOWED.reward_summary === 1 && T.AGENT_ALLOWED.reward_list === 1 && T.AGENT_ALLOWED.reward_add === 1,
-    '비서 열쇠 허용 목록에 수익 요약·목록·기록 셋이 들어간다');
+  ok(T.AGENT_ALLOWED.reward_summary === 1 && T.AGENT_ALLOWED.reward_list === 1 && !T.AGENT_ALLOWED.reward_add,
+    '비서 공통 허용 목록에는 수익 요약·목록만 — 기록(reward_add)은 피원·피투 전용(2026-12-14)');
+  ok(S.run("agentAllowed_('pi1','reward_add') && agentAllowed_('pi2','reward_add') && !agentAllowed_('keyring','reward_add') && !agentAllowed_('vooy','reward_add')") === true,
+    '수익 기록 쓰기는 실제로 적립을 남기는 피원·피투만 열린다');
   ok(!T.AGENT_ALLOWED.reward_remove, '지우기(reward_remove)는 비서 열쇠 허용 목록에 없다');
   ok(T.GET_ACTIONS.indexOf('reward_summary') >= 0 && T.GET_ACTIONS.indexOf('reward_list') < 0 && T.GET_ACTIONS.indexOf('reward_add') < 0,
     'GET 은 요약만 — 목록·기록은 POST 그대로');
@@ -3726,9 +3740,11 @@ console.log('37-3) 💰 수익 기록 — 비서 열쇠(agent scope)도 읽고 �
   // ③ 쓰기 — 남긴 줄의 출처는 키가 정한 `agent:<id>`. 본문에 적어도 덮인다.
   const srcAt = book['Rewards_Log'][0].indexOf('source');
   ok(srcAt > 0, 'Rewards_Log 에 source 칸이 있다');
-  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', label: '키링이 대신한 출첵' });
-  ok(r.ok === true && r.created === true && r.item.source === 'agent:keyring', '키링 열쇠로 남긴 줄의 출처는 agent:keyring');
-  ok(book['Rewards_Log'][book['Rewards_Log'].length - 1][srcAt] === 'agent:keyring', '시트 source 칸에도 agent:keyring 으로 남는다');
+  ok(post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT' }).code === 'scope',
+    '키링 열쇠로는 수익 기록을 못 남긴다(2026-12-14 — 피원·피투만)');
+  r = post({ action: 'reward_add', key: kPi2, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', label: '피투가 한 출첵' });
+  ok(r.ok === true && r.created === true && r.item.source === 'agent:pi2', '피투 열쇠로 남긴 줄의 출처는 agent:pi2');
+  ok(book['Rewards_Log'][book['Rewards_Log'].length - 1][srcAt] === 'agent:pi2', '시트 source 칸에도 agent:pi2 로 남는다');
   r = post({ action: 'reward_add', key: kPi1, kind: 'survey', platform: '카카오 체험단', amount: 2000, source: 'portal' });
   ok(r.ok === true && r.item.source === 'agent:pi1', '본문에 source:portal 을 적어도 피원 이름이 남는다(사칭 불가)');
   r = post({ action: 'reward_add', key: kPi2, kind: 'survey', platform: '무신사 체험단', amount: 500, source: 'keyring' });
@@ -3737,19 +3753,19 @@ console.log('37-3) 💰 수익 기록 — 비서 열쇠(agent scope)도 읽고 �
   ok(r.ok === true && t.krw === 3500 && t.point === 300, '응답에 갱신된 오늘 합계가 함께 온다(원·포인트 따로)');
 
   // ④ 중복 방지 키 — 비서가 같은 보상을 두 번 보고해도 한 줄(비서 사이에서도 하나)
-  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  r = post({ action: 'reward_add', key: kPi1, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
   const dupId = r.item.id, rowsAt = book['Rewards_Log'].length;
   ok(r.created === true, '중복 키 첫 보고는 새 줄');
-  r = post({ action: 'reward_add', key: kKey, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  r = post({ action: 'reward_add', key: kPi1, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
   ok(r.ok === true && r.created === false && r.duplicate === true && r.item.id === dupId, '같은 중복 키는 새 줄을 만들지 않고 기존 줄을 돌려준다(비서 열쇠도 같은 규칙)');
-  r = post({ action: 'reward_add', key: kVooy, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
+  r = post({ action: 'reward_add', key: kPi2, kind: 'attendance', platform: '네이버 출첵', amount: 300, unit: 'POINT', dedupe_key: 'att:naver:2026-12-10' });
   ok(r.created === false && r.duplicate === true, '다른 비서가 같은 키로 보고해도 한 줄');
   ok(book['Rewards_Log'].length === rowsAt, '중복일 때 시트가 늘지 않는다');
 
   // ⑤ 지우기는 사람 몫 — 비서 열쇠는 scope, 상태 deleted 로도 못 지운다
   ok(post({ action: 'reward_remove', key: kKey, id: dupId }).code === 'scope', '키링 열쇠로 지우기는 scope 로 막힌다');
   ok(post({ action: 'reward_remove', key: kPi1, id: dupId }).code === 'scope', '총괄(피원) 열쇠로도 지우기는 안 된다');
-  ok(post({ action: 'reward_add', key: kKey, kind: 'quiz', platform: 'x', status: 'deleted' }).code === 'bad_status', '비서도 상태 deleted 로는 못 지운다(지우기 문은 하나)');
+  ok(post({ action: 'reward_add', key: kPi2, kind: 'quiz', platform: 'x', status: 'deleted' }).code === 'bad_status', '비서도 상태 deleted 로는 못 지운다(지우기 문은 하나)');
   r = post({ action: 'reward_summary', key: KS });
   ok((r.recent || []).some(x => x.id === dupId), '막힌 지우기는 줄을 건드리지 않는다');
 
@@ -3792,6 +3808,51 @@ console.log('36) 🎵 뮤원·뮤투 쌍둥이 — 한쪽이 멈추면 다른 �
   ok(a2('muse').stalled && a2('muse').stalled.reason === 'no_check' && a2('muse').stalled.id === 'Q-twin-m1' && /안 읽은 말 1/.test(a2('muse').stalled.text || ''), '뮤원 — 받은편지함 확인이 끊겨 멈춤(no_check) 판정');
   ok(a2('muse').backup === 'muse2', '멈춘 뮤원을 대신할 비서 = 쌍둥이 뮤투(같은 사람의 두 번째 계정)');
   ok(a2('muse2') && !a2('muse2').stalled && a2('muse2').backup === '', '뮤투는 멀쩡하니 대신할 비서를 따로 두지 않는다');
+}
+
+console.log('38) 📮 총책 Claude 보낼 함 — 시트 한 줄 → 회의실 대화(source:claude) (2026-12-14)');
+{
+  const SHT3 = 'SHEETidClaudeOutbox';
+  const HEAD3 = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const CO = ['at', 'target', 'prompt', 'reply_to', 'status', 'queue_id', 'note'];
+  S.addSheet(SHT3, { 'Command_Queue': [HEAD3.slice(0)], 'Claude_Outbox': [CO.slice(0),
+    ['', '@피원', '[총책 → @피원] 오늘 들어온 보고 합쳐서 끝난 일/밀린 것으로 정리해 줘', '', '', '', ''],
+    ['', 'vooy2', '뷔투, 노트북 비교표 체크리스트로 만들어 줘', '', '', '', ''],
+    ['', '없는 이름!!', '받는 곳이 잘못된 줄', '', '', '', ''],
+    ['', 'cue', '', '', '', '', ''],
+    ['', 'pi2', '이미 보낸 줄', '', 'sent', 'Q-old', ''],
+    ['', 'keyring', '답장 모양이 이상한 줄', 'javascript:alert(1)', '', '', '']
+  ]});
+  S.props.QUEUE_SHEET_ID = SHT3;
+  try { S.sb.CacheService.getScriptCache().put('claude_outbox_busy', '', 1); } catch (e) {}
+  const res = S.run('claudeOutboxPump()');
+  const box = S.books[SHT3]['Claude_Outbox'];
+  const cq = S.books[SHT3]['Command_Queue'];
+  const col = k => CO.indexOf(k);
+  ok(res.ok === true && res.sent.length === 2 && res.errors.length === 3, '새 줄 5개 중 2개는 올라가고 3개는 오류로 남는다(이미 보낸 줄은 건너뜀)');
+  ok(box[1][col('status')] === 'sent' && /^Q-/.test(box[1][col('queue_id')]) && box[2][col('status')] === 'sent', '올린 줄은 status=sent · queue_id 가 적힌다');
+  ok(box[3][col('status')] === 'error' && /받는 곳/.test(box[3][col('note')]), '받는 곳이 잘못되면 error + 사유');
+  ok(box[4][col('status')] === 'error' && /본문/.test(box[4][col('note')]), '본문이 비면 error');
+  ok(box[5][col('status')] === 'sent' && box[5][col('queue_id')] === 'Q-old', '이미 보낸 줄은 그대로 둔다(두 번 안 보냄)');
+  ok(box[6][col('status')] === 'error' && /reply_to/.test(box[6][col('note')]), 'reply_to 모양이 이상하면 error');
+  const rows = cq.slice(1);
+  ok(rows.length === 2 && rows.every(r => r[HEAD3.indexOf('source')] === 'claude'), '회의실에 올라간 말의 source 는 claude');
+  const p1 = JSON.parse(rows[0][HEAD3.indexOf('payload')]);
+  ok(p1.kind === 'chat' && p1.target === 'pi1' && /끝난 일/.test(p1.prompt), '@피원 이름도 pi1 로 받아 대화(chat)로 올린다');
+  ok(JSON.parse(rows[1][HEAD3.indexOf('payload')]).target === 'vooy2', 'id(vooy2) 그대로도 받는다');
+  // 두 번째 실행 — 새 줄이 없으면 아무것도 안 올린다
+  const res2 = S.run('claudeOutboxPump()');
+  ok(res2.sent.length === 0 && res2.errors.length === 0 && cq.length === 3, '다시 돌려도 같은 줄을 두 번 올리지 않는다');
+  // 실행 오더는 못 만든다 — 봉투는 언제나 kind:chat
+  const env = S.run("coEnvelopeOf_({ target: 'notebook', prompt: 'rm -rf 해줘' }, 'gaegyebu')");
+  ok(env.body && env.body.payload.kind === 'chat' && env.body.source === 'claude', '보낼 함 봉투는 언제나 대화(chat) — 실행 오더 길이 없다');
+  // 탭이 없으면 만든다
+  S.addSheet('SHEETidCO2', { 'Command_Queue': [HEAD3.slice(0)] });
+  S.props.QUEUE_SHEET_ID = 'SHEETidCO2';
+  const r3 = S.run('claudeOutboxPump()');
+  ok(r3.ok === true && JSON.stringify(S.books['SHEETidCO2']['Claude_Outbox'][0]) === JSON.stringify(CO), '탭이 없으면 머리글과 함께 만든다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

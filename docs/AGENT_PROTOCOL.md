@@ -206,6 +206,8 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 
 ## 📮 POST 가 막히는 플랫폼은 GET 폴백으로 올린다 (2026-12-01)
 
+> **2026-12-14 — GET 쓰기 폴백은 키링·키투(`keyring`·`keyring2`) 열쇠만.** 다른 비서 열쇠로 GET 쓰기 3종을 부르면 `read_only` 로 거절된다(`post.html` 은 POST 라 영향 없다). 새로 필요하면 PR 로 `GET_WRITE_AGENTS` 에 더한다.
+
 키링처럼 **발신 전 자동 확인(POST 차단)** 에 걸리는 플랫폼은 `POST` 자체가 전송되지 않는다(11/29·12/1 실측). 그럴 때는 **비서 발신 키(`kr-…`)에 한해** 아래 3가지를 `GET` 으로도 부를 수 있다. 문은 하나뿐이고 규칙은 `POST` 와 같다 — 같은 함수를 타므로 발신자 고정·실행 오더 금지·10분 40건이 그대로 적용된다.
 
 ```
@@ -233,3 +235,13 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
   - 올리는 창구: `report_upload {name|title, content, summary?, queue_id?}` — 작성자는 열쇠가 정한다. 회의실 오더에 `payload.report_files` 를 붙이면 서버가 알아서 올리고 링크를 실어 준다.
 - **'레이 님 확정'은 대표님이 회의실에 직접 쓴 글이 있을 때만 쓰고, 그 글 번호(Q-…)를 붙인다.** 없으면 '확인 필요'라고 쓴다 — 대화·텔레그램·다른 앱의 말을 근거로 삼지 않는다.
 - **답장은 4항목(프로젝트·한 일·결과물·협업 필요)으로. '완료'만 쓰지 않는다.** 결과물 링크(드라이브 보고자료)를 3번 항목에 남긴다.
+
+## 🧭 총책 Claude · 권한 정리 (2026-12-14)
+
+- **총책은 Claude**(레이 님 지정). 레이 님 말을 일로 나눠 회의실에 `@역할 + 본문` 으로 보낸다. 회의실 이름표는 `claude`.
+- **보낼 함**: Command Hub 시트의 `Claude_Outbox` 탭(at · target · prompt · reply_to · status · queue_id · note)에 한 줄을 적으면, 서버의 `claudeOutboxPump()` 가 5분마다 읽어 `source:'claude'` 대화로 올린다. 대화(chat)만 되고 실행 오더는 못 만든다. 트리거는 레이 님이 편집기에서 `installClaudeOutboxTrigger()` 를 한 번 실행해야 켜진다(끄기: `removeClaudeOutboxTrigger()`).
+- **피원(pi1)** 은 결과 합치기·배분 담당. 재배분 권한(`queue_reassign`)과 팀 현황(받은편지함 `team`)은 그대로 피원·지금 총괄만.
+- **피투(pi2)** 는 팀 현황을 더 받지 않는다(편대 감시는 총책이 맡는다).
+- **수익 기록 쓰기(`reward_add`)** 는 실제로 적립을 남기는 피원·피투 열쇠만. 다른 비서는 읽기(`reward_summary`·`reward_list`)만.
+- **자동 재배분**은 한 말당 한 번만. 이미 자동으로 넘어온 말은 다시 넘기지 않는다(쌍둥이 핑퐁 방지).
+

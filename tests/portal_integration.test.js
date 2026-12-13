@@ -722,7 +722,7 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   // 2026-11-25 v34 리뉴얼 — 남는 말은 표로, 폰 입력바는 ＋로 접는다
   ok(/id="room-roles"/.test(html) && /id="role-table"/.test(html), '역할표(누가 무엇을 맡나) 패널이 있다');
   ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 8, '역할표에 참여 비서 8명(피원·피투·큐·부이·키링·뮤원·뮤투·노트북)이 그려진다');
-  ok(/총괄 조율/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
+  ok(/배분 조율/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
 
   // ② 참여자·대상 칩은 레지스트리에서 나온다
   const ment = D13.el('ord-mentions').innerHTML;
@@ -1076,8 +1076,8 @@ console.log('X) 🏷️ 말풍선 닉네임·이모지 · 부계정(*2·_2·pi3)
   ok(push17 && push17.items.some(x => x.id === 'cue2' && x.name === '큐투' && x.icon === '🌀'), '합류 정보가 서버(agent_save)에도 이름·이모지와 함께 간다');
 
   // ③ 담당(duty)이 화면에 보인다 — 사용량 카드 한 줄 + 머리말 title(전체 역할표)
-  ok(/총괄 조율/.test(D17.el('use-grid').innerHTML) && /팩트체크/.test(D17.el('use-grid').innerHTML), '사용량 카드에 담당 한 줄');
-  ok(/피원\(pi1\) — 총괄 조율/.test(D17.el('room-people').title) && /키링\(keyring\) — 전화 발신/.test(D17.el('room-people').title), '참여자 수 title 에 전체 역할표');
+  ok(/배분 조율/.test(D17.el('use-grid').innerHTML) && /팩트체크/.test(D17.el('use-grid').innerHTML), '사용량 카드에 담당 한 줄');
+  ok(/피원\(pi1\) — 결과 합치기/.test(D17.el('room-people').title) && /키링\(keyring\) — 전화 발신/.test(D17.el('room-people').title), '참여자 수 title 에 전체 역할표');
   ok(/담당: 레이 님 일정 관리 전담/.test(D17.run("ordTargetTip(ordTargetList().filter(t=>t.id==='cue')[0])")), '대상 칩 툴팁에 담당');
 
   // ④ ＋추가 폼의 담당 칸 — 서버까지 같이 간다
