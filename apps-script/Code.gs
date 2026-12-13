@@ -2459,7 +2459,8 @@ function qqPayloadOf_(type, p, queueId, srcHint) {
       const reps = split.reports.slice(0, REPORT_MAX_FILES);
       for (let i = 0; i < reps.length; i++) {
         const r = reps[i];
-        const up = reportUpload_(r, { author: (isObj(p) && p.source) || srcHint, queueId: queueId });
+        // 2026-12-13 A-6 — 오더 본문(제목)을 같이 넘겨 프로젝트 서랍(플래너북·묘한살림·위촉·생활)을 고른다.
+        const up = reportUpload_(r, { author: (isObj(p) && p.source) || srcHint, queueId: queueId, project: prompt });
         links.push({ id: up.id, n: up.name, url: up.url, author: up.author, at: up.at });
       }
       for (let i = 0; i < split.links.length; i++) links.push({ url: split.links[i].url, n: split.links[i].n });
@@ -4582,6 +4583,8 @@ function qqAsideExternal_(type, payload, source) {
 const QQ_SWEEP_LIMIT = 30;
 const QQ_SWEEP_SEEN_H = 72;                          // 접수(👀·🔧) 뒤 진행·답장 없음
 const QQ_SWEEP_REVIEW_H = 72;                        // 보류 브랜치·결과 미확인 방치
+const QQ_SWEEP_ARCHIVE_H = 72;                       // 2026-12-13 A-4 — 미접수 72시간 넘으면 '보관'(자동)
+const QQ_SWEEP_ASK_H = 48;                           // 2026-12-13 A-4 — 48시간 넘으면 '닫을까요?' 목록(하루 보고 재료)
 const QQ_AUTOSWEEP_KEY = 'qq_autosweep_at';
 const QQ_AUTOSWEEP_EVERY_MS = 6 * 3600000;           // 자동 정리는 6시간에 한 번
 function queueSweep(body) {
@@ -4655,14 +4658,18 @@ function queueSweep(body) {
       const seen = (rmap[id] || []).some(function (x) { return x.by === t && (x.e === '👀' || x.e === '🔧'); });
       // ⓓ 접수(👀·🔧)하고 3일 넘게 진행·답장 없음
       if (seen) { if (ageH >= QQ_SWEEP_SEEN_H) plan.push({ row: r, kind: 'seen_stale', to: t }); return; }
-      // ⓔ 미접수 묵은 말 — 사람이 직접 고를 때만(자동 모드에선 '안 읽는 비서'를 숨기지 않는다)
+      // ⓔ 미접수 72시간 넘은 말 — **보관**(2026-12-13 A-4, 레이 님 지시: 72시간 넘으면 상태를 '보관'으로 바꾸고
+      //    안 읽음 숫자에서 뺀다). 자동 모드에서도 닫는다 — 사람이 볼 필요가 없어진 말이 대기를 계속 부풀렸다.
+      //    실행 안 한 채 닫으므로 DONE 이 아니라 EXPIRED 로 정직하게 남긴다(사유에 '보관').
+      if (ageH >= QQ_SWEEP_ARCHIVE_H) { plan.push({ row: r, kind: 'archive', to: t }); return; }
+      // ⓕ 미접수 묵은 말 — 사람이 직접 고를 때만(자동 모드에선 '안 읽는 비서'를 숨기지 않는다)
       if (!auto && ageH >= hours) plan.push({ row: r, kind: 'stale', to: t });
     });
-    const count = { answered: 0, stale: 0, broadcast: 0, seen_stale: 0, review: 0 };
+    const count = { answered: 0, stale: 0, broadcast: 0, seen_stale: 0, review: 0, archive: 0 };
     const byAgent = {};
     plan.forEach(function (x) {
       count[x.kind]++;
-      const a = byAgent[x.to] || (byAgent[x.to] = { answered: 0, stale: 0, broadcast: 0, seen_stale: 0, review: 0 });
+      const a = byAgent[x.to] || (byAgent[x.to] = { answered: 0, stale: 0, broadcast: 0, seen_stale: 0, review: 0, archive: 0 });
       a[x.kind]++;
     });
     const batch = plan.slice(0, limit);
@@ -4671,8 +4678,14 @@ function queueSweep(body) {
         age_h: Math.round(((nowMs - (Date.parse(String(x.row.created_at || '')) || nowMs)) / 3600000) * 10) / 10,
         text: clip(qqBriefText_(x.row), 70) };
     };
+    // 2026-12-13 A-4 — 48시간 넘게 접수 없는 말 = '닫을까요?' 목록(하루 보고 재료). 아직 안 닫는다.
+
     const res = { ok: true, apply: apply, auto: auto, min_age_hours: hours, scanned: rows.length, plan: plan.length,
       answered: count.answered, stale: count.stale, broadcast: count.broadcast, seen_stale: count.seen_stale, review: count.review,
+      archive: count.archive,
+      closing: plan.filter(function (x) { return x.row && (nowMs - (Date.parse(String(x.row.created_at || '')) || nowMs)) / 3600000 >= QQ_SWEEP_ASK_H &&
+          (nowMs - (Date.parse(String(x.row.created_at || '')) || nowMs)) / 3600000 < QQ_SWEEP_ARCHIVE_H; })
+        .slice(0, 10).map(show),
       by_agent: byAgent, version: SERVER_VERSION };
     if (!apply) {
       res.items = batch.map(show);
@@ -4697,6 +4710,10 @@ function queueSweep(body) {
         qqUpdateRow_(ctx, r.__row, { status: 'EXPIRED', finished_at: nowIso,
           error: '🧹 정리: ' + Math.round(QQ_SWEEP_REVIEW_H / 24) + '일 넘게 병합·확인되지 않아 기록을 닫았어요' +
             (x.branch ? ' — 브랜치 ' + x.branch + ' 는 GitHub 에 그대로 있어요(필요하면 병합).' : '.') });
+      } else if (x.kind === 'archive') {
+        // 2026-12-13 A-4 — 보관: 72시간 넘게 접수 없는 말. 실행 안 했으니 EXPIRED 로 정직하게.
+        qqUpdateRow_(ctx, r.__row, { status: 'EXPIRED', finished_at: nowIso,
+          error: '🧹 보관: ' + Math.round(QQ_SWEEP_ARCHIVE_H / 24) + '일 넘게 받는 비서가 접수하지 않아 보관했어요(다시 시키려면 같은 말을 새로 보내 주세요).' });
       } else {
         qqUpdateRow_(ctx, r.__row, { status: 'EXPIRED', finished_at: nowIso,
           error: '🧹 정리: ' + hours + '시간 넘게 받는 비서가 접수하지 않아 닫았어요(필요하면 다시 보내 주세요).' });
@@ -4707,7 +4724,7 @@ function queueSweep(body) {
       const n = function (k) { return done.filter(function (d) { return d.kind === k; }).length; };
       qqAudit_(ctx, { id: 'sweep', type: 'sweep', workspace: '', risk: 'LOW', decision: auto ? 'autosweep' : 'sweep', by: 'api', channel: 'api',
         note: '정리 ' + done.length + '건 — 답장됨 ' + n('answered') + ' · 공지·알림 ' + n('broadcast') + ' · 접수 후 방치 ' + n('seen_stale') +
-          ' · 보류 브랜치 ' + n('review') + ' · 미접수 ' + n('stale'), payloadHash: '', source: 'api' });
+          ' · 보류 브랜치 ' + n('review') + ' · 미접수 ' + n('stale') + ' · 보관 ' + n('archive'), payloadHash: '', source: 'api' });
     }
     res.applied = done.length;
     res.remaining = plan.length - done.length;
@@ -4996,10 +5013,26 @@ function queueBrief(body) {
   const reactFails = qqReactFailLogAll_();
   tot.react_fail = reactFails.length;
 
+  // 2026-12-13 A-4 — 닫을까요? 접수(👀·🔧) 없이 48시간 넘은 대화(레이 님 지시: 하루 보고에 '닫을까요?' 목록으로).
+  //  72시간 넘은 것은 queue_sweep 자동 정리가 '보관'으로 닫으므로(같은 날 개정) 여기엔 48~72시간 창만 온다.
+  const closing = [];
+  for (let i = meta.length - 1; i >= 0 && closing.length < 10; i--) {
+    const o = meta[i];
+    if (o.st !== 'PENDING' || o.tgt === 'all' || o.tgt === 'portal' || o.tgt === 'notebook') continue;
+    if (o.reply && replies[o.id]) continue;              // 답장이 달린 것은 이미 닫히는 중
+    const ageH = (nowMs - (msOf(o.r.created_at) || nowMs)) / 3600000;
+    if (ageH < 48 || ageH >= 72) continue;
+    const rx = rmap[o.id] || [];
+    if (rx.some(function (x) { return x.by === o.tgt && (x.e === '👀' || x.e === '🔧'); })) continue;
+    closing.push({ id: o.id, to: o.tgt, from: o.src, age_h: Math.round(ageH * 10) / 10,
+      text: clip(qqBriefText_(o.r), 70) });
+  }
+
   return { ok: true, at: qqNow_(), day: today, version: SERVER_VERSION, scanned: scan.scanned,
     react_fail_recent: reactFails.slice(0, 5),
     scanned_open: scan.scanned_open, scanned_recent: scan.scanned_recent,
-    from: rows.length ? clip(rows[0].created_at, 40) : '', agents: agents, totals: tot };
+    from: rows.length ? clip(rows[0].created_at, 40) : '', agents: agents, totals: tot,
+    closing: closing, closing_n: closing.length };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -5883,6 +5916,16 @@ const REPORT_SCAN_MAX = 300;                     // 폴더를 훑는 파일 수 
 const REPORT_LINKS_MAX = 4;                      // 말풍선에 다는 링크 칩 수(첨부 4개와 같은 규칙)
 const REPORT_LINKS_CHARS = 1600;                 // payload 안 report_links 글자 상한(첨부 1,200자와 같은 취지)
 const REPORT_AUTHOR_MAX = 20;
+// 2026-12-13 — 📂 프로젝트 하위 폴더(회의실 정비안 A-6): 보고서를 프로젝트별 서랍에 나눠 담는다.
+//  이름이 곧 서랍이고(부모 폴더 아래), 없으면 그 자리에서 만든다. 모르는 프로젝트는 뿌리(부모 폴더)에 둔다.
+const REPORT_SUBFOLDERS = ['플래너북', '묘한살림', '위촉', '생활'];
+//  제목·이름·메모에서 이 낱말이 보이면 그 서랍으로. 순서가 먼저(플래너북이 '플래너'보다 앞).
+const REPORT_SUB_HINTS = [
+  { folder: '플래너북', re: /플래너북|플래너메이트|plannermate/i },
+  { folder: '묘한살림', re: /묘한살림|스마트스토어|smartstore/i },
+  { folder: '위촉',    re: /위촉|계약|제휴|affiliate|파트너스/i },
+  { folder: '생활',    re: /생활|행정|가계부|보험|예약|정부|민원/i }
+];
 
 /** 보고자료 폴더 ID — 속성이 있으면 그것, 없으면 기본 폴더. */
 function reportFolderId_() {
@@ -5939,8 +5982,10 @@ function reportBaseName_(raw) {
   return n;
 }
 /**
- * 드라이브에 남길 파일 이름 — `2026-12-07_1432_pi1_제목.md`.
- *  앞의 날짜·시각 덕분에 드라이브에서 이름순 = 최신순이 되고, 작성자가 이름에 보인다.
+ * 드라이브에 남길 파일 이름 — `2026-12-13_pi1_제목.md` (2026-12-13 정비안 A-6).
+ *  예전 `2026-12-07_1432_pi1_제목.md`(날짜_시각)에서 **날짜만**으로 바꿨다 — 하루에 한 제목은
+ *  한 파일이고, 같은 이름은 새로 만들지 않고 덮어쓴다(같은 파일이 3번 올라온 사례). 시각이
+ *  들어가면 같은 날 재업로드가 사본이 되어 버렸다. 작성자·제목은 그대로 남아 누가 뭘 올렸는지 보인다.
  *  확장자는 허용 목록만(모르는 확장자는 **거절** — 조용히 .md 로 바꾸면 무슨 파일인지 잃는다).
  */
 function reportFileName_(raw, author, nowMs) {
@@ -5957,8 +6002,7 @@ function reportFileName_(raw, author, nowMs) {
   }
   let stem = (m ? base0.slice(0, base0.length - m[0].length) : base0).replace(/\s+/g, ' ').trim() || '보고서';
   const d = new Date(Number(nowMs) + 9 * 3600000);
-  const stamp = qqTwo_(d.getUTCFullYear(), 4) + '-' + qqTwo_(d.getUTCMonth() + 1) + '-' + qqTwo_(d.getUTCDate()) +
-    '_' + qqTwo_(d.getUTCHours()) + qqTwo_(d.getUTCMinutes());
+  const stamp = qqTwo_(d.getUTCFullYear(), 4) + '-' + qqTwo_(d.getUTCMonth() + 1) + '-' + qqTwo_(d.getUTCDate());
   const tail = '.' + ext;
   const head = stamp + '_' + reportAuthorOf_(author) + '_';
   const room = Math.max(8, REPORT_NAME_MAX - tail.length - head.length);
@@ -6004,9 +6048,36 @@ function reportItemOf_(file) {
  * 내용을 바꾼다 — 비서가 같은 보고를 두 번 보내(재시도) 폴더에 사본이 쌓이지 않게. 사용자가 만든
  * 같은 이름의 파일은 건드리지 않는다(설명이 없으면 새 파일).
  */
+/** 보고자료 하위 폴더 고르기 — 제목·이름·메모에서 프로젝트 낱말을 알아본다(모르면 '' = 뿌리 폴더). */
+function reportSubfolderOf_(texts) {
+  const joined = (Array.isArray(texts) ? texts : []).map(function (t) { return String(t == null ? '' : t); }).join(' ');
+  if (!joined.trim()) return '';
+  for (let i = 0; i < REPORT_SUB_HINTS.length; i++) {
+    if (REPORT_SUB_HINTS[i].re.test(joined)) return REPORT_SUB_HINTS[i].folder;
+  }
+  // 이름이 서랍 이름 그 자체면 그 서랍으로
+  for (let j = 0; j < REPORT_SUBFOLDERS.length; j++) {
+    if (joined.indexOf(REPORT_SUBFOLDERS[j]) >= 0) return REPORT_SUBFOLDERS[j];
+  }
+  return '';
+}
+/** 부모 폴더 아래 하위 폴더를 꺼낸다(없으면 만든다 — 첫 보고서에 서랍이 저절로 생긴다). */
+function reportSubfolder_(parent, name) {
+  const n = String(name || '');
+  let f = null;
+  try { const it = parent.getFoldersByName(n); if (it.hasNext()) f = it.next(); } catch (e) { f = null; }
+  if (!f) { try { f = parent.createFolder(n); } catch (e) { return null; } }
+  return f;
+}
 function reportCreate_(name, content, meta) {
-  const folder = reportFolder_();
   const m = isObj(meta) ? meta : {};
+  // 2026-12-13 A-6 — 프로젝트 서랍(플래너북·묘한살림·위촉·생활)으로 나눈다. 못 찾거나 못 만들면 뿌리에 둔다.
+  let folder = reportFolder_();
+  const sub = reportSubfolderOf_([m.title, name, m.summary, m.memo, m.project]);
+  if (sub) {
+    const sf = reportSubfolder_(folder, sub);
+    if (sf) folder = sf;
+  }
   const desc = JSON.stringify({
     v: 1,
     author: reportAuthorOf_(m.author),
@@ -6029,6 +6100,7 @@ function reportCreate_(name, content, meta) {
   }
   const item = reportItemOf_(file);
   item.updated = updated;
+  item.folder = folder.getName();
   return item;
 }
 /**
@@ -6057,14 +6129,17 @@ function reportUpload_(body, opts) {
   const queueId = reportQueueIdOf_(o.queueId || b.queue_id || b.queueId);
   const item = reportCreate_(name, content, {
     author: author, queueId: queueId,
-    title: String(b.title != null ? b.title : askName), summary: b.summary
+    title: String(b.title != null ? b.title : askName), summary: b.summary,
+    memo: String(b.memo == null ? '' : b.memo), project: String(b.project == null ? '' : b.project)
   });
   return {
     ok: true, at: qqNow_(),
     id: item.id, name: item.name, url: item.url, webViewLink: item.webViewLink,
     createdAt: item.createdAt, modifiedAt: item.modifiedAt, size: item.size,
     author: author, queueId: queueId, updated: !!item.updated,
-    note: '드라이브 「' + REPORT_FOLDER_LABEL + '」에 보관했어요.' + (item.updated ? ' (같은 이름이 있어 내용을 바꿨어요)' : '')
+    folder: String(item.folder || REPORT_FOLDER_LABEL),
+    note: '드라이브 「' + REPORT_FOLDER_LABEL + (item.folder && item.folder !== REPORT_FOLDER_LABEL ? '/' + item.folder : '') + '」에 보관했어요.' +
+      (item.updated ? ' (같은 이름이 있어 내용을 바꿨어요)' : '')
   };
 }
 /**

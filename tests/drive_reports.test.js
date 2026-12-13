@@ -47,7 +47,7 @@ console.log('B) report_upload — 파일 생성·이름 규칙·메타');
   ok(/^1AbCfake/.test(r.id || '') && /^https:\/\/drive\.google\.com\/file\/d\/.+\/view/.test(r.url || ''),
     'id·드라이브 링크를 돌려준다');
   ok(r.webViewLink === r.url, 'webViewLink = url');
-  ok(/^\d{4}-\d{2}-\d{2}_\d{4}_pi1_주간 점검 보고\.md$/.test(r.name), '이름 = 날짜_시각_작성자_제목.md', r.name);
+  ok(/^\d{4}-\d{2}-\d{2}_pi1_주간 점검 보고\.md$/.test(r.name), '이름 = 날짜_작성자_제목.md(시각 없음 — 2026-12-13 A-6)', r.name);
   ok(r.author === 'pi1' && r.queueId === 'Q-20261207-134916-kxw6', '작성자·오더 id 가 응답에 있다');
   ok(!!r.createdAt && typeof r.size === 'number' && r.size > 0, 'createdAt·size');
   ok(files().length === 1 && files()[0].name === r.name, '드라이브 폴더에 실제로 한 개 생겼다');
@@ -69,6 +69,26 @@ console.log('B) report_upload — 파일 생성·이름 규칙·메타');
   folder.createFile(r.name, '사람이 만든 파일', 't');
   const r3 = post({ action: 'report_upload', key: K, name: '주간 점검 보고.md', content: 'AI 보고', author: 'pi1' });
   ok(r3.updated === false && files().filter(f => f.name === r.name).length === 2, '설명 없는 같은 이름 파일은 건드리지 않고 새로 만든다');
+}
+
+console.log('B-2) 📂 프로젝트 하위 폴더 — 플래너북·묘한살림·위촉·생활 (2026-12-13 A-6)');
+{
+  const sub = n => folder.folders.filter(f => f.name === n)[0] || null;
+  // ① 제목에서 프로젝트를 알아본다
+  let r = post({ action: 'report_upload', key: K, name: '플래너북 이번 주 편성.md', content: '주간 계획 내용입니다 열두 글자', author: 'pi1' });
+  ok(r.ok === true && r.folder === '플래너북', '플래너북 제목 → 플래너북 서랍', r);
+  ok(!!sub('플래너북') && sub('플래너북').files.length === 1, '하위 폴더가 저절로 만들어지고 파일이 그 안에');
+  // ② 묘한살림·위촉·생활
+  ok(post({ action: 'report_upload', key: K, name: '스마트스토어 상세페이지 점검.md', content: '상세페이지 점검 내용입니다 열두 글자', author: 'keyring2' }).folder === '묘한살림', '스마트스토어 → 묘한살림');
+  ok(post({ action: 'report_upload', key: K, name: '12월 파트너스 정산 대사.md', content: '정산 대사 결과 열두 글자 이상', author: 'pi2' }).folder === '위촉', '파트너스 → 위촉');
+  ok(post({ action: 'report_upload', key: K, name: '보험 비교 요약.md', content: '보험 비교 결과 열두 글자 이상', author: 'vooy' }).folder === '생활', '보험 → 생활');
+  // ③ 같은 이름은 같은 서랍에서 덮어쓴다(다른 서랍에 같은 이름이 있어도 서로를 침범하지 않는다)
+  const r2 = post({ action: 'report_upload', key: K, name: '플래너북 이번 주 편성.md', content: '고친 주간 계획입니다 열두 글자', author: 'pi1' });
+  ok(r2.updated === true && sub('플래너북').files.length === 1, '같은 이름은 그 서랍에서 내용만 바꾼다');
+  // ④ 모르는 제목은 뿌리 폴더에(지어내지 않는다)
+  const r4 = post({ action: 'report_upload', key: K, name: '막간 점검 보고.md', content: '무슨 프로젝트인지 모르는 보고 열두 글자', author: 'cue' });
+  ok(r4.ok === true && (r4.folder === 'AI비서실_보고자료'), '모르는 제목은 뿌리 폴더에 둔다', r4);
+  ok(files().some(f => f.name === r4.name), '뿌리 폴더에 실제로 들어갔다');
 }
 
 console.log('C) report_upload — 거절(확장자·크기·빈 내용)');

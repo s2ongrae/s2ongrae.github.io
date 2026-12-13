@@ -2164,7 +2164,7 @@ function agents(){
   return agentReload();
 }
 function agentReload(){
-  const clean = agentCustom();
+  const clean = agentCustom().filter(a => AGENT_HIDE.indexOf(String(a && a.id || '').toLowerCase()) < 0);   // 2026-12-13 A-5 — 숨길 계정은 명단에서 뺀다(데이터는 남는다)
   AGENTS = AGENT_SEED.concat(clean.slice(0, AGENT_MAX_CUSTOM).map(a => ({
     id: String(a.id), name: agentLabelName(String(a.id), String(a.name).slice(0, 16), !!a.auto), icon: String(a.icon || '🤖').slice(0, 2),
     role: '비서', color: 'new', quota: true, mention: true, auto: !!a.auto,
@@ -2225,6 +2225,7 @@ function agentMerge(list, removed){
     const id = String((x && x.id) || '').toLowerCase();
     if(!/^[a-z0-9][a-z0-9_-]{0,11}$/.test(id)) return;
     if(agentByIdSeed(id)) return;                       // 기본 참여자는 화면이 갖고 있다
+    if(AGENT_HIDE.indexOf(id) >= 0) return;             // 2026-12-13 A-5 — 시험·엔진 계정은 명부에서 숨긴다
     // 부계정 비서의 표시 이름은 언제나 확정 호칭 — 서버 명부에 옛 이름(큐2)이 남아 있어도 큐투로 저장·표시
     const name = agentLabelName(id, (String((x && x.name) || id).trim().slice(0, 16) || id), !!(x && x.auto));
     const at = String((x && x.at) || '');
@@ -2243,7 +2244,7 @@ function agentMerge(list, removed){
       duty: String((x && x.duty) || '').slice(0, 60)};
     changed = true;
   });
-  if(changed){ agentCustomSave(Object.keys(by).map(k => by[k])); renderRoom(); renderUse(true); }
+  if(changed){ agentCustomSave(Object.keys(by).map(k => by[k]).filter(a => AGENT_HIDE.indexOf(String(a && a.id || '').toLowerCase()) < 0)); renderRoom(); renderUse(true); }
   return changed;
 }
 function agentByIdSeed(id){ return AGENT_SEED.some(a => a.id === id); }
@@ -2468,6 +2469,9 @@ function agentMark(id, opt){
     (MARK_GLYPH[info.g] || MARK_GLYPH.me) + badge + '</span>';
 }
 const AGENT_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
+// 2026-12-13 A-5(회의실 정비안) — 말 걸기 버튼·현황판에서 숨길 계정. 시험(audit·zztest)과
+//  무료 게이트웨이(freellmapi — 엔진이라 비서가 아니다). 데이터는 그대로, 명단·칩에만 안 나온다.
+const AGENT_HIDE = ['audit', 'zztest', 'freellmapi'];
 function agentAutoJoin(ids){
   const list = Array.isArray(ids) ? ids : [];
   if(!list.length) return [];
@@ -2479,6 +2483,7 @@ function agentAutoJoin(ids){
     if(!/^[a-z0-9][a-z0-9_-]{0,11}$/.test(id) || have[id]) return;
     if(['all', 'portal', 'phone', 'telegram', 'notebook'].indexOf(id) >= 0) return;
     if(AGENT_ALIAS.indexOf(id) >= 0) return;
+    if(AGENT_HIDE.indexOf(id) >= 0) return;             // 2026-12-13 A-5 — 시험·엔진 계정은 명단에 안 세운다
     const info = agentAutoInfo(id);
     const rec = {id: id, name: info.name, icon: info.icon, group: '일일', at: at, auto: true, duty: info.duty};
     custom.push(rec); have[id] = 1; added.push(rec);
@@ -2540,6 +2545,9 @@ const ORD_MODE_KEY = 'portal_ord_mode';
 let ORD_SENDER = 'portal', ORD_TARGET = ORD_TARGET_DEFAULT, ORD_MODE = 'chat';
 let ORD_WHO = 'all';        // 발신 필터(all · pi1 · pi2 · portal)
 let ORD_FILTER = 'all';     // 상태 필터(all · live · wait · done)
+// 🙋 2026-12-13 A-1(회의실 정비안) — 첫 탭 '내 것': 내가 보낸 일·결과·결정할 것·내 앞 보고만.
+//  비서끼리 지시·편대 감시·자동 경고는 '비서끼리'(전체) 탭에만. 이 기기에 기억한다(포털 회의실).
+let ORD_TAB = (function(){ try { return localStorage.getItem('portal_ord_tab') === 'all' ? 'all' : 'mine'; } catch(e) { return 'mine'; } })();
 let ORD_CHAT_OK = null;     // 서버가 kind:'chat' 을 아는가(null=모름 · false=예전 배포)
 let ORD_REPLY_TO = '';      // 답글 원문 요약(보낼 때 인용으로 붙어요)
 let ORD_REPLY_ID = '';      // 답장할 원문 오더 id — payload.reply_to 로 함께 보낸다(2026-11-25)
@@ -2867,6 +2875,19 @@ function ordSenderLabel(k){
 }
 /** 상대(왼쪽)에서 말하는 비서인가 — 나(포털·폰·텔레그램)는 오른쪽 */
 function ordIsMine(it){ const k = ordSenderKey(it); return k === 'portal' || k === 'phone' || k === 'telegram'; }
+/* 🙋 2026-12-13 A-2(회의실 정비안) — 감시·자동 경고 판정. 회의실 타임라인에 쌓지 않는다.
+ *  · 자동 경고 — 서버가 notice:true 로 싣는 '[자동 경고] 안 처리한 말이 쌓여 있어요'
+ *  · 편대 감시 — 피투(pi2)가 주기로 남기는 '【편대 감시】' 상황 보고
+ *  둘 다 상단 챙길 것(#attn)·비서 현황·편대 현황 숫자로만 본다(포털·회의실 PWA 같은 규칙). */
+function ordIsAutoWarn(it){
+  if(!it) return false;
+  if(it.notice === true || String(it.notice) === 'true') return true;
+  return /^\[자동 경고\]/.test(String(it.summary || '').trim());
+}
+function ordIsWatch(it){
+  if(ordSenderKey(it) !== 'pi2') return false;
+  return /【?\s*편대\s*감시\s*】?/.test(String(it.summary || ''));
+}
 function ordTargetKey(it){
   const t = String((it && it.target) || '').toLowerCase();
   if(t === 'all') return 'all';
@@ -3372,6 +3393,10 @@ function ordFilterSet(btn){
   const k = String((btn && btn.dataset && btn.dataset.k) || '');
   const v = String((btn && btn.dataset && btn.dataset.v) || 'all');
   if(k === 'who') ORD_WHO = (v === 'all' || ordFilterWhoList().some(x => x.id === v)) ? v : 'all';
+  else if(k === 'tab'){                          // 🙋 2026-12-13 A-1 — 내 것 / 비서끼리
+    ORD_TAB = v === 'all' ? 'all' : 'mine';
+    try { localStorage.setItem('portal_ord_tab', ORD_TAB); } catch(e) {}
+  }
   else ORD_FILTER = ['all', 'live', 'miss', 'wait', 'done'].indexOf(v) >= 0 ? v : 'all';
   renderOrders();
   // 「지금 작업 중」 판의 비서 칩은 타임라인으로 바로 내려가게(필터 행은 그 자리에 있으니 그대로)
@@ -3383,6 +3408,19 @@ function ordFilterSet(btn){
 function ordVisible(it){
   if(!it || !it.id) return false;
   const st = String(it.status || '').toUpperCase();
+  // 🙋 2026-12-13 A-1/A-2 — '내 것' 탭: 내가 보낸 말·결정할 것·내 앞 보고·내 말의 답장만.
+  //  편대 감시·자동 경고(notice)는 어느 탭에도 타임라인에 오지 않는다(챙길 것·편대 현황의 숫자로만).
+  if(ORD_TAB === 'mine'){
+    if(ordIsWatch(it) || ordIsAutoWarn(it)) return false;
+    const mine = ordIsMine(it) || st === 'WAITING_APPROVAL' ||
+      String((it && (it.kind || '')) || '').toLowerCase() === 'approval' ||
+      (String((it && it.target) || '').toLowerCase() === 'portal');
+    if(!mine){
+      const rid = String((it && it.reply_to) || '').trim();
+      if(!(rid && ORD_ITEMS.some(x => x && x.id === rid && ordIsMine(x)))) return false;
+    }
+  }
+  if(ordIsWatch(it) || ordIsAutoWarn(it)) return false;   // A-2 — 감시·자동 경고는 대화에 안 올린다
   // 비서가 남긴 순수 답장은 '진행' 이 아니다 — 처리할 사람이 없다(2026-11-25)
   if(ORD_FILTER === 'live' && !((st === 'PENDING' || st === 'RUNNING') && !ordIsPlainReply(it))) return false;
   if(ORD_FILTER === 'miss' && ordReportState(it) !== 'miss') return false;
@@ -3420,12 +3458,16 @@ function ordSearchClear(){
 function ordFilterRender(){
   const box = document.getElementById('ord-filters');
   if(!box) return;
+  // 🙋 2026-12-13 A-1 — 첫 탭 '내 것' / '비서끼리'. 기본은 내 것.
+  const tabC = [['mine', '🙋 내 것'], ['all', '👥 비서끼리']].map(x =>
+    `<button class="rf${ORD_TAB === x[0] ? ' on' : ''}" data-k="tab" data-v="${x[0]}" onclick="ordFilterSet(this)">${esc(x[1])}</button>`).join('');
   const stC = [['all', '전체'], ['live', '진행'], ['miss', '보고누락'], ['wait', '승인'], ['done', '끝남']].map(x =>
     `<button class="rf${ORD_FILTER === x[0] ? ' on' : ''}" data-k="st" data-v="${x[0]}" onclick="ordFilterSet(this)">${esc(x[1])}</button>`).join('');
   const whoC = [{id: 'all', label: '모두'}].concat(ordFilterWhoList().map(a => ({id: a.id, label: a.id === 'portal' ? '레이 님' : a.name}))).map(x =>
     `<button class="rf${ORD_WHO === x.id ? ' on' : ''}" data-k="who" data-v="${esc(x.id)}" onclick="ordFilterSet(this)" title="이 비서와 얽힌 말(보냄·받음·처리·답장·멘션)">${agentMark(x.id, {mini: true})}${esc(x.label)}</button>`).join('');
   const shown = ORD_ITEMS.filter(ordVisible).length;
-  box.innerHTML = '<span class="room-hint">상태</span>' + stC + '<span class="rf-sep"></span>' +
+  box.innerHTML = tabC + '<span class="rf-sep"></span>' +
+    '<span class="room-hint">상태</span>' + stC + '<span class="rf-sep"></span>' +
     '<span class="room-hint">비서</span>' + whoC +
     `<span class="room-hint" style="margin-left:auto">${shown}/${ORD_ITEMS.length}건${ORD_Q ? ' · "' + esc(ORD_Q) + '"' : ''}</span>`;
   if(ordSenderSupported() === false){
@@ -3540,6 +3582,9 @@ function ordLiveList(){
     const st = String((it && it.status) || '').toUpperCase();
     // 🔔 승인 요청은 누가 실행할 일이 아니라 레이 님 결정 대기 — 승인함에만 보인다(2026-11-27)
     if(!it || !ORD_LIVE[st] || ordIsPlainReply(it) || ordIsApproval(it)) return;
+    // 🙋 2026-12-13 A-2 — 자동 경고는 일이 아니라 알림이다. 지금 작업 중 판에도 안 오고,
+    //    상단 챙길 것(#attn)·비서 현황의 숫자로만 본다.
+    if(ordIsAutoWarn(it) || ordIsWatch(it)) return;
     out.push({it: it, st: st, owner: ordLiveOwner(it)});
   });
   out.sort((a, b) => (ORD_LIVE_RANK[a.st] - ORD_LIVE_RANK[b.st]) ||
@@ -4494,14 +4539,39 @@ function briefSumHtml(d){
   if(t.waiting) out.push(pill('warn', `승인 대기 <b>${numOf(t.waiting)}</b>`));
   if(t.all_open) out.push(pill('', `@전체 열린 말 <b>${numOf(t.all_open)}</b>`));
   if(t.to_me_today) out.push(pill('', `오늘 나에게 온 말 <b>${numOf(t.to_me_today)}</b>`));
+  // 📦 2026-12-13 A-4 — 48시간 넘게 접수 없는 말 = '닫을까요?' 목록(하루 보고 재료). 72시간 넘은 건 서버가 보관으로 닫는다.
+  const cl = Array.isArray(d.closing) ? d.closing : [];
+  if(cl.length){
+    out.push(pill('warn', `닫을까요? <b>${numOf(d.closing_n != null ? d.closing_n : cl.length)}</b>`,
+      '48시간 넘게 받는 비서가 접수(👀)하지 않은 말 — 72시간이 넘으면 서버가 보관으로 닫아요'));
+  }
   return out.join('');
+}
+/** 📦 닫을까요? 한 줄 목록 — 48~72시간 미접수 말(서버 queue_brief.closing). 누르면 회의실에서 그 말로. */
+function briefClosingHtml(d){
+  const cl = Array.isArray(d && d.closing) ? d.closing : [];
+  if(!cl.length) return '';
+  return cl.map(x => {
+    const to = briefName(String(x.to || ''));
+    const who = x.from && x.from !== 'portal' ? briefName(String(x.from)) + ' → ' : '';
+    return `<button type="button" class="brief-row lv-warn brief-close" data-ord="${esc(x.id || '')}"` +
+      ` onclick="briefPickClose(this)" title="누르면 회의실에서 이 말을 봐요">` +
+      `<span class="brief-who"><b>📦 닫을까요? · ${esc(to)}</b><small>48시간 넘게 접수 없음</small></span>` +
+      `<span class="brief-line"><i>${esc(who)}${esc(String(x.age_h != null ? x.age_h + '시간째' : ''))}</i>${esc(String(x.text || '').slice(0, 120))}</span></button>`;
+  }).join('');
+}
+function briefPickClose(btn){
+  const id = String((btn && btn.dataset && btn.dataset.ord) || '');
+  if(!id) return;
+  try { localStorage.setItem('portal_ord_search', id); } catch(e) {}
+  location.hash = '#order-card';
 }
 function renderBrief(){
   const box = document.getElementById('brief-list');
   if(!box) return;
   const d = BRIEF;
   if(!d || !Array.isArray(d.agents)){ return; }
-  box.innerHTML = d.agents.map(briefRow).join('');
+  box.innerHTML = d.agents.map(briefRow).join('') + briefClosingHtml(d);
   const sum = document.getElementById('brief-sum');
   if(sum) sum.innerHTML = briefSumHtml(d);
   const t = d.totals || {};

@@ -698,6 +698,7 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ])});
   const D13 = makeDevice(S13);
   D13.config();
+  D13.run("ORD_TAB='all'; renderOrders()");       // 이 절은 타임라인 전체를 본다 — '비서끼리' 탭(2026-12-13 A-1)
   await D13.run('loadOrders()');
   const feed = () => D13.el('ord-list').innerHTML;
   const lastBody13 = a => {
@@ -859,6 +860,40 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   }
 }
 
+console.log('V-2) 🙋 첫 탭 내 것 — 내가 보낸 일·결정할 것·내 앞 보고만 (2026-12-13 A-1/A-2)');
+{
+  const nowMs = Date.now();
+  const at = ms => new Date(ms).toISOString();
+  const S16 = mk();
+  const D16 = makeDevice(S16); D16.config();
+  const feed16 = () => D16.el('ord-list').innerHTML;
+  D16.run(`ORD_ITEMS = [
+    {id:'Q-m1', status:'PENDING', source:'portal', type:'claude_prompt', kind:'chat', target:'cue', summary:'@큐 내일 일정 정리해줘', created_at:'${at(nowMs - 60000)}'},
+    {id:'Q-m2', status:'DONE', source:'cue', type:'claude_prompt', kind:'chat', target:'portal', summary:'정리 보고', created_at:'${at(nowMs - 50000)}'},
+    {id:'Q-m3', status:'DONE', source:'cue', type:'claude_prompt', kind:'chat', target:'portal', reply_to:'Q-m1', summary:'일정 정리 보고', created_at:'${at(nowMs - 40000)}'},
+    {id:'Q-m4', status:'PENDING', source:'vooy', type:'claude_prompt', kind:'chat', target:'pi1', summary:'[협업] 자료 공유 부탁', created_at:'${at(nowMs - 30000)}'},
+    {id:'Q-m5', status:'PENDING', source:'pi2', type:'claude_prompt', kind:'chat', target:'notebook', summary:'【편대 감시】 현황 보고', created_at:'${at(nowMs - 20000)}'},
+    {id:'Q-m6', status:'PENDING', source:'portal', type:'claude_prompt', kind:'chat', target:'cue', notice:true, summary:'[자동 경고] @큐 안 처리한 말이 쌓여 있어요', created_at:'${at(nowMs - 10000)}'},
+    {id:'Q-m7', status:'PENDING', source:'cue', type:'claude_prompt', kind:'approval', target:'portal', summary:'승인 요청 — 파일 수정', created_at:'${at(nowMs)}'}
+  ]; renderOrders()`);
+  // ① 기본 탭은 '내 것'
+  ok(D16.run('ORD_TAB') === 'mine', '기본 탭은 내 것');
+  // ② 내 것에 보이는 것
+  ok(D16.run("ORD_ITEMS.filter(ordVisible).map(i=>i.id).join(',')") === 'Q-m1,Q-m2,Q-m3,Q-m7',
+    '내 것 = 내가 보낸 말 · 내 앞 보고 · 내 말의 답장 · 결정할 것', D16.run("ORD_ITEMS.filter(ordVisible).map(i=>i.id).join(',')"));
+  ok(D16.run("ordIsWatch(ORD_ITEMS.find(i=>i.id==='Q-m5'))") === true, '편대 감시 판정(pi2)');
+  ok(D16.run("ordIsAutoWarn(ORD_ITEMS.find(i=>i.id==='Q-m6'))") === true, '자동 경고 판정(notice)');
+  // ③ 감시·자동 경고는 어느 탭에도 타임라인에 안 온다(챙길 것·현황판 숫자로만)
+  D16.run("ORD_TAB='all'; renderOrders()");
+  ok(D16.run("ORD_ITEMS.filter(ordVisible).map(i=>i.id).join(',')") === 'Q-m1,Q-m2,Q-m3,Q-m4,Q-m7',
+    '비서끼리 탭에도 감시·자동 경고는 없다(비서끼리 지시 Q-m4 는 있다)');
+  // ④ 탭 칩이 그리고, 누르면 저장된다
+  ok(/data-k="tab"/.test(D16.el('ord-filters').innerHTML) && /내 것/.test(D16.el('ord-filters').innerHTML), '필터 줄에 탭 칩');
+  D16.run("ordFilterSet({dataset:{k:'tab', v:'mine'}})");
+  ok(D16.run('ORD_TAB') === 'mine' && D16.store.get('portal_ord_tab') === 'mine', '탭을 바꾸면 이 기기에 기억한다');
+  // ⑤ 1:1 방(DM)은 이 탭과 무관 — room 과 같은 규칙은 room.test.js 가 본다
+}
+
 console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 · 부분 사용량 보고');
 {
   const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
@@ -884,6 +919,7 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ])});
   const D14 = makeDevice(S14);
   D14.config();
+  D14.run("ORD_TAB='all'; renderOrders()");       // 이 절도 타임라인 전체 — '비서끼리' 탭(2026-12-13 A-1)
   await D14.run('loadOrders()');
   const feed14 = () => D14.el('ord-list').innerHTML;
   const lastBody14 = a => {
@@ -959,6 +995,11 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ok(lastBody14('agent_save').items.some(x => x.id === 'cue2'), '합류도 서버에 남긴다');
   await D15.run('agentServerGet()');
   ok(D15.run("agentMentions().some(a=>a.id==='cue2')"), '다른 기기도 합류한 비서를 받는다');
+  // ⑥-2 시험·엔진 계정은 명단에서 숨긴다(2026-12-13 A-5 — 데이터는 남고 버튼·현황판에만 안 나온다)
+  ok(D14.run("AGENT_HIDE.join(',')") === 'audit,zztest,freellmapi', '숨김 목록 = audit·zztest·freellmapi');
+  ok(D14.run("agentAutoJoin(['audit','zztest','freellmapi']).length") === 0, '시험·게이트웨이 계정은 자동 합류되지 않는다');
+  ok(D14.run("agentCustomSave([{id:'zztest',name:'시험',at:new Date().toISOString(),auto:true}]); agentMentions().some(a=>a.id==='zztest')") === false, '명부에 이미 있어도(이 기기 저장) 멘션 칩에 안 나온다');
+  ok(D14.run("agentMerge([{id:'audit',name:'감사',at:new Date().toISOString()}]) && agentMentions().some(a=>a.id==='audit')") === false, '서버 명부에서도 합류를 거절한다');
 
   // ⑦ 비서가 보고한 사용량(부분 갱신)이 화면에 반영된다 — 메모까지
   D14.run("useMerge([{id:'cue',pct:12,at:new Date(Date.now()+60000).toISOString(),note:'리서치 대기'}])");
@@ -1088,6 +1129,7 @@ console.log('X) 💬 회의실 말풍선 — 답장 주체·대기 말풍선 정
   ])});
   const DX = makeDevice(SX);
   DX.config();
+  DX.run("ORD_TAB='all'");                        // 이 절도 타임라인 전체 — '비서끼리' 탭(2026-12-13 A-1)
   await DX.run('loadOrders()');
   const feedX = () => DX.el('ord-list').innerHTML;
 
@@ -1246,6 +1288,7 @@ console.log('Z) 💬 답장 인용 — 원문 미리보기 · 원문으로 이�
   ])});
   const DZ = makeDevice(SZ);
   DZ.config();
+  DZ.run("ORD_TAB='all'");                        // 이 절도 타임라인 전체 — '비서끼리' 탭(2026-12-13 A-1)
   await DZ.run('loadOrders()');
   const feedZ = () => DZ.el('ord-list').innerHTML;
   const lastZ = a => {
@@ -1843,6 +1886,17 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
   const DN = makeDevice(SB);
   await DN.run('briefLoad(true)');
   ok(DN.calls.length === 0 && /서버를 연결하면/.test(DN.el('brief-list').innerHTML), '서버 설정 전엔 요청 없이 안내만');
+
+  // ⑦ 📦 닫을까요? — 48~72시간 미접수 목록(2026-12-13 A-4). 서버 closing 을 그대로 그린다.
+  DB.run(`BRIEF = {ok:true, day:'2026-12-13', agents:[], totals:{unread:0}, closing:[
+    {id:'Q-cl1', to:'keyring2', from:'portal', age_h:50, text:'@키투 쇼핑커넥트 발굴'},
+    {id:'Q-cl2', to:'cue2', from:'pi1', age_h:60, text:'@큐투 총괄 대장 인계'}
+  ], closing_n:2}; renderBrief();`);
+  ok(/닫을까요\?/.test(DB.el('brief-sum').innerHTML) && /<b>2<\/b>/.test(DB.el('brief-sum').innerHTML), '요약에 닫을까요? 2');
+  ok(/brief-close/.test(DB.el('brief-list').innerHTML) && /키투/.test(DB.el('brief-list').innerHTML) && /큐투/.test(DB.el('brief-list').innerHTML),
+    '닫을까요? 목록이 브리핑에 그린다(받는 비서 이름)');
+  ok(/Q-cl1/.test(DB.el('brief-list').innerHTML) && /50시간째/.test(DB.el('brief-list').innerHTML), '오더 id·나이가 보인다');
+  ok(DB.run("briefClosingHtml({closing:[]})") === '', '없으면 아무것도 안 그린다');
 }
 
 console.log('AI) 👀 이모지 반응 — 말풍선 칩 · 대기 문구 · 브리핑 전달됨/접수 (2026-11-26)');

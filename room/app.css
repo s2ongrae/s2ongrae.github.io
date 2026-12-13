@@ -854,6 +854,19 @@ body{font-size:16px}
   padding:6px 10px; background:var(--bg); border-bottom:1px solid var(--line);
 }
 .attn[hidden]{display:none}
+
+/* 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1) — 전체 방에서만. 손가락 44px 닷 */
+.mytabs{
+  flex:0 0 auto; display:flex; align-items:center; gap:8px;
+  padding:7px 10px 5px; background:var(--bg); border-bottom:1px solid var(--line);
+}
+.mytabs[hidden]{display:none}
+.mtb{
+  min-height:34px; padding:5px 14px; border-radius:999px; border:1px solid var(--line2);
+  background:var(--card); color:var(--sub); font-size:12.5px; font-weight:800; letter-spacing:-.2px;
+}
+.mtb.on{background:var(--ink); border-color:var(--ink); color:var(--bg)}
+.mtb:active{transform:scale(.97)}
 .ac{
   display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 11px; border-radius:999px;
   font-size:12px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; text-decoration:none;
@@ -864,6 +877,7 @@ body{font-size:16px}
 .ac.run{color:var(--run); border-color:rgba(47,111,237,.38); background:rgba(47,111,237,.08)}
 .ac.wait{color:var(--warn); border-color:rgba(183,121,31,.4); background:rgba(183,121,31,.10)}
 .ac.ok{color:var(--ok); border-color:rgba(18,148,107,.35); background:rgba(18,148,107,.08)}
+.ac.out{color:var(--bad); border-color:rgba(214,69,69,.4); background:rgba(214,69,69,.08)}
 .ac.on{box-shadow:0 0 0 2px currentColor inset}
 button.ac:active{transform:scale(.97)}
 

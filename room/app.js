@@ -76,6 +76,11 @@ const ROOM_STATUS = {
 };
 const ROOM_ANSWERED = {RUNNING: 1, DONE: 1, FAILED: 1, REVIEW_NEEDED: 1, TIMEOUT_REVIEW: 1};
 const ROOM_ME = {id: 'portal', name: '레이 님', icon: '🌐', color: 'me', duty: '나 (포털)'};
+/* 2026-12-13 A-5(회의실 정비안) — 말 걸기 버튼·현황판에서 숨길 계정.
+ *  시험 발신자(audit·zztest)와 무료 게이트웨이(freellmapi — 엔진이라 비서가 아니다)는
+ *  편대 명부·방 탭·현황판에 나오지 않는다. 데이터(말·반응)는 그대로 남는다. */
+const ROOM_HIDE = ['audit', 'zztest', 'freellmapi'];
+function roomHidden(id){ return ROOM_HIDE.indexOf(String(id == null ? '' : id).toLowerCase().trim()) >= 0; }
 
 function roomPad(n){ return String(n).padStart(2, '0'); }
 function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
@@ -318,6 +323,51 @@ function roomNeedsWorker(it){
 }
 /** 비서가 남긴 순수 답장 — 그 말 자체가 내용이라 대기·진행 뱃지를 붙이지 않는다 */
 function roomIsPlainReply(it){ return roomIsChat(it) && !roomIsMine(it) && !roomNeedsWorker(it); }
+/* ── 🙋 '내 것' 탭 (2026-12-13 A-1/A-2, 회의실 정비안) ─────────────────────
+ *  대표가 회의실을 열면 **내가 보낸 일과 그 결과, 내가 고를 것만** 바로 보이게.
+ *  보이는 것:
+ *   · 내가 보낸 말(portal·phone·telegram)과 그 말의 답장(스레드)
+ *   · 대표가 결정할 것(kind:'approval' · WAITING_APPROVAL)
+ *   · 대표 앞 보고(target=portal — 비서가 보고로 남긴 말)
+ *  안 보이는 것('비서끼리' 탭으로):
+ *   · 비서끼리 지시·'편대 감시'(pi2 주기 보고) 같은 비서 간 말
+ *   · 서버 자동 경고(payload.notice:true — '[자동 경고] 안 처리한 말이 쌓여 있어요')
+ *   · 결과 없는 '✅ 완료' 확인 답장
+ *  감시·자동 경고는 상단 챙길 것(#attn)·편대 현황(서랍)의 숫자로만 본다(2026-12-13 A-2). */
+function roomIsNotice(it){
+  if(!it) return false;
+  if(String(it.notice != null ? it.notice : '') === 'true') return true;
+  const p = it.payload;
+  if(p && typeof p === 'object' && p.notice === true) return true;
+  // payload 는 문자열로 오는 게 원칙 — 서버 queue_list 는 파싱한 칸만 준다. 문자열이면 싸게 본다.
+  if(typeof p === 'string' && /"notice"\s*:\s*true/.test(p)) return true;
+  return false;
+}
+/** 자동 경고 머리글 — 서버가 notice:true 로 싣지만, 옛 배포 줄은 본문 머리로 알아본다 */
+const ROOM_AUTO_WARN_RE = /^\[자동 경고\]/;
+function roomIsAutoWarn(it){
+  if(roomIsNotice(it)) return true;
+  return ROOM_AUTO_WARN_RE.test(String(roomMsgText(it) || '').trim());
+}
+/** '편대 감시' — 피투(pi2)가 주기적으로 남기는 상황 보고. 본문 꼬리표로 알아본다 */
+const ROOM_WATCH_RE = /【?\s*편대\s*감시\s*】?/;
+function roomIsWatch(it){
+  if(roomSenderKey(it) !== 'pi2') return false;
+  return ROOM_WATCH_RE.test(String(roomMsgText(it) || '')) || ROOM_WATCH_RE.test(String(it.summary || ''));
+}
+/** 이 말이 '내 것'(레이 님 화면 첫 탭)에 보이는가 */
+function roomIsMyThing(it, items){
+  if(!it || !it.id) return false;
+  if(roomIsMine(it)) return true;                                  // 내가 보낸 말 전부
+  const st = String((it && it.status) || '').toUpperCase();
+  if(String((it && it.kind) || '').toLowerCase() === 'approval') return true;   // 결정할 것
+  if(st === 'WAITING_APPROVAL') return true;                       // 실행 승인 대기
+  if(roomTargetKey(it) === 'portal') return true;                  // 내 앞 보고
+  // 내 말에 달린 답장(스레드) — 내가 시킨 일의 결과다
+  const rid = roomReplyToId(it);
+  if(rid && (Array.isArray(items) ? items : []).some(x => x && x.id === rid && roomIsMine(x))) return true;
+  return false;
+}
 function roomShowReply(it){
   // 나(portal)에게 온 오더를 내가 답한 것처럼 그리지 않는다 — 답한 주체를 모를 때의 자리표시
   if(roomIsMine(it) && roomReplyWhoKey(it) === 'portal') return false;
@@ -1249,6 +1299,9 @@ function roomReportLinksHtml(it){
   let DM = lsGet('room_dm') || '';
   if(!roomDmValid(DM)) DM = '';
   let DMW = lsGet('room_dmw') === '1';
+  /* 🙋 '내 것' 탭 (2026-12-13 A-1) — 전체 방의 기본 탭. 'mine'=내가 보낸 일·결정할 것·내 앞 보고만,
+   *  'team'=비서끼리 지시·감시·자동 경고까지 전부. 1:1 방에서는 탭이 안 보인다(그 비서의 말 전부). */
+  let TAB = lsGet('room_tab') === 'team' ? 'team' : 'mine';
   // 🔐 구글 로그인 권한(배지·잠금 화면용) — 마지막으로 서버가 준 판정. auth-client.js 가 계산한다.
   let ACC = (window.GisClient && window.GisClient.cached) ? window.GisClient.cached() : null;
   let GATE_BUSY = false;
@@ -1350,20 +1403,58 @@ function roomReportLinksHtml(it){
     const miss = S.items.filter(it => roomReportState(it, S.items) === 'miss').length;
     const live = roomLiveItems(S.items).length;
     const appr = Number((S.sum || {}).waiting) || 0;
+    // 🙋 2026-12-13 A-2 — 감시·자동 경고는 회의실 글로 쌓지 않는다. 대신 상단에 '멈춤 N'(2시간 넘게
+    //    접수 없는 말을 가진 비서 수)으로 — 편대 현황 서랍의 상태등과 같은 근거(회의실 활동 기준).
+    const stall = (function(){
+      const now = Date.now();
+      const act = roomLastActivity(S.items, now);
+      let n = 0;
+      ROOM_AGENTS.forEach(a => {
+        const m = act[a.id];
+        if(m !== undefined && m >= 120) n++;               // 2시간 넘게 소식 없는 비서
+      });
+      return n;
+    })();
     const on = k => F.st === k ? ' on' : '';
     const bits = [];
     if(appr) bits.push('<a class="ac wait" href="../#approval-card" target="_blank" rel="noopener" title="포털 승인함에서 결정해요">🔔 결정할 것 <b>' + appr + '</b></a>');
     if(miss) bits.push('<button type="button" class="ac bad' + on('miss') + '" data-af="miss" title="끝났다고만 하고 결과 보고가 없는 말">⚠ 보고 누락 <b>' + miss + '</b></button>');
     if(live) bits.push('<button type="button" class="ac run' + on('live') + '" data-af="live" title="실행 중이거나 차례를 기다리는 일">진행·대기 <b>' + live + '</b></button>');
+    if(stall) bits.push('<button type="button" class="ac out" data-af="live" title="2시간 넘게 소식 없는 비서 — 편대 현황(👥)에서 누구인지 봐요">멈춤 <b>' + stall + '</b></button>');
     if(!bits.length) bits.push('<span class="ac ok">✅ 지금 챙길 것 없어요</span>');
     box.hidden = false;
     box.innerHTML = bits.join('');
+  }
+  /* 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1) — 전체 방에서만 보인다. 기본 '내 것'. */
+  function renderTabs(){
+    const box = $('mytabs');
+    if(!box) return;
+    if(!configured() || DM){ box.hidden = true; return; }
+    box.hidden = false;
+    const on = (id, sel) => {
+      const b = $(id);
+      if(!b) return;
+      b.classList.toggle('on', sel);
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+    };
+    on('tab-mine', TAB === 'mine');
+    on('tab-team', TAB === 'team');
+  }
+  function setTab(v){
+    const next = v === 'team' ? 'team' : 'mine';
+    if(next === TAB) return;
+    TAB = next;
+    lsSet('room_tab', TAB);
+    S.sig = '';                       // 탭이 바뀌면 목록을 다시 그린다
+    renderTabs(); renderFeed(true);
+    toast(TAB === 'mine' ? '내 것만 보여요 — 내가 보낸 일·결정할 것·내 앞 보고' : '비서들이 주고받는 말까지 전부 보여요');
   }
   function renderHead(){
     const sub = $('hd-s'), ppl = $('ppl'), pt = $('ppl-t'), tl = $('ttl');
     if(tl) tl.textContent = roomDmTitle(DM).title;   // 🧭 1:1 방이면 제목도 그 비서
     renderLive();                                    // 🔴 지금 작업 중도 같이 산다(설정 전엔 스스로 숨김)
     renderAttn();                                    // 🎯 챙길 것 한 줄
+    renderTabs();                                    // 🙋 내 것 / 비서끼리 탭
     const online = roomOnlineCount(S.items, S.hb, Date.now());
     pt.textContent = '👥 ' + ROOM_AGENTS.length + '명' + (online ? ' · 🟢 ' + online : '');
     ppl.dataset.on = online ? '1' : '0';
@@ -1568,7 +1659,7 @@ function roomReportLinksHtml(it){
       i.answer_by || '', i.finished_at || '',
       (Array.isArray(i.reactions) ? i.reactions.map(x => x.by + x.e).join(',') : '')].join('~')).join('|') +
       '#opt:' + OPT.map(x => x.id + x.status).join(',') +
-      '#' + F.who + '/' + F.st + '/' + F.q + '/' + DM;      // 🧭 방·낙관적 전송을 바꾸면 다시 그린다
+      '#' + F.who + '/' + F.st + '/' + F.q + '/' + DM + '/' + (DM ? '' : TAB);   // 🧭 방·탭·낙관적 전송을 바꾸면 다시 그린다(2026-12-13 A-1)
   }
   function renderFeed(force){
     const box = $('feed');
@@ -1588,9 +1679,19 @@ function roomReportLinksHtml(it){
     S.sig = sig;
     const near = nearBottom(), keep = box.scrollTop;
     const all = OPT.concat(S.items);          // 🚀 보내는 중·실패한 내 말을 맨 끝(최신)에
-    const list = all.filter(it => roomVisible(it, F, S.items, Date.now()) && (!DM || roomDmVisible(it, DM)));
+    // 🙋 2026-12-13 A-1/A-2 — 전체 방에서는 '내 것' 탭이 기본. 비서끼리 지시·감시·자동 경고는 '비서끼리' 탭으로.
+    const tab = (!DM && TAB === 'mine') ? 'mine' : '';
+    const list = all.filter(it =>
+      roomVisible(it, F, S.items, Date.now()) && (!DM || roomDmVisible(it, DM)) &&
+      !roomIsWatch(it) && !roomIsAutoWarn(it) &&                 // A-2 — 감시·자동 경고는 대화에 안 올린다(상단 현황 숫자로만)
+      (!tab || (tab === 'mine' ? roomIsMyThing(it, S.items) : true)));
     if(!list.length){
       if(DM){ box.innerHTML = emptyDm(); bindFeedButtons(); jumpOff(); return; }
+      if(tab === 'mine'){
+        box.innerHTML = '<div class="empty"><div class="big">🙋</div><h3>내 것은 지금 없어요</h3>' +
+          '<p>내가 보낸 일과 그 결과, 결정할 것만 여기에 모여요.<br>비서들이 서로 주고받는 말은 <b>비서끼리</b> 탭에 있어요.</p></div>';
+        bindFeedButtons(); jumpOff(); return;
+      }
       box.innerHTML = '<div class="empty"><div class="big">🔎</div><h3>이 갈래에는 말이 없어요</h3>' +
         '<p>위 필터를 풀거나 다른 키워드로 찾아보세요.</p></div>';
       bindFeedButtons(); jumpOff(); return;
@@ -2003,7 +2104,6 @@ function roomReportLinksHtml(it){
     const defs = [
       {id: 'claude', name: '노트북 · Claude', icon: '⚡'},
       {id: 'agy', name: '노트북 · 제미나이', icon: '✨'},
-      {id: 'freellmapi', name: '노트북 · FreeLLMAPI', icon: '🆓'},
       {id: 'pc', name: '회사 PC · Claude Code', icon: '💻'}
     ];
     // 보고가 있거나(지난 값 포함) 살아 있는 신호가 있는 엔진만 — 없으면 줄을 만들지 않는다
@@ -2789,6 +2889,15 @@ function roomReportLinksHtml(it){
         if(!b) return;
         const k = b.getAttribute('data-af');
         setFilter('st', F.st === k ? 'all' : k);      // 같은 칩을 다시 누르면 풀린다
+      });
+    }
+    // 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1)
+    const tabs = $('mytabs');
+    if(tabs && tabs.addEventListener){
+      tabs.addEventListener('click', e => {
+        const t = e && e.target;
+        const b = (t && t.closest) ? t.closest('[data-tab]') : null;
+        if(b) setTab(b.getAttribute('data-tab'));
       });
     }
     $('inp').addEventListener('input', onInput);

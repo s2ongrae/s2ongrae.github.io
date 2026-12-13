@@ -154,7 +154,9 @@ function coreTests() {
     'ROOM_FILE_MAX', 'ROOM_FILE_BYTES', 'ROOM_FILE_MIME', 'roomFileSize', 'roomFileIcon', 'roomFileWhy', 'roomFilesHtml',
     'ROOM_REPORT_MAX', 'roomReportUrl', 'roomReportLinksHtml',
     'roomUnescapeNl', 'roomNotifyIds', 'roomNotifyHtml',
+    'roomIsNotice', 'roomIsAutoWarn', 'roomIsWatch', 'roomIsMyThing',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
+    'ROOM_HIDE', 'roomHidden',
     'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong'];
   const mod = { exports: {} };
   try {
@@ -172,6 +174,9 @@ function coreTests() {
   ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
   ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
   ok(C.roomEngineTarget('gemini').label === '@제미나이' && C.roomEngineTarget('CLAUDE').label === '@클로드' && C.roomEngineTarget('notebook') === null, '엔진 대상 판정(대소문자·남의 이름)');
+  // 2026-12-13 A-5(회의실 정비안) — 시험·게이트웨이 계정은 말 걸기 버튼·현황판에서 숨긴다(데이터는 남는다)
+  ok(eq(C.ROOM_HIDE, ['audit', 'zztest', 'freellmapi']), '숨김 목록 = audit·zztest·freellmapi');
+  ok(C.roomHidden('audit') && C.roomHidden('ZZTEST') && C.roomHidden('freellmapi') && !C.roomHidden('cue') && !C.roomHidden(''), '숨김 판정(대소문자·빈 값)');
   ok(C.roomTargetLabel('gemini').label === '@제미나이' && C.roomTargetLabel('claude').label === '@클로드', '대상 라벨이 @노트북이 아니라 엔진 이름');
   ok(C.roomTargetKey({target: 'gemini'}) === 'notebook' && C.roomNeedsWorker({target: 'gemini', kind: 'chat', source: 'portal'}) === true, '엔진 대상 대화는 노트북이 집는다');
   ok(C.roomTargetView({target: 'gemini'}) === 'gemini' && C.roomTargetView({target: 'cue'}) === 'cue' && C.roomTargetView({}) === 'notebook', '말풍선 표시 — 엔진 이름 그대로, 나머지는 예전 그대로');
@@ -573,6 +578,39 @@ function coreTests() {
     ok(css.indexOf('.msg.tiny') >= 0 && js.indexOf("' tiny'") >= 0, '차례 대기 안내는 작은 한 줄');
   }
 
+  console.log('N-6) 🙋 내 것 / 비서끼리 탭 — 내가 보낸 일만 첫 화면에 (2026-12-13 A-1/A-2)');
+  {
+    const at = h => new Date(2026, 11, 13, h, 0).toISOString();
+    const items = [
+      {id: 'M1', type: 'claude_prompt', kind: 'chat', source: 'portal', target: 'cue', status: 'PENDING', summary: '@큐 내일 일정 정리해줘', created_at: at(9)},   // 내가 보낸 말
+      {id: 'M2', type: 'claude_prompt', kind: 'chat', source: 'cue', target: 'portal', status: 'DONE', summary: '정리했습니다', created_at: at(10)},                 // 내 앞 보고
+      {id: 'M3', type: 'claude_prompt', kind: 'chat', source: 'cue', target: 'portal', status: 'DONE', reply_to: 'M1', summary: '일정 정리 보고', created_at: at(10, 5)}, // 내 말의 답장
+      {id: 'M4', type: 'claude_prompt', kind: 'chat', source: 'vooy', target: 'pi1', status: 'PENDING', summary: '[협업] 자료 공유 부탁', created_at: at(10)},       // 비서끼리
+      {id: 'M5', type: 'claude_prompt', kind: 'chat', source: 'pi2', target: 'notebook', status: 'PENDING', summary: '【편대 감시】 현황 보고', created_at: at(10)}, // 감시
+      {id: 'M6', type: 'claude_prompt', kind: 'chat', source: 'portal', target: 'cue', status: 'PENDING', notice: true, summary: '[자동 경고] @큐 안 처리한 말이 쌓여 있어요', created_at: at(9)}, // 자동 경고
+      {id: 'M7', type: 'claude_prompt', kind: 'approval', source: 'cue', target: 'portal', status: 'PENDING', summary: '승인 요청 — 파일 수정', created_at: at(11)}  // 결정할 것
+    ];
+    // '내 것'에 보이는 것
+    ok(C.roomIsMyThing(items[0], items) === true, '내가 보낸 말');
+    ok(C.roomIsMyThing(items[1], items) === true, '내 앞(target=portal) 보고');
+    ok(C.roomIsMyThing(items[2], items) === true, '내 말에 달린 답장(스레드)');
+    ok(C.roomIsMyThing(items[6], items) === true, '결정할 것(kind=approval)');
+    ok(C.roomIsMyThing(items[3], items) === false, '비서끼리 지시는 안 보인다');
+    ok(C.roomIsMyThing(items[4], items) === false, '편대 감시는 안 보인다');
+    // 감시·자동 경고 판정
+    ok(C.roomIsWatch(items[4]) === true && C.roomIsWatch(items[3]) === false, '편대 감시 꼬리표(pi2)');
+    ok(C.roomIsAutoWarn(items[5]) === true && C.roomIsAutoWarn(items[0]) === false, '자동 경고(notice:true)');
+    ok(C.roomIsAutoWarn({id: 'x', source: 'portal', summary: '[자동 경고] @큐 …', kind: 'chat'}) === true, '옛 배포 줄은 본문 머리로도 알아본다');
+    // 화면 배선 — 탭 버튼 · 기본 내 것 · 감시·경고는 내 것 탭에서도 가린다
+    ok(html.indexOf('id="mytabs"') >= 0 && html.indexOf('data-tab="mine"') >= 0 && html.indexOf('data-tab="team"') >= 0, '탭 버튼 두 개(내 것 · 비서끼리)');
+    ok(js.indexOf("let TAB = lsGet('room_tab') === 'team' ? 'team' : 'mine'") >= 0, '기본 탭은 내 것(이 기기 기억은 team 일 때만)');
+    ok(js.indexOf("!roomIsWatch(it) && !roomIsAutoWarn(it) &&") >= 0, '감시·자동 경고는 어느 탭에도 타임라인에 안 온다(A-2)');
+    ok(js.indexOf("function renderTabs(") >= 0 && js.indexOf("function setTab(") >= 0 && js.indexOf("closest('[data-tab]')") >= 0, '탭 그리기·바꾸기가 연결돼 있다');
+    ok(js.indexOf("DM + '/' + (DM ? '' : TAB)") >= 0, '탭이 바뀌면 목록을 다시 그린다(서명에 TAB)');
+    ok(css.indexOf('.mytabs{') >= 0 && css.indexOf('.mtb.on{') >= 0, '탭 스타일');
+    ok(js.indexOf('renderTabs();') >= 0 && js.indexOf('renderAttn();') >= 0, '머리말이 탭을 같이 그린다');
+  }
+
 
   console.log('N-5) 📎 파일·이미지 붙이기 (2026-11-27)');
   {
@@ -830,11 +868,11 @@ function coreTests() {
     ok(/function renderThb\(/.test(js) && /function openThreads\(/.test(js), '스레드 모아보기');
     ok(/roomDmVisible\(it, DM\)/.test(js), '타임라인이 방 필터를 거친다');
     ok(/roomSendTarget\(inp \? inp.value : ''/.test(js), '보내기 대상이 방을 따른다');
-    ok(/ROOM_VER = 'room-v12'/.test(sw), 'sw 캐시 버전 v12(2026-12-03 보기 단순화)');
+    ok(/ROOM_VER = 'room-v13'/.test(sw), 'sw 캐시 버전 v13(2026-12-13 내 것 탭)');
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-07 — 📁 보고자료함(카드 링크 칩·목록 시트)을 넣으며 v24 · css v21
-    ok(/app\.js\?v=24/.test(html) && /app\.css\?v=21/.test(html), '화면 자산 app.js v24 · app.css v21');
+    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=22/.test(html), '화면 자산 app.js v25 · app.css v22');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');

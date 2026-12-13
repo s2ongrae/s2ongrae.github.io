@@ -1964,6 +1964,59 @@ console.log('\n22) 🧹 묵은 대화 정리 — queue_sweep (미리보기 기�
   S.props.QUEUE_SHEET_ID = SW;
 }
 
+console.log('\n22-2) 📦 밀린 오더 정리 — 48시간 닫을까요? · 72시간 보관 (2026-12-13 A-4)');
+{
+  const KW = S.props.SECRET_KEY;
+  const SA = 'SHEETidSweep22b1';
+  const HEADA = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
+    'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
+    'approval_by','approval_at','approval_note','approval_hash'];
+  const now = S.sb.Date.now();
+  const iso = ms => new Date(ms).toISOString();
+  const mkA = (id, hoursAgo, source, payload, status) => {
+    const row = new Array(HEADA.length).fill('');
+    row[HEADA.indexOf('id')] = id; row[HEADA.indexOf('created_at')] = iso(now - hoursAgo * 3600000);
+    row[HEADA.indexOf('source')] = source; row[HEADA.indexOf('type')] = 'claude_prompt';
+    row[HEADA.indexOf('payload')] = JSON.stringify(payload); row[HEADA.indexOf('status')] = status || 'PENDING';
+    return row;
+  };
+  const chat = (target, prompt, x) => Object.assign({ prompt, mode: 'ask', kind: 'chat', target }, x || {});
+  S.addSheet(SA, { 'Command_Queue': [HEADA.slice(0),
+    mkA('Q-a1', 50, 'portal', chat('keyring2', '@키투 쇼핑커넥트 발굴')),       // 50시간 미접수 → 닫을까요? (48~72 창)
+    mkA('Q-a2', 60, 'pi1', chat('cue2', '@큐투 총괄 대장 인계')),               // 60시간 → 닫을까요?
+    mkA('Q-a3', 80, 'portal', chat('keyring2', '@키투 보고 확인')),             // 80시간 → 보관(자동)
+    mkA('Q-a4', 30, 'portal', chat('vooy2', '@뷔투 아직 30시간')),              // 신선 → 대상 아님
+    mkA('Q-a5', 50, 'pi1', chat('vooy', '@부이 접수했던 말')),                  // 👀 있음 → 닫을까요? 아님
+    mkA('Q-a6', 50, 'portal', chat('all', '@전체 50시간 공지'))                 // @전체 → 대상 아님
+  ],
+  'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 40 * 3600000), 'Q-a5', 'vooy', '👀']] });
+  S.props.QUEUE_SHEET_ID = SA;
+  const sweepA = x => post(Object.assign({ action: 'queue_sweep', key: KW }, x || {}));
+  const rowA = id => S.books[SA]['Command_Queue'].find(r => r[0] === id) || [];
+  const stA = id => rowA(id)[HEADA.indexOf('status')];
+
+  // ① 브리핑의 '닫을까요?' 목록 — 48~72시간 창의 미접수 대화만
+  const bA = post({ action: 'queue_brief', key: KW });
+  ok(bA.ok === true && Array.isArray(bA.closing), '브리핑에 closing 목록이 있다');
+  ok(bA.closing.map(x => x.id).sort().join(',') === 'Q-a1,Q-a2', '닫을까요? = 50시간(키투)·60시간(큐투) 미접수 2건', bA.closing.map(x => x.id));
+  ok(bA.closing.every(x => x.age_h >= 48 && x.age_h < 72 && typeof x.text === 'string'), '나이(48~72h)·한 줄 요약이 온다');
+  ok(bA.closing_n === 2, '건수도 같이');
+  ok(!bA.closing.some(x => x.id === 'Q-a4' || x.id === 'Q-a5' || x.id === 'Q-a6'), '신선한 말·접수한 말·@전체는 목록에 없다');
+
+  // ② 72시간 넘은 말은 자동 정리(auto)에서 '보관'으로 닫는다
+  const autoA = sweepA({ auto: true, force: true });
+  ok(autoA.ok === true && autoA.archive === 1, '자동 정리가 72시간+ 미접수 1건을 보관한다', autoA);
+  ok(stA('Q-a3') === 'EXPIRED' && /보관/.test(rowA('Q-a3')[HEADA.indexOf('error')]), '보관은 EXPIRED · 사유에 보관');
+  ok(stA('Q-a1') === 'PENDING' && stA('Q-a2') === 'PENDING', '48~72시간 창은 아직 안 닫는다(사람이 고른다)');
+  // ③ 닫을까요? 목록은 보관 뒤에도 남는다(보관은 72h+, 목록은 48~72h)
+  const bB = post({ action: 'queue_brief', key: KW });
+  ok(bB.closing.map(x => x.id).sort().join(',') === 'Q-a1,Q-a2', '보관 뒤에도 닫을까요? 목록은 그대로');
+  // ④ 사람이 apply 하면 48~72 창은 stale 로 닫힌다(기존 규칙)
+  const manA = sweepA({ apply: true, min_age_hours: 48 });
+  ok(manA.stale === 2 && stA('Q-a1') === 'EXPIRED' && stA('Q-a2') === 'EXPIRED', '사람이 고르면 48시간 창도 닫힌다');
+  S.props.QUEUE_SHEET_ID = 'SHEETidFix2301';
+}
+
 console.log('\n23) 🩹 어제 실측 회귀 3건 — TIMEOUT_REVIEW 닫기 · 출처 오기 · 🔧 충돌 (2026-11-27)');
 {
   const KT = S.props.SECRET_KEY;
