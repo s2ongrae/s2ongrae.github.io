@@ -347,6 +347,7 @@ input,textarea{font:inherit;color:inherit}
 .mk-me{--mk:#3B4FC4; --mk-d:#2F3FA8; --mk-t:#EEF2FF; --mk-s:#3B4FC4}
 .mk-all{--mk:#475569; --mk-d:#334155; --mk-t:#F1F5F9; --mk-s:#475569}
 .mk-gem{--mk:#0EA5E9; --mk-d:#0369A1; --mk-t:#F0F9FF; --mk-s:#0369A1}
+.mk-gem2{--mk:#38BDF8; --mk-d:#0284C7; --mk-t:#F0F9FF; --mk-s:#0284C7}
 .mk-cla{--mk:#C2410C; --mk-d:#9A3412; --mk-t:#FFF7ED; --mk-s:#9A3412}
 .mk-cla2{--mk:#FB923C; --mk-d:#C2410C; --mk-t:#FFF7ED; --mk-s:#C2410C}
 .meta .nm .mk, .lw-who .mk, .la-n .mk, .mchip .mk, .to .mk{vertical-align:-.32em; margin-right:4px}
