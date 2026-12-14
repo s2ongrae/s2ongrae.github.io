@@ -1488,6 +1488,7 @@ const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
 // <AGENTS_SYNC:ag_reserved>
 const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 // </AGENTS_SYNC:ag_reserved>
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
 //  정본은 agents.json — `npm run sync-agents` 로 Code.gs·index.html·room/ 을 함께 갱신한다.
@@ -1498,8 +1499,8 @@ const AG_BUILTINS = [
   { id: 'cue', name: '큐', icon: '🌀', group: '일일', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크' },
   { id: 'vooy', name: '부이', icon: '🫛', group: '일일', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기' },
   { id: 'keyring', name: '키링', icon: '🔑', group: '일일', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴' },
-  { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)' },
-  { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)' },
+  { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행' },
+  { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유' },
   { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
@@ -1521,7 +1522,7 @@ function agentRead_() {
     const items = isObj(d.items) ? d.items : {};
     Object.keys(items).forEach(function (k) {
       const id = String(k || '').toLowerCase();
-      if (!AG_ID_RE.test(id) || AG_RESERVED.indexOf(id) >= 0 || !isObj(items[k])) return;
+      if (!AG_ID_RE.test(id) || AG_RESERVED.indexOf(id) >= 0 || AG_HIDE.indexOf(id) >= 0 || !isObj(items[k])) return;
       const name = clip(items[k].name, AG_NAME_MAX).trim();
       if (!name) return;
       out.items[id] = {
@@ -1615,7 +1616,7 @@ function agentSave_(body) {
   list.slice(0, AG_MAX).forEach(function (x) {
     if (!isObj(x)) return;
     const id = String(x.id || '').trim().toLowerCase();
-    if (AG_RESERVED.indexOf(id) >= 0) return;
+    if (AG_RESERVED.indexOf(id) >= 0 || AG_HIDE.indexOf(id) >= 0) return;
     if (!AG_ID_RE.test(id)) throw qqErr_('bad_request', '비서 id 규칙에 안 맞아요: ' + clip(id, 20));
     const name = clip(x.name, AG_NAME_MAX).trim() || id;
     const at = String(x.at || '').trim();
@@ -4059,9 +4060,8 @@ function queueInbox(body) {
     // 2026-12-03 — 한도 인계 릴레이: 순서·지금 총괄·한도 소진자·내 다음 차례를 모두에게 알려 준다.
     relay = { order: QQ_RELAY, lead: lead, out: outIds, next: qqRelayNext_(me, snap.team) || undefined,
       me_out: !!(meRec && meRec.out) || undefined, me_lead: me === lead || undefined };
-    // 2026-12-06 — 피투(pi2)도 팀 현황을 읽기 전용으로 봤다.
-    // 2026-12-14 (총책 Claude 권한 정리) — 편대 감시는 총책(Claude)이 맡는다. 팀 현황은 배분하는 쪽(피원·지금 총괄)만 본다.
-    if (me === QQ_LEAD || me === lead) {
+    // 2026-12-06 — 피투(pi2)도 팀 현황을 읽기 전용으로 본다(피원 부재·총괄 인계 시 배분 참고 및 편대 감시).
+    if (me === QQ_LEAD || me === QQ_SECOND || me === lead) {
       const canAssign = (me === QQ_LEAD || me === lead);
       const stalled = snap.team.filter(function (a) { return !!a.stalled; });
       team = { at: snap.at, members: snap.team, stalled: stalled, read_only: canAssign ? undefined : true,

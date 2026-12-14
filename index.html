@@ -2137,8 +2137,8 @@ const AGENT_SEED = [
   {id: 'cue', name: '큐', icon: '🌀', role: '비서', color: 'cue', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정 전담·리서치 (cue)', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
   {id: 'vooy', name: '부이', icon: '🫛', role: '비서', color: 'vooy', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정·비교 정리 (vooy)', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기'},
   {id: 'keyring', name: '키링', icon: '🔑', role: '비서', color: 'key', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '생활 예약·전화 보조 (keyring)', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
-  {id: 'muse', name: '뮤원', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'},
-  {id: 'muse2', name: '뮤투', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)'},
+  {id: 'muse', name: '뮤원', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'},
+  {id: 'muse2', name: '뮤투', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행'},
   {id: 'claude_duet', name: '클로드', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유'},
   {id: 'gemini_agent', name: '제미니', icon: '✨', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '제미니 · Antigravity (gemini_agent)', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유'},
   {id: 'notebook', name: '집 노트북', icon: '🖥️', role: '실행', color: 'nb', quota: false, mention: true, mentionAs: '노트북', group: '일일', reset: 'daily04', sub: 'hub-agent — 오더를 실제로 실행', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'},
@@ -2288,7 +2288,7 @@ const AGENT_SECONDARY = {
   cue2: {name: '큐투', icon: '🌀', color: 'cue', duty: '큐의 부계정 — 리서치·팩트체크 보조', aliases: ['큐투', '큐2', 'cue2']},
   vooy2: {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
   keyring2: {name: '키투', icon: '🔑', color: 'key', duty: '키링의 부계정 — 예약·전화 보조', aliases: ['키투', '키링2', '키링투', 'keyring2']},
-  muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
+  muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
   claude_duet: {name: '클로드', icon: '⚡', color: 'nb', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
   gemini_agent: {name: '제미니', icon: '✨', color: 'nb', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', aliases: ['제미니', '안티', '안티그래비티', 'gemini_agent', 'gemini-agent']}
 };
@@ -2365,7 +2365,7 @@ const AGENT_BASES = {
   cue:     {name: '큐',   icon: '🌀', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
   vooy:    {name: '부이', icon: '🫛', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기'},
   keyring: {name: '키링', icon: '🔑', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
-  muse:    {name: '뮤',   icon: '🎵', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'},   // 뮤원·뮤투와 그 다음 호기(muse3 → 뮤3)
+  muse:    {name: '뮤',   icon: '🎵', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'},   // 뮤원·뮤투와 그 다음 호기(muse3 → 뮤3)
   pi:      {name: '피',   icon: '🤖', duty: '피원·피투 보조 — 분산 실행·조사'},
   notebook:{name: '노트북', icon: '🖥️', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'}
 };
@@ -2374,7 +2374,7 @@ function agentAutoInfo(id){
   const k = String(id || '').toLowerCase();
   if(k === 'pi1') return {name: '피원', icon: '🍋', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈'};
   if(k === 'pi2') return {name: '피투', icon: '🤖', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조'};
-  if(k === 'muse') return {name: '뮤원', icon: '🎵', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'};
+  if(k === 'muse') return {name: '뮤원', icon: '🎵', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'};
   const sec = agentSecondaryById(k);          // 사용자 확정 호칭: cue2→큐투 · vooy2→뷔투 · keyring2→키투 · muse2→뮤투
   if(sec) return {name: sec.name, icon: sec.icon, duty: sec.duty};
   const m = /^([a-z][a-z_]*?)(?:_?(\d{1,2}))$/.exec(k);
