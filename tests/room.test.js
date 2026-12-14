@@ -157,7 +157,7 @@ function coreTests() {
     'roomIsNotice', 'roomIsAutoWarn', 'roomIsWatch', 'roomIsMyThing',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
     'ROOM_HIDE', 'roomHidden',
-    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong'];
+    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong', 'roomBoardModel'];
   const mod = { exports: {} };
   try {
     new Function('module', 'exports', m[1] + '\nmodule.exports = {' + names.join(',') + '};')(mod, mod.exports);
@@ -606,7 +606,7 @@ function coreTests() {
     ok(C.roomIsAutoWarn({id: 'x', source: 'portal', summary: '[자동 경고] @큐 …', kind: 'chat'}) === true, '옛 배포 줄은 본문 머리로도 알아본다');
     // 화면 배선 — 탭 버튼 · 기본 내 것 · 감시·경고는 내 것 탭에서도 가린다
     ok(html.indexOf('id="mytabs"') >= 0 && html.indexOf('data-tab="mine"') >= 0 && html.indexOf('data-tab="team"') >= 0, '탭 버튼 두 개(내 것 · 비서끼리)');
-    ok(js.indexOf("let TAB = lsGet('room_tab') === 'team' ? 'team' : 'mine'") >= 0, '기본 탭은 내 것(이 기기 기억은 team 일 때만)');
+    ok(js.indexOf("let TAB = ['mine', 'board', 'team'].indexOf(lsGet('room_tab')) >= 0 ? lsGet('room_tab') : 'mine'") >= 0, '기본 탭은 내 것(mine·board·team 중 기억)');
     ok(js.indexOf("!roomIsWatch(it) && !roomIsAutoWarn(it) &&") >= 0, '감시·자동 경고는 어느 탭에도 타임라인에 안 온다(A-2)');
     ok(js.indexOf("function renderTabs(") >= 0 && js.indexOf("function setTab(") >= 0 && js.indexOf("closest('[data-tab]')") >= 0, '탭 그리기·바꾸기가 연결돼 있다');
     ok(js.indexOf("DM + '/' + (DM ? '' : TAB)") >= 0, '탭이 바뀌면 목록을 다시 그린다(서명에 TAB)');
@@ -879,7 +879,7 @@ function coreTests() {
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-07 — 📁 보고자료함(카드 링크 칩·목록 시트)을 넣으며 v24 · css v21
-    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=22/.test(html), '화면 자산 app.js v25 · app.css v22');
+    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=23/.test(html), '화면 자산 app.js v25 · app.css v23');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
