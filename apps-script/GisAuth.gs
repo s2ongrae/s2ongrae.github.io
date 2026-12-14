@@ -121,6 +121,7 @@ var GisAuth = (function () {
       var n = normEmail(e);
       if (n && adminEmails.indexOf(n) < 0) adminEmails.push(n);
     });
+    var noTrial = o.noTrial === true;               // 개인 포털 — 관리자 말고는 체험 없이 막는다
     var trialDays = isFinite(Number(o.trialDays)) && Number(o.trialDays) > 0 ? Math.floor(Number(o.trialDays)) : TRIAL_DAYS;
     var ttlSec = isFinite(Number(o.sessionTtlSec)) && Number(o.sessionTtlSec) > 0 ? Math.floor(Number(o.sessionTtlSec)) : SESSION_TTL_SEC;
     var skewSec = isFinite(Number(o.clockSkewSec)) ? Math.max(0, Math.floor(Number(o.clockSkewSec))) : CLOCK_SKEW_SEC;
@@ -240,9 +241,9 @@ var GisAuth = (function () {
         name: clip(str(identity && identity.name), MAX_NAME),
         picture: clip(str(identity && identity.picture), MAX_PICTURE),
         role: admin ? 'admin' : 'user',
-        status: admin ? 'active' : 'trial',
+        status: admin ? 'active' : (noTrial ? 'blocked' : 'trial'),
         created_at: iso(now),
-        trial_ends_at: admin ? '' : iso(now + trialDays * DAY_MS),
+        trial_ends_at: (admin || noTrial) ? '' : iso(now + trialDays * DAY_MS),
         active_until: '',
         unlimited: admin,
         note: '',

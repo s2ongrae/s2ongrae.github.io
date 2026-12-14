@@ -21,6 +21,7 @@ const store = () => JSON.parse(authFile().content || '{}');
 
 // 관리자 이메일은 코드가 아니라 속성으로 들어온다(공개 저장소 정책 — privacy-guard)
 S.props.AUTH_ADMIN_EMAILS = ADMIN;
+S.props.AUTH_ALLOW_TRIAL = '1';                 // 체험 판정 시험은 예전 모드로
 
 console.log('1) auth_config — 열쇠 없이 읽는 설정(공개 값만)');
 let r = post({ action: 'auth_config' });
@@ -242,6 +243,15 @@ for (let i = 0; i < 66; i++) { last = login(jwt(900 + i)); codes.push(last.code 
 ok(codes.indexOf('too_many') > 0, '10분에 60번을 넘기면 too_many');
 ok(last.ok === false && last.code === 'too_many', '넘긴 뒤에는 거절');
 ok(/너무 많아요/.test(last.error), '안내 문구');
+
+console.log('6-2) 기본 모드 — 관리자 아닌 새 계정은 체험 없이 막는다');
+delete S.props.AUTH_ALLOW_TRIAL;
+S.addTokeninfo(jwt(30), claim({ email: 'stranger@example.com', sub: 'g-stranger' }));
+r = login(jwt(30));
+ok(!(r.access && r.access.allowed === true), '체험 없이 막힘 — 데이터 접근 불가');
+ok(!r.access || r.access.status !== 'trial', '체험 상태를 만들지 않는다');
+ok(!store().users['stranger@example.com'] || store().users['stranger@example.com'].trial_ends_at === '', '체험 종료일을 기록하지 않는다');
+S.props.AUTH_ALLOW_TRIAL = '1';
 
 console.log(fail ? `\n🔐 GIS 서버 테스트: ${pass}건 통과, ${fail}건 실패` : `🔐 GIS 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail ? 1 : 0);
