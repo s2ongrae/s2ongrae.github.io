@@ -1488,8 +1488,8 @@ const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
 // <AGENTS_SYNC:ag_reserved>
 const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
-const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 // </AGENTS_SYNC:ag_reserved>
+const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
 //  정본은 agents.json — `npm run sync-agents` 로 Code.gs·index.html·room/ 을 함께 갱신한다.
 // <AGENTS_SYNC:ag_builtins>
