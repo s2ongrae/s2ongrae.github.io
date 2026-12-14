@@ -185,14 +185,21 @@
       <summary>🔑 비서 열쇠 발급</summary>
       <label for="ak-as">비서</label>
       <select id="ak-as">
-        <option value="pi1">피원 (pi1 · 총괄)</option><option value="pi2">피투 (pi2)</option>
-        <option value="cue">큐 (cue)</option><option value="cue2">큐투 (cue2)</option>
-        <option value="vooy">부이 (vooy)</option><option value="vooy2">뷔투 (vooy2)</option>
-        <option value="keyring">키링 (keyring)</option><option value="keyring2">키투 (keyring2)</option>
+        <!-- <AGENTS_SYNC:ak_as> -->
+        <option value="*">🔑 공용 비서 열쇠 (모든 비서 1개 통합)</option>
+        <option value="pi1">피원 (pi1 · 총괄)</option>
+        <option value="pi2">피투 (pi2)</option>
+        <option value="cue">큐 (cue)</option>
+        <option value="cue2">큐투 (cue2)</option>
+        <option value="vooy">부이 (vooy)</option>
+        <option value="vooy2">뷔투 (vooy2)</option>
+        <option value="keyring">키링 (keyring)</option>
+        <option value="keyring2">키투 (keyring2)</option>
         <option value="muse">뮤원 (muse)</option>
         <option value="muse2">뮤투 (muse2)</option>
         <option value="claude_duet">클로드 (claude_duet)</option>
         <option value="gemini_agent">제미니 (gemini_agent)</option>
+        <!-- </AGENTS_SYNC:ak_as> -->
       </select>
       <div class="acts">
         <button type="button" id="ak-mint">열쇠 발급</button>

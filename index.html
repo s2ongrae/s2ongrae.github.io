@@ -2131,22 +2131,18 @@ const ORD_DECIDING = {};
 //  · status   : 상태 카드가 읽을 공개 파일(status/agent.json · status/pi2.json)
 //  사용자가 화면에서 추가한 비서는 localStorage(portal_agents_v1)에 쌓여 이 목록 뒤에 붙는다.
 const AGENT_SEED = [
-  {id: 'pi1',        name: '피원',                 icon: '🍋', role: '비서', color: 'pi1', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', status: 'agent.json'},
-  {id: 'pi2',        name: '피투',                 icon: '🤖', role: '비서', color: 'pi2', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조', status: 'pi2.json'},
-  // 2026-11-25(v27) — 폰 부계정 비서 셋. 여기 한 줄씩 있으면 @멘션 칩·말풍선 배지·사용량 카드가 같이 생긴다.
-  {id: 'cue',        name: '큐',                   icon: '🌀', role: '비서', color: 'cue', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '일정 전담·리서치 (cue)', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
-  {id: 'vooy',       name: '부이',                 icon: '🫛', role: '비서', color: 'vooy', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '일정·비교 정리 (vooy)', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기'},
-  {id: 'keyring',    name: '키링',                 icon: '🔑', role: '비서', color: 'key', quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '생활 예약·전화 보조 (keyring)', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
-  // 2026-12-10 — 뮤즈(메타 개인 AI 에이전트)가 편대에 합류. 붉은 분홍 계열 + 음표 마크. 깨우는 방식은 웹훅 없이 주기 확인(poll).
-  //  같은 날 쌍둥이로 나뉘었다 — 뮤원(muse)이 본계정, 뮤투(muse2)가 두 번째 계정(같은 음표 마크의 2호기 = 테두리 + ② 배지).
-  {id: 'muse',       name: '뮤원',                 icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'},
-  {id: 'muse2',      name: '뮤투',                 icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)'},
-  // 2026-12-14 — 클로드 듀엣(레이 님 "클로드 듀엣용 새 포털 핸들"). id 는 claude_duet — claude 는 엔진 이름(payload.engine)이라
-  //  같은 값을 쓰면 사용량 카드(위 '집 노트북 · Claude')·대상 칩(@클로드 엔진)·노트북 워커가 엔진과 이 비서를 구분하지 못한다.
-  {id: 'claude_duet', name: '클로드',                 icon: '⚡', role: '비서', color: 'nb',  quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유'},
-  // 2026-12-14 — 제미니(Antigravity 개인 계정). id 는 gemini_agent — gemini/agy 는 집 노트북 엔진 이름이라 구별한다.
-  {id: 'gemini_agent', name: '제미니',                icon: '✨', role: '비서', color: 'nb',  quota: true,  mention: true,  group: '일일', reset: 'daily04', sub: '제미니 · Antigravity (gemini_agent)', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유'},
-  {id: 'notebook',   name: '집 노트북',            icon: '🖥️', role: '실행', color: 'nb',  quota: false, mention: true,  mentionAs: '노트북', group: '일일', reset: 'daily04', sub: 'hub-agent — 오더를 실제로 실행', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'},
+  // <AGENTS_SYNC:agent_seed>
+  {id: 'pi1', name: '피원', icon: '🍋', role: '비서', color: 'pi1', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', status: 'agent.json'},
+  {id: 'pi2', name: '피투', icon: '🤖', role: '비서', color: 'pi2', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조', status: 'pi2.json'},
+  {id: 'cue', name: '큐', icon: '🌀', role: '비서', color: 'cue', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정 전담·리서치 (cue)', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
+  {id: 'vooy', name: '부이', icon: '🫛', role: '비서', color: 'vooy', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정·비교 정리 (vooy)', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기'},
+  {id: 'keyring', name: '키링', icon: '🔑', role: '비서', color: 'key', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '생활 예약·전화 보조 (keyring)', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
+  {id: 'muse', name: '뮤원', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)'},
+  {id: 'muse2', name: '뮤투', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)'},
+  {id: 'claude_duet', name: '클로드', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유'},
+  {id: 'gemini_agent', name: '제미니', icon: '✨', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '제미니 · Antigravity (gemini_agent)', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유'},
+  {id: 'notebook', name: '집 노트북', icon: '🖥️', role: '실행', color: 'nb', quota: false, mention: true, mentionAs: '노트북', group: '일일', reset: 'daily04', sub: 'hub-agent — 오더를 실제로 실행', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'},
+  // </AGENTS_SYNC:agent_seed>
   {id: 'claude',     name: '집 노트북 · Claude',    icon: '⚡', role: '엔진', color: 'nb',  quota: true,  mention: false, group: '일일', reset: 'daily04', sub: '1순위 엔진'},
   {id: 'agy',        name: '집 노트북 · 제미나이',   icon: '✨', role: '엔진', color: 'nb',  quota: true,  mention: false, group: '일일', reset: 'daily04', sub: '폴백 엔진'},
   {id: 'freellmapi', name: '집 노트북 · FreeLLMAPI', icon: '🆓', role: '엔진', color: 'nb',  quota: true,  mention: false, group: '일일', reset: 'daily04', sub: '무료 게이트웨이'},
@@ -2287,36 +2283,38 @@ async function agentPush(items, removed){
 /** 큐에 처음 말을 건 비서(sources_seen)를 참여자로 자동 합류 — 어느 기기에서든 @멘션으로 부를 수 있게 */
 // 2026-11-25 사용자 확정 — 부계정 비서 호칭. 명부에 오르기 전에도 @멘션·표시 이름이 맞아야 한다.
 //  · 큐투(cue2) · 뷔투(vooy2) · 키투(keyring2) — 옛 부름(@큐2·@부이2·@키링2)도 같은 사람으로 본다.
+// <AGENTS_SYNC:agent_secondary>
 const AGENT_SECONDARY = {
-  cue2:     {name: '큐투', icon: '🌀', color: 'cue', duty: '큐의 부계정 — 리서치·팩트체크 보조', aliases: ['큐투', '큐2', 'cue2']},
-  vooy2:    {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
+  cue2: {name: '큐투', icon: '🌀', color: 'cue', duty: '큐의 부계정 — 리서치·팩트체크 보조', aliases: ['큐투', '큐2', 'cue2']},
+  vooy2: {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
   keyring2: {name: '키투', icon: '🔑', color: 'key', duty: '키링의 부계정 — 예약·전화 보조', aliases: ['키투', '키링2', '키링투', 'keyring2']},
-  muse2:    {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
-  // 2026-12-14 — 클로드 듀엣. 엔진 'claude'(집 노트북 · Claude)와 다른 비서다(마크도 번개 2호기).
+  muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
   claude_duet: {name: '클로드', icon: '⚡', color: 'nb', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
-  // 2026-12-14 — 제미니(Antigravity). 엔진 'gemini'/'agy'(집 노트북 · 제미나이)와 다른 비서다(마크도 스카이 2호기).
   gemini_agent: {name: '제미니', icon: '✨', color: 'nb', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', aliases: ['제미니', '안티', '안티그래비티', 'gemini_agent', 'gemini-agent']}
 };
+// </AGENTS_SYNC:agent_secondary>
 /** id → 부계정 정보(명부에 없을 때 화면·멘션이 쓰는 기본값) */
 function agentSecondaryById(id){ return AGENT_SECONDARY[String(id || '').toLowerCase()] || null; }
 // 2026-11-26 사용자 확정 — **한 비서를 여러 이름으로 부른다**. 어느 쪽으로 적어도 같은 비서 앞으로 간다.
 //  · 보이는 이름은 하나(큐투·뷔투·키투)지만, 입력·멘션은 옛 부름(@큐2·@부이2·@키링2)·영문 id(@cue2)도 받는다.
 //  · 명부(portal_agents_v1·서버 명부)에 같은 이름이 있으면 그쪽이 이긴다(agentMentionMap).
+// <AGENTS_SYNC:agent_aliases>
 const AGENT_ALIASES = {
-  pi1:      ['피원', '피클1', 'pi1', 'pickle1', 'pickle-pi1', '레이의피클', 'pickle', 'pk'],
-  pi2:      ['피투', '피클2', 'pi2', 'pickle2', 'pickle-pi2'],
-  cue:      ['큐', 'cue'],
-  cue2:     ['큐투', '큐2', 'cue2'],
-  vooy:     ['부이', 'vooy'],
-  vooy2:    ['뷔투', '부이2', '부이투', 'vooy2'],
-  keyring:  ['키링', 'keyring'],
+  pi1: ['피원', '피클1', 'pi1', 'pickle1', 'pickle-pi1', '레이의피클', 'pickle', 'pk'],
+  pi2: ['피투', '피클2', 'pi2', 'pickle2', 'pickle-pi2'],
+  cue: ['큐', 'cue'],
+  cue2: ['큐투', '큐2', 'cue2'],
+  vooy: ['부이', 'vooy'],
+  vooy2: ['뷔투', '부이2', '부이투', 'vooy2'],
+  keyring: ['키링', 'keyring'],
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
-  muse:     ['뮤원', '뮤즈', 'muse'],
-  muse2:    ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
-  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],   // 2026-12-14 — 엔진 id(claude)·엔진 이름표(@정품클로드)와 다른 비서
-  gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent'],   // 2026-12-14 — 엔진 id(gemini/agy)·엔진 이름표(@노트북제미나이)와 다른 비서
+  muse: ['뮤원', '뮤즈', 'muse'],
+  muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
+  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],
+  gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent'],
   notebook: ['노트북', '집노트북', 'notebook', 'hub-agent', 'nb']
 };
+// </AGENTS_SYNC:agent_aliases>
 // 나(레이 님)를 가리키는 이름 — 비서에게 가지 않도록 대상으로는 잡지 않는다(ordTargetFromText).
 const AGENT_SELF_ALIASES = ['레이', '성래', '김성래', '레이님', '포털', 'portal', 'me'];
 let AGENT_ALIAS_ID = null;
@@ -2394,21 +2392,23 @@ function agentAutoInfo(id){
  *  외부 CDN·이미지 없이 인라인 SVG 라서 오프라인·작은 화면에서도 깨지지 않는다.
  */
 const MARK_SEED = {
-  pi1:     {c: 'mk-pi1',  g: 'pi',  n: 1},
-  pi2:     {c: 'mk-pi2',  g: 'pi',  n: 2},
-  cue:     {c: 'mk-cue',  g: 'cue', n: 1},
-  cue2:    {c: 'mk-cue2', g: 'cue', n: 2},
-  vooy:    {c: 'mk-vooy', g: 'vooy', n: 1},
-  vooy2:   {c: 'mk-vooy2', g: 'vooy', n: 2},
-  keyring: {c: 'mk-key',  g: 'key', n: 1},
-  keyring2:{c: 'mk-key2', g: 'key', n: 2},
-  muse:    {c: 'mk-muse', g: 'muse', n: 1},
-  muse2:   {c: 'mk-muse2', g: 'muse', n: 2},
-  notebook:{c: 'mk-nb',   g: 'nb',  n: 0},
+  // <AGENTS_SYNC:mark_seed>
+  pi1: {c: 'mk-pi1', g: 'pi', n: 1},
+  pi2: {c: 'mk-pi2', g: 'pi', n: 2},
+  cue: {c: 'mk-cue', g: 'cue', n: 1},
+  cue2: {c: 'mk-cue2', g: 'cue', n: 2},
+  vooy: {c: 'mk-vooy', g: 'vooy', n: 1},
+  vooy2: {c: 'mk-vooy2', g: 'vooy', n: 2},
+  keyring: {c: 'mk-key', g: 'key', n: 1},
+  keyring2: {c: 'mk-key2', g: 'key', n: 2},
+  muse: {c: 'mk-muse', g: 'muse', n: 1},
+  muse2: {c: 'mk-muse2', g: 'muse', n: 2},
+  claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},
+  gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},
+  notebook: {c: 'mk-nb', g: 'nb', n: 0},
+  // </AGENTS_SYNC:mark_seed>
   gemini:  {c: 'mk-gem',  g: 'gem', n: 0},
-  gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},   // 2026-12-14 제미니(Antigravity) — 스파클 계열 2호기(빛 바탕 + ② 배지), 엔진 gemini 와 다른 그림
   claude:  {c: 'mk-cla',  g: 'cla', n: 0},
-  claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},   // 2026-12-14 클로드 듀엣 — 번개 계열 2호기(빛 바탕 + ② 배지), 엔진 claude 와 다른 그림
   portal:  {c: 'mk-me',   g: 'me',  n: 0},
   phone:   {c: 'mk-me',   g: 'me',  n: 0},
   telegram:{c: 'mk-me',   g: 'me',  n: 0},
@@ -4433,7 +4433,9 @@ function renderOrders(){
  *  비서 줄을 누르면 회의실에서 그 비서의 말만 보인다(ordFilterSet who).
  */
 const BRIEF_TTL = 60000;
+// <AGENTS_SYNC:brief_order>
 const BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'];
+// </AGENTS_SYNC:brief_order>
 const BRIEF_ACK_RE = /^(?:@\S+\s*)*(?:네[,.!\s]|넵|확인했어요|확인했습니다|확인 완료|수신 완료|알겠습니다|알겠어요|접수했어요|접수했습니다|접수 완료|잘 받았|받았어요|받았습니다)/;
 const BRIEF_WAKE_TXT = {webhook: '⚡ 즉시', poll: '⏱ 주기 확인', worker: '🖥️ 워커', sheet: '🗂️ 부를 때 시트 확인'};
 let BRIEF = null, BRIEF_BUSY = false, BRIEF_AT = 0, BRIEF_MODE = '';
