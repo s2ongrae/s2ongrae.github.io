@@ -2246,7 +2246,9 @@ function roomReportLinksHtml(it){
     const payload = tmp.payload || {};
     try{
       const ws = roomWsPick(S.wss, S.ws) || 'hub-agent';
-      const d = await api('queue_enqueue', {type: 'claude_prompt', workspace: ws, payload: payload, source: 'portal', client_id: 'portal'});
+      // 🎭 보낸이(2026-12-14 B-1) — 고른 보낸이가 그대로 source 로 간다(포털이면 예전 길). 서버 qqSourceOf_ 가 못박는다.
+      const src = (tmp.source === 'portal' || !roomAgentById(tmp.source)) ? 'portal' : String(tmp.source);
+      const d = await api('queue_enqueue', {type: 'claude_prompt', workspace: ws, payload: payload, source: src, client_id: src});
       if(!d || d.ok !== true){
         const err = new Error((d && (d.error || d.code)) || '서버 확인');
         err.code = d && d.code; err.soft = true;
