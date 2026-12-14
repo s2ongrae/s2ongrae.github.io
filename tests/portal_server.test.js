@@ -3311,9 +3311,9 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(ib.team && Array.isArray(ib.team.members) && ib.team.stalled.map(a => a.id).sort().join() === 'keyring,vooy', '총괄(pi1) 받은편지함에 team·stalled 가 온다');
   ok(ib.team.members.every(a => a.id !== 'notebook') && /queue_reassign/.test(ib.team.how), '팀 현황에 노트북은 빠지고 재배분 방법이 실린다');
   ok(post({ action: 'queue_inbox', key: KS, as: 'cue2' }).team === undefined, '다른 비서 받은편지함에는 team 이 없다');
-  // 2026-12-14 — 편대 감시는 총책(Claude)이 맡는다. 피투(pi2)는 총괄이 아니면 팀 현황을 받지 않는다.
+  // 2026-12-14 — 피투(pi2)는 총괄이 아니어도 읽기 전용 팀 현황(team.read_only=true)을 받는다.
   const ibP2r = post({ action: 'queue_inbox', key: KS, as: 'pi2' });
-  ok(ibP2r.team === undefined, '총괄이 아닌 피투(pi2) 받은편지함에는 team 이 없다(2026-12-14)');
+  ok(ibP2r.team && ibP2r.team.read_only === true && Array.isArray(ibP2r.team.members), '총괄이 아닌 피투(pi2) 받은편지함에도 읽기 전용 team 이 온다');
   ok(ibP2r.relay && ibP2r.relay.me_lead === undefined, '이때 피투는 총괄이 아니다');
 
   // ③ 재배분 — 총괄이 부이 일을 뷔투에게

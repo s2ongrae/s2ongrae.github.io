@@ -31,8 +31,8 @@ const ROOM_AGENTS = [
   {id: 'vooy2', name: '뷔투', icon: '🫛', color: 'vooy', track: 'research', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true, cycle: '10m', strengths: ['일반 문서 정리', '기획안 검토']},
   {id: 'keyring', name: '키링', icon: '🔑', color: 'key', track: 'local', role: '생활 예약', duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true, cycle: '10m(browser)', strengths: ['전화 검증', '예약', '대전 로컬']},
   {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', track: 'local', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true, cycle: '10m', strengths: ['커머스 상품 발굴', '숏폼 대본']},
-  {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
-  {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
+  {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
+  {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', track: 'dev', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'sheet(5m)', strengths: ['플래너북 코드·PR·배포', '개발 총책']},
   {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', track: 'dev', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']}
 ];
