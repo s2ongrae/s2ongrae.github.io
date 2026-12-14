@@ -49,7 +49,7 @@ const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-// 2026-12-14 — 총책 Claude 권한 정리(#39) · 클로드 듀엣(#38) · 제미니(Antigravity, gemini_agent) 합류를 담았다.
+// 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
 const SERVER_VERSION = '2026-12-14.gemini-agent';
 function doGet(e) {
   const p = (e && e.parameter) || {};
