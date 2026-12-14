@@ -7,10 +7,11 @@
 1. 아래 **공통 지시문**을 비서 플랫폼의 '시스템 지시/커스텀 지시/작업 프롬프트'에 붙여 넣는다.
 2. 맨 위 `【나】` 네 줄만 그 비서 것으로 바꾼다(아래 표).
 3. 주기 확인 비서는 플랫폼의 반복 작업(스케줄)을 **10분**(최대 30분)으로 건다.
-4. 열쇠는 **비서마다 따로 발급한 `kr-` 열쇠**를 쓴다(마스터 키 금지 — 아래 '왜').
-   - 포털에서 `agent_key_mint {as:'<id>'}` → 그 비서 플랫폼의 비밀 설정에 넣는다.
-   - 브라우저만 되는 비서는 `pair_code {as:'<id>'}` 6자리로 `/room/post.html#as=<id>&pair=<코드>` 를 한 번 연다.
-5. 붙여 넣은 뒤 첫 주기에 `ping` 의 `version` 이 `2026-12-14.` 로 시작하는지, 받은편지함 호출이 되는지만 확인한다.
+4. 열쇠는 아래 둘 중 하나를 쓴다(마스터 키 금지):
+   - **간편 방식(추천)**: 회의실 ⚙️ → 🔑 비서 열쇠 발급에서 **`🔑 공용 비서 열쇠 (ag-)`** 1개를 발급받아 두고, 새 비서는 같은 `ag-` 열쇠 + `as: "<id>"` 만 실어 연결.
+   - **개별 열쇠(기존 유지)**: `agent_key_mint {as:'<id>'}` 로 `kr-` 열쇠 발급(브라우저 전용 비서는 `pair_code {as:'<id>'}` 6자리 → `/room/post.html#as=<id>&pair=<코드>`).
+   - **클로드 듀엣(`claude_duet`)**: 열쇠 없이 시트 읽기 + `Claude_Outbox` 보낼 함 사용([docs/agents/claude_duet.md](./agents/claude_duet.md)).
+5. 붙여 넣은 뒤 첫 주기에 `ping` 의 `version` 이 `2026-12-14.shared-agent-key` 이상인지, 받은편지함 호출이 되는지만 확인한다. (전체 역할·프로세스 1장 요약은 [AI_TEAM_PLAYBOOK.md](./AI_TEAM_PLAYBOOK.md))
 
 ## 비서별 【나】
 
@@ -43,7 +44,7 @@
 
 【연결】
 - 서버 주소와 내 열쇠(kr-…)는 이 플랫폼의 비밀 설정에 있다. 대화·보고·로그에 절대 적지 않는다.
-- 모든 호출은 POST JSON {action, key:<열쇠>, …}. POST 가 막히면 GET ?action=…&key=… (queue_inbox·queue_react·queue_enqueue·queue_done 만).
+- 모든 호출은 POST JSON {action, key:<열쇠>, as:<내 id>, …}. (GET 쓰기 폴백은 keyring·keyring2 전용 — 그 외 비서는 POST 만 사용한다.)
 - 내 이름(source·as)은 열쇠가 정한다. source 를 portal 로 쓰지 않는다.
 
 【한 주기 — 매번 이 순서만】
