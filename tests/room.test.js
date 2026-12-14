@@ -900,6 +900,23 @@ function coreTests() {
     ok(/\.act\.retry\{/.test(css), '다시 보내기 버튼 모양');
   }
 
+  console.log('R) 📋 작업·완료 보드 · 입력바 옵션 슬림화 · 탭 대비 수정 (2026-12-14)');
+  {
+    const sample = [
+      {id: 'b1', source: 'portal', target: 'gemini_agent', kind: 'chat', status: 'RUNNING', summary: 'UI 개선', claimed_by: 'gemini_agent', created_at: '2026-12-14T17:00:00+09:00'},
+      {id: 'b2', source: 'portal', target: 'pi1', kind: 'chat', status: 'PENDING', summary: '유튜브 업로드', created_at: '2026-12-14T17:05:00+09:00'},
+      {id: 'b3', source: 'portal', target: 'muse', kind: 'chat', status: 'DONE', summary: '인스타 업로드', result: '업로드 완료 https://instagram.com/p/1', created_at: '2026-12-14T16:00:00+09:00', finished_at: '2026-12-14T16:10:00+09:00'},
+      {id: 'b4', source: 'portal', target: 'cue', kind: 'chat', status: 'FAILED', summary: '리서치', error: '시간 초과', created_at: '2026-12-14T15:00:00+09:00'}
+    ];
+    const m = C.roomBoardModel(sample);
+    ok(m.running.length === 1 && m.running[0].it.id === 'b1', '작업보드: RUNNING 1건 분류');
+    ok(m.waiting.length === 1 && m.waiting[0].it.id === 'b2', '작업보드: PENDING/WAITING 1건 분류');
+    ok(m.done.length === 2 && m.done[0].it.id === 'b3' && m.done[1].failed === true, '작업보드: DONE·FAILED 최근 완료 분류');
+    ok(/id="tab-board"/.test(html) && /id="tab-board-n"/.test(html), '상단 탭에 📋 작업·완료 탭과 진행 배지');
+    ok(/id="cmp-opt-btn"/.test(html) && /id="cmp-opts"[^>]*hidden/.test(html), '입력바 보낸이·모드 옵션은 기본 접힘');
+    ok(!/\.mtb\.on\{[^}]*var\(--ink\)/.test(css), '미정의 var(--ink) 버그 제거(활성 탭 고대비 보장)');
+  }
+
   console.log('O) 비밀값 하드코딩 없음 (공개 저장소)');
   const all = html + js + css + sw;
   ok(!/AKfycb[0-9A-Za-z_-]{20,}/.test(all), 'Apps Script 주소 없음');
