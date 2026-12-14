@@ -6355,6 +6355,7 @@ function gisAuth_(make) {
     sessionSecret: gisSessionSecret_(!!make),
     adminEmails: gisAdminEmails_(),
     trialDays: GIS_TRIAL_DAYS,
+    noTrial: String(PropertiesService.getScriptProperties().getProperty('AUTH_ALLOW_TRIAL') || '') !== '1',   // 개인 포털 — 기본은 관리자 외 새 계정을 체험 없이 막는다(AUTH_ALLOW_TRIAL=1 이면 예전 3일 체험)
     now: function () { return Date.now(); },
     hmac: function (msg, secret) {
       // base64url — padding(=)은 떼어 낸다(토큰이 URL·헤더 어디에도 그대로 실릴 수 있게).

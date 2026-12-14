@@ -21,6 +21,7 @@ const authFile = () => { const r = S.ROOT.folders.find(f => f.name === '김성�
 const store = () => JSON.parse(authFile().content || '{}');
 
 S.props.AUTH_ADMIN_EMAILS = ADMIN;
+S.props.AUTH_ALLOW_TRIAL = '1';                 // 체험 판정 시험은 예전 모드로
 S.props.GOOGLE_OAUTH_CLIENT_ID = CID;
 
 console.log('1) 세션이 없거나 틀리면 데이터 문은 그대로 잠겨 있다');
