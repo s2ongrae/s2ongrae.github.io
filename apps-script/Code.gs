@@ -50,7 +50,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
 // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
-const SERVER_VERSION = '2026-12-14.gemini-agent';
+// 2026-12-14 — 클로드 듀엣을 열쇠 없이(시트 읽기 + 보낼 함) 쓰도록 보낼 함을 고쳤다(-duet-sheet).
+const SERVER_VERSION = '2026-12-14.duet-sheet';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -5017,7 +5018,9 @@ function queueBrief(body) {
   try { hooks = qqWebhookMap_(); } catch (err) { hooks = {}; }
   const checks = qqCheckLogAll_();
   agents.forEach(function (a) {
-    a.wake = a.id === 'notebook' ? 'worker' : (hooks[a.id] ? 'webhook' : 'poll');
+    //  2026-12-14 — 클로드 듀엣(claude_duet)은 열쇠 없이, 레이 님이 부를 때 시트를 읽고 보낼 함으로 답한다('sheet').
+    //  시트를 읽는 건 서버에 흔적이 안 남아 '확인 없음(no_check)' 판정은 하지 않는다. 미전달·접수 없음 판정은 그대로.
+    a.wake = a.id === 'notebook' ? 'worker' : (a.id === 'claude_duet' ? 'sheet' : (hooks[a.id] ? 'webhook' : 'poll'));
     a.last_check_at = clip(checks[a.id] || '', 40);
   });
   // 2026-12-03 — 🚨 멈춘 비서 · 일감 수 (사용자 "애들이 잘 못 읽고 대화에 못 끼거나 일을 안 하더라 · 일 시키는 체계도")
@@ -6603,14 +6606,21 @@ function authSessionReset() {
     note: '세션 서명 키를 바꿨어요 — 모든 기기가 다시 구글 로그인해야 합니다(등록·권한은 그대로예요).' };
 }
 
-// ── 📮 총책 Claude 보낼 함 (2026-12-14) ─────────────────────────────
-//  레이 님 지시("니가 최종 책임자") — 총책 Claude 는 비서 열쇠를 안전하게 둘 곳이 없다. 대신 Command Hub 시트의
-//  'Claude_Outbox' 탭에 한 줄(받는 비서·본문)을 적으면, 이 함수가 5분마다 읽어 회의실에 source:'claude' 대화로 올린다.
+// ── 📮 클로드 듀엣 보낼 함 (2026-12-14) ─────────────────────────────
+//  레이 님 지시("니가 최종 책임자", "굳이 키 없어도 될거같은데") — 레이 님이 부를 때 시트를 읽는다 — 클로드 듀엣(claude_duet)은 비서 열쇠를 안전하게 둘 곳이 없다.
+//  대신 Command Hub 시트의 'Claude_Outbox' 탭에 한 줄을 적으면, 이 함수가 5분마다 읽어 회의실에 source:'claude_duet' 로 올린다.
+//  (처음엔 source:'claude' 였는데, #38 부터 'claude' 는 노트북 AI 엔진(@정품클로드) 이름이라 클로드 듀엣 이름으로 바꿨다.)
 //  · 대화(chat)만 — 실행 오더·승인 요청은 못 만든다. 받는 곳은 비서 id·all·portal 만.
-//  · 한 번에 최대 CO_MAX_PER_RUN 줄. 올린 줄은 status=sent + queue_id, 실패한 줄은 status=error + note.
+//  · done 칸에 yes/true → 결과 보고(payload.done:true, 원글을 닫는다).
+//  · emoji 칸(👀·🔧·✅·🙅 또는 seen·working·done·na) + reply_to → 그 말에 claude_duet 이름으로 반응. 본문이 없으면 반응만 한다.
+//  · 처리한 줄이 있으면 claude_duet 의 '마지막 확인'을 남긴다.
+//  · 한 번에 최대 CO_MAX_PER_RUN 줄. 올린 줄은 status=sent(반응만 한 줄은 reacted) + queue_id, 실패한 줄은 status=error + note.
+//  · 예전 탭(머리글 7칸)이면 done·emoji 칸을 머리글 끝에 스스로 붙인다.
 //  · 시간 트리거는 레이 님이 편집기에서 installClaudeOutboxTrigger() 를 한 번 실행해야 생긴다(Claude 가 켤 수 없다).
 const CO_TAB = 'Claude_Outbox';
-const CO_HEAD = ['at', 'target', 'prompt', 'reply_to', 'status', 'queue_id', 'note'];
+const CO_HEAD = ['at', 'target', 'prompt', 'reply_to', 'status', 'queue_id', 'note', 'done', 'emoji'];
+const CO_HEAD_OPTIONAL = ['done', 'emoji'];
+const CO_AS = 'claude_duet';
 const CO_MAX_PER_RUN = 10;
 const CO_BUSY_KEY = 'claude_outbox_busy';
 /** 받는 곳 검사 — 비서 id·all·portal. 이름(@피원)도 id 로 바꿔 받는다. */
@@ -6635,7 +6645,20 @@ function coEnvelopeOf_(row, ws) {
     if (!/^Q-[0-9A-Za-z-]{6,40}$/.test(re)) return { error: 'reply_to 모양이 올바르지 않아요' };
     payload.reply_to = re;
   }
-  return { body: { type: 'claude_prompt', workspace: ws, source: 'claude', payload: payload } };
+  if (coYes_(row.done)) payload.done = true;
+  return { body: { type: 'claude_prompt', workspace: ws, source: CO_AS, payload: payload } };
+}
+/** done 칸 — yes·y·true·1·o·✅ 이면 결과 보고. */
+function coYes_(v) {
+  const t = String(v == null ? '' : v).trim().toLowerCase();
+  return v === true || ['yes', 'y', 'true', '1', 'o', '✅', '예', '네'].indexOf(t) >= 0;
+}
+/** emoji 칸 → 반응 이모지('' 이면 없음, null 이면 잘못된 값). */
+function coEmojiOf_(v) {
+  let e = String(v == null ? '' : v).replace(/️/g, '').trim();
+  if (!e) return '';
+  if (QQ_REACT_ALIAS[e.toLowerCase()]) e = QQ_REACT_ALIAS[e.toLowerCase()];
+  return QQ_REACT_EMOJI.indexOf(e) >= 0 ? e : null;
 }
 /** 탭을 열고(없으면 머리글과 함께 만들고) 머리글 위치를 돌려준다. */
 function coOpen_() {
@@ -6654,10 +6677,18 @@ function coOpen_() {
     sh.getRange(1, 1, 1, CO_HEAD.length).setValues([CO_HEAD.slice(0)]);
     head = CO_HEAD.slice(0);
   }
+  // 예전 탭(7칸)이면 done·emoji 칸을 머리글 끝에 붙인다.
+  let used = head.length;
+  while (used > 0 && !head[used - 1]) used--;
+  const add = CO_HEAD_OPTIONAL.filter(function (k) { return head.indexOf(k) < 0; });
+  if (add.length) {
+    sh.getRange(1, used + 1, 1, add.length).setValues([add]);
+    head = head.slice(0, used).concat(add);
+  }
   const col = {};
   CO_HEAD.forEach(function (k) { col[k] = head.indexOf(k); });
   if (col.target < 0 || col.prompt < 0 || col.status < 0) throw qqErr_('schema', CO_TAB + ' 탭 머리글이 달라요.');
-  return { sh: sh, col: col, width: width };
+  return { sh: sh, col: col, width: Math.max(width, head.length) };
 }
 /** ⏱ 5분 트리거가 부른다 — 새 줄을 회의실에 올린다. 결과 요약을 돌려준다(편집기에서 직접 실행해도 된다). */
 function claudeOutboxPump() {
@@ -6675,27 +6706,45 @@ function claudeOutboxPump() {
     for (let i = 0; i < vals.length && done < CO_MAX_PER_RUN; i++) {
       const v = vals[i];
       const pick = function (k) { return box.col[k] >= 0 ? v[box.col[k]] : ''; };
+      while (v.length < box.width) v.push('');
       if (String(pick('status') || '').trim()) continue;
-      if (!String(pick('target') || '').trim() && !String(pick('prompt') || '').trim()) continue;
+      const hasMsg = !!String(pick('prompt') || '').trim();
+      const emoRaw = String(pick('emoji') || '').trim();
+      if (!String(pick('target') || '').trim() && !hasMsg && !emoRaw) continue;
       const rowNo = i + 2;
-      const env = coEnvelopeOf_({ target: pick('target'), prompt: pick('prompt'), reply_to: pick('reply_to') }, ws);
       let status = 'error', qid = '', note = '';
-      if (env.error) note = env.error;
+      const emoji = coEmojiOf_(emoRaw);
+      const re = String(pick('reply_to') || '').trim();
+      if (emoji === null) note = 'emoji 는 ' + QQ_REACT_EMOJI.join(' ') + ' 중 하나여야 해요';
+      else if (emoji && !/^Q-[0-9A-Za-z-]{6,40}$/.test(re)) note = '반응하려면 reply_to 에 그 말 id 가 있어야 해요';
       else {
         try {
-          const r = queueEnqueue(env.body);
-          qid = String((r && (r.id || (r.item && r.item.id))) || '');
-          status = 'sent';
-        } catch (e) { note = clip(String((e && e.message) || e), 120); }
+          if (emoji) {
+            queueReact({ id: re, emoji: emoji, as: CO_AS });
+            status = 'reacted'; qid = re;
+          }
+          if (hasMsg || !emoji) {
+            const env = coEnvelopeOf_({ target: pick('target'), prompt: pick('prompt'), reply_to: re, done: pick('done') }, ws);
+            if (env.error) { status = 'error'; note = (emoji ? '반응은 했어요 · ' : '') + env.error; }
+            else {
+              const r = queueEnqueue(env.body);
+              if (r && r.ok === false) { status = 'error'; note = clip(String(r.note || r.code || '접수 안 됨'), 120); }
+              else { qid = String((r && (r.id || (r.item && r.item.id))) || ''); status = 'sent'; }
+            }
+          }
+        } catch (e) { status = 'error'; note = clip(String((e && e.message) || e), 120); }
       }
       // 줄 전체를 한 번에 되쓴다(칸 위치가 어디든 같은 줄 안에서만 바뀐다).
       v[box.col.status] = status;
       if (box.col.queue_id >= 0) v[box.col.queue_id] = qid;
       if (box.col.note >= 0) v[box.col.note] = note;
       box.sh.getRange(rowNo, 1, 1, box.width).setValues([v]);
-      if (status === 'sent') res.sent.push(qid); else res.errors.push({ row: rowNo, note: note });
+      if (status === 'sent') res.sent.push(qid);
+      else if (status === 'reacted') (res.reacted = res.reacted || []).push(qid);
+      else res.errors.push({ row: rowNo, note: note });
       done++;
     }
+    if (done) qqCheckMark_(CO_AS);   // 처리한 줄이 있으면 클로드 듀엣의 '마지막 확인'
   } finally {
     cache.remove(CO_BUSY_KEY);
   }
@@ -6708,7 +6757,7 @@ function installClaudeOutboxTrigger() {
     if (t.getHandlerFunction() === 'claudeOutboxPump') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('claudeOutboxPump').timeBased().everyMinutes(5).create();
-  Logger.log('Claude 보낼 함 연결 완료 — ' + CO_TAB + ' 탭을 5분마다 읽어 회의실에 올려요.');
+  Logger.log('클로드 듀엣 보낼 함 연결 완료 — ' + CO_TAB + ' 탭을 5분마다 읽어 회의실에 올려요.');
 }
 /** 끄기 — 트리거만 지운다(탭과 기록은 그대로). */
 function removeClaudeOutboxTrigger() {

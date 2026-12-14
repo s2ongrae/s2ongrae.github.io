@@ -239,7 +239,7 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 ## 🧭 총책 Claude · 권한 정리 (2026-12-14)
 
 - **총책은 Claude**(레이 님 지정). 레이 님 말을 일로 나눠 회의실에 `@역할 + 본문` 으로 보낸다. 회의실 이름표는 `claude` — 2026-12-14 부터 엔진 칸 이름표가 `@정품클로드` · `@노트북제미나이` 이고, `@클로드` 는 `claude_duet`(클로드 듀엣), `@제미니`·`@안티` 는 `gemini_agent`(Antigravity 제미니) 몫이다.
-- **보낼 함**: Command Hub 시트의 `Claude_Outbox` 탭(at · target · prompt · reply_to · status · queue_id · note)에 한 줄을 적으면, 서버의 `claudeOutboxPump()` 가 5분마다 읽어 `source:'claude'` 대화로 올린다. 대화(chat)만 되고 실행 오더는 못 만든다. 트리거는 레이 님이 편집기에서 `installClaudeOutboxTrigger()` 를 한 번 실행해야 켜진다(끄기: `removeClaudeOutboxTrigger()`).
+- **보낼 함**: Command Hub 시트의 `Claude_Outbox` 탭(at · target · prompt · reply_to · status · queue_id · note · done · emoji)에 한 줄을 적으면, 서버의 `claudeOutboxPump()` 가 5분마다 읽어 클로드 듀엣(`source:'claude_duet'`) 대화로 올린다. `done=yes` 면 결과 보고(원글 닫음), `emoji`(👀·🔧·✅·🙅)+`reply_to` 면 그 말에 반응. 대화(chat)만 되고 실행 오더·승인 요청은 못 만든다. 트리거는 레이 님이 편집기에서 `installClaudeOutboxTrigger()` 를 한 번 실행해야 켜진다(끄기: `removeClaudeOutboxTrigger()`). 2026-12-14 `duet-sheet` 부터 — 그 전에는 `source:'claude'`(엔진 이름)로 올라갔다.
 - **피원(pi1)** 은 결과 합치기·배분 담당. 재배분 권한(`queue_reassign`)과 팀 현황(받은편지함 `team`)은 그대로 피원·지금 총괄만.
 - **피투(pi2)** 는 팀 현황을 더 받지 않는다(편대 감시는 총책이 맡는다).
 - **수익 기록 쓰기(`reward_add`)** 는 실제로 적립을 남기는 피원·피투 열쇠만. 다른 비서는 읽기(`reward_summary`·`reward_list`)만.
