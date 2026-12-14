@@ -165,22 +165,24 @@ function coreTests() {
   const C = mod.exports;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  console.log('F) 편대 11명 · 멘션 칩 14개');
-  ok(C.ROOM_AGENTS.length === 11, '편대 11명');
-  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투']), '멘션 칩 14개·순서(노트북 뒤에 엔진 이름, 뮤원·뮤투는 맨 뒤)');
-  // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@제미나이·@클로드)은 편대 9명이 아니라 엔진 대상이다
+  console.log('F) 편대 12명 · 멘션 칩 15개');
+  ok(C.ROOM_AGENTS.length === 12, '편대 12명');
+  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet']), '편대 순서·id');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '클로드']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·클로드)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드']), '멘션 칩 15개·순서(노트북 뒤에 엔진 이름, 비서 클로드는 맨 뒤)');
+  // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@제미나이·@정품클로드)은 편대가 아니라 엔진 대상이다
   ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
   ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
-  ok(C.roomEngineTarget('gemini').label === '@제미나이' && C.roomEngineTarget('CLAUDE').label === '@클로드' && C.roomEngineTarget('notebook') === null, '엔진 대상 판정(대소문자·남의 이름)');
+  ok(C.roomEngineTarget('gemini').label === '@제미나이' && C.roomEngineTarget('CLAUDE').label === '@정품클로드' && C.roomEngineTarget('notebook') === null, '엔진 대상 판정(대소문자·남의 이름)');
+  ok(C.roomEngineTarget('claude_duet') === null, 'claude_duet 는 엔진 대상이 아니다');
   // 2026-12-13 A-5(회의실 정비안) — 시험·게이트웨이 계정은 말 걸기 버튼·현황판에서 숨긴다(데이터는 남는다)
   ok(eq(C.ROOM_HIDE, ['audit', 'zztest', 'freellmapi']), '숨김 목록 = audit·zztest·freellmapi');
   ok(C.roomHidden('audit') && C.roomHidden('ZZTEST') && C.roomHidden('freellmapi') && !C.roomHidden('cue') && !C.roomHidden(''), '숨김 판정(대소문자·빈 값)');
-  ok(C.roomTargetLabel('gemini').label === '@제미나이' && C.roomTargetLabel('claude').label === '@클로드', '대상 라벨이 @노트북이 아니라 엔진 이름');
+  ok(C.roomTargetLabel('gemini').label === '@제미나이' && C.roomTargetLabel('claude').label === '@정품클로드' && C.roomTargetLabel('claude_duet').label === '@클로드', '대상 라벨 — 엔진은 @정품클로드, 비서는 @클로드');
   ok(C.roomTargetKey({target: 'gemini'}) === 'notebook' && C.roomNeedsWorker({target: 'gemini', kind: 'chat', source: 'portal'}) === true, '엔진 대상 대화는 노트북이 집는다');
   ok(C.roomTargetView({target: 'gemini'}) === 'gemini' && C.roomTargetView({target: 'cue'}) === 'cue' && C.roomTargetView({}) === 'notebook', '말풍선 표시 — 엔진 이름 그대로, 나머지는 예전 그대로');
-  ok(C.roomTargetFromText('@제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@클로드 PR 봐') === 'claude', '글로 적은 @제미나이·@클로드도 그 엔진 앞으로');
+  ok(C.roomTargetFromText('@제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@정품클로드 PR 봐') === 'claude', '글로 적은 @제미나이·@정품클로드도 그 엔진 앞으로');
+  ok(C.roomTargetFromText('@클로드 플래너북 PR 봐') === 'claude_duet' && C.roomTargetFromText('@클로드듀엣 봐') === 'claude_duet', '글로 적은 @클로드·@클로드듀엣은 새 비서 앞으로');
   ok(C.ROOM_AGENTS.every(a => a.duty && a.icon), '모두 역할 한 줄·이모지가 있음');
 
   console.log('G) @멘션 → 대상 (긴 이름 우선 · 조사 허용 · 옛 부름)');
@@ -709,7 +711,7 @@ function coreTests() {
     const mark = id => C.roomMark(id);
     const IDS = C.ROOM_AGENTS.map(a => a.id);
     const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-    ok(new Set(sigs).size === 11, '편대 11명의 마크가 모두 다르다');
+    ok(new Set(sigs).size === 12, '편대 12명의 마크가 모두 다르다');
     ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피원은 초록 채움 · 피투는 청록 테두리');
     ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐는 다크 채움 · 큐투는 밝은 테두리');
     ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이는 보라 채움 · 뷔투는 테두리');
@@ -718,6 +720,8 @@ function coreTests() {
     ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 마크·1호기 배지');
     ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열의 2호기(테두리·② 배지)');
     ok(C.roomMarkInfo('뮤투').c === 'mk-muse2' && C.roomMarkInfo('muse2').n === 2, '옛 부름(뮤즈투)도 같은 마크');
+    ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')) && C.roomMarkInfo('클로드').c === 'mk-cla2', '클로드(듀엣)는 번개 계열 2호기 — 옛 부름(클로드)도 같은 마크');
+    ok(/class="mk mk-cla"/.test(mark('claude')) && !/mk-b/.test(mark('claude')), '엔진 claude 마크는 그대로(새 비서와 섞이지 않는다)');
     ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('cue2')), '1·2 숫자 배지로 호기를 가른다');
     ok(!/mk-b/.test(C.roomMark('cue2', {mini: true})), '작은 칩(mini)은 배지를 뻐다');
     ok(/<svg/.test(mark('keyring')) && !/<img|https?:\/\//.test(IDS.map(mark).join('')), '외부 이미지 없이 인라인 SVG');
@@ -728,7 +732,7 @@ function coreTests() {
     ok(C.roomMarkInfo('모르는이름').g === 'me' && C.roomMarkInfo('portal').c === 'mk-me', '모르는 id 는 내 마크로 안전하게');
     // 화면 곳곳이 같은 마크를 쓴다
     ok(/roomMark\(/.test(js) && (js.match(/roomMark\(/g) || []).length >= 8, '아바타·이름·칩·관제·서람이 모두 roomMark 를 쓴다');
-    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css) && /\.mk-muse2\{/.test(css), '마크·테두리·계열 색 스타일(뮤투 색 포함)');
+    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css) && /\.mk-muse2\{/.test(css) && /\.mk-cla2\{/.test(css), '마크·테두리·계열 색 스타일(뮤투·클로드 색 포함)');
     // 2026-11-27 — 첨부 사진은 <img> 로 그리지만 주소는 서버(file_get)가 준 data URL 뿐이다.
     ok(!/<img[^>]+src=\\s*["']?https?:/i.test(js) && !/cdn\.[a-z]/i.test(css), '바깥 CDN 이미지에 기대지 않는다(첨부는 서버에서 받는다)');
   }
