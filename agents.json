@@ -1,6 +1,38 @@
 {
   "version": 1,
   "note": "비서 1명 추가/수정 시 이 파일만 고치고 `npm run sync-agents` 실행 -> Code.gs · index.html · room/ 자동 동기화",
+  "tracks": [
+    {
+      "id": "ops",
+      "name": "총괄·유튜브",
+      "icon": "🧭",
+      "desc": "일상 오더 창구 · 팀 배분 · 유튜브 전권"
+    },
+    {
+      "id": "dev",
+      "name": "개발·설계·QA",
+      "icon": "🛠️",
+      "desc": "SaaS 기획·코딩·보안·UI/UX·원격 실행"
+    },
+    {
+      "id": "sns",
+      "name": "SNS·발행",
+      "icon": "📱",
+      "desc": "인스타·스레드 업로드 전권 · 생활 대행"
+    },
+    {
+      "id": "research",
+      "name": "일정·리서치·정리",
+      "icon": "🔍",
+      "desc": "캘린더 전담 · 최신 조사 · PDF/문서 정리"
+    },
+    {
+      "id": "local",
+      "name": "생활·예약·커머스",
+      "icon": "🔑",
+      "desc": "전화 검증 · 예약 · 로컬/커머스 · 숏폼 대본"
+    }
+  ],
   "agents": [
     {
       "id": "pi1",
@@ -59,7 +91,8 @@
       ],
       "autoApproved": [
         "youtube_upload"
-      ]
+      ],
+      "track": "ops"
     },
     {
       "id": "pi2",
@@ -113,7 +146,8 @@
       ],
       "autoApproved": [
         "youtube_upload"
-      ]
+      ],
+      "track": "ops"
     },
     {
       "id": "cue",
@@ -159,7 +193,8 @@
       "autoApproved": [
         "calendar_create",
         "calendar_update"
-      ]
+      ],
+      "track": "research"
     },
     {
       "id": "cue2",
@@ -205,7 +240,8 @@
       "autoApproved": [
         "calendar_create",
         "calendar_update"
-      ]
+      ],
+      "track": "research"
     },
     {
       "id": "vooy",
@@ -250,7 +286,8 @@
         "후보 비교",
         "체크리스트"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "research"
     },
     {
       "id": "vooy2",
@@ -295,7 +332,8 @@
         "일반 문서 정리",
         "기획안 검토"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "research"
     },
     {
       "id": "keyring",
@@ -340,7 +378,8 @@
         "예약",
         "대전 로컬"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "local"
     },
     {
       "id": "keyring2",
@@ -385,7 +424,8 @@
         "커머스 상품 발굴",
         "숏폼 대본"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "local"
     },
     {
       "id": "muse",
@@ -435,7 +475,8 @@
       "autoApproved": [
         "instagram_upload",
         "threads_upload"
-      ]
+      ],
+      "track": "sns"
     },
     {
       "id": "muse2",
@@ -487,7 +528,8 @@
       "autoApproved": [
         "instagram_upload",
         "threads_upload"
-      ]
+      ],
+      "track": "sns"
     },
     {
       "id": "claude_duet",
@@ -542,7 +584,8 @@
         "플래너북 코드·PR·배포",
         "개발 총책"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "dev"
     },
     {
       "id": "gemini_agent",
@@ -599,7 +642,8 @@
         "보안·코드 리뷰",
         "Chrome DevTools UI/UX·QA"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "dev"
     },
     {
       "id": "notebook",
@@ -650,7 +694,8 @@
         "토스 동기화",
         "숏폼 렌더"
       ],
-      "autoApproved": []
+      "autoApproved": [],
+      "track": "dev"
     }
   ],
   "engineChips": [

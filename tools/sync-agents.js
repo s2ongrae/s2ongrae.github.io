@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const CHECK = process.argv.includes('--check');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'agents.json'), 'utf8'));
 const agents = cfg.agents || [];
+const tracks = cfg.tracks || [];
 const engineChips = cfg.engineChips || [];
 
 // 1) 정본 유효성 검사
@@ -82,8 +83,21 @@ const idxMarks = byBrief.map(a => `  ${a.id}: {c: ${sq(a.mark.c)}, g: ${sq(a.mar
 const idxBriefOrder = `const BRIEF_ORDER = ${arr(byBrief.map(a => a.id))};`;
 
 // ── room/app.js ──
-const roomAgents = 'const ROOM_AGENTS = [\n' +
-  byRoom.map(a => `  {id: ${sq(a.id)}, name: ${sq(a.roomName || a.name)}, icon: ${sq(a.icon)}, color: ${sq(a.color)}, role: ${sq(a.roomRole)}, duty: ${sq(a.roomDuty || a.duty)}, quota: ${a.quota}}`).join(',\n') +
+const roomTracks = 'const ROOM_TRACKS = [\n' +
+  tracks.map(t => `  {id: ${sq(t.id)}, name: ${sq(t.name)}, icon: ${sq(t.icon)}, desc: ${sq(t.desc)}}`).join(',\n') +
+  '\n];';
+
+const roomAgents = roomTracks + '\nconst ROOM_AGENTS = [\n' +
+  byRoom.map(a => {
+    const parts = [
+      `id: ${sq(a.id)}`, `name: ${sq(a.roomName || a.name)}`, `icon: ${sq(a.icon)}`, `color: ${sq(a.color)}`,
+      `track: ${sq(a.track || 'ops')}`, `role: ${sq(a.roomRole)}`, `duty: ${sq(a.roomDuty || a.duty)}`, `quota: ${a.quota}`
+    ];
+    if (a.cycle) parts.push(`cycle: ${sq(a.cycle)}`);
+    if (a.strengths && a.strengths.length) parts.push(`strengths: ${arr(a.strengths)}`);
+    if (a.autoApproved && a.autoApproved.length) parts.push(`autoApproved: ${arr(a.autoApproved)}`);
+    return `  {${parts.join(', ')}}`;
+  }).join(',\n') +
   '\n];';
 
 const roomChipsList = ['@전체'];

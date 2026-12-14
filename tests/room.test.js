@@ -157,7 +157,8 @@ function coreTests() {
     'roomIsNotice', 'roomIsAutoWarn', 'roomIsWatch', 'roomIsMyThing',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
     'ROOM_HIDE', 'roomHidden',
-    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong', 'roomBoardModel'];
+    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong', 'roomBoardModel',
+    'ROOM_TRACKS', 'roomTrackOf', 'roomCycleLabel', 'roomAuthLabels', 'roomGroupedAgents'];
   const mod = { exports: {} };
   try {
     new Function('module', 'exports', m[1] + '\nmodule.exports = {' + names.join(',') + '};')(mod, mod.exports);
@@ -878,8 +879,8 @@ function coreTests() {
     ok(/ROOM_VER = 'room-v13'/.test(sw), 'sw 캐시 버전 v13(2026-12-13 내 것 탭)');
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
-    // 2026-12-07 — 📁 보고자료함(카드 링크 칩·목록 시트)을 넣으며 v24 · css v21
-    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=23/.test(html), '화면 자산 app.js v25 · app.css v23');
+    // 2026-12-14 — 역할군 그룹핑 · 배지 추가하며 css v24
+    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=24/.test(html), '화면 자산 app.js v25 · app.css v24');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
@@ -915,6 +916,21 @@ function coreTests() {
     ok(/id="tab-board"/.test(html) && /id="tab-board-n"/.test(html), '상단 탭에 📋 작업·완료 탭과 진행 배지');
     ok(/id="cmp-opt-btn"/.test(html) && /id="cmp-opts"[^>]*hidden/.test(html), '입력바 보낸이·모드 옵션은 기본 접힘');
     ok(!/\.mtb\.on\{[^}]*var\(--ink\)/.test(css), '미정의 var(--ink) 버그 제거(활성 탭 고대비 보장)');
+  }
+
+  console.log('U) 🧭 AI 역할군 그룹핑 · 주기/전권 배지 (2026-12-14)');
+  {
+    ok(Array.isArray(C.ROOM_TRACKS) && C.ROOM_TRACKS.length === 5, '역할군 5개 정의(총괄·개발·SNS·리서치·생활)');
+    const groups = C.roomGroupedAgents(C.ROOM_AGENTS, C.ROOM_TRACKS);
+    ok(groups.length === 5, '모든 13명이 5개 역할군에 누락 없이 배치');
+    const total = groups.reduce((s, g) => s + g.agents.length, 0);
+    ok(total === C.ROOM_AGENTS.length, '그룹 합계 === 전체 편대 수(13명)');
+    const dev = groups.find(g => g.track.id === 'dev');
+    ok(dev && dev.agents.some(a => a.id === 'claude_duet') && dev.agents.some(a => a.id === 'gemini_agent') && dev.agents.some(a => a.id === 'notebook'), '개발·설계·QA 역할군에 클로드·제미니·노트북 포함');
+    ok(C.roomCycleLabel('webhook') === '⚡ 즉시', '웹훅 주기 라벨');
+    ok(C.roomAuthLabels(['instagram_upload', 'threads_upload'])[0] === '인스타·스레드 전권', 'SNS 전권 라벨');
+    ok(C.roomAuthLabels(['youtube_upload'])[0] === '유튜브 전권', '유튜브 전권 라벨');
+    ok(/class="dg-h"/.test(js) && /class="dwt"/.test(js) && /data-dm-go/.test(js), '서랍 역할군 헤더 · 1:1 역할군 칩 · 1:1 바로가기');
   }
 
   console.log('O) 비밀값 하드코딩 없음 (공개 저장소)');

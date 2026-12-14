@@ -14,20 +14,27 @@
 // <ROOM_CORE>
 /** 편대 13명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·제미니(Antigravity)는 2026-12-14 합류해 맨 뒤 */
 // <AGENTS_SYNC:room_agents>
+const ROOM_TRACKS = [
+  {id: 'ops', name: '총괄·유튜브', icon: '🧭', desc: '일상 오더 창구 · 팀 배분 · 유튜브 전권'},
+  {id: 'dev', name: '개발·설계·QA', icon: '🛠️', desc: 'SaaS 기획·코딩·보안·UI/UX·원격 실행'},
+  {id: 'sns', name: 'SNS·발행', icon: '📱', desc: '인스타·스레드 업로드 전권 · 생활 대행'},
+  {id: 'research', name: '일정·리서치·정리', icon: '🔍', desc: '캘린더 전담 · 최신 조사 · PDF/문서 정리'},
+  {id: 'local', name: '생활·예약·커머스', icon: '🔑', desc: '전화 검증 · 예약 · 로컬/커머스 · 숏폼 대본'}
+];
 const ROOM_AGENTS = [
-  {id: 'pi1', name: '피원', icon: '🍋', color: 'pi1', role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true},
-  {id: 'pi2', name: '피투', icon: '🤖', color: 'pi2', role: '부계정 비서', duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
-  {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb', role: '실행 엔진', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false},
-  {id: 'cue', name: '큐', icon: '🌀', color: 'cue', role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true},
-  {id: 'cue2', name: '큐투', icon: '🌀', color: 'cue', role: '리서처 · 부계정', duty: '큐의 부계정 — 리서치·팩트체크 보조', quota: true},
-  {id: 'vooy', name: '부이', icon: '🫛', color: 'vooy', role: '정리 담당', duty: '후보 비교·체크리스트·채용 리서치·PDF/HWP 문서 읽기', quota: true},
-  {id: 'vooy2', name: '뷔투', icon: '🫛', color: 'vooy', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true},
-  {id: 'keyring', name: '키링', icon: '🔑', color: 'key', role: '생활 예약', duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true},
-  {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true},
-  {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
-  {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
-  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true},
-  {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true}
+  {id: 'pi1', name: '피원', icon: '🍋', color: 'pi1', track: 'ops', role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true, cycle: 'webhook', strengths: ['배분·취합', '아침 스캔', '유튜브 운영'], autoApproved: ['youtube_upload']},
+  {id: 'pi2', name: '피투', icon: '🤖', color: 'pi2', track: 'ops', role: '부계정 비서', duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true, cycle: 'webhook', strengths: ['GitHub 이슈·보조 PR', '분산 실행', '유튜브 보조'], autoApproved: ['youtube_upload']},
+  {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb', track: 'dev', role: '실행 엔진', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false, cycle: '1m(daemon)', strengths: ['24h 원격 실행', '토스 동기화', '숏폼 렌더']},
+  {id: 'cue', name: '큐', icon: '🌀', color: 'cue', track: 'research', role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true, cycle: 'webhook+30m', strengths: ['일정 전담', '최신 리서치'], autoApproved: ['calendar_create', 'calendar_update']},
+  {id: 'cue2', name: '큐투', icon: '🌀', color: 'cue', track: 'research', role: '리서처 · 부계정', duty: '큐의 부계정 — 리서치·팩트체크 보조', quota: true, cycle: 'webhook+30m', strengths: ['팩트체크', '조사 검토'], autoApproved: ['calendar_create', 'calendar_update']},
+  {id: 'vooy', name: '부이', icon: '🫛', color: 'vooy', track: 'research', role: '정리 담당', duty: '후보 비교·체크리스트·채용 리서치·PDF/HWP 문서 읽기', quota: true, cycle: '10m', strengths: ['PDF/HWP 읽기', '후보 비교', '체크리스트']},
+  {id: 'vooy2', name: '뷔투', icon: '🫛', color: 'vooy', track: 'research', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true, cycle: '10m', strengths: ['일반 문서 정리', '기획안 검토']},
+  {id: 'keyring', name: '키링', icon: '🔑', color: 'key', track: 'local', role: '생활 예약', duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true, cycle: '10m(browser)', strengths: ['전화 검증', '예약', '대전 로컬']},
+  {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', track: 'local', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true, cycle: '10m', strengths: ['커머스 상품 발굴', '숏폼 대본']},
+  {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
+  {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
+  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', track: 'dev', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'sheet(5m)', strengths: ['플래너북 코드·PR·배포', '개발 총책']},
+  {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', track: 'dev', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']}
 ];
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
@@ -1316,6 +1323,46 @@ function roomBoardModel(items){
   }
   return {running: running, waiting: waiting, done: done};
 }
+/** 🧭 AI 역할군 조회 · 주기/전권 라벨 · 역할군별 묶기 (2026-12-14) */
+function roomTrackOf(a){
+  const tid = String((a && a.track) || '');
+  for(let i = 0; i < ROOM_TRACKS.length; i++) if(ROOM_TRACKS[i].id === tid) return ROOM_TRACKS[i];
+  return null;
+}
+function roomCycleLabel(cycle){
+  const c = String(cycle || '').trim();
+  if(!c) return '';
+  if(c === 'webhook') return '⚡ 즉시';
+  if(c === 'webhook+30m') return '⚡ 즉시+30분';
+  if(c === '10m' || c === '10m(browser)') return '🔄 10분';
+  if(c === 'sheet(5m)') return '📋 시트(5분)';
+  if(c === 'on-demand') return '✨ 호출';
+  if(c === '1m(daemon)') return '🖥️ 상주';
+  return c;
+}
+function roomAuthLabels(autoApproved){
+  const xs = Array.isArray(autoApproved) ? autoApproved : [];
+  const out = [];
+  if(xs.indexOf('youtube_upload') >= 0) out.push('유튜브 전권');
+  if(xs.indexOf('instagram_upload') >= 0 || xs.indexOf('threads_upload') >= 0) out.push('인스타·스레드 전권');
+  if(xs.indexOf('calendar_create') >= 0 || xs.indexOf('calendar_update') >= 0) out.push('일정 전권');
+  return out;
+}
+function roomGroupedAgents(agents, tracks){
+  const list = Array.isArray(agents) ? agents : ROOM_AGENTS;
+  const defs = Array.isArray(tracks) ? tracks : ROOM_TRACKS;
+  const byId = {};
+  defs.forEach(t => { byId[t.id] = {track: t, agents: []}; });
+  const other = {track: {id: 'other', name: '기타', icon: '🤖', desc: ''}, agents: []};
+  list.forEach(a => {
+    const tid = String((a && a.track) || '');
+    if(byId[tid]) byId[tid].agents.push(a);
+    else other.agents.push(a);
+  });
+  const out = defs.map(t => byId[t.id]).filter(g => g.agents.length > 0);
+  if(other.agents.length) out.push(other);
+  return out;
+}
 // </ROOM_CORE>
 
 /* ─────────────────────────────────────────────────────────
@@ -2158,11 +2205,14 @@ function roomBoardModel(items){
         '<div class="dwf2"><button type="button" class="dw-ask" data-fill="@' + esc(a.name) + ' 지금 맡은 일 진행 상황만 3줄로 알려줘">진행 상황 묻기</button>' +
         '<span class="dwnote">최근 불러온 ' + S.items.length + '건 기준 — 오래된 일은 타임라인에서</span></div></div>';
     }
+    const trk = roomTrackOf(a);
     box.innerHTML =
       '<button type="button" class="dwh" data-dmw="1" aria-expanded="' + (DMW ? 'true' : 'false') + '"' +
       ' title="' + esc(a.name + '가 한 일·진행 중인 일 ') + (DMW ? '접기' : '펼치기') + '">' +
       '<span class="dwi" aria-hidden="true">' + roomMark(DM, {mini: true}) + '</span>' +
-      '<b class="dwn">' + esc(a.name) + '</b><span class="dwr">' + esc(a.role || '') + '</span>' +
+      '<b class="dwn">' + esc(a.name) + '</b>' +
+      (trk ? '<span class="dwt">' + esc(trk.icon + ' ' + trk.name) + '</span>' : '') +
+      '<span class="dwr">' + esc(a.role || '') + '</span>' +
       '<span class="dwo">' +
         dmBadge('run', c.run, '실행') + dmBadge('wait', c.wait, '승인·검토') + dmBadge('pend', c.pend, '대기') +
         (c.done ? '<em class="done">완료 ' + c.done + '</em>' : '') +
@@ -2199,10 +2249,22 @@ function roomBoardModel(items){
     } else if(v){
       bar = '<div class="bar"><span class="pct solo ' + (v.stale ? 'stale' : 'none') + '">' + esc(v.label) + '</span></div>';
     }
-    return '<div class="ag"><div class="av" role="img" aria-label="' + esc(a.name) + '">' + roomMark(a.id, {title: a.name}) + '</div>' +
+    const tags = [];
+    const cyc = roomCycleLabel(a.cycle);
+    if(cyc) tags.push('<span class="ag-tag cyc">' + esc(cyc) + '</span>');
+    roomAuthLabels(a.autoApproved).forEach(lbl => {
+      tags.push('<span class="ag-tag auth">🔓 ' + esc(lbl) + '</span>');
+    });
+    if(Array.isArray(a.strengths)){
+      a.strengths.slice(0, 3).forEach(st => { tags.push('<span class="ag-tag">' + esc(st) + '</span>'); });
+    }
+    const canDm = roomDmValid(a.id);
+    return '<div class="ag' + (canDm ? ' click' : '') + '"' + (canDm ? ' data-dm-go="' + esc(a.id) + '" title="' + esc(a.name) + ' 1:1 방으로 이동"' : '') + '>' +
+      '<div class="av" role="img" aria-label="' + esc(a.name) + '">' + roomMark(a.id, {title: a.name}) + '</div>' +
       '<div class="ag-b"><div class="ag-n">' + esc(a.name) + '<span class="id">' + esc(a.id) + '</span>' +
       '<span class="st ' + cls + '">' + esc(when) + '</span></div>' +
-      '<div class="ag-d">' + esc(a.duty) + '</div>' + bar +
+      '<div class="ag-d">' + esc(a.duty) + '</div>' +
+      (tags.length ? '<div class="ag-tags">' + tags.join('') + '</div>' : '') + bar +
       (v && v.note ? '<div class="ag-m">' + esc(v.note) + '</div>' : '') + '</div></div>';
   }
   function enginesHtml(){
@@ -2220,7 +2282,13 @@ function roomBoardModel(items){
   function renderDrawer(){
     const act = roomLastActivity(S.items, Date.now());
     $('dsum').innerHTML = summaryPills();
-    $('dlist').innerHTML = ROOM_AGENTS.map(a => agentRow(a, act)).join('') + enginesHtml();
+    const groups = roomGroupedAgents(ROOM_AGENTS, ROOM_TRACKS);
+    $('dlist').innerHTML = groups.map(g =>
+      '<section class="dg" aria-label="' + esc(g.track.name) + '">' +
+      '<div class="dg-h"><span class="dg-t">' + esc(g.track.icon + ' ' + g.track.name) + ' <b>' + g.agents.length + '</b></span>' +
+      (g.track.desc ? '<span class="dg-d">' + esc(g.track.desc) + '</span>' : '') + '</div>' +
+      g.agents.map(a => agentRow(a, act)).join('') + '</section>'
+    ).join('') + enginesHtml();
     const hb = S.hb && S.hb.heartbeat;
     const c = S.sum || {};
     const lines = [];
@@ -3057,6 +3125,12 @@ function roomBoardModel(items){
     $('scrim').onclick = drawerClose;
     $('d-refresh').onclick = () => { load('full'); toast('새로고침 중…'); };
     $('d-settings').onclick = () => { drawerClose(); openSheet(); };
+    if($('dlist')) $('dlist').addEventListener('click', e => {
+      const row = e && e.target && e.target.closest ? e.target.closest('[data-dm-go]') : null;
+      if(!row) return;
+      const id = row.getAttribute('data-dm-go');
+      if(id){ drawerClose(); setDm(id); }
+    });
     if($('hd-set')) $('hd-set').onclick = () => { drawerClose(); openSheet(); };
     $('strip-b').onclick = () => { if(!configured()) openSheet(); else load('full'); };
     $('send').onclick = send;
