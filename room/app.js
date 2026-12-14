@@ -12,7 +12,7 @@
    순수 로직 (DOM 없음) — 표시를 지우면 테스트가 못 찾아요
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
-/** 편대 12명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)는 2026-12-14 합류해 맨 뒤 */
+/** 편대 13명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·제미니(Antigravity)는 2026-12-14 합류해 맨 뒤 */
 const ROOM_AGENTS = [
   {id: 'pi1',      name: '피원', icon: '🍋', color: 'pi1',  role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true},
   {id: 'pi2',      name: '피투', icon: '🤖', color: 'pi2',  role: '부계정 비서',       duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
@@ -26,19 +26,22 @@ const ROOM_AGENTS = [
   {id: 'muse',     name: '뮤원', icon: '🎵', color: 'muse', role: '개인 에이전트',     duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
   {id: 'muse2',    name: '뮤투', icon: '🎵', color: 'muse', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
   // 2026-12-14 — 클로드 듀엣. id 는 claude_duet 이다(claude 는 엔진 이름 — payload.engine·lib/engines.js ENGINE_IDS).
-  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true}
+  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true},
+  // 2026-12-14 — 제미니(Antigravity 개인 계정). id 는 gemini_agent 이다(gemini/agy 는 집 노트북 엔진 이름이라 구별한다).
+  {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true}
 ];
 /** 입력바 빠른 멘션 칩 — 사용자 확정 순서 그대로 + 엔진 이름(2026-12-06 통합 비서실 1단계)
- *  2026-12-14: @클로드는 새 비서(클로드 듀엣) 몫이라 비서 칸으로 옮겼고, 엔진 칩은 원래 별칭이던 @정품클로드 로 이름표만 바꿨다. */
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드'];
-/* 🧩 엔진 이름으로 부르는 대상 — @제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
- *  · 2026-12-14 — 새 비서 클로드(클로드 듀엣)가 @클로드 를 가져가, 엔진 칩은 별칭이던 @정품클로드 로 이름표만 바꿨다.
+ *  2026-12-14: @클로드는 클로드 듀엣, @제미니는 제미니(Antigravity) 몫으로 비서 칸에 두고 엔진 칩은 @노트북제미나이·@정품클로드 로 이름표 정리. */
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니'];
+/* 🧩 엔진 이름으로 부르는 대상 — @노트북제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
+ *  · 2026-12-14 — 새 비서 클로드(claude_duet)가 @클로드 를, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
+ *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다.
  *  · 이름이 곧 엔진이다. 둘 다 **집 노트북**에서 돌기 때문에 target 은 gemini·claude 로 보내고
  *    노트북이 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
  *  · 포털(index.html)의 ORD_ENGINE_TARGETS 와 같은 id·같은 이름을 유지한다(다른 쪽만 고치면 이름이 갈라진다).
  *  · 비서가 아니라 엔진이라 편대 명부(ROOM_AGENTS)·사용량에는 넣지 않는다(열쇠·편지함이 없다). */
 const ROOM_ENGINE_TARGETS = [
-  {id: 'gemini', label: '@제미나이', name: '제미나이', icon: '✨', engine: 'agy',    names: ['제미나이', '제미나이agy', 'gemini', 'agy']},
+  {id: 'gemini', label: '@노트북제미나이', name: '노트북제미나이', icon: '✨', engine: 'agy',    names: ['노트북제미나이', '제미나이', '제미나이agy', 'gemini', 'agy']},
   {id: 'claude', label: '@정품클로드', name: '정품클로드', icon: '⚡', engine: 'claude', names: ['정품클로드', '정품claude', 'claude']}
 ];
 /** 대상 id → 엔진 대상 정의(아니면 null) */
@@ -64,6 +67,8 @@ const ROOM_ALIASES = {
   '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
   // 2026-12-14 — 클로드 듀엣(claude_duet). 엔진 claude 와 다른 비서다.
   '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
+  // 2026-12-14 — 제미니(gemini_agent). 엔진 gemini/agy 와 다른 비서다.
+  '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'
 };
@@ -96,7 +101,7 @@ function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 12명이 안 구분돼서 (포털 index.html 과 같은 규칙)
+/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 13명이 안 구분돼서 (포털 index.html 과 같은 규칙)
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
@@ -112,6 +117,7 @@ const ROOM_MARKS = {
   muse2:    {c: 'mk-muse2', g: 'muse', n: 2},
   notebook: {c: 'mk-nb',    g: 'nb',   n: 0},
   gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
+  gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},   // 2026-12-14 제미니(Antigravity) — 스파클 계열 2호기
   claude:   {c: 'mk-cla',   g: 'cla',  n: 0},
   claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},   // 2026-12-14 클로드 듀엣 — 번개 계열 2호기
   portal:   {c: 'mk-me',    g: 'me',   n: 0},
@@ -1523,7 +1529,7 @@ function roomReportLinksHtml(it){
       '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
   }
   function emptyChat(){
-    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 12명이 기다리고 있어요</h3>' +
+    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 13명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
       '<div class="eg">' +
       '<button type="button" data-fill="@노트북 지금 큐에 밀린 것 3줄로 알려줘"><b>지금 상황 3줄로</b><i>@노트북 · 바로 답해요</i></button>' +
@@ -2119,7 +2125,7 @@ function roomReportLinksHtml(it){
   function enginesHtml(){
     const defs = [
       {id: 'claude', name: '노트북 · 정품클로드', icon: '⚡'},
-      {id: 'agy', name: '노트북 · 제미나이', icon: '✨'},
+      {id: 'agy', name: '노트북 · 노트북제미나이', icon: '✨'},
       {id: 'pc', name: '회사 PC · Claude Code', icon: '💻'}
     ];
     // 보고가 있거나(지난 값 포함) 살아 있는 신호가 있는 엔진만 — 없으면 줄을 만들지 않는다

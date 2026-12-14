@@ -16,7 +16,7 @@
 | 피클(레이) | 결과 합치기·배분, 웹 자동화 | 브랜치 → PR(`status/agent.json` 갱신만 예외) |
 | 집 노트북 `hub-agent` | 무인 워커. 오더(`Command_Queue`)를 받아 실행 | `auto/Q-…` 브랜치로 푸시 → PR(2026-12-14부터 `main` 직접 푸시 안 함) |
 | 회사 PC (Claude CLI) | 사용자가 직접 시키는 개발·정리 | 이 문서의 규칙대로 |
-| 제미니 | 기획·설계 참모 | 코드 수정 안 함(문서 제안만) |
+| 제미니 (`gemini_agent` · Antigravity) | 기획·설계(`SPEC.md`) · 보안/코드 독립 리뷰(`REVIEW.md`) · Chrome DevTools UI/UX·QA | 기본 읽기·문서 제안, 코드/UI 수정 시 `gemini/<작업>` 브랜치 → 테스트 → PR (개인 SaaS 전용 · 회사 코드/PII 금지) |
 
 기기 사이의 **진실의 원천은 GitHub `main`** 이다. 구글 드라이브는 공유 통로가 아니다(자료 보관용).
 

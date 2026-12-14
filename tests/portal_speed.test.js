@@ -187,8 +187,8 @@ console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10
   useSheet('SHEETidSpeed0501', [HEAD.slice()]);
   const p = post({ action: 'ping', key: KB });
   // 2026-12-07 — 순번은 마지막에 바꾼 것이 이긴다. 같은 날 여러 번 올렸으므로 가장 뒤(제휴 유형)를 기대한다.
-  // 2026-12-14 — 두 변경(#39 총책 Claude 권한 정리 · #38 클로드 듀엣 합류)을 한 배포에 담았다.
-  ok(/^2026-12-14\./.test(p.version || '') && p.version === '2026-12-14.auth-notrial', 'SERVER_VERSION = 2026-12-14.auth-notrial(관리자 외 체험 폐지)');
+  // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(gemini_agent) 합류.
+  ok(/^2026-12-14\./.test(p.version || '') && p.version === '2026-12-14.gemini-agent', 'SERVER_VERSION = 2026-12-14.gemini-agent(auth-notrial + 제미니 합류)');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });

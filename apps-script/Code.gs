@@ -49,8 +49,8 @@ const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
 const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-// 2026-12-14 — 총책 Claude 권한 정리(#39)와 클로드 듀엣 합류(#38)를 한 배포에 담았다.
-const SERVER_VERSION = '2026-12-14.auth-notrial';
+// 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
+const SERVER_VERSION = '2026-12-14.gemini-agent';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1419,7 +1419,7 @@ const AG_ID_RE = /^[a-z0-9][a-z0-9_-]{0,11}$/;
 const AG_MAX = 24;
 const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
-const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet'];
+const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
 //  화면(AGENT_SEED.duty)과 같은 글이다. 바뀌면 양쪽을 같이 고친다.
 const AG_BUILTINS = [
@@ -1436,6 +1436,9 @@ const AG_BUILTINS = [
   //  · id 는 claude_duet 이다 — claude 는 **엔진 이름**(payload.engine·lib/engines.js ENGINE_IDS)이 이미 쓰고 있어
   //    같은 값을 쓰면 사용량 카드·대상 칩·노트북 워커가 엔진과 새 비서를 구별하지 못한다.
   { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유' },
+  // 2026-12-14 — 제미니(Antigravity 개인 계정) 합류. 웹훅 없이 주기 확인(poll).
+  //  · id 는 gemini_agent 이다 — gemini/agy 는 집 노트북 엔진 이름이 이미 쓰고 있어 구별한다.
+  { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
 let AG_ROSTER_CACHE = { at: 0, items: null };
@@ -1657,7 +1660,7 @@ const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2o
 // 오더를 낸 곳(source) — 이 화면은 portal, 피원은 pi1, 피투는 pi2.
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
-const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet'];   // 2026-12-14 총책 Claude(보낼 함) · 클로드 듀엣   // 2026-11-25 큐·부이·키링 · 2026-12-10 뮤원·뮤투 합류
+const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent'];   // 2026-12-14 총책 Claude(보낼 함) · 클로드 듀엣 · 제미니(Antigravity)   // 2026-11-25 큐·부이·키링 · 2026-12-10 뮤원·뮤투 합류
 // 사람이 아닌 별칭(피원이 쓰던 이름) — 자동 합류 후보에서 뺀다.
 const QQ_SRC_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
 const QQ_AGENT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,11}$/;
@@ -1669,10 +1672,10 @@ const QQ_WEBHOOK_PROP = 'WEBHOOK_TRIGGERS_JSON';
 // 발사 결과(응답 코드)만 6시간 캐시에 남긴다 — 주소는 절대 남기지 않는다. GET `webhook_last` 로 확인.
 const QQ_WEBHOOK_LOG_KEY = 'webhook_last';
 // 대상(target, @멘션) — 누구에게 시키는가. all=전체, notebook=집 노트북(기본 실행자).
-const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet'];
+const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
 // @이름 → 대상 id. 본문에만 @큐 처럼 적어도 그 비서 앞으로 가게 한다(화면 칩과 같은 규칙).
 //  '뮤원'이 먼저다 — 한 id 에 이름이 둘이면 이 순서의 첫 이름이 표시 이름이 된다(qqAgentName_). 옛 이름 '뮤즈'도 계속 뮤원 앞으로 간다.
-const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet' };   // 2026-12-14 클로드 = 클로드 듀엣(엔진 id claude 와 다른 비서)
+const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };   // 2026-12-14 클로드 = 클로드 듀엣 · 제미니 = Antigravity 비서(엔진 id claude·agy 와 다른 비서)
 // 2026-11-25 사용자 확정 — 부계정 호칭. 명부에 오르기 전에도 @멘션이 그 비서 앞으로 간다.
 //  · 큐투(cue2) · 뷔투(vooy2) · 키투(keyring2) — 옛 부름(@큐2·@부이2·@키링2)도 같은 사람.
 const QQ_SECONDARY = {
@@ -1681,7 +1684,9 @@ const QQ_SECONDARY = {
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse2:    ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
   // 2026-12-14 — 첫 이름이 표시 이름(qqAgentName_). '클로드'로 부르면 이 비서 앞으로 온다(엔진은 payload.engine=claude).
-  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet']
+  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],
+  // 2026-12-14 — 첫 이름이 표시 이름(qqAgentName_). '제미니'·'안티'로 부르면 이 비서 앞으로 온다(엔진은 payload.engine=agy).
+  gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent']
 };
 /** source 값 → 시트에 남길 이름. 규칙에 맞으면 그대로, 아니면 portal. */
 function qqSourceOf_(v) {
@@ -4864,7 +4869,7 @@ function queueReassign(body, trusted) {
 //  payload 는 필요한 몇 줄(마지막 말·가장 오래된 말·오늘 보낸 말의 확인 여부)만 푼다 — 400행 전부를 qqItem_ 로 만들지 않는다.
 //  읽기 전용 · GET 으로도 열린다(비서가 자기 밀린 일을 볼 때도 쓴다).
 // ═══════════════════════════════════════════════════════════════
-const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'notebook'];
+const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'];
 const QQ_BRIEF_TEXT = 160;
 // 내용 없이 '받았다'만 말하는 답장 — 오늘 보낸 말 중 몇 개가 이런지 센다(회의실 소음 지표).
 const QQ_ACK_RE = /^(?:@\S+\s*)*(?:네[,.!\s]|넵|확인했어요|확인했습니다|확인 완료|수신 완료|알겠습니다|알겠어요|접수했어요|접수했습니다|접수 완료|잘 받았|받았어요|받았습니다)/;
@@ -4907,7 +4912,7 @@ function queueBrief(body) {
     return o;
   });
 
-  // 2) 비서 목록 — 정해진 11명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
+  // 2) 비서 목록 — 정해진 13명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
   const ids = QQ_BRIEF_ORDER.slice();
   const names = {};
   const add = function (id) {
@@ -5064,7 +5069,7 @@ function queueBrief(body) {
 //   · undelivered — 2시간 넘게 아무도 가져가지 않은 말이 있다(웹훅 비서가 안 깨어남 포함)
 //   · not_acting  — 가져가고(✓) 2시간 넘게 접수(👀·🔧)도 답도 없다(= 확인만 하고 안 함)
 //  대신할 비서: 같은 사람의 다른 계정(큐↔큐투 · 부이↔뷔투 · 키링↔키투 · 뮤원↔뮤투)이 멀쩡하면 그쪽,
-//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣은 쌍둥이가 없어 이 규칙만 탄다.
+//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣·제미니(Antigravity)는 쌍둥이가 없어 이 규칙만 탄다.
 //              아니면 멈추지 않은 비서 중 일감(load)이 가장 적은 비서(총괄·노트북 제외).
 // ═══════════════════════════════════════════════════════════════
 const QQ_STALL_MIN = 120;              // 미전달·접수 없음 기준(분) — 브리핑 빨강(2시간)과 같다
@@ -5129,15 +5134,15 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 // ═══════════════════════════════════════════════════════════════
 // 🔁 한도 인계 릴레이 (2026-12-03, 레이 님 "각 AI 하루 한도가 끝나면 권한을 다음 사람에게 · 피원→피투→큐→큐투 순서 · 한도 없으면 대답도 안 하니까")
 //
-//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투 → 뮤원 → 뮤투 → 클로드(클로드 듀엣). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
-//  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣은 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
+//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 제미니(Antigravity). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣·제미니(Antigravity)는 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
 //  · 소진 판정: 오늘(04:00 리셋 이후) 보고된 사용량이 QQ_OUT_PCT(3%) 이하이거나 status 가 out·limit. 어제 보고는 무시 → 리셋되면 자동 복귀.
 //    한도가 0이면 그 비서는 말도 못 하므로, 본인 보고가 없어도 동료가 usage_report {id:<그 비서>, pct:0, status:'out'} 로 대신 알릴 수 있다.
 //  · 총괄 권한(queue_reassign·팀 현황)은 '지금 총괄'이 갖는다(피원은 언제나 가능 — 예전 그대로).
 //  · 소진 비서 앞 PENDING 대화(아무도 안 집은 것)는 서버가 다음 비서에게 **자동 인계**한다(받은편지함을 열 때마다 최대 QQ_SWEEP_MAX건, 60초에 한 번).
 //    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
 // ═══════════════════════════════════════════════════════════════
-const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet'];   // 2026-12-14 클로드 듀엣은 맨 뒤(기존 차례를 흔들지 않는다)
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];   // 2026-12-14 클로드 듀엣·제미니는 맨 뒤(기존 차례를 흔들지 않는다)
 const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
 const QQ_SWEEP_MAX = 5;
 const QQ_SWEEP_MIN_AGE = 2 * 60000;    // 방금 온 말은 본인이 막 답하는 중일 수 있어 2분 기다린다

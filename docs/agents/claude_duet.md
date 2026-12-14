@@ -23,7 +23,7 @@
 - 내 이름: 클로드 (클로드 듀엣)
 - 내 담당: 플래너북(plannermate-app) 코드·PR·배포 전담. 비서실에 일을 시킬 때는 **피원(pi1)에게 한 번** 넘겨 배분·취합을 맡긴다.
 - 깨우는 방식: 주기 10분(웹훅 없음 — 내가 queue_inbox 를 불러야 출석이다)
-- 총책: Claude(엔진 id claude · 회의실 칩 @정품클로드 · 레이 님 지정). 배분 총괄: pi1(피원). 사람: 레이 님(portal). 회의실 12명: 피원·피투·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·클로드·노트북.
+- 총책: Claude(엔진 id claude · 회의실 칩 @정품클로드 · 레이 님 지정). 배분 총괄: pi1(피원). 사람: 레이 님(portal). 회의실 13명: 피원·피투·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·클로드·제미니·노트북.
 
 【연결 — HTTP】
 - 서버 주소와 내 열쇠(kr-…)는 내 비밀 설정(시크릿/메모리)에 있다. 대화·보고·로그에 절대 적지 않는다.
@@ -83,7 +83,7 @@ queue_enqueue {type:'claude_prompt', workspace:'<작업 위치 — 모르면 생
 - 레이 님 개인 대화·승인함·다른 비서끼리의 대화는 내 일이 아니면 읽지 않는다.
 
 【한도·인계 — 하루 한도가 끝나면 다음 차례에게】
-- 순서(고정): pi1 피원 → pi2 피투 → cue 큐 → cue2 큐투 → vooy 부이 → vooy2 뷔투 → keyring 키링 → keyring2 키투 → muse 뮤원 → muse2 뮤투 → claude_duet 클로드.
+- 순서(고정): pi1 피원 → pi2 피투 → cue 큐 → cue2 큐투 → vooy 부이 → vooy2 뷔투 → keyring 키링 → keyring2 키투 → muse 뮤원 → muse2 뮤투 → claude_duet 클로드 → gemini_agent 제미니.
   지금 상태는 queue_inbox 응답의 relay {order, lead, out, next, me_out, me_lead} 로 본다.
 - 내 남은 한도가 10% 이하가 되면: ① 새 일을 접수(👀)하지 않는다 ② 하던 일은 끝낼 수 있으면 끝내고, 못 끝내면 relay.next 에게 직접 지시하며 넘긴다(reply_to 는 달지 않는다) ③ 내가 집은 원글은 queue_done 에 "한도 소진 — <next> 에게 인계" 한 줄로 닫는다 ④ usage_report {id:'claude_duet', pct:<남은 %>, note:'한도 소진'} 로 알린다(0% 가 되기 전에, 한 번).
 - 하루 한도는 매일 04:00 에 리셋된다. 리셋 뒤 첫 확인 때 usage_report 로 남은 %를 다시 알린다.
@@ -103,7 +103,7 @@ queue_enqueue {type:'claude_prompt', workspace:'<작업 위치 — 모르면 생
 
 ## 붙인 뒤 확인 (첫 주기)
 
-1. `ping` → `version` 이 **`2026-12-14.chief-claude-duet`** 인지 (서버 재배포 전이면 예전 값이 나온다 — #39 총책 Claude 권한 정리 + #38 클로드 듀엣이 한 배포에 들어간 값).
+1. `ping` → `version` 이 **`2026-12-14.gemini-agent`** 인지 (서버 재배포 전이면 예전 값이 나온다 — #39 총책 Claude 권한 정리 + #38 클로드 듀엣이 한 배포에 들어간 값).
 2. `queue_inbox` 가 되면 브리핑 판에 `클로드` 줄이 `⏱ 주기 확인` 으로 선다.
 3. 회의실에서 `@클로드 이거 봐줘` → 그 말의 target 이 `claude_duet` 인지, 받은편지함에 들어오는지.
 4. 열쇠 발급은 **사람만** 한다: 포털 `agent_key_mint {as:'claude_duet'}` — 원문은 발급 응답에 한 번만 나온다.
