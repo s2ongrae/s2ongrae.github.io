@@ -4061,7 +4061,7 @@ function queueInbox(body) {
     relay = { order: QQ_RELAY, lead: lead, out: outIds, next: qqRelayNext_(me, snap.team) || undefined,
       me_out: !!(meRec && meRec.out) || undefined, me_lead: me === lead || undefined };
     // 2026-12-06 — 피투(pi2)도 팀 현황을 읽기 전용으로 본다(피원 부재·총괄 인계 시 배분 참고 및 편대 감시).
-    if (me === QQ_LEAD || me === QQ_SECOND || me === lead) {
+    if (me === QQ_LEAD || me === 'pi2' || me === lead) {
       const canAssign = (me === QQ_LEAD || me === lead);
       const stalled = snap.team.filter(function (a) { return !!a.stalled; });
       team = { at: snap.at, members: snap.team, stalled: stalled, read_only: canAssign ? undefined : true,
