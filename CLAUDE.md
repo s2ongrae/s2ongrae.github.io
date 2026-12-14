@@ -444,6 +444,14 @@
 - **담당**: 개인 SaaS 설계(`SPEC.md`)·보안/코드 독립 리뷰(`REVIEW.md`)·Chrome DevTools UI/UX·QA 전담(비서실 요청은 피원 경유, 회사 코드 `redwit-*`·고객 PII 절대 금지).
 - **배포**: `Code.gs` 가 바뀌었으니 머지 뒤 GAS 새 버전 배포 → `ping` 의 `version` 이 `2026-12-14.gemini-agent` 인지 확인. 열쇠 발급은 `agent_key_mint {as:'gemini_agent'}` 또는 회의실 ⚙️ → 🔑 비서 열쇠 발급 드롭다운(사람만).
 
+## 🧩 비서 명단 단일 정본(`agents.json`) + 비서 공용 열쇠 1개(`ag-`) (2026-12-14)
+
+- **비서 추가 단순화**: 새 비서를 추가하거나 담당/별칭을 바꿀 때 **`agents.json` 한 파일만 고치고 `npm run sync-agents`** 를 실행하면 `apps-script/Code.gs` · `index.html` · `room/app.js` · `room/index.html`(열쇠 드롭다운 포함) 의 `<AGENTS_SYNC:*>` 구간 18곳이 자동 동기화된다. `npm test`(`npm run check`)가 `--check` 로 불일치를 자동 차단한다.
+- **비서 공용 열쇠 1개(`ag-...`)**: 회의실 ⚙️ → 🔑 비서 열쇠 발급에서 **`🔑 공용 비서 열쇠 (모든 비서 1개 통합)`**(`as:'*'`)을 1회 발급하면, 새 AI 를 붙일 때마다 열쇠를 새로 발급하지 않고 **같은 `ag-` 열쇠 + `as: "<비서id>"`** 만 실어 바로 연결할 수 있다.
+  - **안전 경계**: 공용 열쇠는 `AGENT_ALLOWED`(회의실 대화·받은편지함·반응·보고자료)만 허용하고, 메모·캘린더·할 일·승인 결정·`AGENT_EXTRA`·GET 쓰기·`as:'portal'`/`notebook` 사칭은 서버가 차단한다. 기존 개별 `kr-` 열쇠도 100% 그대로 호환된다.
+  - **폐기**: `agent_key_revoke {as:'*'}` 한 번으로 즉시 무효화.
+  - **배포**: `Code.gs` 새 버전 배포 → `ping` 의 `version` 이 `2026-12-14.shared-agent-key` 인지 확인.
+
 ## 🗂️ 클로드 듀엣 — 열쇠 없이 시트로 (2026-12-14, 레이 님 "굳이 키 없어도 될거같은데")
 
 - 클로드 듀엣(`claude_duet`)은 비서 열쇠를 쓰지 않는다. 레이 님이 부를 때 Command Hub `Command_Queue` 를 시트로 읽고, 답은 `Claude_Outbox` 탭에 한 줄로 적는다. 서버 `claudeOutboxPump()`(5분 트리거)가 `source:'claude_duet'` 로 회의실에 올린다(예전엔 `claude` = 엔진 이름이라 바꿨다).

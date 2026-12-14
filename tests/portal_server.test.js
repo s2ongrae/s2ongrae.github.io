@@ -2966,6 +2966,28 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
     payload: { prompt: '엔진 이름으로 보내기 시도', kind: 'chat', target: 'portal' } });
   ok(g.ok === true && g.item.source === 'gemini_agent', '열쇠 주인은 gemini_agent 로 못박힌다(source=gemini 로 위조 불가)');
 
+  // ⑩-6 2026-12-14 — 비서 공용 열쇠 1개(ag-, as:'*'): 발급 1번으로 모든 비서가 as 를 실어 사용 · 권한 제한 유지
+  const SHM = post({ action: 'agent_key_mint', key: KG, as: '*' });
+  const TSH = SHM.token;
+  ok(SHM.ok === true && SHM.as === '*' && SHM.scope === 'agent_shared' && /^ag-/.test(TSH || ''), '공용 비서 열쇠 발급(as:\'*\' → ag-...)');
+  const kl5 = post({ action: 'agent_key_list', key: KG });
+  ok(kl5.ok === true && kl5.shared === true, '발급 현황에 공용 열쇠 활성(shared:true) 표시');
+  ok(post({ action: 'ping', key: TSH }).ok === true, '공용 열쇠로 ping 은 as 없이도 통과');
+  ok(post({ action: 'queue_inbox', key: TSH }).code === 'bad_request', '공용 열쇠는 as 없이 queue_inbox 호출 시 거절');
+  ok(post({ action: 'queue_inbox', key: TSH, as: 'portal' }).code === 'bad_request', '공용 열쇠로 as=portal(사람 사칭) 불가');
+  ok(post({ action: 'queue_inbox', key: TSH, as: 'notebook' }).code === 'bad_request', '공용 열쇠로 as=notebook 불가');
+  g = post({ action: 'queue_enqueue', key: TSH, as: 'gemini_agent', type: 'claude_prompt', workspace: 's2ongrae.github.io',
+    payload: { prompt: '공용 열쇠 보고 테스트', kind: 'chat', target: 'portal' } });
+  ok(g.ok === true && g.item.source === 'gemini_agent', '공용 열쇠 + as:gemini_agent → source 가 gemini_agent 로 접수');
+  g = post({ action: 'queue_inbox', key: TSH, as: 'gemini_agent' });
+  ok(g.ok === true && g.as === 'gemini_agent', '공용 열쇠 + as:gemini_agent 로 받은편지함 조회 성공');
+  ok(post({ action: 'getMemos', key: TSH, as: 'gemini_agent' }).code === 'scope', '공용 열쇠는 메모 조회 불가(scope 차단)');
+  ok(post({ action: 'cal_create', key: TSH, as: 'cue' }).code === 'scope', '공용 열쇠는 AGENT_EXTRA(일정 쓰기) 불가(기본 대화 권한만)');
+  ok(get({ action: 'queue_enqueue', key: TSH, as: 'keyring', kind: 'chat', target: 'portal', prompt: 'GET 차단' }).code === 'read_only', '공용 열쇠는 GET 쓰기 차단(POST 전용)');
+  const revSh = post({ action: 'agent_key_revoke', key: KG, as: '*' });
+  ok(revSh.ok === true && revSh.revoked === 1, '공용 열쇠 폐기(as:\'*\') 성공');
+  ok(post({ action: 'ping', key: TSH }).code === 'unauthorized', '폐기된 공용 열쇠는 즉시 차단');
+
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
   const TKr = post({ action: 'agent_key_mint', key: KG, as: 'keyring2' }).token;   // GET 쓰기는 키링·키투만(2026-12-14)
   try { S.sb.CacheService.getScriptCache().remove('ag_post_keyring2'); } catch (e) {}   // 앞 절에서 키투가 쓴 몫을 비우고 센다

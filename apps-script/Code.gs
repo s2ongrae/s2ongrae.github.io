@@ -51,7 +51,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
 // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
 // 2026-12-14 — 클로드 듀엣을 열쇠 없이(시트 읽기 + 보낼 함) 쓰도록 보낼 함을 고쳤다(-duet-sheet).
-const SERVER_VERSION = '2026-12-14.duet-sheet';
+// 2026-12-14 — agents.json 단일 정본 자동 동기화 + 비서 공용 열쇠 1개(ag-, as로 id 지정) 추가.
+const SERVER_VERSION = '2026-12-14.shared-agent-key';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -78,6 +79,19 @@ function doGet(e) {
     }
     if (action === 'queue_list' || action === 'queue_head') p.target = auth.id;
     if (action === 'queue_inbox') p.as = auth.id;
+  } else if (auth.scope === 'agent_shared') {
+    if (getWrite) {
+      return out({ ok: false, code: 'read_only', error: '공용 비서 열쇠는 POST 로만 쓸 수 있어요.' });
+    }
+    if (!AGENT_ALLOWED[action]) {
+      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 공용 비서 열쇠는 오더 접수·내 확인만 됩니다.' });
+    }
+    if (action !== 'ping') {
+      const cid = agentSharedResolve_(p.as || p.target);
+      if (!cid) return out({ ok: false, code: 'bad_request', error: '공용 비서 열쇠(ag-)는 as 에 비서 id(예: gemini_agent)를 함께 보내야 해요.' });
+      if (action === 'queue_list' || action === 'queue_head') p.target = cid;
+      if (action === 'queue_inbox') p.as = cid;
+    }
   } else if (getWrite) {
     // 64자 마스터 키(사람)는 GET 쓰기를 계속 금지한다 — 링크 미리보기·방문 기록에 키가 남는 위험은 그대로다.
     return out({ ok: false, code: 'read_only',
@@ -178,6 +192,21 @@ function doPost(e) {
       if (bad) return out(bad);
     }
     body = agentPin_(body, auth.id);
+  } else if (auth.scope === 'agent_shared') {
+    if (!AGENT_ALLOWED[body.action]) {
+      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 공용 비서 열쇠는 회의실 대화·확인·보고자료만 됩니다.' });
+    }
+    if (body.action !== 'ping') {
+      const cid = agentSharedResolve_(body.as || body.source);
+      if (!cid) {
+        return out({ ok: false, code: 'bad_request', error: '공용 비서 열쇠(ag-)는 as 에 비서 id(예: gemini_agent)를 함께 보내야 해요.' });
+      }
+      if (body.action === 'queue_enqueue') {
+        const bad = agentEnqueueGuard_(body, cid);
+        if (bad) return out(bad);
+      }
+      body = agentPin_(body, cid);
+    }
   }
   try {
     return out(portalAction_(body));
@@ -309,6 +338,8 @@ function rotateSecretKey() {
 // ═══════════════════════════════════════════════════════════════
 const AGENT_KEY_PROP = 'AGENT_KEYS_JSON';        // { keyring: { keys: [{h, at, note}] } }
 const AGENT_KEY_PREFIX = 'kr-';                  // 비서 발신 키 앞자리(마스터 키 64자와 모양이 다르다)
+const AGENT_SHARED_PROP = 'AGENT_SHARED_KEY_HASH';   // 2026-12-14 — 비서 공용 열쇠 1개(SHA-256 해시). 호출 시 as 로 비서 id 지정
+const AGENT_SHARED_PREFIX = 'ag-';               // 공용 비서 열쇠 앞자리(개별 kr-·마스터 64자와 구분)
 const AGENT_KEY_MAX_PER_AGENT = 3;               // 한 비서가 쓰는 브라우저 수만큼(재발급은 앞에 쌓인다)
 const AGENT_POST_MAX = 40;                       // 10분에 접수할 수 있는 대화 수
 const AGENT_POST_WIN_SEC = 600;
@@ -375,11 +406,30 @@ function agentKeyMint_(as, note) {
   agentKeysPut_(all);
   return token;
 }
-/** 들어온 열쇠가 무엇인가 — {scope:'master'|'agent', id} 아니면 null. */
+/** 비서 공용 열쇠(ag-) 발급 — 모든 비서가 1개로 쓰고 호출 시 as 로 id 를 지정한다(해시만 저장). */
+function agentSharedKeyMint_() {
+  const token = AGENT_SHARED_PREFIX + newKey().slice(0, 40);
+  PropertiesService.getScriptProperties().setProperty(AGENT_SHARED_PROP, agentTokenHash_(token));
+  return token;
+}
+/** 공용 비서 열쇠의 발신 비서 id 검사(portal·all·notebook 제외). */
+function agentSharedResolve_(rawAs) {
+  const id = qqLow_(rawAs);
+  return (qqIsAiId_(id) && id !== 'notebook') ? id : '';
+}
+/** 들어온 열쇠가 무엇인가 — {scope:'master'|'agent'|'agent_shared', id} 아니면 null. */
 function authOfKey_(k) {
   const s = String(k == null ? '' : k);
   if (!s) return null;
   if (checkKey(s)) return { scope: 'master', id: 'portal' };
+  if (s.indexOf(AGENT_SHARED_PREFIX) === 0) {
+    const sh = String(PropertiesService.getScriptProperties().getProperty(AGENT_SHARED_PROP) || '').trim();
+    if (sh && safeEqual(sh, agentTokenHash_(s))) {
+      try { CacheService.getScriptCache().put('agkey_last_shared', new Date().toISOString(), 86400); } catch (err) { /* 진단용 */ }
+      return { scope: 'agent_shared', id: '' };
+    }
+    return null;
+  }
   if (s.indexOf(AGENT_KEY_PREFIX) !== 0) return null;
   const h = agentTokenHash_(s);
   const all = agentKeysAll_();
@@ -512,11 +562,21 @@ function agentKeyList_() {
       created_at: keys.length ? String(keys[keys.length - 1].at || '') : '',   // 가장 오래된 것 = 처음 발급
       last_used: String(c.get('agkey_last_' + id) || '') };
   });
-  return { ok: true, agents: out_, note: '열쇠 원문은 발급 때 한 번만 나옵니다. 잃으면 agent_key_mint 로 다시 발급(앞의 것이 밀려남).' };
+  const sh = String(PropertiesService.getScriptProperties().getProperty(AGENT_SHARED_PROP) || '').trim();
+  return { ok: true, agents: out_, shared: !!sh, shared_last_used: String(c.get('agkey_last_shared') || ''),
+    note: '열쇠 원문은 발급 때 한 번만 나옵니다. 잃으면 agent_key_mint 로 다시 발급(앞의 것이 밀려남).' };
 }
-/** 폐기 — 그 비서의 모든 발신 키를 지운다. */
+/** 폐기 — 그 비서의 모든 발신 키를 지운다(as:'*' 면 공용 비서 열쇠 폐기). */
 function agentKeyRevoke_(body) {
-  const as = qqLow_(body && body.as);
+  const rawAs = String((body && body.as) || '').trim();
+  if (rawAs === '*') {
+    const props = PropertiesService.getScriptProperties();
+    const had = !!String(props.getProperty(AGENT_SHARED_PROP) || '').trim();
+    if (typeof props.deleteProperty === 'function') props.deleteProperty(AGENT_SHARED_PROP);
+    else props.setProperty(AGENT_SHARED_PROP, '');
+    return { ok: true, as: '*', revoked: had ? 1 : 0 };
+  }
+  const as = qqLow_(rawAs);
   if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 비서 id 를 넣어주세요.');
   const all = agentKeysAll_();
   const had = Array.isArray((all[as] || {}).keys) ? all[as].keys.length : 0;
@@ -524,9 +584,15 @@ function agentKeyRevoke_(body) {
   agentKeysPut_(all);
   return { ok: true, as: as, revoked: had };
 }
-/** 발급 API — 사람(마스터 키)만. */
+/** 발급 API — 사람(마스터 키)만. as:'*' 면 비서 공용 열쇠 1개(ag-) 발급. */
 function agentKeyMintApi_(body) {
-  const as = qqLow_(body && body.as);
+  const rawAs = String((body && body.as) || '').trim();
+  if (rawAs === '*') {
+    const token = agentSharedKeyMint_();
+    return { ok: true, as: '*', scope: 'agent_shared', token: token,
+      note: '모든 비서가 공용으로 쓰는 열쇠 1개입니다 — 호출 시 as(비서 id)를 함께 보내세요(메모·일정·승인·실행 불가).' };
+  }
+  const as = qqLow_(rawAs);
   if (!qqIsAiId_(as)) throw qqErr_('bad_request', 'as 에 비서 id 를 넣어주세요(portal 제외).');
   const token = agentKeyMint_(as, (body && body.note) || 'manual');
   return { ok: true, as: as, token: token, note: '이 열쇠는 지금 한 번만 보입니다 — 비서 브라우저 저장소에만 두세요.' };
@@ -1420,28 +1486,25 @@ const AG_ID_RE = /^[a-z0-9][a-z0-9_-]{0,11}$/;
 const AG_MAX = 24;
 const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
+// <AGENTS_SYNC:ag_reserved>
 const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+// </AGENTS_SYNC:ag_reserved>
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
-//  화면(AGENT_SEED.duty)과 같은 글이다. 바뀌면 양쪽을 같이 고친다.
+//  정본은 agents.json — `npm run sync-agents` 로 Code.gs·index.html·room/ 을 함께 갱신한다.
+// <AGENTS_SYNC:ag_builtins>
 const AG_BUILTINS = [
   { id: 'pi1', name: '피원', icon: '🍋', group: '일일', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈' },
   { id: 'pi2', name: '피투', icon: '🤖', group: '일일', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조' },
   { id: 'cue', name: '큐', icon: '🌀', group: '일일', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크' },
   { id: 'vooy', name: '부이', icon: '🫛', group: '일일', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기' },
   { id: 'keyring', name: '키링', icon: '🔑', group: '일일', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴' },
-  // 2026-12-10 — 뮤즈(메타 개인 AI 에이전트)가 편대에 합류. 깨우는 방식은 웹훅 없이 주기 확인(poll)이다.
-  //  같은 날 쌍둥이 체제로 — 뮤원(muse)이 본계정, 뮤투(muse2)가 두 번째 계정(한도·멈춤 때 서로를 대신한다).
   { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)' },
   { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)' },
-  // 2026-12-14 — 클로드 듀엣(레이 님 '클로드 듀엣용 새 포털 핸들')이 편대에 합류. 웹훅 없이 주기 확인(poll).
-  //  · id 는 claude_duet 이다 — claude 는 **엔진 이름**(payload.engine·lib/engines.js ENGINE_IDS)이 이미 쓰고 있어
-  //    같은 값을 쓰면 사용량 카드·대상 칩·노트북 워커가 엔진과 새 비서를 구별하지 못한다.
   { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유' },
-  // 2026-12-14 — 제미니(Antigravity 개인 계정) 합류. 웹훅 없이 주기 확인(poll).
-  //  · id 는 gemini_agent 이다 — gemini/agy 는 집 노트북 엔진 이름이 이미 쓰고 있어 구별한다.
   { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
+// </AGENTS_SYNC:ag_builtins>
 let AG_ROSTER_CACHE = { at: 0, items: null };
 
 /** 명부 파일을 읽어 {items, removed} 로. 없거나 깨졌으면 빈 명부. */
@@ -1661,7 +1724,9 @@ const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2o
 // 오더를 낸 곳(source) — 이 화면은 portal, 피원은 pi1, 피투는 pi2.
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
-const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent'];   // 2026-12-14 총책 Claude(보낼 함) · 클로드 듀엣 · 제미니(Antigravity)   // 2026-11-25 큐·부이·키링 · 2026-12-10 뮤원·뮤투 합류
+// <AGENTS_SYNC:qq_sources>
+const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent'];
+// </AGENTS_SYNC:qq_sources>
 // 사람이 아닌 별칭(피원이 쓰던 이름) — 자동 합류 후보에서 뺀다.
 const QQ_SRC_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
 const QQ_AGENT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,11}$/;
@@ -1673,22 +1738,24 @@ const QQ_WEBHOOK_PROP = 'WEBHOOK_TRIGGERS_JSON';
 // 발사 결과(응답 코드)만 6시간 캐시에 남긴다 — 주소는 절대 남기지 않는다. GET `webhook_last` 로 확인.
 const QQ_WEBHOOK_LOG_KEY = 'webhook_last';
 // 대상(target, @멘션) — 누구에게 시키는가. all=전체, notebook=집 노트북(기본 실행자).
+// <AGENTS_SYNC:qq_targets>
 const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+// </AGENTS_SYNC:qq_targets>
 // @이름 → 대상 id. 본문에만 @큐 처럼 적어도 그 비서 앞으로 가게 한다(화면 칩과 같은 규칙).
-//  '뮤원'이 먼저다 — 한 id 에 이름이 둘이면 이 순서의 첫 이름이 표시 이름이 된다(qqAgentName_). 옛 이름 '뮤즈'도 계속 뮤원 앞으로 간다.
-const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };   // 2026-12-14 클로드 = 클로드 듀엣 · 제미니 = Antigravity 비서(엔진 id claude·agy 와 다른 비서)
+// <AGENTS_SYNC:qq_target_names>
+const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };
+// </AGENTS_SYNC:qq_target_names>
 // 2026-11-25 사용자 확정 — 부계정 호칭. 명부에 오르기 전에도 @멘션이 그 비서 앞으로 간다.
-//  · 큐투(cue2) · 뷔투(vooy2) · 키투(keyring2) — 옛 부름(@큐2·@부이2·@키링2)도 같은 사람.
+// <AGENTS_SYNC:qq_secondary>
 const QQ_SECONDARY = {
-  cue2:     ['큐투', '큐2', 'cue2'],
-  vooy2:    ['뷔투', '부이2', '부이투', 'vooy2'],
+  cue2: ['큐투', '큐2', 'cue2'],
+  vooy2: ['뷔투', '부이2', '부이투', 'vooy2'],
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
-  muse2:    ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
-  // 2026-12-14 — 첫 이름이 표시 이름(qqAgentName_). '클로드'로 부르면 이 비서 앞으로 온다(엔진은 payload.engine=claude).
+  muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
   claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],
-  // 2026-12-14 — 첫 이름이 표시 이름(qqAgentName_). '제미니'·'안티'로 부르면 이 비서 앞으로 온다(엔진은 payload.engine=agy).
   gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent']
 };
+// </AGENTS_SYNC:qq_secondary>
 /** source 값 → 시트에 남길 이름. 규칙에 맞으면 그대로, 아니면 portal. */
 function qqSourceOf_(v) {
   const t = String(v == null ? '' : v).trim().toLowerCase();
@@ -4870,7 +4937,9 @@ function queueReassign(body, trusted) {
 //  payload 는 필요한 몇 줄(마지막 말·가장 오래된 말·오늘 보낸 말의 확인 여부)만 푼다 — 400행 전부를 qqItem_ 로 만들지 않는다.
 //  읽기 전용 · GET 으로도 열린다(비서가 자기 밀린 일을 볼 때도 쓴다).
 // ═══════════════════════════════════════════════════════════════
+// <AGENTS_SYNC:qq_brief_order>
 const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'];
+// </AGENTS_SYNC:qq_brief_order>
 const QQ_BRIEF_TEXT = 160;
 // 내용 없이 '받았다'만 말하는 답장 — 오늘 보낸 말 중 몇 개가 이런지 센다(회의실 소음 지표).
 const QQ_ACK_RE = /^(?:@\S+\s*)*(?:네[,.!\s]|넵|확인했어요|확인했습니다|확인 완료|수신 완료|알겠습니다|알겠어요|접수했어요|접수했습니다|접수 완료|잘 받았|받았어요|받았습니다)/;
@@ -5145,7 +5214,9 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 //  · 소진 비서 앞 PENDING 대화(아무도 안 집은 것)는 서버가 다음 비서에게 **자동 인계**한다(받은편지함을 열 때마다 최대 QQ_SWEEP_MAX건, 60초에 한 번).
 //    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
 // ═══════════════════════════════════════════════════════════════
-const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];   // 2026-12-14 클로드 듀엣·제미니는 맨 뒤(기존 차례를 흔들지 않는다)
+// <AGENTS_SYNC:qq_relay>
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+// </AGENTS_SYNC:qq_relay>
 const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
 const QQ_SWEEP_MAX = 5;
 const QQ_SWEEP_MIN_AGE = 2 * 60000;    // 방금 온 말은 본인이 막 답하는 중일 수 있어 2분 기다린다

@@ -3,8 +3,9 @@
   "private": true,
   "description": "개인 포털 — 캘린더·할 일·메모 (GitHub Pages + Google Apps Script)",
   "scripts": {
-    "test": "node tools/check.js && node tests/run-all.js",
-    "check": "node tools/check.js",
+    "test": "node tools/check.js && node tools/sync-agents.js --check && node tests/run-all.js",
+    "check": "node tools/check.js && node tools/sync-agents.js --check",
+    "sync-agents": "node tools/sync-agents.js",
     "test:only": "node tests/run-all.js"
   },
   "engines": {

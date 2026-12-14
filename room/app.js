@@ -13,26 +13,27 @@
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
 /** 편대 13명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·제미니(Antigravity)는 2026-12-14 합류해 맨 뒤 */
+// <AGENTS_SYNC:room_agents>
 const ROOM_AGENTS = [
-  {id: 'pi1',      name: '피원', icon: '🍋', color: 'pi1',  role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true},
-  {id: 'pi2',      name: '피투', icon: '🤖', color: 'pi2',  role: '부계정 비서',       duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
-  {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb',  role: '실행 엔진',        duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false},
-  {id: 'cue',      name: '큐',   icon: '🌀', color: 'cue',  role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true},
-  {id: 'cue2',     name: '큐투', icon: '🌀', color: 'cue',  role: '리서처 · 부계정',   duty: '큐의 부계정 — 리서치·팩트체크 보조', quota: true},
-  {id: 'vooy',     name: '부이', icon: '🫛', color: 'vooy', role: '정리 담당',         duty: '후보 비교·체크리스트·채용 리서치·PDF/HWP 문서 읽기', quota: true},
-  {id: 'vooy2',    name: '뷔투', icon: '🫛', color: 'vooy', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true},
-  {id: 'keyring',  name: '키링', icon: '🔑', color: 'key',  role: '생활 예약',         duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true},
-  {id: 'keyring2', name: '키투', icon: '🔑', color: 'key',  role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true},
-  {id: 'muse',     name: '뮤원', icon: '🎵', color: 'muse', role: '개인 에이전트',     duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
-  {id: 'muse2',    name: '뮤투', icon: '🎵', color: 'muse', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
-  // 2026-12-14 — 클로드 듀엣. id 는 claude_duet 이다(claude 는 엔진 이름 — payload.engine·lib/engines.js ENGINE_IDS).
+  {id: 'pi1', name: '피원', icon: '🍋', color: 'pi1', role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true},
+  {id: 'pi2', name: '피투', icon: '🤖', color: 'pi2', role: '부계정 비서', duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true},
+  {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb', role: '실행 엔진', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false},
+  {id: 'cue', name: '큐', icon: '🌀', color: 'cue', role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true},
+  {id: 'cue2', name: '큐투', icon: '🌀', color: 'cue', role: '리서처 · 부계정', duty: '큐의 부계정 — 리서치·팩트체크 보조', quota: true},
+  {id: 'vooy', name: '부이', icon: '🫛', color: 'vooy', role: '정리 담당', duty: '후보 비교·체크리스트·채용 리서치·PDF/HWP 문서 읽기', quota: true},
+  {id: 'vooy2', name: '뷔투', icon: '🫛', color: 'vooy', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true},
+  {id: 'keyring', name: '키링', icon: '🔑', color: 'key', role: '생활 예약', duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true},
+  {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true},
+  {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
+  {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 예약·쇼핑·메일·일정 대행(승인형)', quota: true},
   {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true},
-  // 2026-12-14 — 제미니(Antigravity 개인 계정). id 는 gemini_agent 이다(gemini/agy 는 집 노트북 엔진 이름이라 구별한다).
   {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true}
 ];
-/** 입력바 빠른 멘션 칩 — 사용자 확정 순서 그대로 + 엔진 이름(2026-12-06 통합 비서실 1단계)
- *  2026-12-14: @클로드는 클로드 듀엣, @제미니는 제미니(Antigravity) 몫으로 비서 칸에 두고 엔진 칩은 @노트북제미나이·@정품클로드 로 이름표 정리. */
+// </AGENTS_SYNC:room_agents>
+/** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
+// <AGENTS_SYNC:room_chips>
 const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니'];
+// </AGENTS_SYNC:room_chips>
 /* 🧩 엔진 이름으로 부르는 대상 — @노트북제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
  *  · 2026-12-14 — 새 비서 클로드(claude_duet)가 @클로드 를, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
  *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다.
@@ -54,6 +55,7 @@ function roomEngineTarget(id){
 /* 옛 부름·영문 id·줄인 이름도 같은 사람으로 (2026-11-26 사용자 확정 — 한 비서를 여러 이름으로 부른다)
  *  · 포털 화면(index.html)의 AGENT_ALIASES 와 같은 목록을 유지합니다. 다른 쪽만 고치면 이름이 갈라집니다.
  *  · '레이'·'포털'처럼 나를 부르는 이름은 'portal' — 대상으로는 잡지 않습니다(roomTargetFromText). */
+// <AGENTS_SYNC:room_aliases>
 const ROOM_ALIASES = {
   '피원': 'pi1', '피클1': 'pi1', '레이의피클': 'pi1', 'pickle1': 'pi1', 'pickle-pi1': 'pi1', 'pickle': 'pi1', 'pk': 'pi1', 'pi1': 'pi1',
   '피투': 'pi2', '피클2': 'pi2', 'pickle2': 'pi2', 'pickle-pi2': 'pi2', 'pi2': 'pi2',
@@ -65,13 +67,12 @@ const ROOM_ALIASES = {
   '키투': 'keyring2', '키링2': 'keyring2', '키링투': 'keyring2', 'keyring2': 'keyring2',
   '뮤원': 'muse', '뮤즈': 'muse', 'muse': 'muse',
   '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
-  // 2026-12-14 — 클로드 듀엣(claude_duet). 엔진 claude 와 다른 비서다.
   '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
-  // 2026-12-14 — 제미니(gemini_agent). 엔진 gemini/agy 와 다른 비서다.
   '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'
 };
+// </AGENTS_SYNC:room_aliases>
 const ROOM_STATUS = {
   PENDING:           {t: '대기',      c: ''},
   SENDING:           {t: '보내는 중',  c: 'wait'},   // 🚀 낙관적 전송(2026-12-03) — 서버 응답 전의 내 말
@@ -105,21 +106,23 @@ function esc(s){
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
-  pi1:      {c: 'mk-pi1',   g: 'pi',   n: 1},
-  pi2:      {c: 'mk-pi2',   g: 'pi',   n: 2},
-  cue:      {c: 'mk-cue',   g: 'cue',  n: 1},
-  cue2:     {c: 'mk-cue2',  g: 'cue',  n: 2},
-  vooy:     {c: 'mk-vooy',  g: 'vooy', n: 1},
-  vooy2:    {c: 'mk-vooy2', g: 'vooy', n: 2},
-  keyring:  {c: 'mk-key',   g: 'key',  n: 1},
-  keyring2: {c: 'mk-key2',  g: 'key',  n: 2},
-  muse:     {c: 'mk-muse',  g: 'muse', n: 1},
-  muse2:    {c: 'mk-muse2', g: 'muse', n: 2},
-  notebook: {c: 'mk-nb',    g: 'nb',   n: 0},
+  // <AGENTS_SYNC:room_marks>
+  pi1: {c: 'mk-pi1', g: 'pi', n: 1},
+  pi2: {c: 'mk-pi2', g: 'pi', n: 2},
+  cue: {c: 'mk-cue', g: 'cue', n: 1},
+  cue2: {c: 'mk-cue2', g: 'cue', n: 2},
+  vooy: {c: 'mk-vooy', g: 'vooy', n: 1},
+  vooy2: {c: 'mk-vooy2', g: 'vooy', n: 2},
+  keyring: {c: 'mk-key', g: 'key', n: 1},
+  keyring2: {c: 'mk-key2', g: 'key', n: 2},
+  muse: {c: 'mk-muse', g: 'muse', n: 1},
+  muse2: {c: 'mk-muse2', g: 'muse', n: 2},
+  claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},
+  gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},
+  notebook: {c: 'mk-nb', g: 'nb', n: 0},
+  // </AGENTS_SYNC:room_marks>
   gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
-  gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},   // 2026-12-14 제미니(Antigravity) — 스파클 계열 2호기
   claude:   {c: 'mk-cla',   g: 'cla',  n: 0},
-  claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},   // 2026-12-14 클로드 듀엣 — 번개 계열 2호기
   portal:   {c: 'mk-me',    g: 'me',   n: 0},
   all:      {c: 'mk-all',   g: 'all',  n: 0}
 };
