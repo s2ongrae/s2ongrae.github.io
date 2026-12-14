@@ -1684,7 +1684,7 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   ok((b.agents || []).slice(0, 13).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,notebook', '비서 13명이 정해진 순서로 온다(기록이 없어도)');
   ok(ag('muse') && ag('muse').name === '뮤원' && ag('muse').wake === 'poll', '뮤원 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('muse2') && ag('muse2').name === '뮤투' && ag('muse2').wake === 'poll', '뮤투 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
-  ok(ag('claude_duet') && ag('claude_duet').name === '클로드' && ag('claude_duet').wake === 'poll', '클로드 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
+  ok(ag('claude_duet') && ag('claude_duet').name === '클로드' && ag('claude_duet').wake === 'sheet', '클로드 줄 — 이름이 서고 깨우는 방식은 부를 때 시트 확인(sheet, 열쇠 없음)');
   ok(ag('gemini_agent') && ag('gemini_agent').name === '제미니' && ag('gemini_agent').wake === 'poll', '제미니 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('cue').unread === 1 && ag('cue').replied_open === 1, '큐 — 안 읽음 1 · 답만 하고 안 닫음 1 을 가른다');
   ok(ag('cue').oldest_unread && ag('cue').oldest_unread.id === 'Q-b1' && ag('cue').oldest_unread.from === 'pi1' && /임명/.test(ag('cue').oldest_unread.text), '가장 오래 안 읽은 말 — 누가·무슨 말');
@@ -3883,7 +3883,7 @@ console.log('36) 🎵 뮤원·뮤투 쌍둥이 — 한쪽이 멈추면 다른 �
   ok(a2('gemini_agent') && a2('gemini_agent').backup === '', '제미니(Antigravity)는 쌍둥이가 없어 backup 을 따로 두지 않는다');
 }
 
-console.log('38) 📮 총책 Claude 보낼 함 — 시트 한 줄 → 회의실 대화(source:claude) (2026-12-14)');
+console.log('38) 📮 클로드 듀엣 보낼 함 — 시트 한 줄 → 회의실 대화(source:claude_duet) (2026-12-14)');
 {
   const SHT3 = 'SHEETidClaudeOutbox';
   const HEAD3 = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
@@ -3911,7 +3911,7 @@ console.log('38) 📮 총책 Claude 보낼 함 — 시트 한 줄 → 회의실 
   ok(box[5][col('status')] === 'sent' && box[5][col('queue_id')] === 'Q-old', '이미 보낸 줄은 그대로 둔다(두 번 안 보냄)');
   ok(box[6][col('status')] === 'error' && /reply_to/.test(box[6][col('note')]), 'reply_to 모양이 이상하면 error');
   const rows = cq.slice(1);
-  ok(rows.length === 2 && rows.every(r => r[HEAD3.indexOf('source')] === 'claude'), '회의실에 올라간 말의 source 는 claude');
+  ok(rows.length === 2 && rows.every(r => r[HEAD3.indexOf('source')] === 'claude_duet'), '회의실에 올라간 말의 source 는 claude_duet(엔진 이름 claude 가 아니다)');
   const p1 = JSON.parse(rows[0][HEAD3.indexOf('payload')]);
   ok(p1.kind === 'chat' && p1.target === 'pi1' && /끝난 일/.test(p1.prompt), '@피원 이름도 pi1 로 받아 대화(chat)로 올린다');
   ok(JSON.parse(rows[1][HEAD3.indexOf('payload')]).target === 'vooy2', 'id(vooy2) 그대로도 받는다');
@@ -3920,12 +3920,39 @@ console.log('38) 📮 총책 Claude 보낼 함 — 시트 한 줄 → 회의실 
   ok(res2.sent.length === 0 && res2.errors.length === 0 && cq.length === 3, '다시 돌려도 같은 줄을 두 번 올리지 않는다');
   // 실행 오더는 못 만든다 — 봉투는 언제나 kind:chat
   const env = S.run("coEnvelopeOf_({ target: 'notebook', prompt: 'rm -rf 해줘' }, 'gaegyebu')");
-  ok(env.body && env.body.payload.kind === 'chat' && env.body.source === 'claude', '보낼 함 봉투는 언제나 대화(chat) — 실행 오더 길이 없다');
+  ok(env.body && env.body.payload.kind === 'chat' && env.body.source === 'claude_duet', '보낼 함 봉투는 언제나 대화(chat) — 실행 오더 길이 없다');
   // 탭이 없으면 만든다
   S.addSheet('SHEETidCO2', { 'Command_Queue': [HEAD3.slice(0)] });
   S.props.QUEUE_SHEET_ID = 'SHEETidCO2';
   const r3 = S.run('claudeOutboxPump()');
-  ok(r3.ok === true && JSON.stringify(S.books['SHEETidCO2']['Claude_Outbox'][0]) === JSON.stringify(CO), '탭이 없으면 머리글과 함께 만든다');
+  ok(r3.ok === true && JSON.stringify(S.books['SHEETidCO2']['Claude_Outbox'][0]) === JSON.stringify(CO.concat(['done', 'emoji'])), '탭이 없으면 머리글(done·emoji 포함)과 함께 만든다');
+  // 2026-12-14 — 예전 7칸 탭에 done·emoji 를 붙이고, 결과 보고(done)·반응(emoji)·마지막 확인을 처리한다
+  const ob = S.books[SHT3]['Claude_Outbox'];
+  ok(JSON.stringify(ob[0]) === JSON.stringify(CO.concat(['done', 'emoji'])), '예전 7칸 탭이면 done·emoji 칸을 머리글 끝에 붙인다');
+  S.props.QUEUE_SHEET_ID = SHT3;
+  const orig = cq[1][0];
+  ob.push(['', 'pi1', '1) 프로젝트: 테스트\n2) 한 일: 정리\n3) 결과물: 없음\n4) 협업 필요: 없음', orig, '', '', '', 'yes', '']);
+  ob.push(['', '', '', orig, '', '', '', '', '👀']);
+  ob.push(['', '', '', orig, '', '', '', '', '🎉']);
+  ob.push(['', '', '', '', '', '', '', '', 'seen']);
+  const r4 = S.run('claudeOutboxPump()');
+  const H = CO.concat(['done', 'emoji']);
+  const n = ob.length;
+  ok(ob[n - 4][H.indexOf('status')] === 'sent', 'done=yes 줄도 올라간다');
+  const last = cq[cq.length - 1];
+  const lp = JSON.parse(last[HEAD3.indexOf('payload')]);
+  ok(lp.done === true && lp.reply_to === orig && last[HEAD3.indexOf('source')] === 'claude_duet', 'done=yes 면 결과 보고(payload.done:true)로 올라간다');
+  ok(ob[n - 3][H.indexOf('status')] === 'reacted' && ob[n - 3][H.indexOf('queue_id')] === orig, '본문 없이 emoji+reply_to 면 반응만(status=reacted)');
+  const rx3 = S.books[SHT3]['Reactions'] || [];
+  ok(rx3.some(r => r[1] === orig && r[2] === 'claude_duet' && r[3] === '👀'), '반응은 claude_duet 이름으로 남는다');
+  ok(ob[n - 2][H.indexOf('status')] === 'error' && /emoji/.test(ob[n - 2][H.indexOf('note')]), '모르는 이모지는 error');
+  ok(ob[n - 1][H.indexOf('status')] === 'error' && /reply_to/.test(ob[n - 1][H.indexOf('note')]), 'reply_to 없는 반응은 error');
+  ok(r4.sent.length === 1 && (r4.reacted || []).length === 1 && r4.errors.length === 2, '결과 요약 — 올림 1 · 반응 1 · 오류 2');
+  const chk = JSON.parse(S.run("JSON.stringify(qqCheckLogAll_())"));
+  ok(!!chk.claude_duet, '보낼 함을 처리하면 claude_duet 의 마지막 확인이 남는다');
+  // 시트 읽기 비서는 '확인 없음' 멈춤 판정을 받지 않는다
+  const st = S.run("JSON.stringify(qqStallOf_({ id: 'claude_duet', wake: 'sheet', unread: 3, oldest_unread: { id: 'Q-x', at: '2026-01-01T00:00:00+09:00' }, last_check_at: '' }, {}, Date.now()))");
+  ok(st === 'null', "wake 'sheet' 는 확인 기록이 없어도 no_check 로 멈춤 처리하지 않는다");
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

@@ -444,6 +444,13 @@
 - **담당**: 개인 SaaS 설계(`SPEC.md`)·보안/코드 독립 리뷰(`REVIEW.md`)·Chrome DevTools UI/UX·QA 전담(비서실 요청은 피원 경유, 회사 코드 `redwit-*`·고객 PII 절대 금지).
 - **배포**: `Code.gs` 가 바뀌었으니 머지 뒤 GAS 새 버전 배포 → `ping` 의 `version` 이 `2026-12-14.gemini-agent` 인지 확인. 열쇠 발급은 `agent_key_mint {as:'gemini_agent'}` 또는 회의실 ⚙️ → 🔑 비서 열쇠 발급 드롭다운(사람만).
 
+## 🗂️ 클로드 듀엣 — 열쇠 없이 시트로 (2026-12-14, 레이 님 "굳이 키 없어도 될거같은데")
+
+- 클로드 듀엣(`claude_duet`)은 비서 열쇠를 쓰지 않는다. 레이 님이 부를 때 Command Hub `Command_Queue` 를 시트로 읽고, 답은 `Claude_Outbox` 탭에 한 줄로 적는다. 서버 `claudeOutboxPump()`(5분 트리거)가 `source:'claude_duet'` 로 회의실에 올린다(예전엔 `claude` = 엔진 이름이라 바꿨다).
+- 보낼 함 칸: `at · target · prompt · reply_to · status · queue_id · note · done · emoji`. 예전 7칸 탭이면 `done`·`emoji` 를 머리글 끝에 스스로 붙인다. 처리한 줄이 있으면 `qqCheckMark_('claude_duet')`.
+- 브리핑 `wake` 는 `'sheet'`(`🗂️ 부를 때 시트 확인`) — `no_check` 멈춤 판정에서 빠진다(시트 읽기는 서버에 흔적이 없다). 미전달·접수 없음 판정은 그대로.
+- **배포**: 머지 뒤 GAS 새 버전 배포 → `ping` 의 `version` 이 `2026-12-14.duet-sheet` 인지 확인.
+
 ## 전용 앱 — AI 비서 회의실 (`room/`, 2026-11-25)
 
 - 포털 회의실을 **폰 홈 화면 앱**으로 따로 띄우는 화면이다: `https://s2ongrae.github.io/room/`. 포털의 다른 메뉴(달력·주식·보험)는 없다 — 방 제목·편대/사용량 서랍·타임라인·입력바뿐.

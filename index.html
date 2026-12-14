@@ -4435,7 +4435,7 @@ function renderOrders(){
 const BRIEF_TTL = 60000;
 const BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'];
 const BRIEF_ACK_RE = /^(?:@\S+\s*)*(?:네[,.!\s]|넵|확인했어요|확인했습니다|확인 완료|수신 완료|알겠습니다|알겠어요|접수했어요|접수했습니다|접수 완료|잘 받았|받았어요|받았습니다)/;
-const BRIEF_WAKE_TXT = {webhook: '⚡ 즉시', poll: '⏱ 주기 확인', worker: '🖥️ 워커'};
+const BRIEF_WAKE_TXT = {webhook: '⚡ 즉시', poll: '⏱ 주기 확인', worker: '🖥️ 워커', sheet: '🗂️ 부를 때 시트 확인'};
 let BRIEF = null, BRIEF_BUSY = false, BRIEF_AT = 0, BRIEF_MODE = '';
 function briefMin(iso){
   const t = Date.parse(String(iso || ''));

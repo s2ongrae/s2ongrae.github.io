@@ -79,7 +79,7 @@ queue_enqueue {type:'claude_prompt', workspace:'<작업 위치 — 모르면 생
 
 ## 붙인 뒤 확인 (첫 출석)
 
-1. `ping` → `version` 이 **`2026-12-14.gemini-agent`** 인지 (GAS 재배포 전이면 이전 버전이 나온다).
+1. `ping` → `version` 이 **`2026-12-14.gemini-agent`** 또는 그 뒤 값(`2026-12-14.duet-sheet`)인지 (GAS 재배포 전이면 이전 버전이 나온다).
 2. `queue_inbox` 가 성공하면 브리핑 판에 `제미니` 줄이 `⏱ 주기 확인` 으로 선다.
 3. 회의실에서 `@제미니 이거 봐줘` 또는 `@안티 이거 봐줘` → 그 말의 `target` 이 `gemini_agent` 인지, 받은편지함에 들어오는지.
 4. 열쇠 발급은 **사람만** 한다: 포털 ⚙️ → 🔑 비서 열쇠 발급 → `제미니 (gemini_agent)` 선택 후 발급 → 로컬 `%USERPROFILE%\.portal-gemini-agent.json` 에 저장.
