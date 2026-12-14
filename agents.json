@@ -18,15 +18,48 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["피원", "피클1", "pi1", "pickle1", "pickle-pi1", "레이의피클", "pickle", "pk"],
-      "roomAliases": ["피원", "피클1", "레이의피클", "pickle1", "pickle-pi1", "pickle", "pk", "pi1"],
-      "targetNames": ["피원"],
-      "mark": { "c": "mk-pi1", "g": "pi", "n": 1 },
+      "aliases": [
+        "피원",
+        "피클1",
+        "pi1",
+        "pickle1",
+        "pickle-pi1",
+        "레이의피클",
+        "pickle",
+        "pk"
+      ],
+      "roomAliases": [
+        "피원",
+        "피클1",
+        "레이의피클",
+        "pickle1",
+        "pickle-pi1",
+        "pickle",
+        "pk",
+        "pi1"
+      ],
+      "targetNames": [
+        "피원"
+      ],
+      "mark": {
+        "c": "mk-pi1",
+        "g": "pi",
+        "n": 1
+      },
       "roomOrder": 1,
       "briefOrder": 1,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "피원 (pi1 · 총괄)"
+      "keyLabel": "피원 (pi1 · 총괄)",
+      "cycle": "webhook",
+      "strengths": [
+        "배분·취합",
+        "아침 스캔",
+        "유튜브 운영"
+      ],
+      "autoApproved": [
+        "youtube_upload"
+      ]
     },
     {
       "id": "pi2",
@@ -45,15 +78,42 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["피투", "피클2", "pi2", "pickle2", "pickle-pi2"],
-      "roomAliases": ["피투", "피클2", "pickle2", "pickle-pi2", "pi2"],
-      "targetNames": ["피투"],
-      "mark": { "c": "mk-pi2", "g": "pi", "n": 2 },
+      "aliases": [
+        "피투",
+        "피클2",
+        "pi2",
+        "pickle2",
+        "pickle-pi2"
+      ],
+      "roomAliases": [
+        "피투",
+        "피클2",
+        "pickle2",
+        "pickle-pi2",
+        "pi2"
+      ],
+      "targetNames": [
+        "피투"
+      ],
+      "mark": {
+        "c": "mk-pi2",
+        "g": "pi",
+        "n": 2
+      },
       "roomOrder": 2,
       "briefOrder": 2,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "피투 (pi2)"
+      "keyLabel": "피투 (pi2)",
+      "cycle": "webhook",
+      "strengths": [
+        "GitHub 이슈·보조 PR",
+        "분산 실행",
+        "유튜브 보조"
+      ],
+      "autoApproved": [
+        "youtube_upload"
+      ]
     },
     {
       "id": "cue",
@@ -70,15 +130,36 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["큐", "cue"],
-      "roomAliases": ["큐", "cue"],
-      "targetNames": ["큐"],
-      "mark": { "c": "mk-cue", "g": "cue", "n": 1 },
+      "aliases": [
+        "큐",
+        "cue"
+      ],
+      "roomAliases": [
+        "큐",
+        "cue"
+      ],
+      "targetNames": [
+        "큐"
+      ],
+      "mark": {
+        "c": "mk-cue",
+        "g": "cue",
+        "n": 1
+      },
       "roomOrder": 4,
       "briefOrder": 3,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "큐 (cue)"
+      "keyLabel": "큐 (cue)",
+      "cycle": "webhook+30m",
+      "strengths": [
+        "일정 전담",
+        "최신 리서치"
+      ],
+      "autoApproved": [
+        "calendar_create",
+        "calendar_update"
+      ]
     },
     {
       "id": "cue2",
@@ -95,15 +176,36 @@
       "mention": false,
       "builtin": false,
       "secondary": true,
-      "aliases": ["큐투", "큐2", "cue2"],
-      "roomAliases": ["큐투", "큐2", "cue2"],
+      "aliases": [
+        "큐투",
+        "큐2",
+        "cue2"
+      ],
+      "roomAliases": [
+        "큐투",
+        "큐2",
+        "cue2"
+      ],
       "targetNames": [],
-      "mark": { "c": "mk-cue2", "g": "cue", "n": 2 },
+      "mark": {
+        "c": "mk-cue2",
+        "g": "cue",
+        "n": 2
+      },
       "roomOrder": 5,
       "briefOrder": 4,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "큐투 (cue2)"
+      "keyLabel": "큐투 (cue2)",
+      "cycle": "webhook+30m",
+      "strengths": [
+        "팩트체크",
+        "조사 검토"
+      ],
+      "autoApproved": [
+        "calendar_create",
+        "calendar_update"
+      ]
     },
     {
       "id": "vooy",
@@ -121,15 +223,34 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["부이", "vooy"],
-      "roomAliases": ["부이", "vooy"],
-      "targetNames": ["부이"],
-      "mark": { "c": "mk-vooy", "g": "vooy", "n": 1 },
+      "aliases": [
+        "부이",
+        "vooy"
+      ],
+      "roomAliases": [
+        "부이",
+        "vooy"
+      ],
+      "targetNames": [
+        "부이"
+      ],
+      "mark": {
+        "c": "mk-vooy",
+        "g": "vooy",
+        "n": 1
+      },
       "roomOrder": 6,
       "briefOrder": 5,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "부이 (vooy)"
+      "keyLabel": "부이 (vooy)",
+      "cycle": "10m",
+      "strengths": [
+        "PDF/HWP 읽기",
+        "후보 비교",
+        "체크리스트"
+      ],
+      "autoApproved": []
     },
     {
       "id": "vooy2",
@@ -146,15 +267,35 @@
       "mention": false,
       "builtin": false,
       "secondary": true,
-      "aliases": ["뷔투", "부이2", "부이투", "vooy2"],
-      "roomAliases": ["뷔투", "부이2", "부이투", "vooy2"],
+      "aliases": [
+        "뷔투",
+        "부이2",
+        "부이투",
+        "vooy2"
+      ],
+      "roomAliases": [
+        "뷔투",
+        "부이2",
+        "부이투",
+        "vooy2"
+      ],
       "targetNames": [],
-      "mark": { "c": "mk-vooy2", "g": "vooy", "n": 2 },
+      "mark": {
+        "c": "mk-vooy2",
+        "g": "vooy",
+        "n": 2
+      },
       "roomOrder": 7,
       "briefOrder": 6,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "뷔투 (vooy2)"
+      "keyLabel": "뷔투 (vooy2)",
+      "cycle": "10m",
+      "strengths": [
+        "일반 문서 정리",
+        "기획안 검토"
+      ],
+      "autoApproved": []
     },
     {
       "id": "keyring",
@@ -172,15 +313,34 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["키링", "keyring"],
-      "roomAliases": ["키링", "keyring"],
-      "targetNames": ["키링"],
-      "mark": { "c": "mk-key", "g": "key", "n": 1 },
+      "aliases": [
+        "키링",
+        "keyring"
+      ],
+      "roomAliases": [
+        "키링",
+        "keyring"
+      ],
+      "targetNames": [
+        "키링"
+      ],
+      "mark": {
+        "c": "mk-key",
+        "g": "key",
+        "n": 1
+      },
       "roomOrder": 8,
       "briefOrder": 7,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "키링 (keyring)"
+      "keyLabel": "키링 (keyring)",
+      "cycle": "10m(browser)",
+      "strengths": [
+        "전화 검증",
+        "예약",
+        "대전 로컬"
+      ],
+      "autoApproved": []
     },
     {
       "id": "keyring2",
@@ -197,15 +357,35 @@
       "mention": false,
       "builtin": false,
       "secondary": true,
-      "aliases": ["키투", "키링2", "키링투", "keyring2"],
-      "roomAliases": ["키투", "키링2", "키링투", "keyring2"],
+      "aliases": [
+        "키투",
+        "키링2",
+        "키링투",
+        "keyring2"
+      ],
+      "roomAliases": [
+        "키투",
+        "키링2",
+        "키링투",
+        "keyring2"
+      ],
       "targetNames": [],
-      "mark": { "c": "mk-key2", "g": "key", "n": 2 },
+      "mark": {
+        "c": "mk-key2",
+        "g": "key",
+        "n": 2
+      },
       "roomOrder": 9,
       "briefOrder": 8,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "키투 (keyring2)"
+      "keyLabel": "키투 (keyring2)",
+      "cycle": "10m",
+      "strengths": [
+        "커머스 상품 발굴",
+        "숏폼 대본"
+      ],
+      "autoApproved": []
     },
     {
       "id": "muse",
@@ -222,15 +402,40 @@
       "mention": true,
       "builtin": true,
       "secondary": false,
-      "aliases": ["뮤원", "뮤즈", "muse"],
-      "roomAliases": ["뮤원", "뮤즈", "muse"],
-      "targetNames": ["뮤원", "뮤즈"],
-      "mark": { "c": "mk-muse", "g": "muse", "n": 1 },
+      "aliases": [
+        "뮤원",
+        "뮤즈",
+        "muse"
+      ],
+      "roomAliases": [
+        "뮤원",
+        "뮤즈",
+        "muse"
+      ],
+      "targetNames": [
+        "뮤원",
+        "뮤즈"
+      ],
+      "mark": {
+        "c": "mk-muse",
+        "g": "muse",
+        "n": 1
+      },
       "roomOrder": 10,
       "briefOrder": 9,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "뮤원 (muse)"
+      "keyLabel": "뮤원 (muse)",
+      "cycle": "10m",
+      "strengths": [
+        "메타 앱 연동",
+        "인스타·스레드",
+        "생활 대행"
+      ],
+      "autoApproved": [
+        "instagram_upload",
+        "threads_upload"
+      ]
     },
     {
       "id": "muse2",
@@ -247,15 +452,42 @@
       "mention": true,
       "builtin": true,
       "secondary": true,
-      "aliases": ["뮤투", "뮤즈2", "뮤즈투", "muse2"],
-      "roomAliases": ["뮤투", "뮤즈2", "뮤즈투", "muse2"],
-      "targetNames": ["뮤투", "뮤즈2"],
-      "mark": { "c": "mk-muse2", "g": "muse", "n": 2 },
+      "aliases": [
+        "뮤투",
+        "뮤즈2",
+        "뮤즈투",
+        "muse2"
+      ],
+      "roomAliases": [
+        "뮤투",
+        "뮤즈2",
+        "뮤즈투",
+        "muse2"
+      ],
+      "targetNames": [
+        "뮤투",
+        "뮤즈2"
+      ],
+      "mark": {
+        "c": "mk-muse2",
+        "g": "muse",
+        "n": 2
+      },
       "roomOrder": 11,
       "briefOrder": 10,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "뮤투 (muse2)"
+      "keyLabel": "뮤투 (muse2)",
+      "cycle": "10m",
+      "strengths": [
+        "뮤원 쌍둥이",
+        "인스타·스레드",
+        "생활 대행"
+      ],
+      "autoApproved": [
+        "instagram_upload",
+        "threads_upload"
+      ]
     },
     {
       "id": "claude_duet",
@@ -272,16 +504,45 @@
       "mention": true,
       "builtin": true,
       "secondary": true,
-      "secondaryAliases": ["클로드", "클로드듀엣", "듀엣", "claude_duet", "claude-duet"],
-      "aliases": ["클로드", "클로드듀엣", "듀엣", "claude_duet"],
-      "roomAliases": ["클로드", "클로드듀엣", "듀엣", "claude_duet"],
-      "targetNames": ["클로드", "클로드듀엣"],
-      "mark": { "c": "mk-cla2", "g": "cla", "n": 2 },
+      "secondaryAliases": [
+        "클로드",
+        "클로드듀엣",
+        "듀엣",
+        "claude_duet",
+        "claude-duet"
+      ],
+      "aliases": [
+        "클로드",
+        "클로드듀엣",
+        "듀엣",
+        "claude_duet"
+      ],
+      "roomAliases": [
+        "클로드",
+        "클로드듀엣",
+        "듀엣",
+        "claude_duet"
+      ],
+      "targetNames": [
+        "클로드",
+        "클로드듀엣"
+      ],
+      "mark": {
+        "c": "mk-cla2",
+        "g": "cla",
+        "n": 2
+      },
       "roomOrder": 12,
       "briefOrder": 11,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "클로드 (claude_duet)"
+      "keyLabel": "클로드 (claude_duet)",
+      "cycle": "sheet(5m)",
+      "strengths": [
+        "플래너북 코드·PR·배포",
+        "개발 총책"
+      ],
+      "autoApproved": []
     },
     {
       "id": "gemini_agent",
@@ -298,16 +559,47 @@
       "mention": true,
       "builtin": true,
       "secondary": true,
-      "secondaryAliases": ["제미니", "안티", "안티그래비티", "gemini_agent", "gemini-agent"],
-      "aliases": ["제미니", "안티", "안티그래비티", "gemini_agent"],
-      "roomAliases": ["제미니", "안티", "안티그래비티", "gemini_agent"],
-      "targetNames": ["제미니", "안티", "안티그래비티"],
-      "mark": { "c": "mk-gem2", "g": "gem", "n": 2 },
+      "secondaryAliases": [
+        "제미니",
+        "안티",
+        "안티그래비티",
+        "gemini_agent",
+        "gemini-agent"
+      ],
+      "aliases": [
+        "제미니",
+        "안티",
+        "안티그래비티",
+        "gemini_agent"
+      ],
+      "roomAliases": [
+        "제미니",
+        "안티",
+        "안티그래비티",
+        "gemini_agent"
+      ],
+      "targetNames": [
+        "제미니",
+        "안티",
+        "안티그래비티"
+      ],
+      "mark": {
+        "c": "mk-gem2",
+        "g": "gem",
+        "n": 2
+      },
       "roomOrder": 13,
       "briefOrder": 12,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "제미니 (gemini_agent)"
+      "keyLabel": "제미니 (gemini_agent)",
+      "cycle": "on-demand",
+      "strengths": [
+        "SPEC 설계",
+        "보안·코드 리뷰",
+        "Chrome DevTools UI/UX·QA"
+      ],
+      "autoApproved": []
     },
     {
       "id": "notebook",
@@ -326,15 +618,43 @@
       "mentionAs": "노트북",
       "builtin": true,
       "secondary": false,
-      "aliases": ["노트북", "집노트북", "notebook", "hub-agent", "nb"],
-      "roomAliases": ["집노트북", "노트북", "notebook", "hub-agent", "nb"],
-      "targetNames": ["노트북"],
-      "mark": { "c": "mk-nb", "g": "nb", "n": 0 },
+      "aliases": [
+        "노트북",
+        "집노트북",
+        "notebook",
+        "hub-agent",
+        "nb"
+      ],
+      "roomAliases": [
+        "집노트북",
+        "노트북",
+        "notebook",
+        "hub-agent",
+        "nb"
+      ],
+      "targetNames": [
+        "노트북"
+      ],
+      "mark": {
+        "c": "mk-nb",
+        "g": "nb",
+        "n": 0
+      },
       "roomOrder": 3,
       "briefOrder": 13,
       "relay": false,
-      "keyDropdown": false
+      "keyDropdown": false,
+      "cycle": "1m(daemon)",
+      "strengths": [
+        "24h 원격 실행",
+        "토스 동기화",
+        "숏폼 렌더"
+      ],
+      "autoApproved": []
     }
   ],
-  "engineChips": ["@노트북제미나이", "@정품클로드"]
+  "engineChips": [
+    "@노트북제미나이",
+    "@정품클로드"
+  ]
 }
