@@ -459,6 +459,15 @@
 - 브리핑 `wake` 는 `'sheet'`(`🗂️ 부를 때 시트 확인`) — `no_check` 멈춤 판정에서 빠진다(시트 읽기는 서버에 흔적이 없다). 미전달·접수 없음 판정은 그대로.
 - **배포**: 머지 뒤 GAS 새 버전 배포 → `ping` 의 `version` 이 `2026-12-14.duet-sheet` 인지 확인.
 
+## 🧭 지휘 구조 확정 — 역할 칩 · 하루 두 번 보고 · 듀엣 문지기 (2026-12-14, 레이 님 19:10 지시)
+
+- **지휘 구조**: 피원(pi1)=평소 지휘 · 피투(pi2)=지휘 대신(피원 한도 끝·멈춤 인계, `QQ_TWIN` 에 pi1↔pi2 추가) · 클로드 듀엣=외부일 때만 지휘(토큰 아끼기) · 플래너북 코드=플래너북 프로젝트 Claude(클라우드, 회의실에 없음, 드라이브 정리본만 읽음). 정본은 `agents.json` → `npm run sync-agents`.
+- **🏷️ 역할 칩**: 받는 사람을 **역할**로 부른다 — `@총괄보조`(pi1·pi2)·`@조사`(cue·cue2)·`@비교문서`(vooy·vooy2)·`@생활`(keyring·keyring2)·`@홍보`(muse·muse2). 회의실·포털 대상 칩 맨 앞 5개, 개인 칩은 **「더 보기」** 뒤로 접힘(room `ROOM_ROLE_CHIPS`·`ROOM_CHIPS_VISIBLE` / portal `ORD_ROLE_TARGETS`·`ORD_CHIPS_VISIBLE`). 서버 접수 때(`queueEnqueue`) `qqRoleAssign_` 이 두 계정 중 한가한 쪽(①out·멈춤 아님 ②unread 적은 쪽 ③같으면 번갈아 ④하루 3× 몰림 보정 — `QQ_ROLE_PROP`)에 놓고 `payload.role` 에 역할 이름을 남긴다. **2-0절 확정: 배정은 '두 계정 중 한가한 쪽'까지만 — 그 밖의 자동 재배분 확대는 하지 않는다.**
+- **🚪 듀엣 문지기(`duet_gate`)**: 비서 열쇠·공용 열쇠로 `target: claude_duet`(@클로드·@듀엣) 접수는 서버가 거절한다(`agentEnqueueGuard_` — portal 만 허용). 자동 재배분(`qqBackupOf_`)·멈춤 판정(`qqStallOf_`)·스톨 스윕(`qqStallSweep_`)·하루 보고에서도 듀엣은 빠진다. 레이 님이 부르기 전엔 듀엣이 일을 안 받는다. `@클로드` 별칭은 쓰지 않는다(명단 이름 '클로드'는 남고 `@듀엣` 로 부른다).
+- **☀️ 하루 두 번 한 장 보고**: `dailyBriefPost_()`(08:00·22:00 KST)가 `queue_brief`+`approval_list` 로 초안(끝난 일/고르실 것/밀린 것 48h)을 만들어 **portal 앞으로**(notice) 올리고 **피원(pi1) 받은편지함**에도 넣는다 — 피원이 플래너북 정리본 링크를 붙여 답장. 듀엣 앞으로는 보내지 않는다. **트리거는 레이 님이 편집기에서 `installDailyBriefTrigger()` 를 한 번 실행할 때만 생긴다(켜기 전엔 아무 것도 올라오지 않는다 — 자동 설치 금지).** 끄기: `removeDailyBriefTrigger()`.
+- **플래너북 정리본 규칙(pi1.md)**: 피원이 비서 결과를 합쳐 하루 한 파일 `AI비서실_보고자료/플래너북/YYYY-MM-DD_피원_플래너북정리.md`(같은 날 덮어쓰기 — report_upload 규칙). '@aside'·'클로드 전달용 작업팩'은 만들지 않는다.
+- **배포**: `ping` 의 `version` 이 **`2026-12-14.chief-roles`** 인지 확인. 보고 트리거는 편집기에서 `installDailyBriefTrigger()` 1회 실행(대표 할 일).
+
 ## 전용 앱 — AI 비서 회의실 (`room/`, 2026-11-25)
 
 - 포털 회의실을 **폰 홈 화면 앱**으로 따로 띄우는 화면이다: `https://s2ongrae.github.io/room/`. 포털의 다른 메뉴(달력·주식·보험)는 없다 — 방 제목·편대/사용량 서랍·타임라인·입력바뿐.

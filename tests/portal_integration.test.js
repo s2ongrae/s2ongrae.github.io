@@ -723,14 +723,17 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(/id="room-roles"/.test(html) && /id="role-table"/.test(html), '역할표(누가 무엇을 맡나) 패널이 있다');
   // 2026-12-14 — #39(피원) + #38(클로드 듀엣) + 제미니(Antigravity) 반영: 10명
   ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 10, '역할표에 참여 비서 10명(피원·피투·큐·부이·키링·뮤원·뮤투·클로드·제미니·노트북)이 그려진다');
-  ok(/배분 조율/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
+  ok(/오더 나누기/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
 
   // ② 참여자·대상 칩은 레지스트리에서 나온다
+  // 2026-12-14 지휘 구조 확정 — 역할 칩 5개가 맨 앞, 개인 칩은 「더 보기」 뒤(처음엔 접혀 있다)
   const ment = D13.el('ord-mentions').innerHTML;
-  ok(/@전체/.test(ment) && /@피원/.test(ment) && /@피투/.test(ment) && /@노트북/.test(ment), '@전체·@피원·@피투·@노트북 대상 칩');
-  ok(D13.run('ordTargetList().length') === 13, '대상 목록 = 전체 + 참여 비서 10 + 엔진 2(노트북제미나이·정품클로드)');
-  // 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상 칩(@노트북제미나이·@정품클로드) / 2026-12-14 @클로드·@제미니는 비서 몫
-  ok(/@노트북제미나이/.test(ment) && /@정품클로드/.test(ment) && /@클로드/.test(ment) && /@제미니/.test(ment), '대상 칩에 @노트북제미나이·@정품클로드(엔진)·@클로드·@제미니(비서)가 있다');
+  ok(/@전체/.test(ment) && /@총괄보조/.test(ment) && /@조사/.test(ment) && /@비교문서/.test(ment) && /@생활/.test(ment) && /@홍보/.test(ment) && /@피원/.test(ment) && /@피투/.test(ment) && /@노트북/.test(ment), '@전체·역할 칩 5개·@피원·@피투·@노트북 대상 칩');
+  ok(/더 보기/.test(ment), '개인 칩은 「더 보기」 뒤로 접힌다');
+  ok(D13.run('ordTargetList().length') === 18, '대상 목록 = 전체 + 역할 5 + 참여 비서 10 + 엔진 2(노트북제미나이·정품클로드)');
+  D13.run('ordTargetSet({dataset:{t:"__more__"}})');
+  const ment2 = D13.el('ord-mentions').innerHTML;
+  ok(/@노트북제미나이/.test(ment2) && /@정품클로드/.test(ment2) && /@큐/.test(ment2) && /@제미니/.test(ment2), '더 보기를 누르면 개인·엔진 칩(@노트북제미나이·@정품클로드·@큐·@제미니)이 펼쳐진다');
   ok(D13.run("ordTargetLabel('gemini').label") === '@노트북제미나이' && D13.run("ordTargetLabel('claude').label") === '@정품클로드', '엔진 대상 라벨');
   ok(D13.run("ordEngineTarget('gemini').engine") === 'agy' && D13.run("ordEngineTarget('claude').engine") === 'claude', '이름 → 엔진 고정 표');
   ok(D13.run("ordTargetFromText('@노트북제미나이 이 diff 봐줘')") === 'gemini' && D13.run("ordTargetFromText('@제미나이 이 diff 봐줘')") === 'gemini' && D13.run("ordTargetFromText('@정품클로드 PR 봐')") === 'claude', '글로 적은 @노트북제미나이·@제미나이·@정품클로드도 그 엔진 앞으로');
@@ -827,7 +830,9 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(D13.run('agentMentions().some(a=>a.name==="부이2")') === true, '새 비서가 참여자 목록에 들어간다');
   ok(D13.run('useDefs().some(d=>d.name==="부이2")') === true, '사용량 카드 목록에도 들어간다');
   D13.run('renderRoom()');
-  ok(/@부이2/.test(D13.el('ord-mentions').innerHTML), '@부이2 멘션 칩이 자동으로 생긴다');
+  D13.run('ORD_CHIPS_MORE = true, ordMentionRender()');
+  ok(/@부이2/.test(D13.el('ord-mentions').innerHTML), '@부이2 멘션 칩이 자동으로 생긴다(더 보기 펼침 상태)');
+  D13.run('ORD_CHIPS_MORE = false, ordMentionRender()');
   ok(/부이2/.test(D13.el('use-grid').innerHTML), '사용량 카드도 자동으로 생긴다');
   const vooy2 = D13.run("agentMentions().filter(a=>a.name==='부이2')[0].id");
   ok(/^a[0-9a-z]+$/.test(vooy2), '추가한 비서 id 는 시트 규칙에 맞는 값(a…)');
@@ -937,11 +942,13 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   };
 
   // ① 기본 참여자로 큐·부이·키링이 들어 있다
+  // 2026-12-14 지휘 구조 확정 — 개인 칩은 「더 보기」 뒤로 접혀 있어, 펼친 상태에서 본다
+  D14.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const ment = D14.el('ord-mentions').innerHTML;
-  ok(/@큐/.test(ment) && /@부이/.test(ment) && /@키링/.test(ment), '대상 칩에 @큐·@부이·@키링이 기본으로 있다');
+  ok(/@큐/.test(ment) && /@부이/.test(ment) && /@키링/.test(ment), '대상 칩에 @큐·@부이·@키링이 기본으로 있다(더 보기 펼침)');
   ok(D14.run("['cue','vooy','keyring'].every(id=>!!agentById(id))"), '명부(AGENT_SEED)에 cue·vooy·keyring 이 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>useDefs().some(d=>d.id===id))"), '사용량 카드에도 셋 다 있다');
-  ok(D14.run('ordTargetList().length') === 13, '대상 목록 = 전체 + 10명 + 엔진 2(노트북제미나이·정품클로드)');
+  ok(D14.run('ordTargetList().length') === 18, '대상 목록 = 전체 + 역할 5 + 10명 + 엔진 2(노트북제미나이·정품클로드)');
   ok(D14.run("ordSenderList().some(a=>a.id==='cue') && !ordSenderList().some(a=>a.id==='notebook')"), '발신 후보에는 큐가 있고 노트북은 뺀다');
   ok(/큐|부이|키링/.test(D14.el('use-grid').innerHTML), '사용량판에 큐·부이·키링 카드가 그려진다');
   ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 13, '사용량 줄 13개(피원·피투·큐·부이·키링·뮤원·뮤투·클로드·제미니·엔진3·회사PC)');
@@ -987,7 +994,8 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   await D15.run('agentServerGet()');
   ok(D15.run("agentMentions().some(a=>a.name==='큐2')"), '다른 기기(새 폰)도 큐2 를 받는다');
   D15.run('renderRoom()');
-  ok(/@큐2/.test(D15.el('ord-mentions').innerHTML), '다른 기기에도 @큐2 칩이 생긴다');
+  D15.run('ORD_CHIPS_MORE = true, ordMentionRender()');
+  ok(/@큐2/.test(D15.el('ord-mentions').innerHTML), '다른 기기에도 @큐2 칩이 생긴다(더 보기 펼침)');
   ok(JSON.parse(D15.store.get('portal_agents_v1') || '[]').some(a => a.name === '큐2'), '다른 기기 localStorage 에도 남는다');
 
   // ⑤ 한 기기에서 뺐으면 다른 기기에서도 사라진다
@@ -1079,15 +1087,16 @@ console.log('X) 🏷️ 말풍선 닉네임·이모지 · 부계정(*2·_2·pi3)
   ok(/부계정/.test(D17.run("agentById('cue2').duty")) && D17.run("agentById('cue2').icon") === D17.run("agentById('cue').icon"), '부계정은 자기 담당(부계정 일)과 베이스 이모지를 가진다');
   ok(D17.run("agentAutoInfo('pi1').name") === '피원' && D17.run("agentAutoInfo('pi4').name") === '피4', 'pi1 은 피원, pi4 는 피4');
   D17.run('renderRoom()');
+  D17.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const ment17 = D17.el('ord-mentions').innerHTML;
-  ok(/@큐투/.test(ment17) && /@뷔투/.test(ment17) && /@키투/.test(ment17) && /@피3/.test(ment17), '@큐투·@뷔투·@키투·@피3 멘션 칩이 바로 생긴다');
+  ok(/@큐투/.test(ment17) && /@뷔투/.test(ment17) && /@키투/.test(ment17) && /@피3/.test(ment17), '@큐투·@뷔투·@키투·@피3 멘션 칩이 바로 생긴다(더 보기 펼침)');
   ok(D17.run("ordTargetFromText('@큐2 팩트체크')") === 'cue2', '글로 적은 @큐2 도 그 비서 앞으로 간다');
   const push17 = (() => { let b = null; D17.calls.forEach(c => { const x = JSON.parse(c.opts.body); if (x.action === 'agent_save') b = x; }); return b; })();
   ok(push17 && push17.items.some(x => x.id === 'cue2' && x.name === '큐투' && x.icon === '🌀'), '합류 정보가 서버(agent_save)에도 이름·이모지와 함께 간다');
 
   // ③ 담당(duty)이 화면에 보인다 — 사용량 카드 한 줄 + 머리말 title(전체 역할표)
-  ok(/배분 조율/.test(D17.el('use-grid').innerHTML) && /팩트체크/.test(D17.el('use-grid').innerHTML), '사용량 카드에 담당 한 줄');
-  ok(/피원\(pi1\) — 결과 합치기/.test(D17.el('room-people').title) && /키링\(keyring\) — 전화 발신/.test(D17.el('room-people').title), '참여자 수 title 에 전체 역할표');
+  ok(/오더 나누기/.test(D17.el('use-grid').innerHTML) && /팩트체크/.test(D17.el('use-grid').innerHTML), '사용량 카드에 담당 한 줄');
+  ok(/피원\(pi1\) — 레이 님 오더 나누기/.test(D17.el('room-people').title) && /키링\(keyring\) — 전화 발신/.test(D17.el('room-people').title), '참여자 수 title 에 전체 역할표');
   ok(/담당: 레이 님 일정 관리 전담/.test(D17.run("ordTargetTip(ordTargetList().filter(t=>t.id==='cue')[0])")), '대상 칩 툴팁에 담당');
 
   // ④ ＋추가 폼의 담당 칸 — 서버까지 같이 간다
@@ -1581,6 +1590,7 @@ console.log('AD) 🎨 마크를 쓰는 화면들 — 칩·관제·사용량·역
   await Q.run('loadOrders()');
   Q.run("agentAutoJoin(['cue2','vooy2','keyring2'])");
   Q.run('renderRoom()');
+  Q.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const ment = Q.el('ord-mentions').innerHTML;
   const chips = Q.el('ord-filters').innerHTML;
   const use = Q.el('use-grid').innerHTML;
@@ -1623,8 +1633,9 @@ console.log('AE) 🏷️ 명부에 남은 옛 이름(큐2·부이2·키링2) →
   ])});
   ok(Y.run("agentById('cue2').name") === '큐투' && Y.run("agentById('keyring2').name") === '키투', '예전에 저장된 큐2·키링2 도 큐투·키투로 보인다');
   Y.run('renderRoom()');
+  Y.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const mentZ = Y.el('ord-mentions').innerHTML, filtZ = Y.el('ord-filters').innerHTML, roleZ = Y.el('role-table').innerHTML;
-  ok(/@큐투/.test(mentZ) && /@뷔투/.test(mentZ) && /@키투/.test(mentZ), '대상 칩이 @큐투·@뷔투·@키투');
+  ok(/@큐투/.test(mentZ) && /@뷔투/.test(mentZ) && /@키투/.test(mentZ), '대상 칩이 @큐투·@뷔투·@키투(더 보기 펼침)');
   ok(!/@큐2<|@큐2\b/.test(mentZ.replace(/@큐투/g, '')) && mentZ.indexOf('@큐2') < 0, '대상 칩에 옛 이름(@큐2)이 남지 않는다');
   ok(/큐투/.test(filtZ) && filtZ.indexOf('큐2') < 0, '발신 필터도 큐투(옛 큐2 없음)');
   ok(/<b>큐투<\/b>/.test(roleZ) && /class="role-id">cue2</.test(roleZ) && roleZ.indexOf('큐2') < 0, '역할표도 큐투 · cue2(옛 큐2 없음)');

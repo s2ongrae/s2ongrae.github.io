@@ -2132,14 +2132,14 @@ const ORD_DECIDING = {};
 //  사용자가 화면에서 추가한 비서는 localStorage(portal_agents_v1)에 쌓여 이 목록 뒤에 붙는다.
 const AGENT_SEED = [
   // <AGENTS_SYNC:agent_seed>
-  {id: 'pi1', name: '피원', icon: '🍋', role: '비서', color: 'pi1', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', status: 'agent.json'},
-  {id: 'pi2', name: '피투', icon: '🤖', role: '비서', color: 'pi2', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조', status: 'pi2.json'},
+  {id: 'pi1', name: '피원', icon: '🍋', role: '비서', color: 'pi1', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)', duty: '레이 님 오더 나누기·결과 합치기·하루 두 번 보고·플래너북 정리본·유튜브 운영', status: 'agent.json'},
+  {id: 'pi2', name: '피투', icon: '🥒', role: '비서', color: 'pi2', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)', duty: '피원이 한도 끝·멈춤이면 같은 일을 이어받음 · 깃허브 이슈 · 유튜브 보조', status: 'agent.json'},
   {id: 'cue', name: '큐', icon: '🌀', role: '비서', color: 'cue', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정 전담·리서치 (cue)', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
   {id: 'vooy', name: '부이', icon: '🫛', role: '비서', color: 'vooy', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '일정·비교 정리 (vooy)', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기'},
   {id: 'keyring', name: '키링', icon: '🔑', role: '비서', color: 'key', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '생활 예약·전화 보조 (keyring)', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
   {id: 'muse', name: '뮤원', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'},
   {id: 'muse2', name: '뮤투', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행'},
-  {id: 'claude_duet', name: '클로드', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유'},
+  {id: 'claude_duet', name: '클로드', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)'},
   {id: 'gemini_agent', name: '제미니', icon: '✨', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '제미니 · Antigravity (gemini_agent)', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유'},
   {id: 'notebook', name: '집 노트북', icon: '🖥️', role: '실행', color: 'nb', quota: false, mention: true, mentionAs: '노트북', group: '일일', reset: 'daily04', sub: 'hub-agent — 오더를 실제로 실행', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'},
   // </AGENTS_SYNC:agent_seed>
@@ -2289,7 +2289,7 @@ const AGENT_SECONDARY = {
   vooy2: {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
   keyring2: {name: '키투', icon: '🔑', color: 'key', duty: '키링의 부계정 — 예약·전화 보조', aliases: ['키투', '키링2', '키링투', 'keyring2']},
   muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
-  claude_duet: {name: '클로드', icon: '⚡', color: 'nb', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
+  claude_duet: {name: '클로드', icon: '⚡', color: 'nb', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
   gemini_agent: {name: '제미니', icon: '✨', color: 'nb', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', aliases: ['제미니', '안티', '안티그래비티', 'gemini_agent', 'gemini-agent']}
 };
 // </AGENTS_SYNC:agent_secondary>
@@ -2356,6 +2356,9 @@ function agentMentionMap(){
     if(!map['@' + t.id]) map['@' + t.id] = t.id;
     (t.names || []).forEach(nm => { if(!map['@' + nm]) map['@' + nm] = t.id; });
   });
+  // 🏷️ 역할 칩(2026-12-14) — @조사 등은 역할 이름 그대로를 값으로 남긴다. 서버가 접수 때
+  //  두 계정 중 한가한 쪽으로 배정한다(qqRoleAssign_). 개인 이름과 겹치면 명부(위 루프)가 이긴다.
+  ORD_ROLE_TARGETS.forEach(t => { if(!map['@' + t.id]) map['@' + t.id] = t.id; });
   AGENT_SELF_ALIASES.forEach(nm => { if(!map['@' + nm]) map['@' + nm] = 'portal'; });
   return map;
 }
@@ -2546,14 +2549,32 @@ function ordSenderMatches(it, key){
   const m = Array.isArray(it.mentions) ? it.mentions : [];
   return m.indexOf(k) >= 0;
 }
+/* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**으로 부른다.
+ *  맨 앞 5개 + 개인 칩은 「더 보기」 뒤로. 서버가 접수 때 두 계정 중 한가한 쪽에 놓는다(payload.role). */
+const ORD_ROLE_TARGETS = [
+  {id: '총괄보조', label: '@총괄보조', name: '총괄보조 (피원·피투)', icon: '🧭', roles: ['pi1', 'pi2']},
+  {id: '조사', label: '@조사', name: '조사 (큐·큐투)', icon: '🔍', roles: ['cue', 'cue2']},
+  {id: '비교문서', label: '@비교문서', name: '비교문서 (부이·뷔투)', icon: '🫛', roles: ['vooy', 'vooy2']},
+  {id: '생활', label: '@생활', name: '생활 (키링·키투)', icon: '🔑', roles: ['keyring', 'keyring2']},
+  {id: '홍보', label: '@홍보', name: '홍보 (뮤원·뮤투)', icon: '🎵', roles: ['muse', 'muse2']}
+];
+function ordRoleTarget(id){
+  const k = String(id == null ? '' : id).trim();
+  for(let i = 0; i < ORD_ROLE_TARGETS.length; i++) if(ORD_ROLE_TARGETS[i].id === k) return ORD_ROLE_TARGETS[i];
+  return null;
+}
 function ordTargetList(){
+  // 🏷️ 역할 칩 5개가 맨 앞(2026-12-14) — 개인 칩·엔진 칩은 그 뒤(「더 보기」로 접는 건 화면 몫).
+  //  노트북은 집고·실행하는 대상이라 접힌 목록에도 있어야 해서 바로 뒤에 둔다.
   const out = [{id: 'all', label: '@전체', name: '전체 비서', icon: '👥'}];
-  agentMentions().forEach(a => out.push({id: a.id, label: '@' + (a.mentionAs || a.name), name: a.name, icon: a.icon}));
-  // 2026-12-06 통합 비서실 1단계 — 엔진 이름 칩(@제미나이·@클로드). 집 노트북 **뒤**에 둔다(노트북에서 도는 엔진이다).
+  ORD_ROLE_TARGETS.forEach(r => out.push({id: r.id, label: r.label, name: r.name, icon: r.icon, role: true}));
+  const folks = agentMentions().map(a => ({id: a.id, label: '@' + (a.mentionAs || a.name), name: a.name, icon: a.icon}));
+  const nbAt = folks.map(x => x.id).indexOf('notebook');
+  if(nbAt >= 0) out.push(folks[nbAt]);                          // 노트북을 접힌 목록에
+  agentMentions().forEach(a => { if(a.id !== 'notebook') out.push({id: a.id, label: '@' + (a.mentionAs || a.name), name: a.name, icon: a.icon}); });
+  // 2026-12-06 통합 비서실 1단계 — 엔진 이름 칩(@노트북제미나이·@정품클로드). 개인 칩 뒤(「더 보기」에 함께 접힌다).
   const eng = ORD_ENGINE_TARGETS.map(t => ({id: t.id, label: t.label, name: t.name, icon: t.icon, engine: t.engine}));
-  const at = out.map(x => x.id).indexOf('notebook');
-  if(at >= 0) out.splice.apply(out, [at + 1, 0].concat(eng));
-  else out.push.apply(out, eng);
+  out.push.apply(out, eng);
   return out;
 }
 function useDefs(){ return agentQuotas(); }
@@ -2918,6 +2939,8 @@ function ordTargetKey(it){
 function ordTargetLabel(k){
   const id = String(k || 'notebook');
   if(id === 'all') return {id: 'all', label: '@전체', name: '전체 비서', icon: '👥'};
+  const rt = ordRoleTarget(id);                         // 🏷️ 역할 칩(2026-12-14) — 역할 이름은 그대로 보인다
+  if(rt) return {id: rt.id, label: rt.label, name: rt.name, icon: rt.icon, role: true};
   const et = ordEngineTarget(id);                       // 2026-12-06 — @제미나이·@클로드
   if(et) return {id: et.id, label: et.label, name: et.name, icon: et.icon, engine: et.engine};
   const a = agentById(id);
@@ -3210,8 +3233,10 @@ function ordTargetFromText(text){
 /** 대상 칩 설명 — 누가 언제 받는지(노트북은 바로, 나머지는 주기 체크 때) */
 function ordTargetTip(t){
   const duty = String((agentById(t.id) && agentById(t.id).duty) || '');
+  const rt = ordRoleTarget(t.id);                       // 🏷️ 역할 칩(2026-12-14)
   const et = ordEngineTarget(t.id);
   const who = t.id === 'all' ? '모두에게 — 대화는 각자, 실행은 노트북이 받아요'
+    : rt ? rt.name + ' — 역할로 부르면 서버가 두 계정 중 한가한 쪽에 놓아요'
     : et ? et.name + ' — 집 노트북에서 ' + et.engine + ' 만으로 답해요(바로 답해요 · 한도면 사유만)'
     : t.id === 'notebook' ? '집 노트북 — 바로 실행해요'
     : (t.id === 'pi1' || t.id === 'pi2') ? t.name + ' — 다음 확인 때 읽어요'
@@ -3348,12 +3373,15 @@ function ordChatDay(iso){
 /* ── 입력바: 대상(@멘션) · 발신 · 모드 · 프리셋 ── */
 function ordTargetSet(btn){
   const v = btn && btn.dataset ? String(btn.dataset.t || '') : '';
+  if(v === '__more__'){ ORD_CHIPS_MORE = !ORD_CHIPS_MORE; ordMentionRender(); return; }   // 🏷️ 더 보기(2026-12-14)
   ORD_TARGET = ordTargetLabel(v).id;
   try { localStorage.setItem(ORD_TARGET_KEY, ORD_TARGET); } catch(e) {}
   ordMentionRender();
   const pin = ordEngineTarget(ORD_TARGET);
+  const rt = ordRoleTarget(ORD_TARGET);
   sync('대상 ' + ordTargetLabel(ORD_TARGET).label +
-    (pin ? ' — ' + pin.engine + '로만 답해요(다른 엔진으로 대신 안 해요)' : (ORD_TARGET === 'notebook' ? ' — 노트북이 바로 실행해요' : '')), 3000);
+    (rt ? ' — 서버가 ' + rt.roles.join('·') + ' 중 한가한 쪽에 놓아요'
+    : pin ? ' — ' + pin.engine + '로만 답해요(다른 엔진으로 대신 안 해요)' : (ORD_TARGET === 'notebook' ? ' — 노트북이 바로 실행해요' : '')), 3000);
 }
 function ordWhoSave(){
   const sel = document.getElementById('ord-who');
@@ -3392,11 +3420,24 @@ function ordModeRender(){
     if(b && b.classList) b.classList[on ? 'add' : 'remove']('on');
   }
 }
+/* 🏷️ 역할 칩(2026-12-14) — 개인 칩은 「더 보기」 뒤로 접는다(폰에서 칩이 너무 많아서).
+ *  처음 보이는 것: @전체 + 역할 5개 + @피원·@피투·@노트북. 나머지(개인·엔진)는 접힌다. */
+let ORD_CHIPS_MORE = false;   // true = 개인·엔진 칩 펼침(이 기기 세션에서만 — 저장하지 않는다)
+const ORD_CHIPS_VISIBLE = 10; // @전체 + 역할 5 + 피원·피투·큐·노트북(나머지 개인·엔진 칩은 접는다)
 function ordMentionRender(){
   const box = document.getElementById('ord-mentions');
   if(!box) return;
-  box.innerHTML = '<span class="room-hint">대상</span>' + ordTargetList().map(t =>
-    `<button type="button" class="rm${ORD_TARGET === t.id ? ' on' : ''}" data-t="${esc(t.id)}" onclick="ordTargetSet(this)" title="${esc(ordTargetTip(t))}">${agentMark(t.id, {mini: true})}${esc(t.label)}</button>`).join('');
+  const list = ordTargetList();
+  // 접힌 상태에서는 역할 칩으로 배정된 대상이 골려 있어도 보여 준다(선택이 사라지지 않게).
+  const head = list.slice(0, ORD_CHIPS_VISIBLE);
+  const rest = list.slice(ORD_CHIPS_VISIBLE).filter(t => t.id === ORD_TARGET);
+  const tail = ORD_CHIPS_MORE ? list.slice(ORD_CHIPS_VISIBLE) : rest;
+  const btn = list.length > ORD_CHIPS_VISIBLE
+    ? `<button type="button" class="rm" data-t="__more__" onclick="ordTargetSet(this)">${ORD_CHIPS_MORE ? '접기' : '더 보기'}</button>` : '';
+  box.innerHTML = '<span class="room-hint">대상</span>' +
+    head.concat(tail).map(t =>
+    `<button type="button" class="rm${ORD_TARGET === t.id ? ' on' : ''}${t.role ? ' role' : ''}" data-t="${esc(t.id)}" onclick="ordTargetSet(this)" title="${esc(ordTargetTip(t))}">${agentMark(t.id, {mini: true})}${esc(t.label)}</button>`).join('') +
+    btn;
 }
 function ordPresetRender(){
   const box = document.getElementById('ord-presets');

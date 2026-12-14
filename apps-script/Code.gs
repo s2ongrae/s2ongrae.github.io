@@ -52,7 +52,10 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
 // 2026-12-14 — 클로드 듀엣을 열쇠 없이(시트 읽기 + 보낼 함) 쓰도록 보낼 함을 고쳤다(-duet-sheet).
 // 2026-12-14 — agents.json 단일 정본 자동 동기화 + 비서 공용 열쇠 1개(ag-, as로 id 지정) 추가.
-const SERVER_VERSION = '2026-12-14.shared-agent-key';
+// 2026-12-14 지휘 구조 확정(레이 님 19:10) — 역할 칩(@총괄보조·@조사·@비교문서·@생활·@홍보) + 자동 배정,
+//              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
+//              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
+const SERVER_VERSION = '2026-12-14.chief-roles';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -483,11 +486,31 @@ function agentEnqueueGuard_(body, id) {
   if (t !== 'claude_prompt' || !AGENT_CHAT_KINDS[k]) {
     return { ok: false, code: 'scope', error: '비서 발신 키로는 대화·승인 요청만 올릴 수 있어요(실행 오더는 사람 몫).' };
   }
+  // 2026-12-14 지휘 구조 확정(레이 님 19:08·19:11) — 2-1절: 레이 님이 직접 부르기 전엔 듀엣이 일을 받지 않는다.
+  //  다른 비서·서버가 claude_duet 앞으로 말을 보내지 못하게 한다 — 비서 열쇠·공용 열쇠의 target claude_duet(@클로드·@듀엣) 접수는 거절,
+  //  portal(레이 님, 마스터 키)만 허용. 자동 재배분·역할 배정·멈춤 판정·하루 보고에서도 뺀다(각 함수 참조).
+  if (qqDuetGate_(body)) {
+    return { ok: false, code: 'duet_gate',
+      error: '클로드 듀엣 앞으로는 레이 님(포털)만 말을 보낼 수 있어요 — 지휘는 피원(pi1)에게 보내주세요.' };
+  }
   if (!agentPostOk_(id)) {
     return { ok: false, code: 'rate_limited', error: '너무 잦아요 — 10분에 ' + AGENT_POST_MAX + '건까지예요. 잠시 뒤 다시 보내주세요.' };
   }
   body.kind = k;                      // 봉투 바깥에도 못박는다(qqEnvelopeOf_ 가 payload 로 옮긴다)
   return null;
+}
+/**
+ * 🚪 듀엣 문지기(2026-12-14 지휘 구조 확정) — 이 접수가 claude_duet 앞으로 가려는 것인가.
+ *  비서 발신자(agentEnqueueGuard_ 를 타는 길)는 무조건 막는다. portal(레이 님)·portal 이 만든 자동 알림은 통과.
+ *  본문 @클로드·@듀엣 멘션으로 새는 길도 함께 막는다 — target 이 어디든 듀엣을 직접 부르면 거절한다.
+ */
+function qqDuetGate_(body) {
+  const p = isObj(body && body.payload) ? body.payload : {};
+  const duet = 'claude_duet';
+  const tgt = qqLow_(p.target || (body && body.target));
+  if (tgt === duet) return true;
+  const men = qqMentionAll_(String(p.prompt == null ? '' : p.prompt), QQ_MENTION_MAX, true);
+  return men.indexOf(duet) >= 0;
 }
 /**
  * GET 쿼리 → POST 본문과 같은 모양 (2026-12-01 · 비서 열쇠의 GET 폴백 3종만).
@@ -1494,14 +1517,14 @@ const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 //  정본은 agents.json — `npm run sync-agents` 로 Code.gs·index.html·room/ 을 함께 갱신한다.
 // <AGENTS_SYNC:ag_builtins>
 const AG_BUILTINS = [
-  { id: 'pi1', name: '피원', icon: '🍋', group: '일일', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈' },
-  { id: 'pi2', name: '피투', icon: '🤖', group: '일일', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조' },
+  { id: 'pi1', name: '피원', icon: '🍋', group: '일일', duty: '레이 님 오더 나누기·결과 합치기·하루 두 번 보고·플래너북 정리본·유튜브 운영' },
+  { id: 'pi2', name: '피투', icon: '🥒', group: '일일', duty: '피원이 한도 끝·멈춤이면 같은 일을 이어받음 · 깃허브 이슈 · 유튜브 보조' },
   { id: 'cue', name: '큐', icon: '🌀', group: '일일', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크' },
   { id: 'vooy', name: '부이', icon: '🫛', group: '일일', duty: '후보 비교/체크리스트·채용/면접 리서치·PDF/HWP 문서 읽기' },
   { id: 'keyring', name: '키링', icon: '🔑', group: '일일', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴' },
   { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행' },
-  { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유' },
+  { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
   { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
@@ -1746,6 +1769,16 @@ const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', '
 // <AGENTS_SYNC:qq_target_names>
 const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };
 // </AGENTS_SYNC:qq_target_names>
+// 🏷️ 역할 칩(2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 개인이 아니라 **역할**로 부른다.
+//  레이 님·피원이 오더를 나눌 때 비서 이름을 고르는 수고를 줄인다. 접수(queueEnqueue) 때 두 계정 중
+//  한가한 쪽(한도 끝·멈춤 아님 → 안 읽은 말 적은 쪽 → 번갈아 → 하루 몰림 보정)을 qqRoleAssign_ 이 고른다.
+const QQ_ROLES = {
+  '총괄보조': ['pi1', 'pi2'],
+  '조사': ['cue', 'cue2'],
+  '비교문서': ['vooy', 'vooy2'],
+  '생활': ['keyring', 'keyring2'],
+  '홍보': ['muse', 'muse2']
+};
 // 2026-11-25 사용자 확정 — 부계정 호칭. 명부에 오르기 전에도 @멘션이 그 비서 앞으로 간다.
 // <AGENTS_SYNC:qq_secondary>
 const QQ_SECONDARY = {
@@ -1767,6 +1800,10 @@ function qqSourceOf_(v) {
 function qqTargetOf_(p) {
   const t = String((isObj(p) && p.target) || '').trim().toLowerCase();
   if (t === 'all' || QQ_TARGETS.indexOf(t) >= 0) return t;
+  // 🏷️ 역할 칩(2026-12-14) — payload.target 에 역할 이름(조사·비교문서…)이 오면 그대로 둔다.
+  //  queueEnqueue 가 qqRoleAssign_ 으로 두 계정 중 한가한 쪽으로 바꾼다.
+  const role = String((isObj(p) && p.target) || '').trim();
+  if (QQ_ROLES[role]) return role;
   return QQ_AGENT_ID_RE.test(t) ? t : '';
 }
 /**
@@ -1793,6 +1830,9 @@ function qqMentionMap_(fresh) {
     map['@' + id] = id;
     QQ_SECONDARY[id].forEach(function (nm) { map['@' + nm] = id; });
   });
+  // 🏷️ 역할 칩(2026-12-14) — @조사·@비교문서 등은 역할 이름 그대로를 키로 남긴다(접수 때 qqRoleAssign_ 이 계정을 고른다).
+  //  본문에만 @조사 라고 적어도 두 계정 중 한가한 쪽으로 배정된다. 명부 이름이 역할 이름과 같으면 명부가 이긴다(아래 루프).
+  Object.keys(QQ_ROLES).forEach(function (nm) { map['@' + nm] = nm; });
   try {
     agentRoster_().forEach(function (a) { map['@' + a.name] = a.id; map['@' + a.id] = a.id; });
   } catch (err) { /* 명부를 못 읽어도 기본 이름으로 충분 */ }
@@ -2497,6 +2537,9 @@ function qqPayloadOf_(type, p, queueId, srcHint) {
   if (!prompt) throw qqErr_('bad_request', '오더 내용을 적어주세요.');
   const edit = isObj(p) && String(p.mode || '').toLowerCase() === 'edit';
   const out = { prompt: prompt, mode: edit ? 'edit' : 'ask' };
+  // 🏷️ 역할 칩(2026-12-14) — queueEnqueue 가 배정한 역할 이름을 남긴다(@조사 → role:'조사', target:cue2).
+  const roleOf = String((isObj(p) && p.role) || '').trim();
+  if (QQ_ROLES[roleOf]) out.role = roleOf;
   // AI 엔진(auto · claude · agy · freellmapi) — auto 는 굳이 싣지 않는다(워커 기본값과 같은 뜻).
   const engine = qqEngineOf_(p);
   if (engine !== 'auto') out.engine = engine;
@@ -5146,13 +5189,17 @@ function queueBrief(body) {
 // ═══════════════════════════════════════════════════════════════
 const QQ_STALL_MIN = 120;              // 미전달·접수 없음 기준(분) — 브리핑 빨강(2시간)과 같다
 const QQ_NOCHECK_MIN = 180;            // 주기 확인이 끊겼다고 볼 기준(분)
-const QQ_TWIN = { cue: 'cue2', cue2: 'cue', vooy: 'vooy2', vooy2: 'vooy', keyring: 'keyring2', keyring2: 'keyring', muse: 'muse2', muse2: 'muse' };
+// 2026-12-14 지휘 구조 확정(레이 님 19:10) — 피원(pi1)·피투(pi2)도 쌍둥이로: 한쪽이 멈추면 다른 쪽이 이어받는다(지휘 대신).
+const QQ_TWIN = { cue: 'cue2', cue2: 'cue', vooy: 'vooy2', vooy2: 'vooy', keyring: 'keyring2', keyring2: 'keyring', muse: 'muse2', muse2: 'muse', pi1: 'pi2', pi2: 'pi1' };
 function qqAgeMin_(v, nowMs) {
   const t = Date.parse(String(v == null ? '' : v));
   return isFinite(t) ? Math.max(0, Math.round((nowMs - t) / 60000)) : -1;
 }
 function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
   if (!a || a.id === 'notebook') return null;
+  // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 레이 님이 부르기 전엔 아무 일도 안 받는다.
+  //  멈춤·경고 판정에서 뺀다 — 시트를 읽는 깨움(wake:'sheet')이라 확인 흔적이 없어 '멈춤'으로 잘못 본다.
+  if (a.id === 'claude_duet') return null;
   stallMin = stallMin || QQ_STALL_MIN; noCheckMin = noCheckMin || QQ_NOCHECK_MIN;   // 경고 등급(1시간)은 더 낮은 값을 넘겨 부른다
   const oldU = a.oldest_unread ? qqAgeMin_(a.oldest_unread.at, nowMs) : -1;
   const chk = qqAgeMin_(a.last_check_at, nowMs);
@@ -5174,7 +5221,8 @@ function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
   return null;
 }
 function qqBackupOf_(id, agents) {
-  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && qqIsAiId_(x.id); };
+  // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 자동 재배분 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
+  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && qqIsAiId_(x.id); };
   const by = {};
   agents.forEach(function (x) { by[x.id] = x; });
   const twin = QQ_TWIN[id];
@@ -5182,6 +5230,78 @@ function qqBackupOf_(id, agents) {
   const pool = agents.filter(function (x) { return ok(x) && QQ_BRIEF_ORDER.indexOf(x.id) >= 0; });
   pool.sort(function (x, y) { return (x.load - y.load) || (QQ_BRIEF_ORDER.indexOf(x.id) - QQ_BRIEF_ORDER.indexOf(y.id)); });
   return pool.length ? pool[0].id : '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🏷️ 역할 칩 자동 배정 (2026-12-14 지휘 구조 확정, 레이 님 지시)
+//  받는 사람을 개인이 아니라 역할(@총괄보조·@조사·@비교문서·@생활·@홍보)로 부르면, 접수 때 두 계정 중
+//  **한가한 쪽**을 고른다: ① 한도 끝(out)·멈춤(stalled) 아닌 쪽 → ② 안 읽은 말(unread) 적은 쪽 →
+//  ③ 같으면 번갈아(alternate) → ④ 하루 배정이 한쪽에 3배 넘게 몰리면 적은 쪽(3× 몰림 보정).
+//  · payload.role 에 역할 이름을 남긴다 — 회의실·보고에서 "역할 칩으로 왔다"를 안다.
+//  · 2-0절 확정: '레이 님·피원이 역할 칩으로 보낸 말을 두 계정 중 한가한 쪽에 놓는 것'까지만 한다 —
+//    그 밖의 자동 재배분 확대는 하지 않는다. qqAutoMoved_(안티 핑퐁) 규칙은 그대로다.
+//  · 듀엣(claude_duet)은 후보에 없다(2-1절 — 역할 칩이 듀엣을 부르지 않는다).
+const QQ_ROLE_PROP = 'QQ_ROLE_ASSIGN_JSON';   // {day:'YYYY-MM-DD', alt:{조사:'cue'}, n:{조사:{cue:3,cue2:1}}}
+function qqRoleDay_(nowMs) {
+  return new Date(nowMs + 9 * 3600000).toISOString().slice(0, 10);
+}
+function qqRoleLogRead_(nowMs) {
+  try {
+    const v = JSON.parse(PropertiesService.getScriptProperties().getProperty(QQ_ROLE_PROP) || '{}');
+    if (v && v.day === qqRoleDay_(nowMs) && isObj(v.n) && isObj(v.alt)) return v;
+  } catch (e) { /* 깨졌으면 오늘 것으로 새로 */ }
+  return { day: qqRoleDay_(nowMs), alt: {}, n: {} };
+}
+function qqRoleLogWrite_(v) {
+  try { PropertiesService.getScriptProperties().setProperty(QQ_ROLE_PROP, JSON.stringify(v)); } catch (e) { /* 기록 실패는 다음 기회에 */ }
+}
+/**
+ * 역할 이름(또는 역할 칩 멘션으로 온 target) → 배정할 비서 id. 못 정하면 ''.
+ *  team 은 qqTeamSnapshot_().team (브리핑 5분 캐시 — 접수 때 시트를 또 훑지 않는다).
+ */
+function qqRoleAssign_(role, team, nowMs) {
+  const pair = QQ_ROLES[role];
+  if (!pair || !pair.length) return '';
+  const by = {};
+  (team || []).forEach(function (a) { by[qqLow_(a.id)] = a; });
+  const now = nowMs || Date.now();
+  const log = qqRoleLogRead_(now);
+  const alt = qqLow_(log.alt[role] || '');
+  // ① 한도 끝·멈춤이 아닌 쪽만 통과
+  const alive = pair.filter(function (id) { const a = by[id]; return a && !a.stalled && !a.out; });
+  let pick = '';
+  if (alive.length === 1) pick = alive[0];
+  else if (alive.length === 2) {
+    const u1 = Number(by[alive[0]] && by[alive[0]].unread) || 0;
+    const u2 = Number(by[alive[1]] && by[alive[1]].unread) || 0;
+    if (u1 !== u2) pick = u1 < u2 ? alive[0] : alive[1];          // ② 안 읽은 말 적은 쪽
+    else {
+      // ③ 같으면 번갈아 — 이번엔 log.alt 반대편
+      pick = (alt === pair[0]) ? pair[1] : (alt === pair[1] ? pair[0] : pair[0]);
+      // ④ 하루 배정 몰림 보정 — 이미 고른 쪽이 한쪽의 3배를 넘으면 적은 쪽으로
+      const n1 = Number(log.n[role] && log.n[role][pick]) || 0;
+      const other = pick === pair[0] ? pair[1] : pair[0];
+      const n2 = Number(log.n[role] && log.n[role][other]) || 0;
+      if (n2 + 1 <= n1 * 3) { /* 유지 */ }
+      if (n1 + 1 > Math.max(3, n2 * 3)) pick = other;
+    }
+  } else if (!alive.length) pick = pair[0];                        // 둘 다 막혔으면 원래 첫 계정(멈춤 재배분은 기존 규칙이 한다)
+  return pick;
+}
+/** 배정 기록을 하루 몰림 보정용으로 남긴다 — 접수 성공 때만. */
+function qqRoleMark_(role, pick, nowMs) {
+  if (!QQ_ROLES[role] || QQ_ROLES[role].indexOf(pick) < 0) return;
+  const now = nowMs || Date.now();
+  const log = qqRoleLogRead_(now);
+  log.alt[role] = pick;
+  const n = log.n[role] || (log.n[role] = {});
+  n[pick] = (Number(n[pick]) || 0) + 1;
+  qqRoleLogWrite_(log);
+}
+/** 봉투의 target 이 역할 이름이면 그 이름을, 아니면 ''. (target 은 qqPayloadOf_ 전에 계정으로 바꾼다) */
+function qqRoleTargetOf_(envelope) {
+  const t = String((isObj(envelope) && envelope.target) || '').trim();
+  return QQ_ROLES[t] ? t : '';
 }
 /** 총괄용 팀 현황 한 장 — 브리핑을 5분 캐시해서 받은편지함마다 1,000줄을 또 훑지 않는다. */
 const QQ_TEAM_CACHE = 'qq_team_v1';
@@ -5261,6 +5381,8 @@ function qqRelayNext_(id, team) {
   for (let k = 1; k < QQ_RELAY.length; k++) {
     const nid = QQ_RELAY[((at < 0 ? -1 : at) + k) % QQ_RELAY.length];
     const a = by[nid];
+    // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 릴레이 인계 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
+    if (nid === 'claude_duet') continue;
     if (nid !== id && a && !a.out && !a.stalled) return nid;
   }
   return '';
@@ -5340,7 +5462,8 @@ function qqStallSweep_(rows, snap, rmap) {
     const log = qqStallLogRead_(nowMs);
     const ws = qqWorkspaces_()[0] || '';
     team.forEach(function (a) {
-      if (a.id === 'notebook' || !qqIsAiId_(a.id) || a.out) return;
+      // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 경고·자동 재배분에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
+      if (a.id === 'notebook' || a.id === 'claude_duet' || !qqIsAiId_(a.id) || a.out) return;
       const st = a.stalled || a.warn;
       if (!st) return;
       const rec = log.a[a.id] || (log.a[a.id] = { n: 0, w: 0 });   // al(알림 보냄)은 ③ 폐지로 더 안 쓴다 — 옛 기록에 있어도 무시
@@ -5400,6 +5523,25 @@ function queueEnqueue(body) {
   // 2026-12-07 — 📁 보고자료 파일에 **오더 id 를 미리 달아야** 해서 id·시각을 여기서 먼저 만든다(아래 row 도 같은 값을 쓴다).
   const nowMs = Date.now();
   const rowId = qqMakeId_(nowMs);
+  // 🏷️ 역할 칩 자동 배정(2026-12-14 지휘 구조 확정) — target 이 역할 이름(@총괄보조·@조사·@비교문서·@생활·@홍보)이면
+  //  두 계정 중 한가한 쪽으로 바꾸고 payload.role 에 역할 이름을 남긴다. 레이 님·피원(지휘)이 보낸 말만 배정한다 —
+  //  2-0절 확정: 다른 자동 재배분 확대는 하지 않는다.
+  let rolePicked = '';
+  if (type === 'claude_prompt') {
+    const roleTarget = qqRoleTargetOf_(envelope);
+    if (roleTarget) {
+      const src = qqLow_(qqSourceHint_(envelope, body));
+      if (src === 'portal' || src === 'pi1' || src === 'pi2') {
+        rolePicked = qqRoleAssign_(roleTarget, (function () { try { return qqTeamSnapshot_().team; } catch (e) { return []; } })(), nowMs) || roleTarget;
+        rolePicked = qqLow_(rolePicked);
+        envelope.target = rolePicked;
+        envelope.role = roleTarget;
+      } else {
+        // 지휘가 아닌 발신자는 역할 칩으로 두 계정을 부를 수 없다 — 첫 계정(담당 본계정)으로 고정한다.
+        envelope.target = QQ_ROLES[roleTarget][0];
+      }
+    }
+  }
   const payload = qqWithWorkerNote_(type, qqPayloadOf_(type, envelope, rowId, qqSourceHint_(envelope, body)));
   const payloadMax = (type === 'claude_prompt' && qqLow_(qqParse_(payload).kind) === 'chat') ? QQ_MAX_PAYLOAD_CHAT : QQ_MAX_PAYLOAD;
   if (payload.length > payloadMax) throw qqErr_('too_long', '오더 내용이 너무 길어요.');
@@ -5479,6 +5621,8 @@ function queueEnqueue(body) {
     };
     qqAppend_(ctx, row);
     posted = row;
+    // 🏷️ 역할 칩 배정 기록(2026-12-14) — 하루 몰림(3×) 보정의 재료. 락 안에서 한 번만 남긴다.
+    if (rolePicked) qqRoleMark_(envelope.role, rolePicked, nowMs);
     // 2026-11-27 — 보고서의 '협업 필요: ○○' 를 ○○ 의 할 일로 만든다(실측: 지목 25건 중 이어받은 게 7건뿐이었다).
     const ppC = qqParse_(payload);
     if (type === 'claude_prompt' && qqLow_(ppC.kind) === 'chat' && !ppC.collab && !ppC.notice) collabRows = qqCollabTasks_(ctx, row, ppC, nowMs);
@@ -6836,4 +6980,113 @@ function removeClaudeOutboxTrigger() {
     if (t.getHandlerFunction() === 'claudeOutboxPump') ScriptApp.deleteTrigger(t);
   });
   Logger.log('Claude 보낼 함 트리거를 껐어요.');
+}
+
+// ── ☀️ 하루 두 번 한 장 보고 (2026-12-14 지휘 구조 확정, 레이 님 지시) ──────────
+//  08:00·22:00 KST 시간 트리거가 dailyBriefPost_() 를 부른다:
+//   ① queue_brief 로 초안을 만든다 — 끝난 일+링크 / 고르실 것(needs_decision) / 닫을까요?(48시간) 세 칸.
+//   ② 초안을 portal(레이 님) 앞으로 올린다 — 듀엣 앞으로는 보내지 않는다(2-1절).
+//   ③ 피원(pi1) 받은편지함에도 넣는다 — 피원이 '플래너북 정리본' 링크를 붙여 답장한다(3절 정리본 규칙).
+//  · 작성자는 피원(dailyBrief는 서버가 만들지만 보고는 피원 이름으로 — 레이 님 확정 19:10).
+//  · 2-0절 확정: **자동으로 되는 것은 더하지 않는다** — 트리거는 레이 님이 편집기에서
+//    installDailyBriefTrigger() 를 한 번 실행할 때만 생긴다(켜기 전엔 아무 것도 올라오지 않는다).
+//  · notice:true 라 받는 비서의 일감으로 안 세고, 접수 순간 전달 완료로 닫히지도 않는다(portal 앞 notice).
+const DB_HOURS = [8, 22];              // KST 시각(시 단위) — 08:00 · 22:00
+const DB_MARK_KEY = 'daily_brief_mark_v1';   // 마지막에 올린 (일, 시) — 같은 시각에 두 번 올리지 않는다
+const DB_BUSY_KEY = 'daily_brief_busy';
+/** 하루 보고 본문 한 장을 만든다 — queue_brief 의 순수 가공(테스트가 이 함수를 검증한다). */
+function dailyBriefText_(brief, nowMs) {
+  const h = new Date((nowMs || Date.now()) + 9 * 3600000).getUTCHours();
+  const label = h < 12 ? '아침' : '저녁';
+  const agents = (brief && brief.agents) || [];
+  const doneRows = [];
+  const closing = (brief && brief.closing) || [];
+  // 끝난 일 — 오늘 처리한 일(원글 기준, handled_today)을 비서별로 한 줄. 근거가 없으면 지어내지 않는다.
+  agents.forEach(function (a) {
+    const n = Number(a.handled_today) || 0;
+    if (n <= 0) return;
+    doneRows.push('· ' + (a.name || a.id) + ' ' + n + '건');
+  });
+  const lines = [];
+  lines.push('[하루 보고 · ' + label + '] 작성자: 피원');
+  lines.push('');
+  lines.push('1. 끝난 일');
+  lines.push(doneRows.length ? doneRows.join('\n') : '· 오늘 끝난 일 없음');
+  lines.push('');
+  lines.push('2. 고르실 것');
+  const appr = (brief && brief.approvals) || [];
+  if (appr.length) {
+    appr.slice(0, 8).forEach(function (x) {
+      lines.push('· ' + String(x.title || '(제목 없음)').slice(0, 40) + ' — ' + String(x.by || '') +
+        (x.risk ? ' · 위험:' + x.risk : ''));
+    });
+    lines.push('→ 포털 🔔 승인함에서 결정해 주세요.');
+  } else {
+    lines.push('· 없음');
+  }
+  lines.push('');
+  lines.push('3. 밀린 것(닫을까요?)');
+  lines.push(closing.length ? closing.map(function (c) {
+    return '· ' + (c.id || '') + ' → ' + (c.to || '') + ' ' + (Number(c.age_h) || 0) + '시간째 · ' + clip(String(c.text || ''), 50);
+  }).join('\n') : '· 없음');
+  lines.push('');
+  lines.push('(플래너북 정리본은 피원이 별도 답장으로 링크를 붙입니다.)');
+  return lines.join('\n');
+}
+/** ⏰ 하루 두 번 트리거가 부른다 — 편집기에서 직접 실행해도 된다(시험용). */
+function dailyBriefPost_(force) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get(DB_BUSY_KEY)) return { ok: true, skipped: 'busy' };
+  cache.put(DB_BUSY_KEY, '1', 120);
+  try {
+    const nowMs = Date.now();
+    const kst = new Date(nowMs + 9 * 3600000);
+    const h = kst.getUTCHours();
+    if (!force && DB_HOURS.indexOf(h) < 0) return { ok: true, skipped: 'not_time' };
+    const markKey = qqResetMs_(nowMs) + ':' + (h < 12 ? 'am' : 'pm');
+    const prev = String(cache.get(DB_MARK_KEY) || '');
+    if (!force && prev === markKey) return { ok: true, skipped: 'already' };
+    const brief = queueBrief({});
+    // 고르실 것 — 승인함(실행 승인 대기 + 승인 요청 + 비서 요청 감지)을 한 번 읽어 제목만 실는다.
+    try { brief.approvals = (approvalList({}).items || []).filter(function (x) { return !x.held; })
+      .map(function (x) { return { id: x.id, title: (x.approval && x.approval.title) || '', by: x.source || '', risk: (x.approval && x.approval.risk) || '' }; }); }
+    catch (e) { brief.approvals = []; }
+    const text = dailyBriefText_(brief, nowMs);
+    const ws = qqWorkspaces_()[0] || '';
+    const res = { ok: true, portal: '', pi1: '' };
+    // ① portal(레이 님) 앞 — notice 라 일감으로 안 세고, 접수 순간 전달 완료로 닫힌다.
+    try {
+      const r = queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal',
+        payload: { kind: 'chat', target: 'portal', notice: true, prompt: text } });
+      res.portal = String((r && (r.id || (r.item && r.item.id))) || '');
+    } catch (e) { res.portal_error = clip(String((e && e.message) || e), 120); }
+    // ② 피원(pi1) 받은편지함 — 피원이 플래너북 정리본 링크를 붙여 답장한다.
+    try {
+      const r2 = queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal',
+        payload: { kind: 'chat', target: 'pi1', notice: true, prompt: '[하루 보고 초안] 아래를 portal 앞으로 이미 올렸어요 — ' +
+          '플래너북 정리본 링크를 붙여 답장해 주세요.\n\n' + text } });
+      res.pi1 = String((r2 && (r2.id || (r2.item && r2.item.id))) || '');
+    } catch (e) { res.pi1_error = clip(String((e && e.message) || e), 120); }
+    cache.put(DB_MARK_KEY, markKey, 21600);
+    return res;
+  } finally {
+    cache.remove(DB_BUSY_KEY);
+  }
+}
+/** 레이 님이 편집기에서 한 번 실행 — 08:00·22:00 시간 트리거를 건다(두 번 실행해도 트리거는 하나). */
+function installDailyBriefTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'dailyBriefPost_') ScriptApp.deleteTrigger(t);
+  });
+  DB_HOURS.forEach(function (h) {
+    ScriptApp.newTrigger('dailyBriefPost_').timeBased().everyHours(1).create();
+  });
+  Logger.log('하루 두 번 보고 연결 완료 — 08:00·22:00 에 dailyBriefPost_ 가 portal·피원 앞으로 올려요. (트리거는 매시 확인, 보고는 8시·22시에만)');
+}
+/** 끄기 — 트리거만 지운다. */
+function removeDailyBriefTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'dailyBriefPost_') ScriptApp.deleteTrigger(t);
+  });
+  Logger.log('하루 두 번 보고 트리거를 껐어요.');
 }

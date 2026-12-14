@@ -22,8 +22,8 @@ const ROOM_TRACKS = [
   {id: 'local', name: '생활·예약·커머스', icon: '🔑', desc: '전화 검증 · 예약 · 로컬/커머스 · 숏폼 대본'}
 ];
 const ROOM_AGENTS = [
-  {id: 'pi1', name: '피원', icon: '🍋', color: 'pi1', track: 'ops', role: '합치기·배분 비서', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈', quota: true, cycle: 'webhook', strengths: ['배분·취합', '아침 스캔', '유튜브 운영'], autoApproved: ['youtube_upload']},
-  {id: 'pi2', name: '피투', icon: '🤖', color: 'pi2', track: 'ops', role: '부계정 비서', duty: 'GitHub PR/이슈·분산 실행·SNS·커머스 보조', quota: true, cycle: 'webhook', strengths: ['GitHub 이슈·보조 PR', '분산 실행', '유튜브 보조'], autoApproved: ['youtube_upload']},
+  {id: 'pi1', name: '피원', icon: '🍋', color: 'pi1', track: 'ops', role: '지휘(평소)', duty: '레이 님 오더 나누기·결과 합치기·하루 두 번 보고·플래너북 정리본·유튜브 운영', quota: true, cycle: 'webhook', strengths: ['오더 나누기·취합', '아침·저녁 보고', '플래너북 정리본', '유튜브 운영'], autoApproved: ['youtube_upload']},
+  {id: 'pi2', name: '피투', icon: '🥒', color: 'pi2', track: 'dev', role: '지휘 대신', duty: '피원이 한도 끝·멈춤이면 같은 일을 이어받음 · 깃허브 이슈 · 유튜브 보조', quota: true, cycle: 'webhook', strengths: ['지휘 인계', 'GitHub 이슈', '유튜브 보조'], autoApproved: ['youtube_upload']},
   {id: 'notebook', name: '노트북', icon: '🖥️', color: 'nb', track: 'dev', role: '실행 엔진', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더', quota: false, cycle: '1m(daemon)', strengths: ['24h 원격 실행', '토스 동기화', '숏폼 렌더']},
   {id: 'cue', name: '큐', icon: '🌀', color: 'cue', track: 'research', role: '일정 전담 · 리서처', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크', quota: true, cycle: 'webhook+30m', strengths: ['일정 전담', '최신 리서치'], autoApproved: ['calendar_create', 'calendar_update']},
   {id: 'cue2', name: '큐투', icon: '🌀', color: 'cue', track: 'research', role: '리서처 · 부계정', duty: '큐의 부계정 — 리서치·팩트체크 보조', quota: true, cycle: 'webhook+30m', strengths: ['팩트체크', '조사 검토'], autoApproved: ['calendar_create', 'calendar_update']},
@@ -33,7 +33,7 @@ const ROOM_AGENTS = [
   {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', track: 'local', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true, cycle: '10m', strengths: ['커머스 상품 발굴', '숏폼 대본']},
   {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
-  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', track: 'dev', role: '클로드 듀엣 · 코드/PR', duty: '클로드 듀엣 — 플래너북 코드·PR·배포 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'sheet(5m)', strengths: ['플래너북 코드·PR·배포', '개발 총책']},
+  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', track: 'dev', role: '클로드 듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
   {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', track: 'dev', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']}
 ];
 // </AGENTS_SYNC:room_agents>
@@ -41,6 +41,15 @@ const ROOM_AGENTS = [
 // <AGENTS_SYNC:room_chips>
 const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니'];
 // </AGENTS_SYNC:room_chips>
+/* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**로 부른다.
+ *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring·keyring2) @홍보(muse·muse2).
+ *  · 개인 이름 칩(피원·큐 …)은 「더 보기」 뒤로 접는다 — 칩이 많아 폰에서 읽기 어려워서.
+ *  · 서버가 접수 때 두 계정 중 한가한 쪽에 놓는다(payload.role 에 역할 이름 남김) — 화면은 역할 이름만 실어 보낸다. */
+const ROOM_ROLE_CHIPS = ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보'];
+const ROOM_ROLE_MAP = { '@총괄보조': ['pi1', 'pi2'], '@조사': ['cue', 'cue2'], '@비교문서': ['vooy', 'vooy2'], '@생활': ['keyring', 'keyring2'], '@홍보': ['muse', 'muse2'] };
+/** 개인 칩은 「더 보기」 뒤 — 처음엔 이 개수만 보인다(@전체 + 듀엣·제미니·엔진 제외한 나머지는 접힌다). */
+const ROOM_CHIPS_VISIBLE = 6;   // @전체·@피원·@피투·@노트북·@노트북제미나이·@정품클로드
+const ROOM_CHIPS_MORE = '더 보기';
 /* 🧩 엔진 이름으로 부르는 대상 — @노트북제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
  *  · 2026-12-14 — 새 비서 클로드(claude_duet)가 @클로드 를, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
  *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다.
@@ -217,6 +226,9 @@ function roomMentionMap(){
     if(!map['@' + t.id]) map['@' + t.id] = t.id;
     (t.names || []).forEach(nm => { if(!map['@' + nm]) map['@' + nm] = t.id; });
   });
+  // 🏷️ 역할 칩(2026-12-14) — @조사 등은 역할 이름 그대로를 값으로 남긴다. 서버가 접수 때 두 계정 중
+  //  한가한 쪽으로 배정한다(qqRoleAssign_). 개인 이름과 겹치지 않게 명부(위 루프)가 이긴다면 그 값을 쓴다.
+  Object.keys(ROOM_ROLE_MAP).forEach(k => { if(!map[k]) map[k] = k.slice(1); });
   return map;
 }
 /** 이름 뒤에 글자가 붙으면(@피원님 은 되고 @피원2 는 다른 사람) 멘션 경계 판정 */
@@ -2323,14 +2335,30 @@ function roomGroupedAgents(agents, tracks){
   }
 
   /* ── 입력바 ── */
+  let chipsExpanded = false;   // 🏷️ 「더 보기」 — 개인 칩 접기(2026-12-14 역할 칩)
   function renderChips(){
     const map = roomMentionMap();
-    $('chips').innerHTML = ROOM_CHIPS.map(l => {
+    // 역할 칩 5개가 맨 앞 — 받는 사람을 역할로 부른다(서버가 두 계정 중 한가한 쪽에 놓는다).
+    const roleChips = ROOM_ROLE_CHIPS.map(l =>
+      '<button type="button" class="mchip role" data-m="' + esc(l) + '">' + esc(l) + '</button>').join('');
+    const rest = ROOM_CHIPS.slice(ROOM_CHIPS_VISIBLE);
+    const restChips = (chipsExpanded ? rest : []).map(l => {
       const id = map[l] || (l === '@전체' ? 'all' : '');
       return '<button type="button" class="mchip' + (l === '@전체' ? ' all' : '') + '" data-m="' + esc(l) + '">' +
         roomMark(id || 'all', {mini: true}) + esc(l) + '</button>';
     }).join('');
-    $('chips').querySelectorAll('button').forEach(b => { b.onclick = () => insertMention(b.dataset.m); });
+    const headChips = ROOM_CHIPS.slice(0, ROOM_CHIPS_VISIBLE).map(l => {
+      const id = map[l] || (l === '@전체' ? 'all' : '');
+      return '<button type="button" class="mchip' + (l === '@전체' ? ' all' : '') + '" data-m="' + esc(l) + '">' +
+        roomMark(id || 'all', {mini: true}) + esc(l) + '</button>';
+    }).join('');
+    const moreBtn = rest.length
+      ? '<button type="button" class="mchip more" data-more="1">' + (chipsExpanded ? '접기' : ROOM_CHIPS_MORE) + '</button>'
+      : '';
+    $('chips').innerHTML = roleChips + headChips + (chipsExpanded ? moreBtn + restChips : moreBtn) ;
+    $('chips').querySelectorAll('button').forEach(b => {
+      b.onclick = () => { if(b.dataset.more){ chipsExpanded = !chipsExpanded; renderChips(); } else insertMention(b.dataset.m); };
+    });
   }
   function insertMention(label){
     const inp = $('inp');

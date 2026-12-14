@@ -138,6 +138,7 @@ function coreTests() {
   ok(!!m, '<ROOM_CORE> 구간 표시가 있음');
   if (!m) return;
   const names = ['ROOM_AGENTS', 'ROOM_CHIPS', 'ROOM_ALIASES', 'ROOM_ENGINE_TARGETS', 'roomEngineTarget', 'roomTargetView', 'roomAgentById', 'roomMentionMap', 'roomTargetFromText',
+    'ROOM_ROLE_CHIPS', 'ROOM_ROLE_MAP', 'ROOM_CHIPS_VISIBLE', 'ROOM_CHIPS_MORE',
     'roomSenderKey', 'roomIsMine', 'roomTargetKey', 'roomTargetLabel', 'roomReplyKey', 'roomReplyWhoKey', 'roomReplyTargetOf',
     'roomNeedsWorker', 'roomIsPlainReply', 'roomShowReply', 'roomMsgText', 'roomStatus', 'roomWhen', 'roomDay',
     'roomAgo', 'roomUseState', 'roomMd', 'roomLinks', 'roomWsPick', 'roomWsName', 'roomJosa', 'roomLastActivity', 'roomOnlineCount', 'esc',
@@ -171,6 +172,11 @@ function coreTests() {
   ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent']), '편대 순서·id');
   ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '클로드', '제미니']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·클로드·제미니)');
   ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니']), '멘션 칩 16개·순서(노트북 뒤에 엔진 이름, 비서 클로드·제미니는 맨 뒤)');
+  // 2026-12-14 지휘 구조 확정 — 역할 칩 5개가 개인 칩 앞에 오고, 개인 칩은 「더 보기」 뒤로 접힌다
+  ok(eq(C.ROOM_ROLE_CHIPS, ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보']), '역할 칩 5개·순서');
+  ok(eq(C.ROOM_ROLE_MAP['@총괄보조'], ['pi1', 'pi2']) && eq(C.ROOM_ROLE_MAP['@조사'], ['cue', 'cue2']) && eq(C.ROOM_ROLE_MAP['@비교문서'], ['vooy', 'vooy2']) && eq(C.ROOM_ROLE_MAP['@생활'], ['keyring', 'keyring2']) && eq(C.ROOM_ROLE_MAP['@홍보'], ['muse', 'muse2']), '역할 칩 → 두 계정 짝');
+  ok(C.ROOM_CHIPS_VISIBLE === 6 && C.ROOM_CHIPS_MORE === '더 보기', '개인 칩 접기 — 처음 6개, 더 보기 문구');
+  ok(C.roomTargetFromText('@조사 이거 봐줘') === '조사' && C.roomTargetFromText('@총괄보조 정리해') === '총괄보조' && C.roomTargetFromText('@홍보 올려줘') === '홍보', '글로 적은 역할 칩도 역할 이름으로(서버가 두 계정 중 한가한 쪽에 배정)');
   // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@노트북제미나이·@정품클로드)은 편대가 아니라 엔진 대상이다
   ok(eq(C.ROOM_ENGINE_TARGETS.map(t => t.id), ['gemini', 'claude']), '엔진 대상 2개(gemini·claude)');
   ok(C.ROOM_ENGINE_TARGETS.every(t => t.engine === (t.id === 'gemini' ? 'agy' : 'claude')), '이름 → 엔진 고정(gemini→agy · claude→claude)');
@@ -880,7 +886,7 @@ function coreTests() {
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-14 — 역할군 그룹핑 · 배지 추가하며 css v24
-    ok(/app\.js\?v=25/.test(html) && /app\.css\?v=24/.test(html), '화면 자산 app.js v25 · app.css v24');
+    ok(/app\.js\?v=26/.test(html) && /app\.css\?v=24/.test(html), '화면 자산 app.js v26 · app.css v24');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');

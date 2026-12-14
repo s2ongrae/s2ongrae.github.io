@@ -1173,8 +1173,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   const muse2Row = r.items.filter(x => x.id === 'muse2')[0] || {};
   ok(muse2Row.name === '뮤투' && muse2Row.icon === '🎵' && /쌍둥이/.test(muse2Row.duty || ''), '쌍둥이 뮤투(muse2)도 기본 참여자로 들어온다');
   // 2026-12-14 — 클로드 듀엣. id 는 claude_duet(엔진 id claude 와 다른 칸)
+  // 2026-12-14 지휘 구조 확정 — duty 가 '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기' 로 바뀌었다(플래너북 전담 → 지휘)
   const cdRow = r.items.filter(x => x.id === 'claude_duet')[0] || {};
-  ok(cdRow.name === '클로드' && cdRow.icon === '⚡' && /플래너북/.test(cdRow.duty || ''), '클로드(claude_duet)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
+  ok(cdRow.name === '클로드' && cdRow.icon === '⚡' && /오더 나누기/.test(cdRow.duty || ''), '클로드(claude_duet)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
   // 2026-12-14 — 제미니(Antigravity). id 는 gemini_agent(엔진 id gemini/agy 와 다른 칸)
   const gmRow = r.items.filter(x => x.id === 'gemini_agent')[0] || {};
   ok(gmRow.name === '제미니' && gmRow.icon === '✨' && /설계·보안/.test(gmRow.duty || ''), '제미니(gemini_agent)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
@@ -1386,7 +1387,7 @@ console.log('17) 🔓 GET 읽기 · queue_claim/done · mentions·reply_to · �
   ok(g.ok === true && g.items.some(x => x.id === 'cue' && /팩트체크/.test(x.duty)), 'agents_get 에 큐의 확정 담당이 있다');
   ok(g.items.some(x => x.id === 'keyring' && /KTX/.test(x.duty)) && g.items.some(x => x.id === 'vooy' && /HWP/.test(x.duty)), '키링·부이 담당도 그대로');
   g = get({ action: 'usage_get', key: KS });
-  ok(g.ok === true && g.duties && /피투|GitHub/.test(g.duties.pi2 || ''), 'usage_get 에 duties 표가 붙는다');
+  ok(g.ok === true && g.duties && /피투|깃허브/.test(g.duties.pi2 || ''), 'usage_get 에 duties 표가 붙는다');
   g = get({ action: 'queue_list', key: KS, limit: 3 });
   ok(g.duties && /노트북|코드 실행/.test(g.duties.notebook || ''), 'queue_list 에도 duties 표가 붙는다');
 
@@ -3976,6 +3977,90 @@ console.log('38) 📮 클로드 듀엣 보낼 함 — 시트 한 줄 → 회의�
   const st = S.run("JSON.stringify(qqStallOf_({ id: 'claude_duet', wake: 'sheet', unread: 3, oldest_unread: { id: 'Q-x', at: '2026-01-01T00:00:00+09:00' }, last_check_at: '' }, {}, Date.now()))");
   ok(st === 'null', "wake 'sheet' 는 확인 기록이 없어도 no_check 로 멈춤 처리하지 않는다");
 }
+
+// 2026-12-14 지휘 구조 확정(레이 님 19:10) — 역할 칩 자동 배정 · 듀엣 문지기(duet_gate) · 하루 두 번 보고
+console.log('39) 🧭 지휘 구조 확정 — 역할 칩 배정 · 듀엣 문지기 · 하루 보고 (2026-12-14)');
+{
+  const S = mk(), K = S.KEY, post = S.post, get = S.get;
+  const SHT9 = 'SHEETidChiefRoles';
+  const HEAD9 = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SHT9, { 'Command_Queue': [HEAD9.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SHT9;
+  const cq = S.books[SHT9]['Command_Queue'];
+
+  // ① 듀엣 문지기 — 비서 열쇠로 claude_duet 앞 접수는 거절, portal 은 통과
+  const keyring = post({ action: 'agent_key_mint', key: K, as: 'cue' });
+  ok(keyring.ok === true, '비서 열쇠 발급(시험 준비)');
+  const kr = keyring.token;
+  const bad1 = post({ action: 'queue_enqueue', key: kr, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: 'claude_duet', prompt: '@클로드 부탁해' } });
+  ok(bad1.ok === false && bad1.code === 'duet_gate', '비서 열쇠로 target claude_duet 접수는 거절(duet_gate)');
+  const bad2 = post({ action: 'queue_enqueue', key: kr, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: 'portal', prompt: '@듀엣 이거 확인해줘' } });
+  ok(bad2.ok === false && bad2.code === 'duet_gate', '본문 @듀엣 멘션으로 새는 길도 거절');
+  const good1 = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: 'claude_duet', prompt: '레이 님이 직접 부른다' } });
+  ok(good1.ok === true, 'portal(레이 님)이 직접 보내는 claude_duet 접수는 통과');
+  const good2 = post({ action: 'queue_enqueue', key: kr, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: 'pi1', prompt: '일반 비서 앞 접수는 그대로 된다' } });
+  ok(good2.ok === true, '다른 비서 앞 접수는 듀엣 문지기와 무관');
+
+  // ② 역할 칩 자동 배정 — target 역할 이름 → 두 계정 중 한가한 쪽
+  const r1 = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: '조사', prompt: '조사해줘' } });
+  ok(r1.ok === true && r1.item && (r1.item.target === 'cue' || r1.item.target === 'cue2'), '역할 칩(@조사)은 cue·cue2 중 한 명으로 배정된다', r1.item && r1.item.target);
+  const rp = JSON.parse(cq[cq.length - 1][HEAD9.indexOf('payload')]);
+  ok(rp.role === '조사', 'payload.role 에 역할 이름이 남는다');
+  ok(rp.target !== '조사', 'target 칸에는 역할 이름이 아니라 비서 id 가 남는다');
+  // 지휘(pi1)가 보낸 것도 배정된다
+  const r2 = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt', source: 'pi1',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: '홍보', prompt: '올려줘' } });
+  ok(r2.ok === true && ['muse', 'muse2'].indexOf(r2.item.target) >= 0, '피원이 보낸 역할 칩(@홍보)도 muse·muse2 로 배정');
+  // 알 수 없는 역할 이름은 예전 규칙(노트북 기본) — 접수 거절 없음
+  const r3 = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: '조사', prompt: '또 조사' } });
+  ok(r3.ok === true, '역할 칩 반복 접수도 된다');
+  // 역할 칩 + 지휘 밖 발신자(비서 열쇠) → 배정 없이 첫 계정 고정
+  const r4 = post({ action: 'queue_enqueue', key: kr, type: 'claude_prompt',
+    workspace: 'gaegyebu', payload: { kind: 'chat', target: '조사', prompt: '비서가 역할 칩으로 보냄' } });
+  ok(r4.ok === true && r4.item.target === 'cue', '비서가 보낸 역할 칩은 배정 없이 첫 계정(담당 본계정)으로');
+  // 배정 기록이 남는다
+  const roleLog = JSON.parse(S.run("PropertiesService.getScriptProperties().getProperty('QQ_ROLE_ASSIGN_JSON') || '{}'"));
+  ok(roleLog.n && roleLog.n['조사'] && (roleLog.n['조사'].cue >= 1 || roleLog.n['조사'].cue2 >= 1), '역할 배정 기록(QQ_ROLE_ASSIGN_JSON)이 남는다');
+
+  // ③ QQ_TWIN 에 pi1↔pi2 가 들어 있다
+  const twin = S.run("JSON.stringify(QQ_TWIN)");
+  const t2 = JSON.parse(twin);
+  ok(t2.pi1 === 'pi2' && t2.pi2 === 'pi1', 'QQ_TWIN 에 pi1↔pi2 가 있다(지휘 대신 인계)');
+
+  // ④ 하루 보고 본문 — 끝난 일/고르실 것/밀린 것 세 칸
+  const txt = S.run("dailyBriefText_({ agents: [{ id: 'pi1', name: '피원', handled_today: 3 }, { id: 'cue', name: '큐', handled_today: 0 }], approvals: [{ id: 'Q-a', title: '유튜브 삭제', by: 'pi1', risk: '돈' }], closing: [{ id: 'Q-b', to: 'vooy', age_h: 49, text: '밀린 말' }] }, Date.parse('2026-12-14T08:00:00+09:00'))");
+  ok(/하루 보고/.test(txt) && /1\. 끝난 일/.test(txt) && /피원 3건/.test(txt) && !/큐 0건/.test(txt), '끝난 일 — 건수가 있는 비서만, 0건은 지어내지 않는다');
+  ok(/2\. 고르실 것/.test(txt) && /유튜브 삭제/.test(txt) && /승인함에서 결정/.test(txt), '고르실 것 — 승인함 제목과 결정 안내');
+  ok(/3\. 밀린 것/.test(txt) && /Q-b/.test(txt) && /vooy/.test(txt) && /49/.test(txt), '밀린 것(닫을까요?) — id·대상·경과');
+  ok(/플래너북 정리본은 피원이 별도 답장으로/.test(txt), '플래너북 정리본은 피원 답장으로 안내');
+  const night = S.run("dailyBriefText_({ agents: [], approvals: [], closing: [] }, Date.parse('2026-12-14T22:00:00+09:00'))");
+  ok(/저녁/.test(night) && /오늘 끝난 일 없음/.test(night) && /없음/.test(night), '저녁 보고 — 재료가 없으면 없음으로');
+
+  // ⑤ 하루 보고 대상 — portal·피원 앞으로만, 듀엣 앞으로는 안 간다
+  cq.length = 1;
+  const db = S.run("JSON.stringify(dailyBriefPost_(true))");
+  const db2 = JSON.parse(db);
+  ok(db2.ok === true && db2.portal, '하루 보고가 portal 앞에 올라간다');
+  ok(db2.pi1, '하루 보고 초안이 피원(pi1) 앞에도 온다');
+  const briefTargets = cq.slice(1).map(r => { try { return JSON.parse(r[HEAD9.indexOf('payload')]).target; } catch (e) { return ''; } });
+  ok(briefTargets.indexOf('claude_duet') < 0, '하루 보고가 듀엣 앞으로는 가지 않는다');
+  ok(briefTargets.indexOf('portal') >= 0 && briefTargets.indexOf('pi1') >= 0, '대상은 portal·pi1 두 곳뿐이다');
+
+  // ⑥ 멈춤·재배분·릴레이 후보에서 듀엣이 빠진다
+  const stall = S.run("JSON.stringify(qqStallOf_({ id: 'claude_duet', wake: 'sheet', unread: 5, oldest_unread: { id: 'Q-x', at: '2026-01-01T00:00:00+09:00' }, last_check_at: '' }, {}, Date.now()))");
+  ok(stall === 'null', '듀엣은 멈춤 판정에서 빠진다');
+  const backup = S.run("qqBackupOf_('cue', [{ id: 'cue', stalled: true, load: 9 }, { id: 'claude_duet', load: 0 }, { id: 'vooy', load: 2 }])");
+  ok(backup === 'vooy', '자동 재배분 후보에 듀엣이 없다(일감이 적어도)');
+  const relay = S.run("qqRelayNext_('pi2', [{ id: 'pi2' }, { id: 'cue', out: true }, { id: 'claude_duet' }, { id: 'vooy' }])");
+  ok(relay === 'vooy', '릴레이 인계도 듀엣을 건너뛴다');
+}
+
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);
