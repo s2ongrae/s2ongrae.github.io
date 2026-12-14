@@ -884,11 +884,87 @@ body{font-size:16px}
 }
 .mytabs[hidden]{display:none}
 .mtb{
-  min-height:34px; padding:5px 14px; border-radius:999px; border:1px solid var(--line2);
+  display:inline-flex; align-items:center; gap:5px;
+  min-height:36px; padding:5px 14px; border-radius:999px; border:1px solid var(--line2);
   background:var(--card); color:var(--sub); font-size:12.5px; font-weight:800; letter-spacing:-.2px;
+  white-space:nowrap; transition:background .15s, border-color .15s, color .15s;
 }
-.mtb.on{background:var(--ink); border-color:var(--ink); color:var(--bg)}
+.mtb.on{background:#111A2C; border-color:#111A2C; color:#FFFFFF}
 .mtb:active{transform:scale(.97)}
+.mtb-n{
+  display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px;
+  padding:0 5px; border-radius:999px; background:var(--run); color:#fff;
+  font-size:10.5px; font-weight:900; font-variant-numeric:tabular-nums;
+}
+.mtb-n[hidden]{display:none}
+.mtb.on .mtb-n{background:var(--gold); color:#2A2100}
+@media (prefers-color-scheme: dark){
+  .mtb.on{background:#3B82F6; border-color:#3B82F6; color:#FFFFFF}
+}
+
+/* ═══ 📋 작업·완료 보드 (2026-12-14 UX 개선 — 진행 중 + 오늘 완료 한눈에) ═══ */
+.board{display:flex; flex-direction:column; gap:14px; padding:6px 2px 16px}
+.bd-kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.bd-kpi{
+  display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:14px;
+  background:var(--card); border:1px solid var(--line); box-shadow:0 1px 2px rgba(16,24,42,.04);
+}
+.bd-kpi span{font-size:11px; font-weight:800; color:var(--sub)}
+.bd-kpi b{font-size:20px; font-weight:900; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--txt)}
+.bd-kpi.run b{color:var(--run)}
+.bd-kpi.wait b{color:var(--warn)}
+.bd-kpi.done b{color:var(--ok)}
+.bd-sec{display:flex; flex-direction:column; gap:8px}
+.bd-hd{display:flex; align-items:center; justify-content:space-between; padding:0 2px}
+.bd-hd h3{margin:0; font-size:13px; font-weight:900; color:var(--txt); display:inline-flex; align-items:center; gap:6px}
+.bd-hd small{font-size:11px; font-weight:700; color:var(--hint)}
+.bd-list{display:flex; flex-direction:column; gap:8px}
+.bd-card{
+  display:flex; flex-direction:column; gap:5px; width:100%; text-align:left;
+  padding:11px 13px; border-radius:14px; background:var(--card); border:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(16,24,42,.04); transition:border-color .15s, transform .12s;
+}
+.bd-card:active{transform:scale(.99)}
+.bd-card.run{border-left:3.5px solid var(--run)}
+.bd-card.wait{border-left:3.5px solid var(--warn)}
+.bd-card.done{border-left:3.5px solid var(--ok)}
+.bd-card.bad{border-left:3.5px solid var(--bad)}
+.bd-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px}
+.bd-who{display:inline-flex; align-items:center; gap:4px; font-weight:900; color:var(--txt)}
+.bd-st{font-size:10.5px; font-weight:900; padding:2px 8px; border-radius:999px; background:var(--bg2); color:var(--sub)}
+.bd-card.run .bd-st{background:rgba(47,111,237,.14); color:#1D4FD8}
+.bd-card.wait .bd-st{background:rgba(183,121,31,.16); color:#8A5A12}
+.bd-card.done .bd-st{background:rgba(18,148,107,.14); color:#0C7A57}
+.bd-card.bad .bd-st{background:rgba(214,69,69,.14); color:#B02A2A}
+.bd-tm{margin-left:auto; font-size:11px; font-weight:700; color:var(--hint); font-variant-numeric:tabular-nums}
+.bd-what{font-size:14px; font-weight:700; color:var(--txt); line-height:1.45; word-break:break-word}
+.bd-res{
+  font-size:13px; color:var(--sub); line-height:1.45; word-break:break-word;
+  padding:6px 9px; border-radius:9px; background:var(--card2); border:1px solid var(--line);
+}
+.bd-empty{
+  padding:14px 12px; border-radius:12px; background:var(--card); border:1px dashed var(--line2);
+  font-size:12.5px; color:var(--sub); text-align:center;
+}
+@media (prefers-color-scheme: dark){
+  .bd-card.run .bd-st{background:rgba(47,111,237,.28); color:#BFD4FF}
+  .bd-card.wait .bd-st{background:rgba(183,121,31,.28); color:#F6D08A}
+  .bd-card.done .bd-st{background:rgba(18,148,107,.26); color:#9EEBC9}
+  .bd-card.bad .bd-st{background:rgba(214,69,69,.26); color:#FFB4B4}
+}
+
+/* ⚙️ 입력바 옵션 접기/펼치기 (2026-12-14 UX 슬림화) */
+.cmp-opts{display:flex; flex-direction:column; gap:4px; padding-top:4px; border-top:1px dashed var(--line)}
+.cmp-opts[hidden]{display:none}
+.opt-btn{
+  display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:2px 9px;
+  border-radius:999px; border:1px solid var(--line2); background:var(--card2);
+  color:var(--sub); font-size:11px; font-weight:800; white-space:nowrap;
+}
+.opt-btn.on,.opt-btn.custom{border-color:rgba(47,111,237,.45); background:rgba(47,111,237,.10); color:#1D4FD8}
+@media (prefers-color-scheme: dark){
+  .opt-btn.on,.opt-btn.custom{background:rgba(47,111,237,.24); color:#BFD4FF}
+}
 .ac{
   display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 11px; border-radius:999px;
   font-size:12px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; text-decoration:none;

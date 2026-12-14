@@ -1296,6 +1296,26 @@ function roomReportLinksHtml(it){
   }).join('');
   return rows ? '<div class="crs" aria-label="보고자료">' + rows + '</div>' : '';
 }
+/** 📋 작업·완료 보드 모델 (2026-12-14 UX 개선) — 진행 중 / 대기·승인 / 최근 완료 3분류 */
+function roomBoardModel(items){
+  const list = Array.isArray(items) ? items : [];
+  const live = roomLiveItems(list);
+  const running = live.filter(x => x.state === 'RUNNING');
+  const waiting = live.filter(x => x.state === 'WAITING_APPROVAL' || x.state === 'PENDING');
+  const done = [];
+  for(let i = 0; i < list.length && done.length < 20; i++){
+    const it = list[i];
+    if(!it || roomIsWatch(it) || roomIsAutoWarn(it)) continue;
+    const st = String(it.status || '').toUpperCase();
+    if(st !== 'DONE' && st !== 'FAILED') continue;
+    const owner = roomReplyWhoKey(it) || roomSenderKey(it);
+    const what = roomLiveWhat(it);
+    const rawRes = String(it.result || it.error || '').trim();
+    const res = rawRes && rawRes !== what ? roomShort(rawRes.replace(/\s+/g, ' '), 140) : '';
+    done.push({it: it, owner: owner, what: what, res: res, when: roomReplyAt(it) || it.created_at || '', failed: st === 'FAILED'});
+  }
+  return {running: running, waiting: waiting, done: done};
+}
 // </ROOM_CORE>
 
 /* ─────────────────────────────────────────────────────────
@@ -1319,9 +1339,9 @@ function roomReportLinksHtml(it){
   let DM = lsGet('room_dm') || '';
   if(!roomDmValid(DM)) DM = '';
   let DMW = lsGet('room_dmw') === '1';
-  /* 🙋 '내 것' 탭 (2026-12-13 A-1) — 전체 방의 기본 탭. 'mine'=내가 보낸 일·결정할 것·내 앞 보고만,
-   *  'team'=비서끼리 지시·감시·자동 경고까지 전부. 1:1 방에서는 탭이 안 보인다(그 비서의 말 전부). */
-  let TAB = lsGet('room_tab') === 'team' ? 'team' : 'mine';
+  /* 🙋 '내 것' / 📋 '작업·완료' / 👥 '비서끼리' 탭 (2026-12-13 A-1 · 2026-12-14 작업보드 추가) */
+  let TAB = ['mine', 'board', 'team'].indexOf(lsGet('room_tab')) >= 0 ? lsGet('room_tab') : 'mine';
+  let CMP_OPTS = false;                          // ⚙️ 입력바 보낸이·모드 패널 (기본 접힘)
   // 🔐 구글 로그인 권한(배지·잠금 화면용) — 마지막으로 서버가 준 판정. auth-client.js 가 계산한다.
   let ACC = (window.GisClient && window.GisClient.cached) ? window.GisClient.cached() : null;
   let GATE_BUSY = false;
@@ -1463,16 +1483,26 @@ function roomReportLinksHtml(it){
       b.setAttribute('aria-selected', sel ? 'true' : 'false');
     };
     on('tab-mine', TAB === 'mine');
+    on('tab-board', TAB === 'board');
     on('tab-team', TAB === 'team');
+    const bn = $('tab-board-n');
+    if(bn){
+      const liveN = roomLiveItems(S.items).length;
+      bn.textContent = liveN ? String(liveN) : '';
+      bn.hidden = !liveN;
+    }
   }
   function setTab(v){
-    const next = v === 'team' ? 'team' : 'mine';
+    const next = ['mine', 'board', 'team'].indexOf(v) >= 0 ? v : 'mine';
     if(next === TAB) return;
     TAB = next;
     lsSet('room_tab', TAB);
     S.sig = '';                       // 탭이 바뀌면 목록을 다시 그린다
     renderTabs(); renderFeed(true);
-    toast(TAB === 'mine' ? '내 것만 보여요 — 내가 보낸 일·결정할 것·내 앞 보고' : '비서들이 주고받는 말까지 전부 보여요');
+    const msg = TAB === 'board' ? '작업 중과 최근 완료한 일을 한눈에 모아봐요'
+      : TAB === 'mine' ? '내 것만 보여요 — 내가 보낸 일·결정할 것·내 앞 보고'
+      : '비서들이 주고받는 말까지 전부 보여요';
+    toast(msg);
   }
   function renderHead(){
     const sub = $('hd-s'), ppl = $('ppl'), pt = $('ppl-t'), tl = $('ttl');
@@ -1702,6 +1732,12 @@ function roomReportLinksHtml(it){
     const sig = sigOf();
     if(!force && sig === S.sig) return;
     S.sig = sig;
+    if(!DM && TAB === 'board'){
+      box.innerHTML = renderBoardHtml();
+      bindFeedButtons();
+      box.scrollTop = 0; jumpOff();
+      return;
+    }
     const near = nearBottom(), keep = box.scrollTop;
     const all = OPT.concat(S.items);          // 🚀 보내는 중·실패한 내 말을 맨 끝(최신)에
     // 🙋 2026-12-13 A-1/A-2 — 전체 방에서는 '내 것' 탭이 기본. 비서끼리 지시·감시·자동 경고는 '비서끼리' 탭으로.
@@ -1917,6 +1953,50 @@ function roomReportLinksHtml(it){
     box.querySelectorAll('button[data-fill]').forEach(b => {
       b.onclick = () => { const i = $('inp'); i.value = b.dataset.fill || ''; i.focus(); onInput(); };
     });
+    box.querySelectorAll('button[data-go]').forEach(b => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-go');
+        if(TAB === 'board'){ TAB = 'team'; lsSet('room_tab', TAB); S.sig = ''; renderTabs(); renderFeed(true); }
+        jumpToMsg(id);
+      };
+    });
+  }
+  /** 📋 작업·완료 보드 HTML — 진행 중 / 대기·승인 / 최근 완료 한눈에 */
+  function renderBoardHtml(){
+    const m = roomBoardModel(S.items);
+    const active = m.running.concat(m.waiting);
+    const activeCards = active.length ? active.map(x => {
+      const who = liveWho(x.owner);
+      const cls = ROOM_LIVE_CLS[x.state] || 'pend';
+      const since = roomLiveSince(x.it);
+      const dur = since ? '<span class="li-el" data-since="' + since + '">' + esc(roomDur(Date.now() - since)) + '</span>' : '';
+      const id = String((x.it && x.it.id) || '');
+      return '<button type="button" class="bd-card ' + cls + '" data-go="' + esc(id) + '">' +
+        '<div class="bd-top"><span class="bd-who">' + roomMark(x.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
+        '<span class="bd-st">' + esc(ROOM_LIVE_ST[x.state] || '대기') + '</span>' +
+        '<span class="bd-tm">' + dur + '</span></div>' +
+        '<div class="bd-what">' + esc(roomLiveWhat(x.it)) + '</div></button>';
+    }).join('') : '<div class="bd-empty">지금 진행 중이거나 밀린 작업이 없어요 🎉</div>';
+    const doneCards = m.done.length ? m.done.map(d => {
+      const who = liveWho(d.owner);
+      const id = String((d.it && d.it.id) || '');
+      return '<button type="button" class="bd-card ' + (d.failed ? 'bad' : 'done') + '" data-go="' + esc(id) + '">' +
+        '<div class="bd-top"><span class="bd-who">' + roomMark(d.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
+        '<span class="bd-st">' + (d.failed ? '실패' : '완료') + '</span>' +
+        '<span class="bd-tm">' + esc(roomWhen(d.when)) + '</span></div>' +
+        '<div class="bd-what">' + esc(d.what) + '</div>' +
+        (d.res ? '<div class="bd-res">' + esc(d.res) + '</div>' : '') +
+        roomReportLinksHtml(d.it) + '</button>';
+    }).join('') : '<div class="bd-empty">최근 완료된 작업이 아직 없어요</div>';
+    return '<div class="board">' +
+      '<div class="bd-kpis">' +
+        '<div class="bd-kpi run"><span>🔴 작업 중</span><b>' + m.running.length + '</b></div>' +
+        '<div class="bd-kpi wait"><span>⏳ 대기·승인</span><b>' + m.waiting.length + '</b></div>' +
+        '<div class="bd-kpi done"><span>✅ 최근 완료</span><b>' + m.done.length + '</b></div>' +
+      '</div>' +
+      '<section class="bd-sec"><div class="bd-hd"><h3>🔴 지금 작업 중 · 대기</h3><small>' + active.length + '건 · 누르면 대화로 이동</small></div><div class="bd-list">' + activeCards + '</div></section>' +
+      '<section class="bd-sec"><div class="bd-hd"><h3>✅ 최근 완료한 일 (뭐 했는지)</h3><small>최신 ' + m.done.length + '건</small></div><div class="bd-list">' + doneCards + '</div></section>' +
+      '</div>';
   }
 
   /* ── 🔴 지금 작업 중 — 누가 무슨 일을 하는지(작업 리스트 · 가동 상태) ── */
@@ -2293,7 +2373,23 @@ function roomReportLinksHtml(it){
     if(roomSenderList().some(x => x.id === v)) ROOM_WHO = v;
     try { localStorage.setItem(ROOM_WHO_KEY, ROOM_WHO); } catch(e) {}
     const lab = roomSenderLabel(ROOM_WHO);
+    roomOptSync();
     toast('이제 ' + lab.icon + ' ' + lab.name + ' 이름으로 말해요', 3000);
+  }
+  function roomOptSync(){
+    const btn = $('cmp-opt-btn'), box = $('cmp-opts');
+    if(box) box.hidden = !CMP_OPTS;
+    if(!btn) return;
+    btn.classList.toggle('on', CMP_OPTS);
+    btn.setAttribute('aria-expanded', CMP_OPTS ? 'true' : 'false');
+    const modeNames = {chat: '대화', ask: '📦 오더', edit: '✏️ 수정', report: '📝 보고', request: '🙏 요청'};
+    const custom = (ROOM_WHO !== 'portal') || (ROOM_MODE !== 'chat');
+    btn.classList.toggle('custom', custom);
+    if(!custom){ btn.textContent = '⚙️ 옵션'; return; }
+    const bits = [];
+    if(ROOM_WHO !== 'portal'){ const w = roomSenderLabel(ROOM_WHO); bits.push(w.icon + ' ' + w.name); }
+    if(ROOM_MODE !== 'chat') bits.push(modeNames[ROOM_MODE] || ROOM_MODE);
+    btn.textContent = bits.join(' · ');
   }
   function roomWhoLoad(){
     try { const v = localStorage.getItem(ROOM_WHO_KEY); if(roomSenderList().some(x => x.id === v)) ROOM_WHO = v; } catch(e) {}
@@ -2321,6 +2417,7 @@ function roomReportLinksHtml(it){
       });
     }
     try { localStorage.setItem(ROOM_MODE_KEY, ROOM_MODE); } catch(e) {}
+    roomOptSync();
     const tips = {
       chat: '대화 모드 — 비서가 "이렇게 하겠습니다" 하고 답해요',
       ask: '오더 모드 — 큐에 넣고 결과까지 받아요(파일은 안 고침)',
@@ -3043,6 +3140,8 @@ function roomReportLinksHtml(it){
       });
     }
     if($('srch')) $('srch').addEventListener('input', onSearch);
+    // ⚙️ 입력바 옵션 토글 (2026-12-14 UX 슬림화)
+    if($('cmp-opt-btn')) $('cmp-opt-btn').onclick = () => { CMP_OPTS = !CMP_OPTS; roomOptSync(); };
     // 🎭 보낸이 셀렉트 (2026-12-14 B-1)
     if($('room-who')) $('room-who').addEventListener('change', roomWhoSave);
     // 🎭 모드 버튼 (2026-12-14 B-1)
@@ -3128,6 +3227,7 @@ function roomReportLinksHtml(it){
     roomWhoLoad();                   // 🎭 보낸이 복원 (2026-12-14 B-1)
     roomModeLoad();                  // 🎭 모드 복원 (2026-12-14 B-1)
     roomWhoRender();                 // 🎭 보낸이 렌더링 (2026-12-14 B-1)
+    roomOptSync();                   // ⚙️ 입력바 옵션 버튼 동기화 (2026-12-14 UX 슬림화)
     renderHead();
     renderFilters();
     renderRooms();                   // 🧭 전체 회의실 + 비서 12명 방 칩
