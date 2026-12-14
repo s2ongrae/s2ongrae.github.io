@@ -122,6 +122,21 @@
       <span class="to" id="to">→ <b>@전체</b></span>
       <span class="n" id="cnt">0/10000</span>
     </div>
+    <!-- 🎭 보낸이 선택 (2026-12-14 B-1) — 포털처럼 내가 누구 이름으로 말할지 고른다 -->
+    <div class="cfoot" id="cfoot-who">
+      <label class="room-who" style="font-size:11px;color:var(--muted)">보낸이</label>
+      <select class="room-who-sel" id="room-who" title="이 말을 누구 이름으로 보낼지"></select>
+    </div>
+    <!-- 🎭 말 걸기 모드 (2026-12-14 B-1) — 5개 역할 버튼: 대화·오더·수정·보고·요청 -->
+    <div class="cfoot" id="cfoot-mode">
+      <span class="room-mode" id="room-mode">
+        <button type="button" data-m="chat" title="대화 — 비서가 답장해요">💬 대화</button>
+        <button type="button" data-m="ask" title="오더 — 큐에 넣고 결과까지 받아요">📦 오더</button>
+        <button type="button" data-m="edit" title="수정 — 파일을 고치는 오더(승인 필요)">✏️ 수정</button>
+        <button type="button" data-m="report" title="보고 — 끝낸 일의 결과를 남겨요">📝 보고</button>
+        <button type="button" data-m="request" title="요청 — 다른 비서에게 일을 시켜요">🙏 요청</button>
+      </span>
+    </div>
   </footer>
 </div>
 

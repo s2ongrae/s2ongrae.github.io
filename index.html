@@ -1685,6 +1685,8 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
             <button type="button" data-m="chat" onclick="ordModeSet('chat')">대화</button>
             <button type="button" data-m="ask" onclick="ordModeSet('ask')">오더</button>
             <button type="button" data-m="edit" onclick="ordModeSet('edit')">수정</button>
+            <button type="button" data-m="report" onclick="ordModeSet('report')">보고</button>
+            <button type="button" data-m="request" onclick="ordModeSet('request')">요청</button>
           </span>
           <label class="ord-edit"><input type="checkbox" id="ord-edit-mode" onchange="ordModeFromBox()"> 파일 수정 허용</label>
           <select class="ord-who" id="ord-who" onchange="ordWhoSave()" title="이 메시지를 누구 이름으로 넣을지 (발신자)"></select>
@@ -3355,14 +3357,19 @@ function ordWhoSave(){
   sync('이제 ' + lab.icon + ' ' + lab.name + ' 이름으로 말해요', 3000);
 }
 function ordModeSet(m){
-  ORD_MODE = ['chat', 'ask', 'edit'].indexOf(m) >= 0 ? m : 'chat';
+  ORD_MODE = ['chat', 'ask', 'edit', 'report', 'request'].indexOf(m) >= 0 ? m : 'chat';
   const box = document.getElementById('ord-edit-mode');
   if(box) box.checked = ORD_MODE === 'edit';
   try { localStorage.setItem(ORD_MODE_KEY, ORD_MODE); } catch(e) {}
   ordModeRender();
-  if(ORD_MODE === 'chat') sync('대화 모드 — 노트북이 "이렇게 하겠습니다" 하고 답해요', 3200);
-  else if(ORD_MODE === 'ask') sync('오더 모드 — 큐에 넣고 결과까지 받아요(파일은 안 고침)', 3200);
-  else sync('수정 모드 — 파일을 고치는 오더는 승인이 필요할 수 있어요', 3600);
+  const tips = {
+    chat: '대화 모드 — 노트북이 "이렇게 하겠습니다" 하고 답해요',
+    ask: '오더 모드 — 큐에 넣고 결과까지 받아요(파일은 안 고침)',
+    edit: '수정 모드 — 파일을 고치는 오더는 승인이 필요할 수 있어요',
+    report: '보고 모드 — 끝낸 일의 결과를 남겨요',
+    request: '요청 모드 — 다른 비서에게 일을 시켜요(자동 배정)'
+  };
+  sync(tips[ORD_MODE] || tips.chat, 3200);
 }
 function ordModeFromBox(){
   const box = document.getElementById('ord-edit-mode');

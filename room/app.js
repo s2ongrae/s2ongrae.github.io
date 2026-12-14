@@ -88,6 +88,9 @@ const ROOM_ME = {id: 'portal', name: '레이 님', icon: '🌐', color: 'me', du
 const ROOM_HIDE = ['audit', 'zztest', 'freellmapi'];
 function roomHidden(id){ return ROOM_HIDE.indexOf(String(id == null ? '' : id).toLowerCase().trim()) >= 0; }
 
+/** @멘션으로 고를 수 있는 참여자(전체 제외) — quota가 true인 비서만 */
+function roomAgentMentions(){ return ROOM_AGENTS.filter(a => a.quota); }
+
 function roomPad(n){ return String(n).padStart(2, '0'); }
 function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
@@ -1321,6 +1324,11 @@ function roomReportLinksHtml(it){
   let REPLY = null;                              // {id, text, who} — 지금 답장 중인 원문
   let THREAD = '';                               // 펼친 스레드의 첫 말 id
   const SEND_ICON = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20V5M12 5l-6.6 6.6M12 5l6.6 6.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* 🎭 보낸이·모드 (2026-12-14 B-1) — 포털처럼 보낸이 선택 + 5개 역할(대화·오더·수정·보고·요청) */
+  let ROOM_WHO = 'portal';                       // 보낸이: portal(기본) · 비서 id(보낸이 필터 목록에서 고름)
+  let ROOM_MODE = 'chat';                        // 모드: chat(대화) · ask(오더) · edit(수정) · report(보고) · request(요청)
+  const ROOM_WHO_KEY = 'room_who';
+  const ROOM_MODE_KEY = 'room_mode';
 
   /* ── 저장소 ── */
   function lsGet(k){ try { return localStorage.getItem(k) || ''; } catch(e) { return ''; } }
@@ -2261,6 +2269,60 @@ function roomReportLinksHtml(it){
     S.sig = ''; renderFeed(true);
     await optPost(tmp);
   }
+  /* 🎭 보낸이 선택 렌더링 (2026-12-14 B-1) */
+  function roomWhoRender(){
+    const sel = $('room-who');
+    if(!sel) return;
+    sel.innerHTML = roomSenderList().map(a =>
+      `<option value="${esc(a.id)}"${ROOM_WHO === a.id ? ' selected' : ''}>${esc((a.icon || '🤖') + ' ' + a.name)}</option>`).join('');
+  }
+  function roomWhoSave(){
+    const sel = $('room-who');
+    const v = sel && typeof sel.value === 'string' ? sel.value : '';
+    if(roomSenderList().some(x => x.id === v)) ROOM_WHO = v;
+    try { localStorage.setItem(ROOM_WHO_KEY, ROOM_WHO); } catch(e) {}
+    const lab = roomSenderLabel(ROOM_WHO);
+    toast('이제 ' + lab.icon + ' ' + lab.name + ' 이름으로 말해요', 3000);
+  }
+  function roomWhoLoad(){
+    try { const v = localStorage.getItem(ROOM_WHO_KEY); if(roomSenderList().some(x => x.id === v)) ROOM_WHO = v; } catch(e) {}
+  }
+  /** 보낸이 라벨 — 포털 ordSenderLabel 과 같은 규칙 */
+  function roomSenderLabel(id){
+    const k = String(id || '').toLowerCase().trim();
+    if(k === 'portal') return {id: 'portal', name: '포털', icon: '🌐'};
+    const a = roomAgentById(k);
+    return a ? {id: a.id, name: a.name, icon: a.icon || '🤖'} : {id: 'portal', name: '포털', icon: '🌐'};
+  }
+  /** 발신 필터 목록 — 포털 ordSenderList 와 같은 규칙(노트북 제외) */
+  function roomSenderList(){
+    const out = [{id: 'portal', name: '포털', icon: '🌐', color: 'me'}];
+    roomAgentMentions().forEach(a => { if(a.id !== 'notebook') out.push(a); });
+    return out;
+  }
+  /* 🎭 모드 렌더링 (2026-12-14 B-1) — 5개 역할: 대화·오더·수정·보고·요청 */
+  function roomModeSet(m){
+    ROOM_MODE = ['chat', 'ask', 'edit', 'report', 'request'].indexOf(m) >= 0 ? m : 'chat';
+    const box = $('room-mode');
+    if(box && box.querySelectorAll){
+      box.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('on', b.dataset && b.dataset.m === ROOM_MODE);
+      });
+    }
+    try { localStorage.setItem(ROOM_MODE_KEY, ROOM_MODE); } catch(e) {}
+    const tips = {
+      chat: '대화 모드 — 비서가 "이렇게 하겠습니다" 하고 답해요',
+      ask: '오더 모드 — 큐에 넣고 결과까지 받아요(파일은 안 고침)',
+      edit: '수정 모드 — 파일을 고치는 오더는 승인이 필요할 수 있어요',
+      report: '보고 모드 — 끝낸 일의 결과를 남겨요',
+      request: '요청 모드 — 다른 비서에게 일을 시켜요(자동 배정)'
+    };
+    toast(tips[ROOM_MODE] || tips.chat, 3200);
+  }
+  function roomModeLoad(){
+    try { const m = localStorage.getItem(ROOM_MODE_KEY); if(['chat','ask','edit','report','request'].indexOf(m) >= 0) ROOM_MODE = m; } catch(e) {}
+  }
+
   async function send(){
     if(S.sending) return;
     const inp = $('inp');
@@ -2271,9 +2333,16 @@ function roomReportLinksHtml(it){
     if(!text){ toast('보낼 말을 적어주세요'); return; }
     if(text.length > ROOM_TEXT_MAX){ toast(ROOM_TEXT_MAX.toLocaleString() + '자 안으로 줄여주세요'); return; }
     const target = currentTarget();
-    const payload = {prompt: text, mode: 'ask', kind: 'chat', target: target};
+    const mode = ROOM_MODE;
+    const kind = (mode === 'chat') ? 'chat' : 'ask';
+    const payload = {prompt: text, mode: mode === 'edit' ? 'edit' : 'ask', kind: kind, target: target};
+    // 보고/요청 모드면 payload 에 표시
+    if(mode === 'report') payload.report = true;
+    if(mode === 'request') payload.request = true;
     // 답장이면 어느 말에 대한 답장인지 함께 보낸다 — 서버가 오더를 이어 붙이고 화면이 인용 박스를 그린다(2026-11-26)
     if(REPLY && REPLY.id && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,59}$/.test(REPLY.id)) payload.reply_to = REPLY.id;
+    // 보낸이가 portal 이 아니면 source 를 그 비서로(보낸이 분리 2단계 전까지는 portal 로만)
+    const source = (ROOM_WHO === 'portal') ? 'portal' : ROOM_WHO;
     S.sending = true;
     const btn = $('send');
     if(btn){ btn.disabled = true; }
@@ -2292,6 +2361,8 @@ function roomReportLinksHtml(it){
       onInput();
       autoGrow();
       const tmp = optAdd(text, target, payload, files);
+      // 보낸이를 opt 에도 기록
+      tmp.source = source;
       await optPost(tmp);
     } catch(e){
       toast(e && e.code === 'unauthorized' ? '비밀 키가 맞지 않아요 (⚙️ 서버 설정)' : '보내지 못했어요 — 연결을 확인해 주세요');
@@ -2961,6 +3032,14 @@ function roomReportLinksHtml(it){
       });
     }
     if($('srch')) $('srch').addEventListener('input', onSearch);
+    // 🎭 보낸이 셀렉트 (2026-12-14 B-1)
+    if($('room-who')) $('room-who').addEventListener('change', roomWhoSave);
+    // 🎭 모드 버튼 (2026-12-14 B-1)
+    if($('room-mode') && $('room-mode').querySelectorAll){
+      $('room-mode').querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => { if(b.dataset && b.dataset.m) roomModeSet(b.dataset.m); });
+      });
+    }
     if($('rep-x')) $('rep-x').onclick = clearReply;
     if($('rep-go')) $('rep-go').onclick = () => { if(REPLY && REPLY.id) jumpToMsg(REPLY.id); };   // ↩ 원문으로
     if($('thb')) $('thb').onclick = openThreads;                                               // 🧵 모아보기
@@ -3035,6 +3114,9 @@ function roomReportLinksHtml(it){
     onInput();
     loadLocalUsage();
     loadLocalSignals();
+    roomWhoLoad();                   // 🎭 보낸이 복원 (2026-12-14 B-1)
+    roomModeLoad();                  // 🎭 모드 복원 (2026-12-14 B-1)
+    roomWhoRender();                 // 🎭 보낸이 렌더링 (2026-12-14 B-1)
     renderHead();
     renderFilters();
     renderRooms();                   // 🧭 전체 회의실 + 비서 12명 방 칩
