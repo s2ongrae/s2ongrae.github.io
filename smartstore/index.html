@@ -201,6 +201,39 @@ table.t td.name{white-space:normal;min-width:120px}
 .step-body{padding:0 12px 11px;font-size:12px;color:var(--ink-2);display:grid;gap:7px}
 .chk{display:flex;gap:7px;background:var(--warn-soft);border-radius:9px;padding:7px 9px;color:#7c5110;font-size:11.5px}
 
+/* 오늘 4줄 (P1-5) — 홈 최상단. 각 줄 = 상태 + 숫자 + 버튼 1개 */
+.today{padding:12px 13px}
+.today-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.today-h h2{font-size:14px;font-weight:800;margin:0;letter-spacing:-.3px}
+.today-h .hint{margin-left:auto;font-size:11.5px;color:var(--ink-3);font-weight:700}
+.today-h .btn{margin-left:4px}
+.sys-line{display:flex;align-items:center;gap:7px;width:100%;text-align:left;background:var(--line-2);border-radius:11px;padding:8px 10px;font-size:11.5px;color:var(--ink-2);font-weight:600;margin-bottom:6px}
+.sys-line .dot{width:7px;height:7px;border-radius:50%;background:var(--good);flex:0 0 7px}
+.sys-line.warn .dot{background:var(--warn)} .sys-line.crit .dot{background:var(--crit)} .sys-line.unknown .dot{background:var(--ink-3)}
+.sys-line .chev{margin-left:auto;color:var(--ink-3);font-weight:800}
+.sys-line span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.trow{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line-2)}
+.trow:last-child{border-bottom:0}
+.trow .no{width:20px;flex:0 0 20px;text-align:center;font-weight:800;color:var(--ink-3);font-size:12px}
+.trow .tt{display:grid;gap:1px;min-width:0;flex:1}
+.trow .tt b{font-size:12.5px;letter-spacing:-.2px}
+.trow .tt span{font-size:11px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow.crit .tt b{color:var(--crit)}
+.trow.warn .tt b{color:var(--warn)}
+.trow .btn{flex:0 0 auto}
+/* 정직 패널 5줄 */
+.hline{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12px}
+.hline:last-child{border-bottom:0}
+.hline .k{flex:0 0 72px;color:var(--ink-3);font-weight:700;font-size:11px}
+.hline .t{flex:1;min-width:0}
+.hline .pill{flex:0 0 auto}
+/* 탭 접기 */
+.tabs button[data-fold]{display:none}
+.tabs.show-folded button[data-fold]{display:inline-block}
+body.live-mode .tabs button[data-fold]{display:inline-block}
+body.live-mode .tabs #tabsToggle{display:none}
+.tabs #tabsToggle{color:var(--ink-3);font-weight:700}
+
 /* 잠금 */
 .lock{position:fixed;inset:0;z-index:50;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:24px}
 .lock-in{width:100%;max-width:340px;text-align:center}
@@ -224,7 +257,7 @@ table.t td.name{white-space:normal;min-width:120px}
 .toast.on{opacity:1}
 .masked .secretv{filter:blur(4px)}
 </style>
-<link rel="stylesheet" href="wide.css?v=202611221900">
+<link rel="stylesheet" href="wide.css?v=2026121501">
 </head>
 <body>
 
@@ -257,13 +290,14 @@ table.t td.name{white-space:normal;min-width:120px}
     <div class="sysbar" id="sysBar"><span class="dot"></span><span id="sysText">데이터 확인 중…</span><button class="sp" id="refreshInfo">갱신 안내</button></div>
     <nav class="tabs" id="tabs" role="tablist">
       <button data-go="home" aria-selected="true">홈</button>
-      <button data-go="inflow" aria-selected="false">유입</button>
       <button data-go="orders" aria-selected="false">주문<span class="n" id="tabOrders" hidden></span></button>
-      <button data-go="claims" aria-selected="false">클레임·CS<span class="n" id="tabClaims" hidden></span></button>
       <button data-go="products" aria-selected="false">상품·SEO</button>
-      <button data-go="sourcing" aria-selected="false">추천·소싱</button>
       <button data-go="settle" aria-selected="false">정산·세무</button>
       <button data-go="settings" aria-selected="false">설정·시스템</button>
+      <button data-go="inflow" data-fold="1" aria-selected="false">유입</button>
+      <button data-go="claims" data-fold="1" aria-selected="false">클레임·CS<span class="n" id="tabClaims" hidden></span></button>
+      <button data-go="sourcing" data-fold="1" aria-selected="false">추천·소싱</button>
+      <button id="tabsToggle" type="button" title="개업 전에는 쓰지 않는 탭">＋ 준비 중</button>
     </nav>
   </div>
 </header>
@@ -271,6 +305,16 @@ table.t td.name{white-space:normal;min-width:120px}
 <main id="main" hidden>
   <!-- 홈 -->
   <section data-tab="home">
+    <div class="card today" id="todayCard">
+      <div class="today-h">
+        <h2 id="todayTitle">오늘</h2>
+        <span class="hint" id="todayHint"></span>
+        <button class="btn ghost tiny" id="todayRefresh">새로고침</button>
+      </div>
+      <button class="sys-line" id="sysLine" type="button"><span class="dot"></span><span class="t" id="sysLineText">상태 확인 중…</span><span class="chev">›</span></button>
+      <div id="todayRows"></div>
+      <p class="note" id="todayFoot"></p>
+    </div>
     <div id="homeBanner"></div>
     <div class="widgets" id="widgets"></div>
     <div class="grid2">
@@ -427,12 +471,25 @@ table.t td.name{white-space:normal;min-width:120px}
 
   <!-- 설정·시스템 -->
   <section data-tab="settings" hidden>
+    <div class="card"><div class="card-t"><h2>시스템 — 실제 상태 5줄</h2><span class="hint" id="healthHint"></span></div><div id="healthPanel"></div></div>
     <div class="card">
-      <div class="card-t"><h2>모드 스위치</h2><span class="hint">이 기기에 저장</span></div>
-      <div class="field"><label for="storeMode">storeMode</label><select id="storeMode"><option value="PRE_OPEN_PREP">PRE_OPEN_PREP (오픈 준비)</option><option value="LIVE_OPERATION">LIVE_OPERATION (실운영)</option></select></div>
+      <div class="card-t"><h2>시트 직결(GAS 웹앱)</h2><span class="hint">5분 캐시 · 키는 이 기기에만</span></div>
+      <div id="gasPanel"></div>
+      <div class="field"><label for="gasUrl">웹앱 URL</label><input id="gasUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;width:auto"></div>
+      <div class="field"><label for="gasKey">기기키</label><input id="gasKey" type="password" autocomplete="off" placeholder="STORE_KEY(16자 이상)" style="flex:1;width:auto"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn primary tiny" id="gasSave">이 기기에 연결</button>
+        <button class="btn ghost tiny" id="gasTest">연결 확인</button>
+        <button class="btn danger tiny" id="gasClear">지우기</button>
+      </div>
+      <p class="note">키는 암호문(<code>data.enc.json</code>)에 넣거나, 넣지 않았을 때만 이 기기 저장소에 남습니다. URL·본문 외에는 어디에도 보내지 않습니다. 갱신 주기는 5분입니다.</p>
+    </div>
+    <details class="card">
+      <summary style="font-size:13px;font-weight:700;cursor:pointer">개발자용 — 모드 스위치</summary>
+      <div class="field" style="margin-top:8px"><label for="storeMode">storeMode</label><select id="storeMode"><option value="PRE_OPEN_PREP">PRE_OPEN_PREP (오픈 준비)</option><option value="LIVE_OPERATION">LIVE_OPERATION (실운영)</option></select></div>
       <div class="field"><label for="dataMode">dataMode</label><select id="dataMode"><option value="DEMO">DEMO (합성 데이터)</option><option value="LIVE">LIVE (실데이터)</option></select></div>
       <p class="note" id="modeNote"></p>
-    </div>
+    </details>
     <div class="card"><div class="card-t"><h2>슬롯·판매상품비중</h2><span class="hint">3.5% 안전선</span></div><div id="slotPanel"></div></div>
     <div class="card"><div class="card-t"><h2>시스템</h2><span class="hint">신선도·IP·도매잔액</span></div><div id="systemPanel"></div></div>
     <div class="card"><div class="card-t"><h2>쓰기 잠금</h2><span class="hint">2027-01-02 이전</span></div><div id="writePanel"></div></div>
@@ -442,8 +499,9 @@ table.t td.name{white-space:normal;min-width:120px}
 <div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheetIn"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="v3_core.js?v=202611221900"></script>
-<script src="v3_upload.js?v=202611221900"></script>
-<script src="app_v3.js?v=202611221900"></script>
+<script src="v3_core.js?v=2026121501"></script>
+<script src="v3_upload.js?v=2026121501"></script>
+<script src="gas_client.js?v=2026121501"></script>
+<script src="app_v3.js?v=2026121501"></script>
 </body>
 </html>

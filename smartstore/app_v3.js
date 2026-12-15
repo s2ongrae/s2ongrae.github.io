@@ -38,6 +38,12 @@ let STORE_MODE = 'PRE_OPEN_PREP';
 let DATA_MODE = 'LIVE';
 let ORDER_FILTER = null;
 let UPLOAD = null; // 업로드한 유입 데이터 {rows, channels, keywords, funnel, savedAt, source}
+// 시트 직결(P0-3) — GAS 웹앱 클라이언트와 그 결과. 연결이 없으면 null 로 두고 화면이 정직하게 말한다.
+const GasClient = (typeof window !== 'undefined' && window.V3Gas) ? window.V3Gas : null;
+let GASCLIENT = null;
+let LIVE = null;      // dashboardState 결과(5줄·4줄·실주문·실클레임)
+let LIVE_AT = null;   // 마지막 시트 조회 시각(ISO)
+let TABS_OPEN = false; // 준비 중 탭 펼침
 
 const readLS = (k, f) => { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch (e) { return f; } };
 const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 공간 없음 */ } };
@@ -192,8 +198,9 @@ function view() {
   const traffic = UPLOAD ? { daily: UPLOAD.rows, channels: UPLOAD.channels, keywords: UPLOAD.keywords, funnel: UPLOAD.funnel }
     : (live ? { daily: [], channels: [], keywords: [], funnel: null }
       : { daily: demo.traffic, channels: bundle.channels || [], keywords: bundle.keywords || [], funnel: bundle.funnel || null });
-  const orders = live ? [] : demo.orders;
-  const claims = (live ? [] : demo.claims).map((c) => Object.assign({}, c, { sla: Core.claimSla(c, now) }));
+  const orders = live ? ((LIVE && LIVE.orders) || []) : demo.orders;
+  const liveClaims = (live && LIVE && LIVE.claims) ? LIVE.claims : [];
+  const claims = (live ? liveClaims : demo.claims).map((c) => Object.assign({}, c, { sla: Core.claimSla(c, now) }));
   const settlements = live ? [] : demo.settlements;
   const products = (V3.ledger && V3.ledger.skus) || [];
   const inquiries = live ? [] : (demo.inquiries || []);
@@ -234,16 +241,65 @@ function bannerHtml(v) {
     return `<div class="banner demo"><span>🧪</span><div><b>[DEMO 시뮬레이션]</b> 합성 주문 30·클레임 6·정산 12·유입 56일로 화면을 검증하는 중입니다. 실제 주문·고객정보가 아닙니다.${STORE_MODE === 'PRE_OPEN_PREP' ? ' storeMode는 <b>오픈 준비 모드</b>(2026년 매출 0원)입니다.' : ''} <b>설정·시스템</b>에서 LIVE로 바꿀 수 있습니다.</div></div>`;
   }
   if (STORE_MODE === 'PRE_OPEN_PREP') {
-    return `<div class="banner prep"><span>📦</span><div><b>오픈 준비 모드</b> — 2026년 매출 0원 유지(청년창업 감면 방어), 당근 70도·번개 <b>사업 물량 0건</b>(${esc(v.gate.lockUntil)}까지), ${V3.settings && V3.settings.openingDate ? esc(V3.settings.openingDate) : '2027-01-02'} 간이과세 개업${v.dDay != null ? ` · <b>D-${v.dDay}</b>` : ''}. 실데이터는 GAS·커머스API 연결 후 표시됩니다.</div></div>`;
+    return `<div class="banner prep"><span>📦</span><div><b>오픈 준비 모드</b> — 2026년 매출 0원 유지(청년창업 감면 방어), 당근 70도·번개 <b>사업 물량 0건</b>(${esc(v.gate.lockUntil)}까지), ${V3.settings && V3.settings.openingDate ? esc(V3.settings.openingDate) : '2027-01-02'} 간이과세 개업${v.dDay != null ? ` · <b>D-${v.dDay}</b>` : ''}. ${LIVE ? '주문 데이터는 시트에서 바로 읽습니다(5분 캐시).' : '지금은 시트 미연결 — 화면은 빌드 스냅샷입니다(설정·시스템에서 GAS 웹앱 연결).'}</div></div>`;
   }
   return `<div class="banner live"><span>✅</span><div><b>실운영 모드</b> — ${esc(V3.settings && V3.settings.openingDate ? V3.settings.openingDate : '2027-01-02')} 개업. 쓰기는 WRITE_ENABLED 스위치가 켜지기 전까지 잠겨 있습니다.</div></div>`;
 }
+
+/* ─────────────── 시트 직결 (P0-1 · P0-3) ─────────────── */
+/** GAS 설정 — 암호문 안(v3.gas) 우선, 없으면 이 기기 저장소. 키는 화면에 가린 값만 쓴다. */
+function gasConfig() {
+  if (!GasClient) return { ok: false, reason: 'no_client', url: '', key: '', source: null };
+  const fromPayload = V3 && V3.gas ? GasClient.normalizeConfig({ url: V3.gas.url, key: V3.gas.key, source: 'payload' }) : null;
+  if (fromPayload && fromPayload.ok) return fromPayload;
+  const saved = readLS(GasClient.CFG_KEY, null);
+  if (saved) return GasClient.normalizeConfig({ url: saved.url, key: saved.key, source: 'device' });
+  return fromPayload || { ok: false, reason: 'none', url: '', key: '', source: null };
+}
+
+function ensureGasClient() {
+  if (!GasClient) return null;
+  const cfg = gasConfig();
+  if (!cfg.ok) { GASCLIENT = null; return null; }
+  if (!GASCLIENT || GASCLIENT.config.url !== cfg.url || GASCLIENT.config.key !== cfg.key) {
+    GASCLIENT = GasClient.createClient({ url: cfg.url, key: cfg.key });
+  }
+  return GASCLIENT;
+}
+
+/** 오늘 4줄·5줄에 쓰는 빌드 시점 사실(모니터 일시중지·품절 수) */
+function liveContext() {
+  const skus = (V3.ledger && V3.ledger.skus) || [];
+  const risk = skus.filter((s) => s.soldOut || (num(s.marginPct) != null && num(s.marginPct) < 0)).length;
+  return { now: Date.now(), monitor: MODEL.monitor || null, generatedAt: MODEL.generatedAt, stockRisk: risk };
+}
+
+/** 시트 읽기 3종 → 화면 상태. 실패해도 화면을 지우지 않는다(LIVE 에 오류를 남긴다). */
+async function refreshLive(force) {
+  if (!GasClient) return null;
+  const client = ensureGasClient();
+  if (!client) { LIVE = null; LIVE_AT = null; renderAll(); return null; }
+  const snap = await GasClient.loadSnapshot(client, { force: force === true });
+  LIVE = GasClient.dashboardState({ snapshot: snap, ctx: liveContext() });
+  LIVE_AT = new Date().toISOString();
+  LIVE.fetchedAt = LIVE_AT;
+  renderAll();
+  return LIVE;
+}
+
+function healthLinesNow() {
+  if (!GasClient) return [];
+  return GasClient.healthLines(LIVE ? LIVE.health : null, liveContext());
+}
+
 
 /* ─────────────── 렌더: 전체 ─────────────── */
 function renderAll() {
   $('#modeBadges').innerHTML = modeBadges();
   $('#maskBtn').setAttribute('aria-pressed', String(MASK));
   document.body.classList.toggle('masked', MASK);
+  document.body.classList.toggle('live-mode', STORE_MODE === 'LIVE_OPERATION');
+  $('#tabs').classList.toggle('show-folded', TABS_OPEN);
   const v = view();
   renderSys(v);
   renderHome(v);
@@ -263,22 +319,62 @@ function renderAll() {
 }
 
 function renderSys(v) {
-  const level = MODEL.freshness || 'UNKNOWN';
   const bar = $('#sysBar');
+  let level = MODEL.freshness || 'UNKNOWN';
+  let text;
+  if (LIVE && LIVE.summary) {
+    level = LIVE.summary.level === 'UNKNOWN' ? 'PAUSED' : LIVE.summary.level;
+    text = LIVE.summary.text;
+  } else {
+    // GAS 미연결 — '정상 감시 중' 같은 문구를 쓰지 않는다(사실과 반대).
+    const at = MODEL.generatedAt ? new Date(MODEL.generatedAt) : null;
+    const stamp = at ? at.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+    const cfg = gasConfig();
+    text = (cfg.reason === 'bad_url' || cfg.reason === 'bad_key' ? '시트 연결 설정 오류(' + cfg.reason + ')' : '시트 미연결')
+      + ' — 화면은 ' + stamp + ' 빌드 스냅샷';
+    level = 'WARN';
+  }
   bar.className = `sysbar${level === 'WARN' ? ' warn' : level === 'CRIT' ? ' crit' : level === 'PAUSED' ? ' paused' : ''}`;
-  const at = MODEL.snapshotAt ? new Date(MODEL.snapshotAt) : null;
-  const stamp = at ? at.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-  const parts = [
-    `도매의신 확인 ${stamp}`,
-    `공인IP 미확인`,
-    `도매잔액 미확인`,
-    `GAS ${DATA_MODE === 'DEMO' ? '데모' : '미연결'}`,
-  ];
-  $('#sysText').textContent = parts.join(' · ');
+  $('#sysText').textContent = text;
 }
 
 /* ─────────────── 홈 ─────────────── */
+const LEVEL_CLASS = { GOOD: 'good', WARN: 'warn', CRIT: 'crit', UNKNOWN: 'mute' };
+const LEVEL_TEXT = { GOOD: '정상', WARN: '주의', CRIT: '실패', UNKNOWN: '미확인' };
+
+/** 홈 「오늘 4줄」(P1-5) — 시스템 1줄 + 오늘 할 일 4줄. 숫자는 시트 실값, 모르면 — */
+function renderToday(v) {
+  const d = new Date(v.now);
+  const wd = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+  const dday = v.dDay == null ? '' : ` — D-${v.dDay}`;
+  $('#todayTitle').textContent = `오늘 (${d.getMonth() + 1}/${d.getDate()} ${wd})${dday}`;
+  $('#todayHint').textContent = LIVE ? '시트 실값' : '시트 미연결';
+
+  const sum = (LIVE && LIVE.summary) ? LIVE.summary : { level: 'UNKNOWN', text: '시트 미연결 — 아래 숫자는 계산할 수 없습니다' };
+  const line = $('#sysLine');
+  line.className = `sys-line ${sum.level === 'GOOD' ? '' : sum.level === 'WARN' ? 'warn' : sum.level === 'CRIT' ? 'crit' : 'unknown'}`;
+  $('#sysLineText').textContent = sum.text;
+
+  const rows = GasClient
+    ? ((LIVE && LIVE.rows) ? LIVE.rows : GasClient.todayRows({ buckets: null, stockRisk: liveContext().stockRisk, monitor: MODEL.monitor || null }))
+    : [];
+  $('#todayRows').innerHTML = rows.map((r) => `
+    <div class="trow ${r.level === 'CRIT' ? 'crit' : r.level === 'WARN' ? 'warn' : ''}">
+      <span class="no">${esc(r.no)}</span>
+      <span class="tt"><b>${esc(r.title)}</b><span title="${esc(r.hint)}">${esc(r.detail)}</span></span>
+      <button class="btn ${r.level === 'CRIT' ? 'primary' : 'ghost'} tiny" data-today="${esc(r.key)}"${r.go ? ` data-go-tab="${esc(r.go)}"` : ''}${r.act ? ` data-act="${esc(r.act)}"` : ''}>${esc(r.action)}</button>
+    </div>`).join('');
+
+  const errs = (LIVE && LIVE.errors) || [];
+  const foot = [];
+  if (LIVE && LIVE_AT) foot.push(`시트 조회 ${new Date(LIVE_AT).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} · 5분 캐시`);
+  if (errs.length) foot.push(`일부 조회 실패: ${errs.map((e) => e.action + '(' + (e.code || e.message) + ')').join(', ')}`);
+  if (STORE_MODE === 'PRE_OPEN_PREP') foot.push('개업 전이므로 숫자가 0 이면 "이상 없음"이 아니라 "아직 켜지지 않음"일 수 있습니다. 아래 상태줄을 먼저 보세요.');
+  $('#todayFoot').textContent = foot.join(' · ');
+}
+
 function renderHome(v) {
+  renderToday(v);
   $('#homeBanner').innerHTML = bannerHtml(v);
 
   $('#widgets').innerHTML = v.widgets.map((w) => `
@@ -485,13 +581,28 @@ function renderInflow(v) {
 
 /* ─────────────── 주문 ─────────────── */
 const STAGE_LABEL = { NEW: '신규', ORDER_WAIT: '발주대기', DISPATCH_WAIT: '발송대기', IN_TRANSIT: '배송중', CONFIRMED: '구매확정' };
+// 트랙은 픽스처(DEMO)에만 있다. 실주문(시트)에는 없어서 '' — '국내'로 지어내지 않는다.
+const trackLabel = (t) => (t === 'GLOBAL' ? '해외' : t === 'DOMESTIC' ? '국내' : '');
+
+function orderEmptyText() {
+  const errs = (LIVE && LIVE.errors) || [];
+  if (LIVE) {
+    if (errs.length) return `주문 0건 — 다만 시트 조회 일부가 실패했습니다(${esc(errs.map((e) => e.action).join(', '))}). 위 상태줄의 커머스API 줄을 먼저 보세요.`;
+    return STORE_MODE === 'PRE_OPEN_PREP'
+      ? '12월 준비 모드 — 시트 Orders 0행. 주문이 들어오면 1분 폴링이 시트에 쓰고 이 화면이 5분 안에 읽습니다.'
+      : '처리 대기 0건 — 시트 Orders 가 비어 있습니다.';
+  }
+  return STORE_MODE === 'PRE_OPEN_PREP'
+    ? '12월 준비 모드 — 시트 미연결이라 주문 수를 알 수 없습니다(0건이 아닙니다). 설정·시스템에서 GAS 웹앱을 연결하세요.'
+    : '시트 미연결 — 주문 수를 알 수 없습니다(0건이 아닙니다). 설정·시스템에서 연결하세요.';
+}
 
 function renderOrders(v) {
   const open = v.pipeline;
   const dispatchCount = v.widgets.find((w) => w.key === 'dispatch').count;
   $('#orderSummary').innerHTML = v.orders.length
     ? `<div class="banner live"><span>📦</span><div>진행 <b>${open.NEW + open.ORDER_WAIT + open.DISPATCH_WAIT + open.IN_TRANSIT}건</b> 중 발주대기 <b>${open.ORDER_WAIT}건</b> · 금일 발송마감 <b>${dispatchCount}건</b>이 우선 출고 대상입니다.</div></div>`
-    : `<div class="banner prep"><span>📦</span><div>${STORE_MODE === 'PRE_OPEN_PREP' ? '12월 준비 모드 — 신규 주문 0건. 개업 후 3분 주기 주문 피드가 자동 감시합니다.' : '처리 대기 0건. 3분 주기 주문 피드가 정상 감시 중입니다.'}</div></div>`;
+    : `<div class="banner prep"><span>📦</span><div>${orderEmptyText()}</div></div>`;
 
   $('#pipeline').innerHTML = Object.keys(STAGE_LABEL).map((k) => `
     <button data-stage="${k}" aria-pressed="${ORDER_FILTER === k}">
@@ -507,8 +618,8 @@ function renderOrders(v) {
     ...dlist.map(({ o, sla }) => `
       <div class="item">
         <div class="row1"><span class="nm">${esc(o.name)}</span><span class="pill ${sla.level === 'CRIT' ? 'crit' : sla.level === 'WARN' ? 'warn' : 'good'}">${esc(sla.label)}</span></div>
-        <div class="meta"><span>${esc(o.productOrderId)}</span><span>${o.track === 'GLOBAL' ? '해외' : '국내'} · ${esc(o.option)} · ${o.qty}개</span><span>도매 <b>${esc(o.domaesinOrderNo || '미발주')}</b></span><span>${secret(o.supplyCost, '원')}</span></div>
-        <div class="acts"><button class="btn ghost tiny" data-domaesin="${esc(o.productOrderId)}">도매 일괄 발주</button><button class="btn ghost tiny" data-copyorder="${esc(o.productOrderId)}">주문정보 복사</button></div>
+        <div class="meta"><span>${esc(o.productOrderId)}</span><span>${trackLabel(o.track)} · ${esc(o.option)} · ${o.qty}개</span><span>도매 <b>${esc(o.domaesinOrderNo || '미발주')}</b></span><span>${secret(o.supplyCost, '원')}</span></div>
+        <div class="acts"><button class="btn ghost tiny" data-domaesin="${esc(o.productOrderId)}">도매 발주 정보 복사</button><button class="btn ghost tiny" data-copyorder="${esc(o.productOrderId)}">주문정보 복사</button></div>
       </div>`).join(''),
     ...v.fake.map((o) => `
       <div class="item">
@@ -525,7 +636,7 @@ function renderOrders(v) {
       const sla = Core.dispatchSla(o.dispatchDue, v.now);
       return `<tr>
         <td>${esc(o.productOrderId)}</td>
-        <td class="name">${esc(o.name)}<br><span class="muted" style="font-size:10.5px">${esc(o.option)} · ${o.track === 'GLOBAL' ? '해외' : '국내'}</span></td>
+        <td class="name">${esc(o.name)}<br><span class="muted" style="font-size:10.5px">${esc(o.option)}${trackLabel(o.track) ? ' · ' + esc(trackLabel(o.track)) : ''}</span></td>
         <td><span class="pill ${o.stage === 'CONFIRMED' ? 'good' : o.stage === 'NEW' ? 'warn' : 'mute'}">${STAGE_LABEL[o.stage]}</span></td>
         <td class="num">${secret(o.amount)}</td>
         <td class="num">${secret(o.profitKrw)}</td>
@@ -561,7 +672,8 @@ function renderRunbook() {
 }
 
 /* ─────────────── 클레임 ─────────────── */
-const TYPE_LABEL = { CHANGE_OF_MIND: '단순변심', DEFECT: '파손·불량', CUSTOMS_HOLD: '통관보류' };
+// 화면 픽스처는 영어 키, GAS load_claims 는 한글 유형('취소'·'반품'·'교환')을 준다 — 둘 다 읽는다.
+const TYPE_LABEL = { CHANGE_OF_MIND: '단순변심', DEFECT: '파손·불량', CUSTOMS_HOLD: '통관보류', '취소': '취소', '반품': '반품', '교환': '교환' };
 const FAULT_LABEL = { BUYER: '구매자', SELLER: '판매자', WHOLESALER: '도매처' };
 const GRADE_LABEL = { DOMESTIC_STD: '국내 일반', DOMESTIC_LARGE: '국내 대형', GLOBAL: '해외' };
 const MSG = {
@@ -967,18 +1079,159 @@ function renderSettings(v) {
       <div class="g-note">안전선 3.5% (3.49% 차단 / 3.50% 통과) · 활성 슬롯 ${slot.active_slots || 0} / 상한 ${slot.slot_cap || 40} · 여유 ${slot.headroom_slots || 0}개</div>
     </div>
     <p class="note">${(slot.denominator_slots || 0) === 0 ? '등록·판매중 상품이 0 — 판매상품비중 판정 보류(재오픈 후 계산).' : (slot.block_new_listing ? '지금은 신규 등록이 잠깁니다(3.5% 미만).' : '신규 등록 여유가 있습니다.')} 12월에는 등록을 하지 않고 2027-01-02 이후 재개합니다.</p>`;
+  // ── 정직 패널(P0-1): 홈과 같은 5줄 ──
+  const lines = healthLinesNow();
+  $('#healthHint').textContent = LIVE ? '시트 실값' : '시트 미연결';
+  $('#healthPanel').innerHTML = lines.length
+    ? lines.map((l) => `<div class="hline"><span class="k">${esc(l.label)}</span><span class="t">${esc(l.text)}</span><span class="pill ${LEVEL_CLASS[l.level] || 'mute'}">${LEVEL_TEXT[l.level] || l.level}</span></div>`).join('')
+    : '<div class="muted" style="font-size:12px">상태 계산기를 불러오지 못했습니다.</div>';
+
+  // ── GAS 연결 상태 ──
+  const cfg = gasConfig();
+  const gst = GASCLIENT ? GASCLIENT.state() : null;
+  const reasonText = {
+    no_client: 'gas_client.js 를 불러오지 못했습니다',
+    no_url: '웹앱 URL 이 없습니다',
+    bad_url: '웹앱 URL 형식이 아닙니다(/exec 로 끝나는 script.google.com 주소)',
+    bad_key: '기기키가 16자 미만입니다',
+    none: '아직 연결하지 않았습니다',
+  }[cfg.reason] || '';
+  $('#gasPanel').innerHTML = cfg.ok
+    ? `<div class="hline"><span class="k">상태</span><span class="t">연결됨 (${esc(cfg.source === 'payload' ? '암호문 안 설정' : '이 기기 저장')}) · 키 ${esc(GasClient.maskKey(cfg.key))}</span><span class="pill ${LIVE ? 'good' : 'warn'}">${LIVE ? '조회됨' : '미조회'}</span></div>
+       <div class="hline"><span class="k">마지막 조회</span><span class="t">${esc(LIVE_AT ? new Date(LIVE_AT).toLocaleString('ko-KR') : '—')}${gst && gst.lastError ? ' · 최근 오류 ' + esc(gst.lastError.code || gst.lastError.action) : ''}</span></div>`
+    : `<div class="banner prep"><span>🔌</span><div><b>시트 미연결</b> — ${esc(reasonText)}. 홈의 숫자는 지금 "모름"입니다. 아래에 웹앱 URL 과 기기키를 넣으면 바로 읽습니다.</div></div>`;
+  if (GasClient) {
+    const input = $('#gasUrl');
+    if (input && !input.value && cfg.url) input.value = cfg.url;
+  }
+
   $('#systemPanel').innerHTML = `
-    <div class="item"><div class="meta"><span>화면 데이터</span><span><b>${MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—'}</b></span></div><div class="meta"><span>도매의신 스냅샷</span><span>${MODEL.snapshotAt ? new Date(MODEL.snapshotAt).toLocaleString('ko-KR') : '—'} (${MODEL.freshness || '—'})</span></div></div>
-    <div class="item"><div class="meta"><span>공인IP</span><span><b>미확인</b> — 노트북 10분 점검</span></div><div class="meta"><span>도매예치금</span><span><b>미확인</b> — 결제 방식 확인 전</span></div></div>
-    <div class="item"><div class="meta"><span>GAS</span><span>${DATA_MODE === 'DEMO' ? '데모 데이터' : '웹앱 URL·기기키 미설정'}</span></div><div class="meta"><span>커머스API</span><span>미연결(P1)</span></div></div>`;
+    <div class="item"><div class="meta"><span>화면 데이터</span><span><b>${MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—'}</b> 빌드</span></div><div class="meta"><span>도매의신 스냅샷</span><span>${MODEL.snapshotAt ? new Date(MODEL.snapshotAt).toLocaleString('ko-KR') : '—'} (${MODEL.freshness || '—'})</span></div></div>
+    <div class="item"><div class="meta"><span>시트 Orders</span><span>${LIVE && LIVE.health && LIVE.health.counts ? `<b>${fmt(LIVE.health.counts.orders)}</b>행` : '<b>미확인</b>'}</span></div><div class="meta"><span>공인IP</span><span>${LIVE && LIVE.health && LIVE.health.agentIp ? `<b>${esc(LIVE.health.agentIp)}</b> · heartbeat ${esc(GasClient.ageText(LIVE.health.heartbeatAgeMin))}` : '<b>미확인</b>'}</span></div></div>
+    <div class="item"><div class="meta"><span>최근 24h 오류</span><span>${LIVE && LIVE.health && LIVE.health.alerts24h ? `<b>${LIVE.health.alerts24h.total}</b>건${LIVE.health.alerts24h.byCode && LIVE.health.alerts24h.byCode.length ? ' (' + esc(LIVE.health.alerts24h.byCode[0].code) + ')' : ''}` : '<b>미확인</b>'}</span></div><div class="meta"><span>도매예치금</span><span><b>미확인</b> — 결제 방식 확인 전</span></div></div>
+    <div class="item"><div class="meta"><span>쓰기</span><span>${LIVE && LIVE.health ? (LIVE.health.writeAllowed ? '허용' : '잠금(WRITE_ENABLED=' + (LIVE.health.writeEnabled ? 'TRUE' : 'FALSE') + ', 개업 ' + esc(LIVE.health.openingDate) + ')') : '잠금(2027-01-02 이전)'}</span></div></div>`;
   $('#writePanel').innerHTML = `
     <div class="banner prep"><span>🔒</span><div><b>WRITE_ENABLED = false</b> — 2027-01-02 이전에는 어떤 경로로도 스토어로 쓰지 않습니다. 발주·송장·판매상태 변경 버튼은 확인창과 복사용 JSON 까지만 동작합니다.</div></div>
     <div class="banner prep" style="margin-top:8px"><span>🥕</span><div><b>채널도 같은 날짜까지 0건</b> — 당근 70도는 개인 전용, 번개는 프로상점 전환(1/6~1/7) 전입니다. 사입·재판매 목적 매입·판매가 2026년에 1건이라도 있으면 세액감면 시계가 앞당겨집니다.</div></div>
     <p class="note">안전장치: 1회 30건 상한 · 호출 간격 1,200ms 직렬 · 무변경 호출 차단 · 변경 후 재조회 대조 · 감사 로그(Audit).</p>`;
 }
 
+/* ─────────────── 오늘 4줄 · 정직 패널 동작 (P0-1 · P1-5) ─────────────── */
+async function refreshNow(force) {
+  const btn = $('#todayRefresh');
+  if (btn) { btn.disabled = true; btn.textContent = '읽는 중…'; }
+  try {
+    const r = await refreshLive(force !== false);
+    toast(r ? '시트에서 읽었습니다' : '시트 미연결 — 설정·시스템에서 연결하세요');
+    return r;
+  } catch (e) {
+    toast('조회 실패 — ' + String((e && e.message) || e).slice(0, 50));
+    return null;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '새로고침'; }
+  }
+}
+
+/** 시스템 줄을 누르면 5줄 전체 + 최근 오류 + 시트 링크 */
+function openHealthSheet() {
+  const lines = healthLinesNow();
+  const h = LIVE && LIVE.health ? LIVE.health : null;
+  const alerts = h && h.alerts24h ? h.alerts24h : null;
+  openSheet(`<h3>시스템 실제 상태 — 5줄</h3>
+    <p class="note">말이 아니라 시트에 적힌 사실입니다. 값이 없으면 “미확인”으로 둡니다.</p>
+    ${lines.length ? lines.map((l) => `<div class="hline"><span class="k">${esc(l.label)}</span><span class="t">${esc(l.text)}</span><span class="pill ${LEVEL_CLASS[l.level] || 'mute'}">${LEVEL_TEXT[l.level] || l.level}</span></div>`).join('') : '<p class="muted">상태를 계산할 수 없습니다.</p>'}
+    ${alerts ? `<p class="note">최근 24시간 오류 <b>${alerts.total}건</b>${alerts.byCode && alerts.byCode.length ? ' · ' + alerts.byCode.map((c) => esc(c.code) + ' ' + c.count24h + '건').join(' · ') : ''}${alerts.latest ? '<br>최신: ' + esc(alerts.latest.ts) + ' ' + esc(alerts.latest.code) : ''}</p>` : ''}
+    ${h && h.sheetUrl ? `<a class="btn primary block" href="${esc(h.sheetUrl)}" target="_blank" rel="noopener" style="margin-top:9px">사업장부 시트 열기</a>` : ''}
+    <button class="btn ghost block" id="healthRefresh" style="margin-top:6px">지금 다시 읽기(캐시 무시)</button>`);
+  const b = $('#healthRefresh');
+  if (b) b.onclick = async () => { $('#sheet').hidden = true; await refreshNow(true); openHealthSheet(); };
+}
+
+/** ② 도매 발주 — 도매의신에 넣을 값만 복사한다(발주는 사람이 결제) */
+function copySupplierInfo() {
+  const v = view();
+  const list = v.orders.filter((o) => o.stage === 'ORDER_WAIT' || o.stage === 'CONFIRMED')
+    .map((o) => ({ productOrderId: o.productOrderId, name: o.name, option: o.option, qty: o.qty, amount: o.amount, sku: o.sku }));
+  if (!list.length) { toast('도매 발주 대상이 없습니다'); return; }
+  copyText(JSON.stringify(list, null, 2));
+}
+
+/** ③ 송장 — 시트 Orders 로 보내 붙여넣게 한다(자동 TRACKED 안내) */
+function openTrackingSheet() {
+  const url = LIVE && LIVE.health ? LIVE.health.sheetUrl : null;
+  openSheet(`<h3>송장 반영 — 시트에 붙여넣기</h3>
+    <p><b>Orders</b> 탭에서 해당 행의 <code>tracking_no</code>(송장번호)와 <code>carrier</code>(택배사)를 채우면 상태가 자동으로 <b>TRACKED</b> 로 바뀝니다. 그러면 11:00·16:00 발송처리 잡이 집어 갑니다.</p>
+    <p class="note">취소·반품·HOLD·이미 발송(DISPATCHED) 상태는 건드리지 않습니다. 송장만 넣고 택배사를 비우면 전이되지 않습니다(반쪽 입력 방지).</p>
+    ${url ? `<a class="btn primary block" href="${esc(url)}" target="_blank" rel="noopener">사업장부 시트 열기</a>` : '<p class="muted" style="font-size:12px">시트 주소를 알려면 GAS 를 먼저 연결해야 합니다.</p>'}`);
+}
+
+$('#todayRefresh').addEventListener('click', () => { refreshNow(true); });
+$('#sysLine').addEventListener('click', openHealthSheet);
+$('#tabsToggle').addEventListener('click', () => {
+  TABS_OPEN = !TABS_OPEN;
+  $('#tabs').classList.toggle('show-folded', TABS_OPEN);
+});
+
+document.addEventListener('click', (ev) => {
+  const cell = ev.target.closest('[data-today]');
+  if (!cell) return;
+  const go = cell.getAttribute('data-go-tab');
+  const act = cell.getAttribute('data-act');
+  if (go) { goTab(go); return; }
+  if (act === 'copy-supplier') { copySupplierInfo(); return; }
+  if (act === 'open-sheet') { openTrackingSheet(); return; }
+});
+
+/* GAS 연결 — URL·기기키는 이 기기에만 저장하고 화면에는 가린 값만 보인다 */
+$('#gasSave').addEventListener('click', async () => {
+  if (!GasClient) { toast('gas_client.js 가 없습니다'); return; }
+  const cfg = GasClient.normalizeConfig({ url: $('#gasUrl').value, key: $('#gasKey').value, source: 'device' });
+  if (!cfg.ok) {
+    toast(cfg.reason === 'bad_url' ? '웹앱 URL 형식이 아닙니다(/exec 확인)' : cfg.reason === 'bad_key' ? '기기키가 16자 미만입니다' : '웹앱 URL 을 넣어 주세요');
+    return;
+  }
+  writeLS(GasClient.CFG_KEY, { url: cfg.url, key: cfg.key });
+  $('#gasKey').value = '';
+  GASCLIENT = null;
+  const r = await refreshNow(true);
+  renderSettings(view());
+  if (!r) toast('저장은 했지만 조회가 실패했습니다 — URL·키·배포 권한을 확인하세요');
+});
+
+$('#gasTest').addEventListener('click', async () => {
+  if (!GasClient) { toast('gas_client.js 가 없습니다'); return; }
+  const typed = GasClient.normalizeConfig({ url: $('#gasUrl').value, key: $('#gasKey').value });
+  const cfg = typed.ok ? typed : gasConfig();
+  if (!cfg.ok) { toast('웹앱 URL 과 기기키를 넣어 주세요'); return; }
+  const c = GasClient.createClient({ url: cfg.url, key: cfg.key });
+  try {
+    const health = await c.call('load_system_health', {}, { force: true });
+    const lines = GasClient.healthLines(health, liveContext());
+    toast('연결됨 — ' + lines[0].text);
+  } catch (e) {
+    toast('실패: ' + String((e && e.message) || e).slice(0, 70));
+  }
+});
+
+$('#gasClear').addEventListener('click', () => {
+  if (!GasClient) return;
+  if (!confirm('이 기기에 저장한 GAS URL·기기키를 지울까요? (암호문 안 설정은 그대로입니다)')) return;
+  localStorage.removeItem(GasClient.CFG_KEY);
+  GASCLIENT = null;
+  LIVE = null;
+  LIVE_AT = null;
+  renderAll();
+  toast('지웠습니다');
+});
+
 /* ─────────────── 이벤트 ─────────────── */
 function goTab(name) {
+  // 접혀 있는 '준비 중' 탭으로 들어가면 탭바도 펼친다 — 지금 어디에 있는지 보이게.
+  const folded = $$('#tabs button[data-fold]').some((b) => b.dataset.go === name);
+  if (folded && STORE_MODE !== 'LIVE_OPERATION') {
+    TABS_OPEN = true;
+    $('#tabs').classList.add('show-folded');
+  }
   $$('section[data-tab]').forEach((s) => { s.hidden = s.dataset.tab !== name; });
   $$('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === name)));
   // 폰에서 탭이 가로로 넘칠 때 활성 탭이 보이게 스크롤한다(페이지 스크롤이 아니라 탭바만).
@@ -1013,8 +1266,9 @@ $('#maskBtn').addEventListener('click', () => {
 
 $('#refreshInfo').addEventListener('click', () => {
   openSheet(`<h3>데이터 갱신 안내</h3>
-    <p>화면은 <b>${esc(MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—')}</b> 에 만들어졌습니다. 도매의신 숫자는 하루 두 번(09:00·18:00) 감시한 스냅샷이고, <b>${esc(String((MODEL.thresholds && MODEL.thresholds.staleWarnHours) || 16))}시간</b>이 지나면 흐려집니다.</p>
-    <p>DEMO 모드의 주문·클레임·정산·유입은 <b>합성 데이터</b>입니다. 실데이터는 GAS·커머스API 연결(P1) 후 표시됩니다.</p>
+    <p><b>주문·클레임</b>은 시트에서 바로 읽습니다(<b>5분 캐시</b>, 마지막 조회 ${esc(LIVE_AT ? new Date(LIVE_AT).toLocaleString('ko-KR') : '—')}). 새로 읽으려면 홈의 <b>새로고침</b>을 누르세요.</p>
+    <p><b>상품·마진·품절</b>은 화면 빌드 <b>${esc(MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—')}</b> 기준입니다. 도매의신 숫자는 하루 두 번(09:00·18:00) 감시한 스냅샷이고, <b>${esc(String((MODEL.thresholds && MODEL.thresholds.staleWarnHours) || 16))}시간</b>이 지나면 흐려집니다.</p>
+    <p>DEMO 모드의 주문·클레임·정산·유입은 <b>합성 데이터</b>입니다(설정·시스템의 개발자용 스위치).</p>
     <p>갱신: 피클에게 <code>묘한살림 대시보드 갱신</code>이라고 하면 새 스냅샷으로 다시 만들어 이 페이지에 올립니다.</p>`);
 });
 
@@ -1244,4 +1498,6 @@ boot().then(() => {
   if (!MODEL) return;
   const last = readLS(LS.tab, 'home');
   if (['home', 'inflow', 'orders', 'claims', 'products', 'sourcing', 'settle', 'settings'].includes(last)) goTab(last);
+  // 시트 직결(P0-3) — 첫 화면을 먼저 그린 뒤 백그라운드로 읽는다(암호 해제·렌더를 막지 않는다).
+  refreshLive().catch(() => {});
 });
