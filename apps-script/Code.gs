@@ -56,7 +56,7 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
 // 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
-const SERVER_VERSION = '2026-12-15.duet-name';
+const SERVER_VERSION = '2026-12-15.board';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -269,6 +269,8 @@ function portalAction_(body) {
     case 'usage_get':         return usageGet();           // 📊 비서 사용량(읽기)
     case 'usage_set':         return usageSet_(body);      // 📊 비서 사용량(남은 % 기록)
     case 'usage_report':      return usageSet_(body);      // 📊 외부 비서의 자기 보고(usage_set 과 같은 곳)
+    case 'board_get':         return boardGet_(body);       // 📡 현황판(읽기) — AI 한도·플래너북·노트북
+    case 'board_push':        return boardPush_(body);      // 📡 현황판(노트북 수집기만 씀)
     case 'agents_get':        return agentListGet();       // 👥 참여 비서 명부(읽기)
     case 'agent_save':        return agentSave_(body);     // 👥 참여 비서 명부(추가·이름 변경·제거)
     case 'file_upload':       return queueFileUpload_(body); // 📎 파일·이미지 공유 — Drive 에 올리고 id 만 받는다
@@ -374,7 +376,11 @@ const AGENT_EXTRA = {
   cue: { cal_list: 1, cal_create: 1, cal_update: 1 },
   cue2: { cal_list: 1, cal_create: 1, cal_update: 1 }
 };
+// 2026-12-15 — 📡 현황판 수집기(집 노트북) 전용 열쇠. 비서가 아니라서 공통 목록도 안 열린다 — 올리기와 연결 확인만.
+const BOARD_KEY_ID = 'board';
+const BOARD_KEY_ACTIONS = { ping: 1, board_push: 1 };
 function agentAllowed_(id, action) {
+  if (qqLow_(id) === BOARD_KEY_ID) return BOARD_KEY_ACTIONS[action] === 1;
   if (AGENT_ALLOWED[action]) return true;
   const x = AGENT_EXTRA[qqLow_(id)];
   return !!(x && x[action]);
@@ -1494,6 +1500,117 @@ function usageSet_(body) {
   });
   qqTeamDrop_();                                  // 한도 소진 여부가 바뀔 수 있다 — 팀 현황·지금 총괄을 새로 계산
   return saved_;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 📡 현황판 (2026-12-15, 사용자 "AI 한도랑 플래너북 서버를 한곳에서 보고 싶어") — /board/ 화면
+//
+//  · 노트북 수집기(hub-agent lib/status_board.js)가 15분마다 board_push 로 올린다.
+//  · 플래너북 접속은 **서버가 직접** 확인한다 — 노트북이 꺼져 있어도 본다(화면을 열 때, 5분 캐시).
+//  · 파일: 드라이브 김성래포털/포털_현황판.json (비공개). 읽기는 관리자만(SESSION_SCOPE owner).
+//  · 모르는 값은 state:'unknown' 그대로 둔다 — 서버도 숫자를 만들지 않는다.
+//  · 받은 값은 아는 칸만 골라 담는다(모르는 칸은 버린다). 링크는 github.com 만.
+// ═══════════════════════════════════════════════════════════════
+const BD_FILE = '포털_현황판.json';
+const BD_SITES = [
+  { id: 'app', name: '설계사 앱', url: 'https://app.plannerbook.kr/login' },
+  { id: 'server', name: '서버·DB', url: 'https://app.plannerbook.kr/api/health', health: true },   // {status, db} 를 공개로 준다
+  { id: 'landing', name: '소개 페이지', url: 'https://plannerbook.kr/' },
+  { id: 'admin', name: '판매자 앱', url: 'https://admin.plannerbook.kr/' }
+];
+const BD_SITE_CACHE = 'board_sites_v1';
+const BD_SITE_SEC = 300;
+
+function bdNum_(v, min, max) {
+  if (typeof v !== 'number' || !isFinite(v) || v < min || v > max) return null;
+  return v;
+}
+function bdTime_(v) { const t = Date.parse(String(v || '')); return isFinite(t) ? new Date(t).toISOString() : null; }
+function bdList_(v, max, fn) { return Array.isArray(v) ? v.slice(0, max).filter(isObj).map(fn) : null; }
+function bdUnknown_(x) { return { state: 'unknown', note: clip(x && x.note, 60) }; }
+function bdRun_(x) {
+  const url = String(x.url || '');
+  return { title: qqMask_(x.title, 80), status: clip(x.status, 20), conclusion: clip(x.conclusion, 20), manual: x.manual === true,
+    at: bdTime_(x.at), done_at: bdTime_(x.done_at), url: /^https:\/\/github\.com\/[\w./-]+$/.test(url) ? clip(url, 200) : '' };
+}
+/** 노트북이 보낸 것 → 저장 모양. 아는 칸만 담는다. */
+function bdClean_(b) {
+  const out = { v: 1, at: bdTime_(b.at) || new Date().toISOString(), every_min: bdNum_(b.every_min, 1, 1440) || 15 };
+  out.ai = (bdList_(b.ai, 8, function (x) {
+    const o = { id: clip(x.id, 24), name: clip(x.name, 30) };
+    const w = x.state === 'ok' ? bdList_(x.windows, 10, function (y) {
+      return { window: y.window === '5h' ? '5h' : 'week', label: clip(y.label, 30), used: bdNum_(y.used, 0, 100), reset_at: bdTime_(y.reset_at) };
+    }).filter(function (y) { return y.used !== null; }) : [];
+    return Object.assign(o, w.length ? { state: 'ok', windows: w } : bdUnknown_(x));
+  }) || []);
+  const f = isObj(b.freellm) ? b.freellm : {};
+  out.freellm = f.state !== 'ok' ? bdUnknown_(f) : {
+    state: 'ok', requests_today: bdNum_(f.requests_today, 0, 1e9), success_today: bdNum_(f.success_today, 0, 1e9), errors_today: bdNum_(f.errors_today, 0, 1e9),
+    keys_enabled: bdNum_(f.keys_enabled, 0, 1e5), keys_healthy: bdNum_(f.keys_healthy, 0, 1e5),
+    quotas: bdList_(f.quotas, 12, function (q) {
+      return { platform: clip(q.platform, 24), metric: clip(q.metric, 16), limit: bdNum_(q.limit, 0, 1e15), remaining: bdNum_(q.remaining, 0, 1e15),
+        reset_at: bdTime_(q.reset_at), seen_at: bdTime_(q.seen_at) };
+    }) || []
+  };
+  const p = isObj(b.planner) ? b.planner : {};
+  out.planner = p.state !== 'ok' ? bdUnknown_(p) : {
+    state: 'ok',
+    runners: bdList_(p.runners, 10, function (r) { return { name: clip(r.name, 40), online: r.online === true, busy: r.busy === true }; }),
+    ci: bdList_(p.ci, 5, bdRun_), deploys: bdList_(p.deploys, 5, bdRun_)
+  };
+  const l = isObj(b.laptop) ? b.laptop : {};
+  out.laptop = l.state !== 'ok' ? bdUnknown_(l) : { state: 'ok', disk_free_gb: bdNum_(l.disk_free_gb, 0, 1e6), disk_total_gb: bdNum_(l.disk_total_gb, 0, 1e6) };
+  return out;
+}
+function boardPush_(body) {
+  if (!isObj(body && body.board)) throw qqErr_('bad_request', 'board 가 필요해요.');
+  const d = bdClean_(body.board);
+  d.received_at = new Date().toISOString();
+  qqLock_(function () {
+    const fo = DriveApp.getFoldersByName(PORTAL_FOLDER);
+    const folder = fo.hasNext() ? fo.next() : DriveApp.createFolder(PORTAL_FOLDER);
+    const it = folder.getFilesByName(BD_FILE);
+    const js = JSON.stringify(d);
+    if (it.hasNext()) it.next().setContent(js); else folder.createFile(BD_FILE, js, 'application/json');
+  });
+  return { ok: true, at: d.received_at };
+}
+/** 플래너북 주소에 직접 접속해 본다. 로그인으로 넘기는 응답(3xx)도 살아 있는 것으로 본다. */
+function bdSites_(force) {
+  const cache = CacheService.getScriptCache();
+  let old = null;
+  try { old = JSON.parse(cache.get(BD_SITE_CACHE) || 'null'); } catch (_) { old = null; }
+  const age = old ? Date.now() - Date.parse(old.at) : Infinity;
+  if (old && age < (force ? 60000 : BD_SITE_SEC * 1000)) return old;     // ⟳ 연타에도 1분에 한 번만
+  const items = BD_SITES.map(function (s) {
+    const t0 = Date.now();
+    try {
+      const res = UrlFetchApp.fetch(s.url, { muteHttpExceptions: true, followRedirects: false });
+      const code = res.getResponseCode();
+      const row = { id: s.id, name: s.name, url: s.url, up: code >= 200 && code < 400, code: code, ms: Date.now() - t0 };
+      if (s.health) {
+        let h = null;
+        try { h = JSON.parse(res.getContentText()); } catch (_) { h = null; }
+        row.db = isObj(h) && h.db ? (h.db === 'up' ? 'up' : 'down') : 'unknown';
+        row.up = row.up && isObj(h) && h.status === 'ok';
+      }
+      return row;
+    } catch (_) {
+      return { id: s.id, name: s.name, url: s.url, up: false, code: 0, ms: Date.now() - t0 };
+    }
+  });
+  const res = { at: new Date().toISOString(), items: items };
+  try { cache.put(BD_SITE_CACHE, JSON.stringify(res), BD_SITE_SEC); } catch (_) { /* 캐시 실패는 무시 */ }
+  return res;
+}
+function boardGet_(body) {
+  let board = null;
+  const fo = DriveApp.getFoldersByName(PORTAL_FOLDER);
+  if (fo.hasNext()) {
+    const it = fo.next().getFilesByName(BD_FILE);
+    if (it.hasNext()) { try { board = JSON.parse(it.next().getBlob().getDataAsString()); } catch (_) { board = null; } }
+  }
+  return { ok: true, now: new Date().toISOString(), board: isObj(board) ? board : null, sites: bdSites_(!!(body && body.force)) };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -6540,6 +6657,7 @@ const SESSION_SCOPE = {
   queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',
+  board_get: 'owner',
   agents_get: 'owner', agent_save: 'owner', file_upload: 'owner', file_get: 'owner',
   report_upload: 'owner', report_list: 'owner',
   auth_users_list: 'admin', auth_user_set: 'admin'

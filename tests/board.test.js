@@ -1,0 +1,95 @@
+// 📡 현황판(/board/) — 서버 저장·권한·접속 확인 + 화면 그리기 (2026-12-15)
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const mk = require('./lib/portal_fake_server.js');
+const ROOT = path.join(__dirname, '..');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ❌', m); } };
+const S = mk(), K = S.KEY, post = S.post;
+const HEALTH = 'https://app.plannerbook.kr/api/health';
+S.setSite(HEALTH, { code: 200, text: '{"status":"ok","db":"up"}' });
+S.setSite('https://admin.plannerbook.kr/', { code: 307 });
+const nowMs = () => S.sb.Date.now(), at = min => new Date(nowMs() + min * 60000).toISOString();
+const board = () => ({
+  v: 1, at: at(-2), every_min: 15, secret: 'NOPE',
+  ai: [
+    { id: 'claude_max', name: 'Claude Max', state: 'ok', token: 'NOPE', windows: [{ window: '5h', label: '5시간', used: 13, reset_at: at(40) }, { window: 'week', label: '주간 · Fable', used: 85, reset_at: at(6000) }] },
+    { id: 'claude_team', name: 'Claude Team', state: 'unknown', note: '노트북에 회사 계정 로그인이 없어요' },
+    { id: 'x', name: 'X', state: 'ok', windows: [{ window: '5h', label: 'a', used: 'abc' }, { window: '5h', label: 'b', used: 140 }, { window: '5h', label: 'c', used: null }] }],
+  freellm: { state: 'ok', requests_today: 12, success_today: 11, errors_today: 1, keys_enabled: 3, keys_healthy: 2, quotas: [{ platform: 'openrouter', metric: 'credits', limit: 100, remaining: 40, reset_at: null, seen_at: at(-30) }] },
+  planner: { state: 'ok', runners: [{ name: 'plannerbook-3', online: true, busy: true }, { name: 'plannerbook-office', online: false }],
+    ci: [{ title: '<img src=x onerror=alert(1)>', status: 'completed', conclusion: 'cancelled', at: at(-5), url: 'javascript:alert(1)' }, { title: 'b', status: 'completed', conclusion: 'success', at: at(-9), url: 'https://github.com/o/r/actions/runs/1' }],
+    deploys: [{ title: 'Deploy', manual: true, status: 'completed', conclusion: 'success', at: at(-20), done_at: at(-8), url: 'https://github.com/o/r/actions/runs/2' }] },
+  laptop: { state: 'ok', disk_free_gb: 45.1, disk_total_gb: 254.7 }
+});
+
+console.log('A) 권한 — 수집기 열쇠는 쓰기만, 읽기는 사람만');
+const nk = post({ action: 'agent_key_mint', key: K, as: 'board' }).token;
+const other = post({ action: 'agent_key_mint', key: K, as: 'keyring' }).token;
+ok(/^kr-/.test(nk || ''), '노트북 수집기 열쇠를 발급할 수 있다');
+ok(post({ action: 'board_push', key: other, board: board() }).code === 'scope', '다른 비서 열쇠로는 못 올린다');
+ok(post({ action: 'board_push', board: board() }).error === 'unauthorized', '열쇠 없이는 못 올린다');
+let r = post({ action: 'board_push', key: nk, board: board() });
+ok(r.ok === true && !!r.at, '노트북 열쇠로 올린다');
+ok(post({ action: 'board_get', key: nk }).code === 'scope', '노트북 열쇠로 현황판을 읽지는 못한다');
+ok(['loadMemos', 'queue_enqueue', 'queue_list', 'agents_get', 'usage_report', 'report_list'].every(a => post({ action: a, key: nk }).code === 'scope'), '노트북 열쇠로 메모·오더함·명부는 안 열린다');
+ok(post({ action: 'ping', key: nk }).ok === true, '연결 확인은 된다');
+const T = S.run('({ SESSION_SCOPE, GET_ACTIONS, GET_WRITE_ACTIONS })');
+ok(T.SESSION_SCOPE.board_get === 'owner' && !T.SESSION_SCOPE.board_push, '로그인 세션: 읽기는 관리자만, 올리기는 없음');
+ok(T.GET_ACTIONS.concat(T.GET_WRITE_ACTIONS).every(a => !/^board_/.test(a)), '주소창(GET)으로는 열리지 않는다');
+ok(post({ action: 'board_push', key: nk }).code === 'bad_request', '빈 보고는 거절');
+
+console.log('B) 저장 — 아는 칸만, 거짓 숫자 없음');
+r = post({ action: 'board_get', key: K });
+ok(r.ok === true && r.board.ai.length === 3 && r.board.ai[0].windows[1].used === 85, '관리자 키로 읽는다');
+ok(JSON.stringify(r).indexOf('NOPE') < 0, '모르는 칸은 저장하지 않는다');
+ok(r.board.ai[2].state === 'unknown' && !r.board.ai[2].windows, '숫자가 아니거나 범위를 넘으면 확인 안 됨');
+ok(r.board.planner.ci[0].url === '' && r.board.planner.ci[1].url.indexOf('https://github.com/') === 0, '링크는 github.com 만');
+const portalDir = S.ROOT.folders.find(f => f.name === '김성래포털');
+post({ action: 'board_push', key: nk, board: board() });
+ok(portalDir.files.filter(f => f.name === '포털_현황판.json').length === 1, '파일은 하나만 쓴다(덮어쓰기)');
+
+console.log('C) 플래너북 접속 — 서버가 직접');
+const site = (d, id) => d.sites.items.find(x => x.id === id);
+ok(r.sites.items.length === 4 && site(r, 'admin').up === true && site(r, 'server').db === 'up', '4곳 정상(로그인으로 넘기는 307 도 정상) · DB up');
+const hits = () => S.fetchCalls.filter(c => /plannerbook/.test(c.url)).length;
+let n = hits(); post({ action: 'board_get', key: K, force: true });
+ok(hits() === n, '1분 안에는 새로고침해도 다시 접속하지 않는다');
+S.tick(61000); S.setSite('https://app.plannerbook.kr/login', { down: true }); S.setSite(HEALTH, { code: 200, text: '{"status":"ok","db":"down"}' });
+post({ action: 'board_get', key: K }); ok(hits() === n, '그냥 열면 5분 캐시');
+r = post({ action: 'board_get', key: K, force: true });
+ok(site(r, 'app').up === false && site(r, 'app').code === 0 && site(r, 'server').db === 'down', '접속 실패와 DB 멈춤을 구분해 알린다');
+S.setSite(HEALTH, { code: 200, text: '<html>' }); S.tick(61000);
+r = post({ action: 'board_get', key: K, force: true });
+ok(site(r, 'server').up === false && site(r, 'server').db === 'unknown', '엉뚱한 200 응답은 정상으로 치지 않는다');
+
+console.log('D) 화면');
+const w = {}; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'board', 'app.js'), 'utf8'), { window: w, Date, isFinite, Number, String, Math, RegExp });
+const V = w.BoardView, NOW = nowMs();
+const good = { sites: { at: at(0), items: [{ id: 'app', name: '설계사 앱', up: true, code: 200, ms: 120 }] }, board: JSON.parse(portalDir.files.find(f => f.name === '포털_현황판.json').content) };
+let h = V.view(good, NOW);
+ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('javascript:') < 0, '밖에서 온 글은 전부 이스케이프');
+ok(/확인 안 됨 — 노트북에 회사 계정/.test(h), '모르는 한도는 확인 안 됨 + 이유');
+let t = V.todo(good, NOW).map(x => x[1]);
+ok(t.length === 1 && /Fable 한도 85% 사용/.test(t[0]), '80% 넘은 한도만 챙길 것에(취소된 검사·꺼 둔 office 는 빼고): ' + t.join(' / '));
+h = V.view(good, NOW + 41 * 60000);
+ok(/새 값 기다리는 중/.test(h) && !/13% 사용/.test(h), '초기화가 지난 한도는 옛 숫자를 보여 주지 않는다');
+t = V.todo(good, NOW + 3 * 3600e3).map(x => x[1]);
+ok(t.length === 1 && /노트북 보고가 3시간 전에서 멈췄어요/.test(t[0]), '보고가 오래되면 그 사실만 말한다: ' + t.join(' / '));
+ok(/class="ai stale"/.test(V.view(good, NOW + 3 * 3600e3)), '오래된 값은 흐리게');
+const bad = JSON.parse(JSON.stringify(good));
+bad.board.planner.runners[0].online = false; bad.board.planner.deploys[0].conclusion = 'failure'; bad.board.laptop.disk_free_gb = 0.3;
+bad.sites.items = [{ id: 'server', name: '서버·DB', up: true, db: 'down', code: 200, ms: 1 }];
+t = V.todo(bad, NOW).map(x => x[1]).join(' / ');
+ok(/DB가 응답하지/.test(t) && /plannerbook-3/.test(t) && /배포가 실패/.test(t) && /0\.3GB/.test(t), '서버·러너·배포·공간 문제를 알린다: ' + t);
+h = V.view({ sites: { at: at(0), items: [] }, board: null }, NOW);
+ok(/노트북 보고가 아직 없어요/.test(h) && !/NaN|undefined|null/.test(h), '첫 보고 전에도 깨지지 않는다');
+ok(V.when('2026-12-20T22:00:00Z', Date.parse('2026-12-15T13:00:00Z')) === '12/21(월) 07:00', '초기화 시각은 한국 시간');
+ok(V.errKind({ code: 'trial_limited' }) === 'auth' && V.errKind({ error: '알 수 없는 요청이에요.' }) === 'old', '로그인 문제와 예전 배포를 구분');
+
+console.log('E) 배선');
+const html = fs.readFileSync(path.join(ROOT, 'board', 'index.html'), 'utf8');
+ok(/auth-client\.js/.test(html) && !/script\.google\.com/.test(html), '서버 주소를 적지 않고 공용 로그인 도우미를 쓴다');
+ok(/href="board\/"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), '포털 상단에 현황판 링크');
+ok(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8')).shortcuts[0].url === './board/', '폰 앱 아이콘을 길게 누르면 현황판');
+ok(/<option value="board">/.test(fs.readFileSync(path.join(ROOT, 'room', 'index.html'), 'utf8')), '회의실 열쇠 발급에 노트북 수집기');
+
+console.log(`\n현황판 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);

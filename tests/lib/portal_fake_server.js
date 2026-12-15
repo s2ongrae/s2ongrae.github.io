@@ -37,6 +37,7 @@ module.exports = function makePortalServer(){
   const fetchCalls=[]; let fetchFail=false;   // 웹훅 호출 기록 / 실패 주입 스위치
   const cacheStore=new Map();                   // CacheService(웹훅 발사 결과 기록)
   // 2026-12-01 — 구글 로그인 시험용: id_token → tokeninfo 응답, 응답 코드. 실제 네트워크는 부르지 않는다.
+  const sites={};                               // 📡 현황판 — 주소별 가짜 응답 {code,text,down}
   const tokeninfo={}; let fetchCode=200;
   // 스프레드시트 (queue_status 읽기 · 오더함 쓰기 시험용. rows 배열을 그대로 들여다보고 고친다)
   const books={};   // id -> { 탭이름: rows[][] }
@@ -94,6 +95,8 @@ module.exports = function makePortalServer(){
         const m=/[?&]id_token=([^&]*)/.exec(String(url));
         if(m){ const tok=decodeURIComponent(m[1]);
           text=JSON.stringify(tokeninfo[tok] || { error:'invalid_token' }); }
+        if(/plannerbook\.kr/.test(String(url))){ const s=sites[String(url)]||{code:200,text:''};   // 📡 현황판 접속 확인
+          if(s.down) throw new Error('timeout'); return {getResponseCode:()=>s.code, getContentText:()=>s.text||''}; }
         return {getResponseCode:()=>fetchCode, getContentText:()=>text}; } },
     DriveApp:{getFoldersByName:n=>ROOT._it(ROOT.folders.filter(f=>f.name===n)),createFolder:n=>ROOT.createFolder(n),
       getFileById:id=>allFiles().find(f=>f.id===id)||null,
@@ -123,7 +126,7 @@ module.exports = function makePortalServer(){
   const KEY='P'.repeat(20)+'q'.repeat(44); props.SECRET_KEY=KEY;
   const post = body => JSON.parse(sb.doPost({postData:{contents: typeof body==='string'?body:JSON.stringify(body)}}).getContent());
   const memoFile = ()=>{ const r=ROOT.folders.find(f=>f.name==='김성래포털'); return r&&r.files.find(f=>f.name==='포털_메모.json'); };
-  return { post, KEY, ROOT, props, sb, events, taskStore, memoFile, books, fetchCalls, setFetchFail:b=>{fetchFail=!!b;}, addSheet:(id,tabs)=>{books[id]=tabs;},
+  return { post, KEY, ROOT, props, sb, events, taskStore, memoFile, books, fetchCalls, setFetchFail:b=>{fetchFail=!!b;}, setSite:(u,v)=>{sites[u]=v;}, addSheet:(id,tabs)=>{books[id]=tabs;},
     addTokeninfo:(tok,info)=>{tokeninfo[tok]=info;}, setFetchCode:c=>{fetchCode=Number(c)||0;},
     // 📁 보고자료 시험용(2026-12-07) — 정해진 id 의 폴더를 만들고, 그 안의 파일을 들여다본다.
     addFolder:(id,name)=>{ const f=new FakeFolder(String(name||'폴더'),ROOT,String(id)); ROOT.folders.push(f); return f; },
