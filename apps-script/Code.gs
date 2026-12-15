@@ -56,7 +56,7 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
 // 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
-const SERVER_VERSION = '2026-12-15.duet-name';
+const SERVER_VERSION = '2026-12-15.hub-render';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2670,7 +2670,10 @@ function qqRenderPayloadOf_(p) {
   const stage = o.stage == null || o.stage === '' ? '' : String(o.stage);
   if (stage) return qqRenderStagePayloadOf_(o, contentId, brand, stage);
   const inputs = Array.isArray(o.inputs) ? o.inputs.map(function (s) { return String(s); }) : [];
-  if (inputs.length < 1 || inputs.length > 8) throw qqErr_('bad_request', '원본 영상 파일 이름은 1~8개여야 해요.');
+  // 사진(2026-12-15) — 허브 hubRenderPayload_ 는 사진만 있는 일반 오더도 보낸다(노트북 lib/render.js 가 받는다).
+  //  사진 목록이 있으면 영상 0개도 받는다. 사진도 없으면 예전 규칙(영상 1~8개) 그대로.
+  const images = qqRenderMvNamesOf_(o.images, 'images', QQ_RENDER_IMAGE_RE, QQ_RENDER_MAX_IMAGES, '사진(jpg·png·webp) 이름');
+  if (inputs.length > 8 || (inputs.length < 1 && !images.length)) throw qqErr_('bad_request', '원본 영상 파일 이름은 1~8개여야 해요(사진만 보내려면 images 를 채워 주세요).');
   const seen = {};
   inputs.forEach(function (n) {
     if (!/^[A-Za-z0-9가-힣][A-Za-z0-9가-힣._ -]{0,79}\.(mp4|mov|m4v)$/i.test(n) || n.indexOf('..') >= 0) {
@@ -2683,6 +2686,11 @@ function qqRenderPayloadOf_(p) {
   const profile = o.profile == null || o.profile === '' ? 'captions' : String(o.profile);
   if (QQ_RENDER_PROFILES.indexOf(profile) < 0) throw qqErr_('bad_request', '음량 종류(profile)가 올바르지 않아요.');
   const out = { content_id: contentId, brand: brand, inputs: inputs, profile: profile };
+  if (!inputs.length) delete out.inputs;
+  if (images.length) {
+    images.forEach(function (n) { if (inputs.some(function (v) { return v.toLowerCase() === n.toLowerCase(); })) throw qqErr_('bad_request', '같은 파일이 영상·사진 양쪽에 있어요.'); });
+    out.images = images;
+  }
   if (o.crop_x !== undefined && o.crop_x !== null && o.crop_x !== '') {
     const cx = Number(o.crop_x);
     if (!isFinite(cx) || cx < 0 || cx > 1) throw qqErr_('bad_request', 'crop_x 는 0~1 사이 숫자여야 해요.');
@@ -2697,7 +2705,114 @@ function qqRenderPayloadOf_(p) {
   qqRenderFrameLockOf_(o, out);
   qqRenderMotionOf_(o, out);
   qqRenderPaceOf_(o, out);
+  qqRenderHubExtrasOf_(o, out, inputs, images);
   return JSON.stringify(out);
+}
+/* ── 허브가 싣는 렌더 옵션 통과(2026-12-15) ─────────────────────────────────────────────
+ * 허브 gas/Orders.gs hubRenderPayload_ 가 2026-11-28~30 에 더한 칸들이 이 큐를 지나며 조용히 사라졌다
+ * (이 함수들이 payload 를 고정 키로 다시 만든다 — 컷이 그랬던 11/20 과 같은 사고).
+ *  · platform·karaoke·karaoke_scale·voice_clear — 노트북 lib/safezone.js · lib/karaoke.js · lib/voice_chain.js 와 같은 값
+ *  · caption_options {font,size_px,karaoke_word,safe_zone} — 허브 hubRenderCaptionOptions_ 와 같은 한도
+ *  · qr_overlay — 허브 hubRenderQr_ · 노트북 lib/qr_overlay.js 와 같은 한도(naver.me 추적 링크만)
+ *  · design — 객체 그대로(3,000자 이내, 값 정리는 노트북 lib/design.js)
+ *  · sequence·photo_seconds·xfade — 일반 영상 오더에서만(마무리 단계엔 원본이 없다)
+ * 모르는 값은 조용히 버리지 않고 거절한다 — 버리면 화면과 결과가 다른 채로 렌더된다.
+ */
+const QQ_RENDER_PLATFORMS = ['all', 'reels', 'shorts', 'tiktok', 'off'];
+const QQ_RENDER_KARAOKE = ['word', 'sweep', 'off'];
+const QQ_RENDER_VOICE_CLEAR = ['off', 'light', 'strong'];
+const QQ_RENDER_CAPTION_FONTS = ['Pretendard'];
+const QQ_RENDER_QR_URL_RE = /^https:\/\/naver\.me\/[A-Za-z0-9_-]{1,64}$/;
+const QQ_RENDER_QR_CHANNELS = ['clip', 'shorts', 'reels'];
+const QQ_RENDER_DESIGN_MAX = 3000;
+const QQ_RENDER_SEQ_MAX = 60;
+function qqRenderHubExtrasOf_(o, out, inputs, images, finishStage) {
+  const has = function (v) { return v !== undefined && v !== null && v !== ''; };
+  const pick = function (key, list, label) {
+    if (!has(o[key])) return;
+    const v = String(o[key]).trim().toLowerCase();
+    if (list.indexOf(v) < 0) throw qqErr_('bad_request', label + ' 은 ' + list.join(' · ') + ' 중 하나여야 해요.');
+    out[key] = v;
+  };
+  pick('platform', QQ_RENDER_PLATFORMS, 'platform(올릴 곳)');
+  pick('karaoke', QQ_RENDER_KARAOKE, 'karaoke(자막 연출)');
+  pick('voice_clear', QQ_RENDER_VOICE_CLEAR, 'voice_clear(목소리 정리)');
+  if (has(o.karaoke_scale)) {
+    const v = Number(o.karaoke_scale);
+    if (!isFinite(v) || v < 100 || v > 120) throw qqErr_('bad_request', 'karaoke_scale 은 100~120 사이 숫자여야 해요.');
+    out.karaoke_scale = Math.round(v);
+  }
+  if (has(o.caption_options)) {
+    const c = o.caption_options;
+    if (!isObj(c)) throw qqErr_('bad_request', 'caption_options 는 객체여야 해요.');
+    const font = has(c.font) ? String(c.font).trim() : 'Pretendard';
+    if (QQ_RENDER_CAPTION_FONTS.indexOf(font) < 0) throw qqErr_('bad_request', 'caption_options.font 은 ' + QQ_RENDER_CAPTION_FONTS.join(' · ') + ' 중 하나여야 해요.');
+    const size = has(c.size_px) ? Number(c.size_px) : 68;
+    if (!isFinite(size) || Math.floor(size) !== size || size < 40 || size > 120) throw qqErr_('bad_request', 'caption_options.size_px 는 40~120 사이 정수여야 해요.');
+    if (has(c.karaoke_word) && typeof c.karaoke_word !== 'boolean') throw qqErr_('bad_request', 'caption_options.karaoke_word 는 true·false 여야 해요.');
+    const zone = has(c.safe_zone) ? String(c.safe_zone).trim().toLowerCase() : 'all';
+    if (QQ_RENDER_PLATFORMS.indexOf(zone) < 0) throw qqErr_('bad_request', 'caption_options.safe_zone 은 ' + QQ_RENDER_PLATFORMS.join(' · ') + ' 중 하나여야 해요.');
+    out.caption_options = { font: font, size_px: size, safe_zone: zone };
+    if (c.karaoke_word === true) out.caption_options.karaoke_word = true;
+  }
+  if (has(o.qr_overlay)) {
+    const q = o.qr_overlay;
+    if (!isObj(q)) throw qqErr_('bad_request', 'qr_overlay 는 객체여야 해요.');
+    const url = String(q.url == null ? '' : q.url).trim();
+    if (!QQ_RENDER_QR_URL_RE.test(url)) throw qqErr_('bad_request', 'qr_overlay.url 은 쇼핑커넥트 추적 링크(https://naver.me/…)여야 해요.');
+    const ch = String(q.channel == null ? '' : q.channel).trim().toLowerCase();
+    if (QQ_RENDER_QR_CHANNELS.indexOf(ch) < 0) throw qqErr_('bad_request', 'qr_overlay.channel 은 ' + QQ_RENDER_QR_CHANNELS.join(' · ') + ' 중 하나여야 해요.');
+    const num = function (v, label, min, max) {
+      const n = Number(v);
+      if (!isFinite(n) || n < min || n > max) throw qqErr_('bad_request', 'qr_overlay.' + label + ' 은 ' + min + '~' + max + ' 사이 숫자여야 해요.');
+      return Math.round(n);
+    };
+    const size = num(q.size, 'size', 120, 240);
+    const margin = has(q.margin) ? num(q.margin, 'margin', 8, 48) : 24;
+    out.qr_overlay = { url: url, x: num(q.x, 'x', 0, 1080 - size), y: num(q.y, 'y', 0, 1920 - size), size: size, margin: margin, channel: ch };
+  }
+  if (has(o.design)) {
+    if (!isObj(o.design)) throw qqErr_('bad_request', 'design 은 객체여야 해요.');
+    if (JSON.stringify(o.design).length > QQ_RENDER_DESIGN_MAX) throw qqErr_('bad_request', 'design 이 너무 커요(' + QQ_RENDER_DESIGN_MAX + '자 이내).');
+    out.design = o.design;
+  }
+  if (finishStage) return out;
+  if (has(o.sequence)) {
+    if (!Array.isArray(o.sequence)) throw qqErr_('bad_request', 'sequence 는 목록이어야 해요.');
+    if (o.sequence.length > QQ_RENDER_SEQ_MAX) throw qqErr_('bad_request', 'sequence 는 ' + QQ_RENDER_SEQ_MAX + '개까지예요.');
+    const r2 = function (n) { return Math.round(n * 100) / 100; };
+    const seq = o.sequence.map(function (it, i) {
+      if (Array.isArray(it)) {
+        const from = Number(it[0]), to = Number(it[1]);
+        const idx = it.length > 2 && it[2] !== null && it[2] !== undefined ? Number(it[2]) : 0;
+        if (!isFinite(from) || !isFinite(to) || from < 0 || to <= from || to - from > 12) throw qqErr_('bad_request', 'sequence ' + (i + 1) + '번 구간(초)이 올바르지 않아요.');
+        if (Math.floor(idx) !== idx || idx < 0 || idx >= inputs.length) throw qqErr_('bad_request', 'sequence ' + (i + 1) + '번 파일 번호가 영상 목록 밖이에요.');
+        return [r2(from), r2(to), idx];
+      }
+      if (isObj(it) && has(it.image)) {
+        const name = String(it.image);
+        if (images.indexOf(name) < 0) throw qqErr_('bad_request', 'sequence ' + (i + 1) + '번 사진이 images 에 없어요.');
+        const sec = Number(it.seconds);
+        if (!isFinite(sec) || sec < 0.6 || sec > 15) throw qqErr_('bad_request', 'sequence ' + (i + 1) + '번 사진 길이는 0.6~15초예요.');
+        return { image: name, seconds: r2(sec) };
+      }
+      throw qqErr_('bad_request', 'sequence ' + (i + 1) + '번 모양이 올바르지 않아요.');
+    });
+    if (seq.length) out.sequence = seq;
+  }
+  if (images.length) {
+    if (has(o.photo_seconds)) {
+      const v = Number(o.photo_seconds);
+      if (!isFinite(v) || v < 1 || v > 15) throw qqErr_('bad_request', 'photo_seconds 는 1~15초 사이예요.');
+      out.photo_seconds = Math.round(v * 100) / 100;
+    }
+    if (has(o.xfade)) {
+      const v = Number(o.xfade);
+      if (!isFinite(v) || v < 0 || v > 2) throw qqErr_('bad_request', 'xfade 는 0~2초 사이예요.');
+      out.xfade = Math.round(v * 100) / 100;
+    }
+  }
+  return out;
 }
 /* ── 🎵 뮤직비디오 모드 payload (2026-11-27) ─────────────────────────────────────────
  * 계약은 허브 content-hub PR #28 의 gas/Orders.gs hubRenderMvPayload_ · 노트북 lib/render.js validateMv 와 같다.
@@ -3025,6 +3140,8 @@ function qqRenderStagePayloadOf_(o, contentId, brand, stage) {
     if (!isFinite(t) || t < 0 || t > 3600) throw qqErr_('bad_request', '커버 시각(cover.t)은 0~3600 사이 초여야 해요.');
     out.cover = { t: Math.round(t * 100) / 100 };
   }
+  // ⑤⑥ 마무리도 확정 자막을 다시 굽는다 — 허브가 싣는 올릴 곳·자막 연출·글자 디자인·QR 을 여기서도 살린다.
+  qqRenderHubExtrasOf_(o, out, [], [], true);
   return JSON.stringify(out);
 }
 /**
