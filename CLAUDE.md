@@ -358,7 +358,8 @@
 
 ## 💰 수익 현황 (2026-12-07, 레이 님 "오늘 얼마 벌었는지 / 무엇을 해서 / 누적은")
 
-- 오늘의 브리핑 **바로 아래** `#reward-card`. 서버 `reward_summary` 한 번으로 ⓐ 오늘·이번 달·누적 타일 ⓑ 최근 7일 막대 ⓒ 실행 중인 루틴 칩 ⓓ 내역 표(일시·유형·플랫폼·내용·금액)를 그린다. ⟳ 은 `rewardLoad(true)`, 1분 캐시(`RW_TTL`).
+- **화면 카드는 2026-12-16 제거** — 레이 님 "쌀먹 대시보드 없애.. 별로여 돈도 안벌리고". `#reward-card`·`renderReward`·`rewardLoad`·`rewardAdd`·`rewardRemove`·`rw-*` CSS 와 `bootData` 의 `rewardLoad()` 호출을 지웠고 `portal_integration` AN)절(화면 시험)도 함께 정리했다. **서버 API 와 `Rewards_Log` 는 그대로** — 비서 열쇠·파트너스 정산 대사(`tools/partner_reconcile.js`)가 계속 쓴다. 아래는 지운 화면의 사양 기록이다.
+- (지운 화면) 오늘의 브리핑 **바로 아래** `#reward-card`. 서버 `reward_summary` 한 번으로 ⓐ 오늘·이번 달·누적 타일 ⓑ 최근 7일 막대 ⓒ 실행 중인 루틴 칩 ⓓ 내역 표(일시·유형·플랫폼·내용·금액)를 그린다. ⟳ 은 `rewardLoad(true)`, 1분 캐시(`RW_TTL`).
 - **저장은 Google Sheets 한 탭 `Rewards_Log`** — 14칸 `id·date·at·kind·platform·label·amount·unit·status·memo·dedupe_key·source·created_at·updated_at`. 탭이 없으면 **첫 요청이 머리글과 함께 만든다**(자동 초기화). 다른 내용이 든 탭은 덮어쓰지 않고 `schema` 로 거절한다.
 - 시트 ID 는 **스크립트 속성에만**: `REWARD_SHEET_ID`(전용 시트) → 없으면 `QUEUE_SHEET_ID`(오더함과 같은 스프레드시트에 탭만 추가). 둘 다 없으면 `noconfig` — 화면은 "QUEUE_SHEET_ID 를 넣으면 켜져요"로 안내한다.
 - **원과 포인트를 섞지 않는다**: `amount` + `unit`(`KRW`|`POINT`)로 저장하고 합계도 따로 센다(`today:{krw,point,count}`). 합계에 드는 것은 상태 `done` 뿐 — `running`·`planned`·`failed` 는 루틴 칩과 내역에만 보이고 금액은 흐리게 표시한다.
@@ -369,7 +370,7 @@
 - **세션 권한**: 네 액션 모두 `SESSION_SCOPE` `owner`(관리자 역할만) — 체험 계정에 레이 님 수익이 새지 않게. 읽기 `reward_summary` 만 `GET_ACTIONS` 에 있다(비서가 가볍게 훑는 길), 쓰기 2종은 POST 전용.
 - **비서 열쇠(2026-12-10)**: `AGENT_ALLOWED` 에 `reward_summary`·`reward_list`·`reward_add` 를 열었다(예전엔 비서 키로 부르면 `code:'scope'`). 읽기는 오늘·누적 요약과 목록까지, 쓰기는 **자기 이름으로만** — `agentPin_` 이 `source` 를 `agent:<id>` 로 덮어 본문의 `source`(portal·다른 비서)로 사칭할 수 없고, `dedupe_key` 중복 방지도 그대로 탄다. **`reward_remove` 와 `status:'deleted'` 는 열지 않는다**(지우기는 사람 몫 — AGENT_ALLOWED 밖 · `rwItem_` 이 `bad_status`). GET 은 `reward_summary` 만(목록·기록은 POST 전용). 테스트 `portal_server` **37-3)절**. 배포 필요(`SERVER_VERSION` = `2026-12-10.reward-agent`).
 - 예전 배포면 "알 수 없는 요청" → 화면이 **Code.gs 재배포**를 안내하고 빈 칸으로 남는다(빨간 오류 아님). `SERVER_VERSION` 은 `2026-12-10.reward-agent`.
-- 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · **37-2)절**(제휴 유형 — 한글 이름·별칭·유형별 합계·중복 키·목록 필터·손으로 넣은 줄·모르는 유형 거절) · `portal_integration` **AN)절**(카드 자리·요약·내역·루틴·제휴 칩·esc·1분 캐시·폼 기록·지우기·예전 배포).
+- 테스트: `portal_server` **37)절**(자동 초기화·중복 키·원/포인트 분리·기간/유형 필터·입력 검사 14종·지우기·권한·GET·남의 탭 보호) · **37-2)절**(제휴 유형 — 한글 이름·별칭·유형별 합계·중복 키·목록 필터·손으로 넣은 줄·모르는 유형 거절). 화면 시험(`portal_integration` AN)절)은 카드 제거와 함께 2026-12-16 지웠다.
 
 ## 🤝 파트너스 정산 대사 (2026-12-08, 레이 님 `Q-20261208-155316-4xxb`)
 
