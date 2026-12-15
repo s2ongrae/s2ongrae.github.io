@@ -722,7 +722,7 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   // 2026-11-25 v34 리뉴얼 — 남는 말은 표로, 폰 입력바는 ＋로 접는다
   ok(/id="room-roles"/.test(html) && /id="role-table"/.test(html), '역할표(누가 무엇을 맡나) 패널이 있다');
   // 2026-12-14 — #39(피원) + #38(클로드 듀엣) + 제미니(Antigravity) 반영: 10명
-  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 10, '역할표에 참여 비서 10명(피원·피투·큐·부이·키링·뮤원·뮤투·클로드·제미니·노트북)이 그려진다');
+  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 10, '역할표에 참여 비서 10명(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·제미니·노트북)이 그려진다');
   ok(/오더 나누기/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
 
   // ② 참여자·대상 칩은 레지스트리에서 나온다
@@ -737,11 +737,12 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(D13.run("ordTargetLabel('gemini').label") === '@노트북제미나이' && D13.run("ordTargetLabel('claude').label") === '@정품클로드', '엔진 대상 라벨');
   ok(D13.run("ordEngineTarget('gemini').engine") === 'agy' && D13.run("ordEngineTarget('claude').engine") === 'claude', '이름 → 엔진 고정 표');
   ok(D13.run("ordTargetFromText('@노트북제미나이 이 diff 봐줘')") === 'gemini' && D13.run("ordTargetFromText('@제미나이 이 diff 봐줘')") === 'gemini' && D13.run("ordTargetFromText('@정품클로드 PR 봐')") === 'claude', '글로 적은 @노트북제미나이·@제미나이·@정품클로드도 그 엔진 앞으로');
-  // 2026-12-14 — @클로드·@제미니는 새 비서 몫. 엔진(claude·gemini)과 섞이지 않는다
-  ok(D13.run("ordTargetFromText('@클로드 플래너북 PR 정리해줘')") === 'claude_duet', '글로 적은 @클로드는 새 비서(claude_duet) 앞으로');
+  // 2026-12-15 대표 확인 — @듀엣만 claude_duet(@클로드 별칭 제거). 엔진(claude·gemini)과 섞이지 않는다
+  ok(D13.run("ordTargetFromText('@듀엣 오더 나눠줘')") === 'claude_duet', '글로 적은 @듀엣은 새 비서(claude_duet) 앞으로');
+  ok(D13.run("ordTargetFromText('@클로드 부탁해')") !== 'claude_duet', '@클로드 는 더 이상 비서(claude_duet)로 풀리지 않는다(별칭 제거)');
   ok(D13.run("ordTargetFromText('@제미니 보안 점검해줘')") === 'gemini_agent' && D13.run("ordTargetFromText('@안티 UI 검수해줘')") === 'gemini_agent', '글로 적은 @제미니·@안티는 새 비서(gemini_agent) 앞으로');
   ok(D13.run("ordEngineTarget('claude_duet')") === null && D13.run("ordEngineTarget('gemini_agent')") === null, 'claude_duet·gemini_agent 는 엔진 대상이 아니다(엔진 고정 안 걸림)');
-  ok(D13.run("ordTargetLabel('claude_duet').label") === '@클로드' && D13.run("ordTargetLabel('claude').label") === '@정품클로드' && D13.run("ordTargetLabel('gemini_agent').label") === '@제미니' && D13.run("ordTargetLabel('gemini').label") === '@노트북제미나이', '같은 이름이 두 칸에 겹치지 않는다(비서=@클로드·@제미니 / 엔진=@정품클로드·@노트북제미나이)');
+  ok(D13.run("ordTargetLabel('claude_duet').label") === '@듀엣' && D13.run("ordTargetLabel('claude').label") === '@정품클로드' && D13.run("ordTargetLabel('gemini_agent').label") === '@제미니' && D13.run("ordTargetLabel('gemini').label") === '@노트북제미나이', '같은 이름이 두 칸에 겹치지 않는다(비서=@듀엣·@제미니 / 엔진=@정품클로드·@노트북제미나이)');
   const labels = D13.run('ordTargetList().map(t=>t.label)');
   ok(new Set(labels).size === labels.length, '대상 칩 이름이 서로 겹치지 않는다(같은 @이름 두 칩 없음)', labels);
   ok(D13.run('ordTargetList().map(t=>t.id)').indexOf('claude_duet') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('claude') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini_agent') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini') >= 0, '대상 목록에 비서(claude_duet·gemini_agent)와 엔진(claude·gemini)이 따로 있다');
@@ -951,9 +952,9 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ok(D14.run('ordTargetList().length') === 18, '대상 목록 = 전체 + 역할 5 + 10명 + 엔진 2(노트북제미나이·정품클로드)');
   ok(D14.run("ordSenderList().some(a=>a.id==='cue') && !ordSenderList().some(a=>a.id==='notebook')"), '발신 후보에는 큐가 있고 노트북은 뺀다');
   ok(/큐|부이|키링/.test(D14.el('use-grid').innerHTML), '사용량판에 큐·부이·키링 카드가 그려진다');
-  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 13, '사용량 줄 13개(피원·피투·큐·부이·키링·뮤원·뮤투·클로드·제미니·엔진3·회사PC)');
+  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 13, '사용량 줄 13개(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·제미니·엔진3·회사PC)');
   ok(D14.run("useDefs().some(d=>d.id==='muse') && useDefs().some(d=>d.id==='muse2')"), '사용량판에 뮤원·뮤투 줄도 있다');
-  ok(D14.run("useDefs().some(d=>d.id==='claude_duet') && useDefs().some(d=>d.id==='claude') && useDefs().some(d=>d.id==='gemini_agent') && useDefs().some(d=>d.id==='agy')"), '사용량판에 클로드·제미니(비서)와 엔진(claude·agy) 줄이 따로 있다');
+  ok(D14.run("useDefs().some(d=>d.id==='claude_duet') && useDefs().some(d=>d.id==='claude') && useDefs().some(d=>d.id==='gemini_agent') && useDefs().some(d=>d.id==='agy')"), '사용량판에 듀엣·제미니(비서)와 엔진(claude·agy) 줄이 따로 있다');
 
   // ② 큐·키링이 낸 말은 '나'가 아니라 왼쪽 말풍선 + 전용 배지
   ok(/who w-cue/.test(feed14()) && /who w-key/.test(feed14()), '큐(w-cue)·키링(w-key) 전용 배지');
@@ -1561,7 +1562,7 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
   ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링 계열 keyring은 앰버 · keyring2는 밝은 테두리');
   ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 · 1호기 배지');
   ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열 2호기(테두리·② 배지)');
-  ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')), '클로드(듀엣)는 번개 계열 2호기(테두리·② 배지) — 엔진 claude 의 번개와 다른 그림');
+  ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')), '듀엣(claude_duet)는 번개 계열 2호기(테두리·② 배지) — 엔진 claude 의 번개와 다른 그림');
   ok(/class="mk mk-cla"/.test(mark('claude')) && !/mk-b/.test(mark('claude')), '엔진 claude 마크는 그대로(단일 번개·배지 없음) — 새 비서와 섞이지 않는다');
   ok(/class="mk mk-gem2 v2"/.test(mark('gemini_agent')) && /<span class="mk-b">2<\/span>/.test(mark('gemini_agent')), '제미니(Antigravity)는 스파클 계열 2호기(테두리·② 배지) — 엔진 gemini 마크와 다른 그림');
   ok(/class="mk mk-gem"/.test(mark('gemini')) && !/mk-b/.test(mark('gemini')), '엔진 gemini 마크는 그대로(단일 스파클·배지 없음) — 새 비서와 섞이지 않는다');
@@ -1872,7 +1873,7 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
   ok(order.slice(0, 13).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,notebook', '비서 13명이 정해진 순서로 그려진다');
   ok(/data-brief="muse"/.test(list()) && /뮤원/.test(list()), '뮤원 줄도 브리핑에 그려진다');
   ok(/data-brief="muse2"/.test(list()) && /뮤투/.test(list()), '뮤투 줄도 브리핑에 그려진다');
-  ok(/data-brief="claude_duet"/.test(list()) && /클로드/.test(list()), '클로드 줄도 브리핑에 그려진다');
+  ok(/data-brief="claude_duet"/.test(list()) && /듀엣/.test(list()), '듀엣 줄도 브리핑에 그려진다(2026-12-15 이름 고침)');
   ok(/data-brief="gemini_agent"/.test(list()) && /제미니/.test(list()), '제미니 줄도 브리핑에 그려진다');
   ok(/data-brief="cue"[^>]*>[\s\S]*?미전달 1/.test(list()), '큐 줄에 미전달 1(새 서버는 안 읽음을 미전달·전달됨·접수로 가른다)');
   ok(/가장 오래 미전달된 말 · 피원/.test(list()), '가장 오래 미전달된 말 — 누가 보냈는지 이름으로');

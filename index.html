@@ -2085,7 +2085,7 @@ const ORD_ENGINE_LABEL = {'auto':'자동','claude':'정품 Claude','agy':'제미
  *    노트북이 engines 의 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
  *  · 회의실(room/app.js)의 ROOM_ENGINE_TARGETS 와 같은 목록·같은 id 를 유지한다(다른 쪽만 고치면 이름이 갈라진다).
  *  · 비서가 아니라 엔진이므로 편대 명부(agents)·사용량 카드에는 넣지 않는다(열쇠·편지함이 없다).
- *  · 2026-12-14: 새 비서 **클로드(claude_duet)**가 @클로드를, **제미니(gemini_agent)**가 @제미니·@안티를 가져가
+ *  · 2026-12-14: 새 비서 **듀엣(claude_duet)**이 합류하고(2026-12-15 표시 이름 '듀엣'), **제미니(gemini_agent)**가 @제미니·@안티를 가져가
  *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 정리했다(id·payload.engine 불변 — 노트북 동작 그대로). */
 const ORD_ENGINE_TARGETS = [
   {id:'gemini', label:'@노트북제미나이', name:'노트북제미나이', icon:'✨', engine:'agy',    names:['노트북제미나이','제미나이','제미나이agy','gemini','agy']},
@@ -2139,7 +2139,7 @@ const AGENT_SEED = [
   {id: 'keyring', name: '키링', icon: '🔑', role: '비서', color: 'key', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '생활 예약·전화 보조 (keyring)', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴'},
   {id: 'muse', name: '뮤원', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '개인 AI 에이전트 (muse)', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'},
   {id: 'muse2', name: '뮤투', icon: '🎵', role: '비서', color: 'muse', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '뮤원의 쌍둥이 (muse2)', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행'},
-  {id: 'claude_duet', name: '클로드', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)'},
+  {id: 'claude_duet', name: '듀엣', icon: '⚡', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '클로드 듀엣 (claude_duet)', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)'},
   {id: 'gemini_agent', name: '제미니', icon: '✨', role: '비서', color: 'nb', quota: true, mention: true, group: '일일', reset: 'daily04', sub: '제미니 · Antigravity (gemini_agent)', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유'},
   {id: 'notebook', name: '집 노트북', icon: '🖥️', role: '실행', color: 'nb', quota: false, mention: true, mentionAs: '노트북', group: '일일', reset: 'daily04', sub: 'hub-agent — 오더를 실제로 실행', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더'},
   // </AGENTS_SYNC:agent_seed>
@@ -2289,7 +2289,7 @@ const AGENT_SECONDARY = {
   vooy2: {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
   keyring2: {name: '키투', icon: '🔑', color: 'key', duty: '키링의 부계정 — 예약·전화 보조', aliases: ['키투', '키링2', '키링투', 'keyring2']},
   muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
-  claude_duet: {name: '클로드', icon: '⚡', color: 'nb', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
+  claude_duet: {name: '듀엣', icon: '⚡', color: 'nb', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
   gemini_agent: {name: '제미니', icon: '✨', color: 'nb', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', aliases: ['제미니', '안티', '안티그래비티', 'gemini_agent', 'gemini-agent']}
 };
 // </AGENTS_SYNC:agent_secondary>
@@ -2310,7 +2310,7 @@ const AGENT_ALIASES = {
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse: ['뮤원', '뮤즈', 'muse'],
   muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
-  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],
+  claude_duet: ['듀엣', '클로드듀엣', 'claude_duet'],
   gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent'],
   notebook: ['노트북', '집노트북', 'notebook', 'hub-agent', 'nb']
 };

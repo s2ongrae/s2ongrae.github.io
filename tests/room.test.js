@@ -170,8 +170,8 @@ function coreTests() {
   console.log('F) 편대 13명 · 멘션 칩 16개');
   ok(C.ROOM_AGENTS.length === 13, '편대 13명');
   ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '클로드', '제미니']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·클로드·제미니)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니']), '멘션 칩 16개·순서(노트북 뒤에 엔진 이름, 비서 클로드·제미니는 맨 뒤)');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '듀엣', '제미니']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·듀엣·제미니 — 2026-12-15 대표 확인 이름 고침)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@제미니']), '멘션 칩 16개·순서(노트북 뒤에 엔진 이름, 비서 듀엣·제미니는 맨 뒤 — 2026-12-15 이름 고침)');
   // 2026-12-14 지휘 구조 확정 — 역할 칩 5개가 개인 칩 앞에 오고, 개인 칩은 「더 보기」 뒤로 접힌다
   ok(eq(C.ROOM_ROLE_CHIPS, ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보']), '역할 칩 5개·순서');
   ok(eq(C.ROOM_ROLE_MAP['@총괄보조'], ['pi1', 'pi2']) && eq(C.ROOM_ROLE_MAP['@조사'], ['cue', 'cue2']) && eq(C.ROOM_ROLE_MAP['@비교문서'], ['vooy', 'vooy2']) && eq(C.ROOM_ROLE_MAP['@생활'], ['keyring', 'keyring2']) && eq(C.ROOM_ROLE_MAP['@홍보'], ['muse', 'muse2']), '역할 칩 → 두 계정 짝');
@@ -185,11 +185,13 @@ function coreTests() {
   // 2026-12-13 A-5(회의실 정비안) — 시험·게이트웨이 계정은 말 걸기 버튼·현황판에서 숨긴다(데이터는 남는다)
   ok(eq(C.ROOM_HIDE, ['audit', 'zztest', 'freellmapi']), '숨김 목록 = audit·zztest·freellmapi');
   ok(C.roomHidden('audit') && C.roomHidden('ZZTEST') && C.roomHidden('freellmapi') && !C.roomHidden('cue') && !C.roomHidden(''), '숨김 판정(대소문자·빈 값)');
-  ok(C.roomTargetLabel('gemini').label === '@노트북제미나이' && C.roomTargetLabel('claude').label === '@정품클로드' && C.roomTargetLabel('claude_duet').label === '@클로드' && C.roomTargetLabel('gemini_agent').label === '@제미니', '대상 라벨 — 엔진은 @노트북제미나이·@정품클로드, 비서는 @클로드·@제미니');
+  ok(C.roomTargetLabel('gemini').label === '@노트북제미나이' && C.roomTargetLabel('claude').label === '@정품클로드' && C.roomTargetLabel('claude_duet').label === '@듀엣' && C.roomTargetLabel('gemini_agent').label === '@제미니', '대상 라벨 — 엔진은 @노트북제미나이·@정품클로드, 비서는 @듀엣·@제미니');
   ok(C.roomTargetKey({target: 'gemini'}) === 'notebook' && C.roomNeedsWorker({target: 'gemini', kind: 'chat', source: 'portal'}) === true, '엔진 대상 대화는 노트북이 집는다');
   ok(C.roomTargetView({target: 'gemini'}) === 'gemini' && C.roomTargetView({target: 'cue'}) === 'cue' && C.roomTargetView({}) === 'notebook', '말풍선 표시 — 엔진 이름 그대로, 나머지는 예전 그대로');
   ok(C.roomTargetFromText('@노트북제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@정품클로드 PR 봐') === 'claude', '글로 적은 @노트북제미나이·@제미나이·@정품클로드도 그 엔진 앞으로');
-  ok(C.roomTargetFromText('@클로드 플래너북 PR 봐') === 'claude_duet' && C.roomTargetFromText('@클로드듀엣 봐') === 'claude_duet', '글로 적은 @클로드·@클로드듀엣은 새 비서 앞으로');
+  // 2026-12-15 대표 확인 — @클로드 별칭 제거(플래너북 프로젝트 Claude·엔진과 헷갈리지 않게). @듀엣·@클로드듀엣만 claude_duet.
+  ok(C.roomTargetFromText('@듀엣 오더 나눠줘') === 'claude_duet' && C.roomTargetFromText('@클로드듀엣 봐') === 'claude_duet', '글로 적은 @듀엣·@클로드듀엣은 새 비서 앞으로');
+  ok(C.roomTargetFromText('@클로드 부탁해') !== 'claude_duet', '@클로드 는 더 이상 비서(claude_duet)로 풀리지 않는다(별칭 제거)');
   ok(C.roomTargetFromText('@제미니 보안 점검해줘') === 'gemini_agent' && C.roomTargetFromText('@안티 UI 봐줘') === 'gemini_agent' && C.roomTargetFromText('@안티그래비티 SPEC 써줘') === 'gemini_agent', '글로 적은 @제미니·@안티·@안티그래비티는 새 비서(gemini_agent) 앞으로');
   ok(C.ROOM_AGENTS.every(a => a.duty && a.icon), '모두 역할 한 줄·이모지가 있음');
 
@@ -728,7 +730,7 @@ function coreTests() {
     ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 마크·1호기 배지');
     ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열의 2호기(테두리·② 배지)');
     ok(C.roomMarkInfo('뮤투').c === 'mk-muse2' && C.roomMarkInfo('muse2').n === 2, '옛 부름(뮤즈투)도 같은 마크');
-    ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')) && C.roomMarkInfo('클로드').c === 'mk-cla2', '클로드(듀엣)는 번개 계열 2호기 — 옛 부름(클로드)도 같은 마크');
+    ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')) && C.roomMarkInfo('듀엣').c === 'mk-cla2', '듀엣(claude_duet)는 번개 계열 2호기 — 새 이름(듀엣)도 같은 마크');
     ok(/class="mk mk-cla"/.test(mark('claude')) && !/mk-b/.test(mark('claude')), '엔진 claude 마크는 그대로(새 비서와 섞이지 않는다)');
     ok(/class="mk mk-gem2 v2"/.test(mark('gemini_agent')) && /<span class="mk-b">2<\/span>/.test(mark('gemini_agent')) && C.roomMarkInfo('제미니').c === 'mk-gem2', '제미니(Antigravity)는 스파클 계열 2호기 — @제미니도 같은 마크');
     ok(/class="mk mk-gem"/.test(mark('gemini')) && !/mk-b/.test(mark('gemini')), '엔진 gemini 마크는 그대로(새 비서와 섞이지 않는다)');

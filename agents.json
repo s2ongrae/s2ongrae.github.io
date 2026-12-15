@@ -533,11 +533,11 @@
     },
     {
       "id": "claude_duet",
-      "name": "클로드",
+      "name": "듀엣",
       "icon": "⚡",
       "color": "nb",
       "portalRole": "비서",
-      "roomRole": "클로드 듀엣 · 외부일 때 지휘",
+      "roomRole": "듀엣 · 외부일 때 지휘",
       "duty": "레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)",
       "sub": "클로드 듀엣 (claude_duet)",
       "group": "일일",
@@ -554,19 +554,17 @@
         "claude-duet"
       ],
       "aliases": [
-        "클로드",
-        "클로드듀엣",
         "듀엣",
+        "클로드듀엣",
         "claude_duet"
       ],
       "roomAliases": [
-        "클로드",
-        "클로드듀엣",
         "듀엣",
+        "클로드듀엣",
         "claude_duet"
       ],
       "targetNames": [
-        "클로드",
+        "듀엣",
         "클로드듀엣"
       ],
       "mark": {
@@ -578,7 +576,7 @@
       "briefOrder": 11,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "클로드 (claude_duet)",
+      "keyLabel": "듀엣 (claude_duet)",
       "cycle": "sheet(5m)",
       "strengths": [],
       "autoApproved": [],

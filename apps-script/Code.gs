@@ -487,11 +487,11 @@ function agentEnqueueGuard_(body, id) {
     return { ok: false, code: 'scope', error: '비서 발신 키로는 대화·승인 요청만 올릴 수 있어요(실행 오더는 사람 몫).' };
   }
   // 2026-12-14 지휘 구조 확정(레이 님 19:08·19:11) — 2-1절: 레이 님이 직접 부르기 전엔 듀엣이 일을 받지 않는다.
-  //  다른 비서·서버가 claude_duet 앞으로 말을 보내지 못하게 한다 — 비서 열쇠·공용 열쇠의 target claude_duet(@클로드·@듀엣) 접수는 거절,
+  //  다른 비서·서버가 claude_duet 앞으로 말을 보내지 못하게 한다 — 비서 열쇠·공용 열쇠의 target claude_duet(@듀엣) 접수는 거절,
   //  portal(레이 님, 마스터 키)만 허용. 자동 재배분·역할 배정·멈춤 판정·하루 보고에서도 뺀다(각 함수 참조).
   if (qqDuetGate_(body)) {
     return { ok: false, code: 'duet_gate',
-      error: '클로드 듀엣 앞으로는 레이 님(포털)만 말을 보낼 수 있어요 — 지휘는 피원(pi1)에게 보내주세요.' };
+      error: '듀엣 앞으로는 레이 님(포털)만 말을 보낼 수 있어요 — 지휘는 피원(pi1)에게 보내주세요.' };
   }
   if (!agentPostOk_(id)) {
     return { ok: false, code: 'rate_limited', error: '너무 잦아요 — 10분에 ' + AGENT_POST_MAX + '건까지예요. 잠시 뒤 다시 보내주세요.' };
@@ -502,7 +502,7 @@ function agentEnqueueGuard_(body, id) {
 /**
  * 🚪 듀엣 문지기(2026-12-14 지휘 구조 확정) — 이 접수가 claude_duet 앞으로 가려는 것인가.
  *  비서 발신자(agentEnqueueGuard_ 를 타는 길)는 무조건 막는다. portal(레이 님)·portal 이 만든 자동 알림은 통과.
- *  본문 @클로드·@듀엣 멘션으로 새는 길도 함께 막는다 — target 이 어디든 듀엣을 직접 부르면 거절한다.
+ *  본문 @듀엣 멘션으로 새는 길도 함께 막는다 — target 이 어디든 듀엣을 직접 부르면 거절한다.
  */
 function qqDuetGate_(body) {
   const p = isObj(body && body.payload) ? body.payload : {};
@@ -1524,7 +1524,7 @@ const AG_BUILTINS = [
   { id: 'keyring', name: '키링', icon: '🔑', group: '일일', duty: '전화 발신 검증·KTX/예약·대전 밥집/쇼핑커넥트 발굴' },
   { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행' },
-  { id: 'claude_duet', name: '클로드', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
+  { id: 'claude_duet', name: '듀엣', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
   { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
@@ -1767,7 +1767,7 @@ const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', '
 // </AGENTS_SYNC:qq_targets>
 // @이름 → 대상 id. 본문에만 @큐 처럼 적어도 그 비서 앞으로 가게 한다(화면 칩과 같은 규칙).
 // <AGENTS_SYNC:qq_target_names>
-const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };
+const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };
 // </AGENTS_SYNC:qq_target_names>
 // 🏷️ 역할 칩(2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 개인이 아니라 **역할**로 부른다.
 //  레이 님·피원이 오더를 나눌 때 비서 이름을 고르는 수고를 줄인다. 접수(queueEnqueue) 때 두 계정 중
@@ -1786,7 +1786,7 @@ const QQ_SECONDARY = {
   vooy2: ['뷔투', '부이2', '부이투', 'vooy2'],
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
-  claude_duet: ['클로드', '클로드듀엣', '듀엣', 'claude_duet'],
+  claude_duet: ['듀엣', '클로드듀엣', 'claude_duet'],
   gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent']
 };
 // </AGENTS_SYNC:qq_secondary>

@@ -33,13 +33,13 @@ const ROOM_AGENTS = [
   {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', track: 'local', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true, cycle: '10m', strengths: ['커머스 상품 발굴', '숏폼 대본']},
   {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
-  {id: 'claude_duet', name: '클로드', icon: '⚡', color: 'nb', track: 'dev', role: '클로드 듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
+  {id: 'claude_duet', name: '듀엣', icon: '⚡', color: 'nb', track: 'dev', role: '듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
   {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', track: 'dev', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']}
 ];
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
 // <AGENTS_SYNC:room_chips>
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@클로드', '@제미니'];
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@제미니'];
 // </AGENTS_SYNC:room_chips>
 /* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**로 부른다.
  *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring·keyring2) @홍보(muse·muse2).
@@ -51,8 +51,8 @@ const ROOM_ROLE_MAP = { '@총괄보조': ['pi1', 'pi2'], '@조사': ['cue', 'cue
 const ROOM_CHIPS_VISIBLE = 6;   // @전체·@피원·@피투·@노트북·@노트북제미나이·@정품클로드
 const ROOM_CHIPS_MORE = '더 보기';
 /* 🧩 엔진 이름으로 부르는 대상 — @노트북제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
- *  · 2026-12-14 — 새 비서 클로드(claude_duet)가 @클로드 를, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
- *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다.
+ *  · 2026-12-14 — 새 비서 듀엣(claude_duet, 2026-12-15 표시 이름 '듀엣')이 합류하고, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
+ *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다. @클로드 별칭은 2026-12-15 제거(@듀엣·@클로드듀엣만 claude_duet).
  *  · 이름이 곧 엔진이다. 둘 다 **집 노트북**에서 돌기 때문에 target 은 gemini·claude 로 보내고
  *    노트북이 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
  *  · 포털(index.html)의 ORD_ENGINE_TARGETS 와 같은 id·같은 이름을 유지한다(다른 쪽만 고치면 이름이 갈라진다).
@@ -83,7 +83,7 @@ const ROOM_ALIASES = {
   '키투': 'keyring2', '키링2': 'keyring2', '키링투': 'keyring2', 'keyring2': 'keyring2',
   '뮤원': 'muse', '뮤즈': 'muse', 'muse': 'muse',
   '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
-  '클로드': 'claude_duet', '클로드듀엣': 'claude_duet', '듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
+  '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
   '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'

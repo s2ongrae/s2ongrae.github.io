@@ -1012,14 +1012,14 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
     payload: {prompt: '@노트북 오늘 일정 정리해줘', mode: 'ask', kind: 'chat'}});
   ok(JSON.parse(col(last(), 'payload')).target === 'notebook', '본문 @노트북 멘션도 target=notebook 으로 실린다');
 
-  // ②'' 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상(@제미나이·@클로드)도 **서버 재배포 없이** 그대로 실린다
+  // ②'' 2026-12-06 통합 비서실 1단계 — 엔진 이름 대상(@노트북제미나이·@정품클로드)도 **서버 재배포 없이** 그대로 실린다
   //  (qqTargetOf_ 는 영소문자 12자 id 를 받는다 — gemini·claude 가 그 규칙을 통과한다. 점유는 워커가 한다)
   r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
     payload: {prompt: '@제미나이 이 diff 맹점 3개', mode: 'ask', kind: 'chat', target: 'gemini'}});
   ok(r.ok === true && r.item.kind === 'chat' && r.item.target === 'gemini', 'target=gemini 가 목록에 그대로 돌아온다');
   ok(JSON.parse(col(last(), 'payload')).target === 'gemini', 'payload 에 target:"gemini" 가 남는다(노트북이 이 값으로 엔진을 고른다)');
   r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'gaegyebu',
-    payload: {prompt: '@클로드 PR 테스트까지 돌려줘', mode: 'ask', kind: 'chat', target: 'claude'}});
+    payload: {prompt: '@정품클로드 PR 테스트까지 돌려줘', mode: 'ask', kind: 'chat', target: 'claude'}});
   ok(r.ok === true && r.item.target === 'claude', 'target=claude 도 그대로');
 
   // ③ @멘션 필터 — 내 앞으로 온 말만
@@ -1175,7 +1175,7 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   // 2026-12-14 — 클로드 듀엣. id 는 claude_duet(엔진 id claude 와 다른 칸)
   // 2026-12-14 지휘 구조 확정 — duty 가 '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기' 로 바뀌었다(플래너북 전담 → 지휘)
   const cdRow = r.items.filter(x => x.id === 'claude_duet')[0] || {};
-  ok(cdRow.name === '클로드' && cdRow.icon === '⚡' && /오더 나누기/.test(cdRow.duty || ''), '클로드(claude_duet)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
+  ok(cdRow.name === '듀엣' && cdRow.icon === '⚡' && /오더 나누기/.test(cdRow.duty || ''), '듀엣(claude_duet)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다(2026-12-15 이름 고침)');
   // 2026-12-14 — 제미니(Antigravity). id 는 gemini_agent(엔진 id gemini/agy 와 다른 칸)
   const gmRow = r.items.filter(x => x.id === 'gemini_agent')[0] || {};
   ok(gmRow.name === '제미니' && gmRow.icon === '✨' && /설계·보안/.test(gmRow.duty || ''), '제미니(gemini_agent)도 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
@@ -1263,7 +1263,7 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.sources_seen.indexOf('cue2') >= 0, '새 비서(cue2)도 큐에 말을 걸면 후보로 온다');
   ok(r.sources_seen.indexOf('pickle') < 0, '피원 별칭(pickle)은 사람이 아니라 후보에서 뺀다');
   ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent']),
-    'targets 목록에 큐·부이·키링·뮤원·뮤투·클로드·제미니가 들어간다');
+    'targets 목록에 큐·부이·키링·뮤원·뮤투·듀엣·제미니가 들어간다');
   ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0 && r.sources.indexOf('muse2') >= 0 && r.sources.indexOf('claude_duet') >= 0 && r.sources.indexOf('gemini_agent') >= 0, 'sources 목록에도 들어간다');
 
   // ⑨ 본문에 @이름만 적어도 그 비서 앞으로 — 화면 칩과 같은 규칙(서버도 한 번 더 본다)
@@ -1310,9 +1310,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.item.target === 'muse2', '@뮤즈투(옛 부름) → muse2');
   r = enq('@muse2 확인해줘');
   ok(r.item.target === 'muse2', '@muse2(영문 id) → muse2');
-  // 2026-12-14 — 클로드 듀엣. 클로드로 부르면 비서(claude_duet) 앞이다(엔진은 payload.engine='claude')
-  r = enq('@클로드 플래너북 PR 정리해서 올려줘');
-  ok(r.item.target === 'claude_duet', '@클로드 → target=claude_duet(비서)');
+  // 2026-12-15 대표 확인 — 이름 고침. @듀엣·@클로드듀엣만 claude_duet(@클로드 별칭은 제거 — 옛 글만 남는다)
+  r = enq('@듀엣 플래너북 PR 정리해서 올려줘');
+  ok(r.item.target === 'claude_duet', '@듀엣 → target=claude_duet(비서)');
   r = enq('@클로드듀엣 이거 봐줘');
   ok(r.item.target === 'claude_duet', '@클로드듀엣(풀네임) → claude_duet');
   r = enq('@듀엣 확인해줘');
@@ -1320,8 +1320,8 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   r = enq('@claude_duet 상태');
   ok(r.item.target === 'claude_duet', '@claude_duet(영문 id) → claude_duet');
   //  · 같은 오더에 엔진(claude)을 함께 실어도 접수된다 — target 은 비서, payload.engine 은 엔진(두 칸이 따로 산다)
-  const mixed = enq('@클로드 일이야', {payload: {prompt: '@클로드 일이야', mode: 'ask', engine: 'claude'}});
-  ok(mixed.ok === true && mixed.item.target === 'claude_duet', '@클로드 + 엔진 claude 를 함께 실어도 대상은 비서(claude_duet)로 접수된다');
+  const mixed = enq('@듀엣 일이야', {payload: {prompt: '@듀엣 일이야', mode: 'ask', engine: 'claude'}});
+  ok(mixed.ok === true && mixed.item.target === 'claude_duet', '@듀엣 + 엔진 claude 를 함께 실어도 대상은 비서(claude_duet)로 접수된다');
   // 2026-12-14 — 제미니(Antigravity). @제미니·@안티·@안티그래비티 → gemini_agent(비서)
   r = enq('@제미니 보안 점검해줘');
   ok(r.item.target === 'gemini_agent', '@제미니 → target=gemini_agent(비서)');
@@ -1685,7 +1685,7 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   ok((b.agents || []).slice(0, 13).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,notebook', '비서 13명이 정해진 순서로 온다(기록이 없어도)');
   ok(ag('muse') && ag('muse').name === '뮤원' && ag('muse').wake === 'poll', '뮤원 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('muse2') && ag('muse2').name === '뮤투' && ag('muse2').wake === 'poll', '뮤투 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
-  ok(ag('claude_duet') && ag('claude_duet').name === '클로드' && ag('claude_duet').wake === 'sheet', '클로드 줄 — 이름이 서고 깨우는 방식은 부를 때 시트 확인(sheet, 열쇠 없음)');
+  ok(ag('claude_duet') && ag('claude_duet').name === '듀엣' && ag('claude_duet').wake === 'sheet', '듀엣 줄 — 이름이 서고 깨우는 방식은 부를 때 시트 확인(sheet, 열쇠 없음)(2026-12-15 이름 고침)');
   ok(ag('gemini_agent') && ag('gemini_agent').name === '제미니' && ag('gemini_agent').wake === 'poll', '제미니 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('cue').unread === 1 && ag('cue').replied_open === 1, '큐 — 안 읽음 1 · 답만 하고 안 닫음 1 을 가른다');
   ok(ag('cue').oldest_unread && ag('cue').oldest_unread.id === 'Q-b1' && ag('cue').oldest_unread.from === 'pi1' && /임명/.test(ag('cue').oldest_unread.text), '가장 오래 안 읽은 말 — 누가·무슨 말');
@@ -2939,7 +2939,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
     payload: { prompt: '클로드 첫 보고입니다', kind: 'chat', target: 'portal' } });
   ok(g.ok === true && g.item.source === 'claude_duet', '클로드 열쇠로 올린 말의 source 가 claude_duet 다');
   const qCd = post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 'plannermate-app', source: 'portal',
-    payload: { prompt: '@클로드 플래너북 PR 준비', kind: 'chat', target: 'claude_duet' } }).item.id;
+    payload: { prompt: '@듀엣 플래너북 PR 준비', kind: 'chat', target: 'claude_duet' } }).item.id;
   g = post({ action: 'queue_inbox', key: TCD });
   ok(g.ok === true && g.as === 'claude_duet' && (g.items || []).some(x => x.id === qCd), '클로드 앞으로 온 말이 클로드 받은편지함에 온다');
   g = post({ action: 'queue_react', key: TCD, id: qCd, emoji: '👀' });
