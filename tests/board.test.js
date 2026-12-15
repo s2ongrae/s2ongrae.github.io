@@ -118,6 +118,16 @@ ok(/<b class="">640 남음/.test(h) && /<b class="stale">30% 사용/.test(h) && 
 h = V.view(Object.assign({}, good, { manual: { gcp_krw: { value: 1000, at: '2026-11-30T14:00:00Z' } } }), Date.parse('2026-11-30T16:00:00Z'));
 ok(/지난달 값/.test(h), '달이 바뀌면 지난달 요금이라고 말한다(한국 시간)');
 
+h = V.view(Object.assign({}, good, { board: Object.assign({}, good.board, { users: { state: 'ok', users: { total: 12, newToday: 1, newWeek: 3, loginWeek: 0, active: null }, funnelWeek: { click: 5 }, aiMonth: {} } }) }), NOW);
+ok(/12명/.test(h) && /최근 7일 3명/.test(h) && /결제 이용 확인 안 됨/.test(h) && />0명/.test(h), '사용자 숫자 — 0 은 0, 없는 값은 확인 안 됨');
+
+console.log('B4) 플래너북 사용자 합계');
+post({ action: 'board_push', key: nk, board: { users: { state: 'ok', at: '2026-12-16T00:00:00Z', users: { total: 12, newToday: 1, email: 'a@b.kr', active: '3' }, recent: [{ name: '홍길동' }] } } });
+let us = post({ action: 'board_get', key: K }).board.users;
+ok(us.users.total === 12 && us.users.active === null && !/a@b|홍길동|recent|email/.test(JSON.stringify(us)), '아는 숫자 칸만 저장한다(이름·메일·글자는 버림)', us);
+post({ action: 'board_push', key: nk, board: {} });
+ok(post({ action: 'board_get', key: K }).board.users.state === 'unknown', '안 보내면 확인 안 됨');
+
 console.log('E) 배선');
 const html = fs.readFileSync(path.join(ROOT, 'board', 'index.html'), 'utf8');
 ok(/auth-client\.js/.test(html) && !/script\.google\.com/.test(html), '서버 주소를 적지 않고 공용 로그인 도우미를 쓴다');
