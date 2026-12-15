@@ -352,7 +352,8 @@
 - 열쇠 `board`(회의실 ⚙️ → 🔑 → 📡 현황판 수집기): `ping`·`board_push` 만. 비서 공통 목록(`AGENT_ALLOWED`)도 안 열린다.
 - 숫자를 만들지 않는다: 모르면 `state:'unknown'` → '확인 안 됨', 초기화가 지난 한도는 옛 %를 지우고 '새 값 기다리는 중', 보고가 45분 넘게 끊기면 흐리게 + '보고가 멈췄어요'만 말한다.
 - 브라우저에서 GitHub API 를 부르지 않는다(예전 관제 카드가 시간당 60회 한도로 깨진 이유). 노트북이 `gh` 로 읽어 올린다.
-- 시험 `tests/board.test.js`. 남은 단계: 프로젝트 카드 · Cloud Run/Cloud SQL 사용량 · 텔레그램 알림.
+- 프로젝트 카드(2026-12-16): 열린 PR·최근 작업은 노트북이 `gh` 로, 할 일 초안은 `hub-agent/notebook-agent/seeds/board-projects.json`. 화면에서 고치면 `board_note`(관리자만)가 `포털_현황판_할일.json` 에 저장하고 그때부터 초안 대신 그것을 쓴다. `base`(내가 본 저장 시각)가 다르면 `conflict`.
+- 시험 `tests/board.test.js`. 남은 단계: Cloud Run/Cloud SQL 사용량 · 텔레그램 알림.
 
 ## 💰 수익 현황 (2026-12-07, 레이 님 "오늘 얼마 벌었는지 / 무엇을 해서 / 누적은")
 

@@ -35,3 +35,22 @@ li a{color:inherit}
 .sub{margin-top:14px;font-size:13px;color:var(--sub);font-weight:700}
 .todo li{justify-content:flex-start;font-weight:600}
 .btn{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:0 16px;border-radius:10px;background:var(--blue);color:var(--card);font-weight:700;text-decoration:none}
+.pjs{display:grid;gap:24px 32px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:700px){.pjs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1000px){.pjs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pj{min-width:0;border-top:2px solid var(--line);padding-top:6px}
+.pj-h{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.pj .sub{margin-top:8px}
+.pj .note{overflow-wrap:anywhere;margin-top:4px}
+.pj .note a{color:inherit}
+.lnk{min-height:44px;padding:0 10px;border:0;background:none;color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
+.ck li,.bl li{padding:0;border:0}
+.bl li{padding:4px 0;font-weight:600}
+.ck label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;width:100%;cursor:pointer}
+.ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--blue)}
+.ck li>label>span{min-width:0;overflow-wrap:anywhere;font-weight:400;text-align:left;max-width:none;flex:1}
+.ck .done{text-decoration:line-through;color:var(--sub)}
+.pj label:has(textarea){display:block;font-size:13px;font-weight:700;color:var(--sub);margin-top:8px}
+textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:16px/1.5 inherit;font-family:inherit;font-size:16px;resize:vertical}
+.acts{display:flex;align-items:center;gap:8px}
+button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}

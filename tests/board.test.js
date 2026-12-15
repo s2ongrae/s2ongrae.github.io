@@ -18,6 +18,9 @@ const board = () => ({
   planner: { state: 'ok', runners: [{ name: 'plannerbook-3', online: true, busy: true }, { name: 'plannerbook-office', online: false }],
     ci: [{ title: '<img src=x onerror=alert(1)>', status: 'completed', conclusion: 'cancelled', at: at(-5), url: 'javascript:alert(1)' }, { title: 'b', status: 'completed', conclusion: 'success', at: at(-9), url: 'https://github.com/o/r/actions/runs/1' }],
     deploys: [{ title: 'Deploy', manual: true, status: 'completed', conclusion: 'success', at: at(-20), done_at: at(-8), url: 'https://github.com/o/r/actions/runs/2' }] },
+  projects: [
+    { id: 'plannermate', name: '플래너메이트', state: 'ok', pr_count: 4, week: 9, secret: 'NOPE', prs: [{ n: 1, title: '<b>x</b>', url: 'javascript:1', at: at(-9) }], last: { title: '마지막', url: 'https://github.com/o/r/commit/a', at: at(-60) }, draft: { next: ['초안 일'], blocked: [] } },
+    { id: 'shop', name: '가게', state: 'unknown', note: 'GitHub 에서 읽지 못했어요', draft: { next: [], blocked: ['막힌 일'] } }, { id: '../x', name: '나쁨' }],
   laptop: { state: 'ok', disk_free_gb: 45.1, disk_total_gb: 254.7 }
 });
 
@@ -46,6 +49,20 @@ ok(r.board.planner.ci[0].url === '' && r.board.planner.ci[1].url.indexOf('https:
 const portalDir = S.ROOT.folders.find(f => f.name === '김성래포털');
 post({ action: 'board_push', key: nk, board: board() });
 ok(portalDir.files.filter(f => f.name === '포털_현황판.json').length === 1, '파일은 하나만 쓴다(덮어쓰기)');
+
+console.log('B2) 프로젝트 할 일');
+ok(r.board.projects.length === 2 && r.board.projects[0].prs[0].url === '' && r.board.projects[0].pr_count === 4, '프로젝트는 아는 칸만, 이상한 id·링크는 뺀다');
+ok(post({ action: 'board_note', key: nk, id: 'shop', next: [], blocked: [] }).code === 'scope' && T.SESSION_SCOPE.board_note === 'owner', '할 일은 사람만 고친다');
+let nt = post({ action: 'board_note', key: K, id: 'shop', base: '', next: [{ t: ' 재오픈\n준비 ', done: false }, { t: '' }, { t: '끝', done: true }], blocked: ['IP 등록', ''] });
+ok(nt.ok && nt.note.next.length === 2 && nt.note.next[0].t === '재오픈 준비' && nt.note.next[1].done === true && nt.note.blocked.length === 1, '할 일을 저장한다(빈 줄은 뺀다)');
+ok(post({ action: 'board_note', key: K, id: 'shop', base: '', next: [], blocked: [] }).code === 'conflict', '다른 기기에서 먼저 고쳤으면 덮지 않는다');
+ok(post({ action: 'board_note', key: K, id: 'plannermate', base: '', next: [{ t: 'a' }], blocked: [] }).ok && post({ action: 'board_get', key: K }).notes.shop.next.length === 2, '다른 프로젝트 할 일은 그대로');
+ok(post({ action: 'board_note', key: K, id: '__proto__', next: [], blocked: [] }).code === 'bad_request', '이상한 id 는 거절');
+r = post({ action: 'board_push', key: nk, board: board() });
+ok(r.ok && r.notes.shop.blocked[0] === 'IP 등록', '수집기가 다시 올려도 할 일은 남고, 위젯용으로 돌려준다');
+const nf = portalDir.files.find(f => f.name === '포털_현황판_할일.json'), keepNote = nf.content;
+nf.content = '{깨짐'; ok(post({ action: 'board_note', key: K, id: 'shop', base: '', next: [], blocked: [] }).ok !== true && nf.content === '{깨짐', '할 일 파일을 못 읽으면 빈 값으로 덮어쓰지 않는다'); nf.content = keepNote;
+r = post({ action: 'board_get', key: K });
 
 console.log('C) 플래너북 접속 — 서버가 직접');
 const site = (d, id) => d.sites.items.find(x => x.id === id);
@@ -84,6 +101,11 @@ h = V.view({ sites: { at: at(0), items: [] }, board: null }, NOW);
 ok(/노트북 보고가 아직 없어요/.test(h) && !/NaN|undefined|null/.test(h), '첫 보고 전에도 깨지지 않는다');
 ok(V.when('2026-12-20T22:00:00Z', Date.parse('2026-12-15T13:00:00Z')) === '12/21(월) 07:00', '초기화 시각은 한국 시간');
 ok(V.errKind({ code: 'trial_limited' }) === 'auth' && V.errKind({ error: '알 수 없는 요청이에요.' }) === 'old', '로그인 문제와 예전 배포를 구분');
+
+h = V.view(Object.assign({}, good, { notes: { shop: { next: [{ t: '<i>고친 일', done: true }], blocked: [], at: 'x' } } }), NOW);
+ok(/초안 일/.test(h) && /클로드 초안/.test(h) && /&lt;i&gt;고친 일/.test(h) && !/막힌 일/.test(h) && h.indexOf('<b>x') < 0, '고친 할 일이 초안보다 먼저, 글은 이스케이프');
+h = V.view(good, NOW, 'plannermate');
+ok(/<textarea data-f="next"[^>]*>초안 일<\/textarea>/.test(h) && (h.match(/<textarea/g) || []).length === 2, '고치기를 누른 카드만 입력칸');
 
 console.log('E) 배선');
 const html = fs.readFileSync(path.join(ROOT, 'board', 'index.html'), 'utf8');
