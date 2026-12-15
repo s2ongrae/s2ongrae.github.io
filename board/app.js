@@ -150,6 +150,19 @@
     }).join('') + '</ul>';
   }
 
+  /** 플래너북 사용자 — 합계 숫자만 온다. 자세한 목록은 판매자 앱에서 본다. */
+  function usersHtml(u) {
+    var go = '<p class="note">' + link('https://admin.plannerbook.kr/', '사용자 목록 보기') + ' · ' + link('https://admin.plannerbook.kr/funnel', '유입 보기') + '</p>';
+    if (!u || u.state !== 'ok') return na(u) + go;
+    var n = function (v, unit) { return typeof v === 'number' ? num(v) + unit : '확인 안 됨'; };
+    var s = u.users, f = u.funnelWeek, a = u.aiMonth;
+    return '<ul>' + li('전체 사용자', n(s.total, '명'), '', '오늘 새 가입 ' + n(s.newToday, '명') + ' · 최근 7일 ' + n(s.newWeek, '명')) +
+      li('최근 7일 로그인', n(s.loginWeek, '명')) +
+      li('이용 상태', '결제 이용 ' + n(s.active, '명'), '', '체험 ' + n(s.trial, '명') + ' · 만료 ' + n(s.expired, '명') + ' · 정지 ' + n(s.blocked, '명')) +
+      li('최근 7일 유입', '가입 ' + n(f.signup, '건'), '', '링크 클릭 ' + n(f.click, '번') + ' · 로그인 시작 ' + n(f.login, '번')) +
+      li('이번 달 AI 사용', n(a.calls, '번'), '', '실패 ' + n(a.failed, '번') + ' · 어림 비용 ' + n(a.costUsd, '달러')) + '</ul>' + go;
+  }
+
   function view(d, now, editId, editM) {
     var b = d.board, st = isStale(b, now) ? ' stale' : '';
     var t = todo(d, now);
@@ -165,6 +178,8 @@
       return li(esc(s.name), s.up ? '정상' : (s.code ? '오류 ' + esc(s.code) : '접속 안 됨'), s.up ? 't-ok' : 't-bad',
         (s.db ? 'DB ' + (s.db === 'up' ? '정상' : s.db === 'down' ? '응답 없음' : '확인 안 됨') + ' · ' : '') + '응답 ' + num(s.ms) + 'ms');
     }).join('') + '</ul><p class="note">' + esc(ago(d.sites && d.sites.at, now)) + ' 서버가 직접 확인. Cloud Run 사용량과 Cloud SQL 용량은 아직 연결 전이에요.</p></section>';
+
+    h += '<section><h2>플래너북 사용자</h2><div class="' + st + '">' + usersHtml(b && b.users) + '</div></section>';
 
     var p = (b && b.planner) || null;
     h += '<section><h2>플래너북 배포와 러너</h2><div class="' + st + '">';

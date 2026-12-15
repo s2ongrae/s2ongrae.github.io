@@ -56,7 +56,7 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
 // 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
-const SERVER_VERSION = '2026-12-15.board-projects';
+const SERVER_VERSION = '2026-12-16.board-users';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1562,8 +1562,21 @@ function bdClean_(b) {
     ci: bdList_(p.ci, 5, bdRun_), deploys: bdList_(p.deploys, 5, bdRun_)
   };
   out.projects = bdProjects_(b.projects);
+  out.users = bdUsers_(isObj(b.users) ? b.users : {});
   const l = isObj(b.laptop) ? b.laptop : {};
   out.laptop = l.state !== 'ok' ? bdUnknown_(l) : { state: 'ok', disk_free_gb: bdNum_(l.disk_free_gb, 0, 1e6), disk_total_gb: bdNum_(l.disk_total_gb, 0, 1e6) };
+  return out;
+}
+/** 플래너북 사용자 합계 — 숫자 칸만. 이름·메일이 섞여 와도 담지 않는다. */
+const BD_USER_KEYS = { users: ['total', 'newToday', 'newWeek', 'loginWeek', 'active', 'trial', 'expired', 'blocked'], funnelWeek: ['click', 'login', 'signup'], aiMonth: ['calls', 'failed', 'costUsd'] };
+function bdUsers_(x) {
+  if (x.state !== 'ok') return bdUnknown_(x);
+  const out = { state: 'ok', at: bdTime_(x.at) };
+  Object.keys(BD_USER_KEYS).forEach(function (g) {
+    const src = isObj(x[g]) ? x[g] : {};
+    out[g] = {};
+    BD_USER_KEYS[g].forEach(function (k) { out[g][k] = bdNum_(src[k], 0, 1e9); });
+  });
   return out;
 }
 function bdLines_(v) {

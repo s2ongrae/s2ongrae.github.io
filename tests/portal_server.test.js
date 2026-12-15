@@ -2746,7 +2746,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-1[45]\./.test(ping1.version || ''), 'ping 이 최신 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && /^2026-12-1[456]\./.test(ping1.version || ''), 'ping 이 최신 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2897,7 +2897,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-1[45]\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 최신 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && /^2026-12-1[456]\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 최신 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑩-2 2026-12-10 — 새 비서 뮤즈: 열쇠는 as:'muse' 로 발급하고, 그 열쇠로 한 말은 source 가 muse 로 못박힌다.
   const TM = post({ action: 'agent_key_mint', key: KG, as: 'muse' }).token;
