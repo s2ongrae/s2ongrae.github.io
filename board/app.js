@@ -128,7 +128,29 @@
     return h + '<p class="note">' + (p.last ? '마지막 작업 ' + esc(ago(p.last.at, now)) + ': ' + link(p.last.url, p.last.title) + '<br>' : '') + '최근 7일 작업 ' + num(p.week) + '건</p></article>';
   }
 
-  function view(d, now, editId) {
+  /** 직접 적는 한도 — hours 가 지나면 흐리게. month: 달이 바뀌면 지난달 값이라고 말한다 */
+  var MANUAL = [
+    { id: 'gemini_app_5h', name: '제미나이 앱 · 5시간', unit: '% 사용', hours: 5, max: 100, url: 'https://gemini.google.com/', where: '제미나이 앱 메뉴의 사용량' },
+    { id: 'gemini_app_week', name: '제미나이 앱 · 주간', unit: '% 사용', hours: 48, max: 100, url: 'https://gemini.google.com/', where: '제미나이 앱 메뉴의 사용량' },
+    { id: 'flow_credits', name: 'Flow 크레딧', unit: ' 남음', hours: 72, url: 'https://labs.google/flow', where: 'Flow 오른쪽 위 프로필', month: true },
+    { id: 'claude_api_usd', name: '클로드 API 이번 달', unit: '달러 사용', hours: 72, url: 'https://platform.claude.com/', where: '클로드 콘솔의 비용', month: true },
+    { id: 'gcp_krw', name: 'GCP 이번 달', unit: '원 사용', hours: 72, url: 'https://console.cloud.google.com/billing', where: '구글 클라우드 결제 보고서', month: true }
+  ];
+  function kstMonth(t) { return new Date(t + 9 * 3600e3).toISOString().slice(0, 7); }
+  function manualHtml(manual, now, editM) {
+    return '<ul class="mn">' + MANUAL.map(function (m) {
+      var v = manual && manual[m.id], t = v ? ms(v.at) : null, link1 = link(m.url, m.where);
+      if (editM === m.id) {
+        return '<li data-m="' + m.id + '"><label>' + esc(m.name) + '<input type="number" inputmode="decimal" min="0"' + (m.max ? ' max="' + m.max + '"' : '') + ' step="any" value="' + (v ? esc(v.value) : '') + '"></label>' +
+          '<span class="acts"><button type="button" class="btn" data-act="m-save">저장</button><button type="button" class="lnk" data-act="m-cancel">취소</button></span></li>';
+      }
+      var oldMonth = v && m.month && t !== null && kstMonth(t) !== kstMonth(now), old = !v || t === null || oldMonth || now - t > m.hours * 60 * MIN;
+      return '<li data-m="' + m.id + '"><span>' + esc(m.name) + '<small>' + (v ? esc(ago(v.at, now)) + ' 적음' + (oldMonth ? ' (지난달 값)' : '') + ' · ' : '') + link1 + '</small></span>' +
+        '<span class="mv"><b class="' + (v ? (old ? 'stale' : '') : 't-na') + '">' + (v ? num(v.value) + esc(m.unit) : '확인 안 됨') + '</b><button type="button" class="lnk" data-act="m-edit" aria-label="' + esc(m.name) + ' 적기">적기</button></span></li>';
+    }).join('') + '</ul>';
+  }
+
+  function view(d, now, editId, editM) {
     var b = d.board, st = isStale(b, now) ? ' stale' : '';
     var t = todo(d, now);
     var h = '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
@@ -136,6 +158,7 @@
       : '<p class="t-ok">지금 챙길 것이 없어요.</p>') + '</section>';
     if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId); }).join('') + '</div></section>';
     h += '<section class="wide"><h2>AI 한도</h2><div class="ai' + st + '">' + (b && b.ai && b.ai.length ? b.ai.map(function (a) { return aiHtml(a, now); }).join('') : na()) + '</div></section>';
+    h += '<section class="wide"><h2>직접 적는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 화면에서 본 숫자를 적어 두면 여기서 같이 볼 수 있어요.</p>' + manualHtml(d.manual, now, editM) + '<p class="t-bad" id="m-msg" role="alert"></p></section>';
 
     var sites = (d.sites && d.sites.items) || [];
     h += '<section><h2>플래너북 서버</h2><ul>' + sites.map(function (s) {
@@ -192,11 +215,11 @@
   if (!root.document || !root.document.getElementById('main')) return;
 
   var $ = function (id) { return root.document.getElementById(id); };
-  var busy = false, data = null, lastAt = 0, editId = '';
+  var busy = false, data = null, lastAt = 0, editId = '', editM = '';
   function ls(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
   function paint() {
     var now = Date.now();
-    $('main').innerHTML = view(data, now, editId);
+    $('main').innerHTML = view(data, now, editId, editM);
     $('stamp').textContent = data.board ? '노트북 보고 ' + ago(data.board.at, now) : '노트북 보고 없음';
   }
   function auth(body) {
@@ -217,13 +240,38 @@
   /** 다른 카드를 고치는 중이면 적던 글을 지키고 다시 그린다 */
   function paintKeep() {
     var keep = {}, box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
+    var mi = editM && root.document.querySelector('[data-m="' + editM + '"] input'), mv = mi ? mi.value : null;
     if (box) box.querySelectorAll('textarea').forEach(function (t) { keep[t.dataset.f] = t.value; });
     paint();
+    mi = mv !== null && editM && root.document.querySelector('[data-m="' + editM + '"] input'); if (mi) mi.value = mv;
     box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
     if (box) box.querySelectorAll('textarea').forEach(function (t) { if (t.dataset.f in keep) t.value = keep[t.dataset.f]; });
   }
   function lines(v) { return String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function manualAct(el, id) {
+    var act = el.dataset.act, row = el.closest('[data-m]');
+    if (act !== 'm-save') {
+      editM = act === 'm-edit' ? id : ''; paintKeep();
+      var inp = root.document.querySelector('[data-m="' + id + '"] input'); if (inp) inp.focus();
+      return;
+    }
+    var raw = row.querySelector('input').value.trim(), say = function (m) { $('m-msg').textContent = m; };
+    var m = MANUAL.filter(function (x) { return x.id === id; })[0], v = raw === '' ? null : Number(raw);
+    if (v !== null && !(v >= 0 && v <= (m.max || 1e10))) { say(m.max ? '0부터 ' + m.max + ' 사이로 적어 주세요.' : '0 이상의 숫자로 적어 주세요.'); return; }
+    if (busy) { say('잠시 뒤 다시 눌러 주세요.'); return; }
+    busy = true;
+    root.GisClient.post(root.GisClient.url(), auth({ action: 'board_manual', id: id, value: v })).then(function (r) {
+      if (!r.ok) { say(errKind(r) === 'auth' ? MSG.auth : '저장하지 못했어요. 숫자를 확인하고 다시 해 주세요.'); return; }
+      data.manual = r.manual || {}; editM = ''; paintKeep();
+    }).catch(function () { say('서버에 연결하지 못해 저장하지 않았어요.'); }).then(function () { busy = false; });
+  }
+  $('main').addEventListener('keydown', function (e) {
+    var row = e.key === 'Enter' && e.target.closest('[data-m]'), b = row && e.target.tagName === 'INPUT' && row.querySelector('[data-act="m-save"]');
+    if (b) b.click();
+  });
   $('main').addEventListener('click', function (e) {
+    var mel = e.target.closest('[data-act^="m-"]');
+    if (mel && data) { manualAct(mel, mel.closest('[data-m]').dataset.m); return; }
     var el = e.target.closest('[data-act]'), card = el && el.closest('.pj');
     if (!card || !data) return;
     var p = data.board.projects.filter(function (x) { return x.id === card.dataset.id; })[0], act = el.dataset.act;
@@ -231,9 +279,9 @@
     var n = noteOf(p, data.notes);
     if (act === 'edit') {
       if (editId && editId !== p.id && !root.confirm('고치던 내용을 버릴까요?')) return;
-      editId = p.id; paint();
+      editId = p.id; paintKeep();
       var ta = root.document.querySelector('.pj[data-id="' + p.id + '"] textarea'); if (ta) ta.focus();
-    } else if (act === 'cancel') { editId = ''; paint(); }
+    } else if (act === 'cancel') { editId = ''; paintKeep(); }
     else if (act === 'save') {
       var get = function (f) { return card.querySelector('[data-f="' + f + '"]'); };
       saveNote(p, lines(get('next').value).map(function (t) { return { t: t, done: false }; }), lines(get('blocked').value), function (m) { get('msg').textContent = m; });

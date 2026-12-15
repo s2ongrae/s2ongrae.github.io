@@ -54,3 +54,8 @@ li a{color:inherit}
 textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:16px/1.5 inherit;font-family:inherit;font-size:16px;resize:vertical}
 .acts{display:flex;align-items:center;gap:8px}
 button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}
+.mn li{align-items:center;flex-wrap:wrap}
+.mn .mv{display:flex;align-items:center;gap:4px;max-width:none}
+.mn label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+.mn input{width:160px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.mn .btn{margin-top:0}

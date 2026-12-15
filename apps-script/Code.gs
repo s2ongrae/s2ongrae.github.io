@@ -271,6 +271,7 @@ function portalAction_(body) {
     case 'usage_report':      return usageSet_(body);      // 📊 외부 비서의 자기 보고(usage_set 과 같은 곳)
     case 'board_get':         return boardGet_(body);       // 📡 현황판(읽기) — AI 한도·플래너북·노트북
     case 'board_note':        return boardNote_(body);      // 📡 프로젝트 할 일 고치기(사람만)
+    case 'board_manual':      return boardManual_(body);    // 📡 자동으로 못 읽는 한도를 직접 적기(사람만)
     case 'board_push':        return boardPush_(body);      // 📡 현황판(노트북 수집기만 씀)
     case 'agents_get':        return agentListGet();       // 👥 참여 비서 명부(읽기)
     case 'agent_save':        return agentSave_(body);     // 👥 참여 비서 명부(추가·이름 변경·제거)
@@ -1613,6 +1614,23 @@ function boardNote_(body) {
     return { ok: true, note: note };
   });
 }
+// 자동으로 읽는 공식 방법이 없거나 아직 연결 전인 것 — 사람이 화면에서 본 숫자를 적는다. 값: [최소, 최대]
+const BD_MANUAL_FILE = '포털_현황판_직접.json';
+const BD_MANUAL = { gemini_app_5h: [0, 100], gemini_app_week: [0, 100], flow_credits: [0, 1e6], claude_api_usd: [0, 1e6], gcp_krw: [0, 1e10] };
+/** {id, value} — value 가 null 이면 지운다 */
+function boardManual_(body) {
+  const id = String((body && body.id) || '');
+  const lim = Object.prototype.hasOwnProperty.call(BD_MANUAL, id) ? BD_MANUAL[id] : null;
+  const clear = !!body && body.value === null;
+  const v = lim && !clear ? bdNum_(body.value, lim[0], lim[1]) : null;
+  if (!lim || (!clear && v === null)) throw qqErr_('bad_request', '숫자를 확인해 주세요.');
+  return qqLock_(function () {
+    const all = bdRead_(BD_MANUAL_FILE) || {};
+    if (clear) delete all[id]; else all[id] = { value: v, at: new Date().toISOString() };
+    bdWrite_(BD_MANUAL_FILE, all);
+    return { ok: true, manual: all };
+  });
+}
 function boardPush_(body) {
   if (!isObj(body && body.board)) throw qqErr_('bad_request', 'board 가 필요해요.');
   const d = bdClean_(body.board);
@@ -1649,9 +1667,10 @@ function bdSites_(force) {
   return res;
 }
 function boardGet_(body) {
-  let board = null;
+  let board = null, manual = null;
+  try { manual = bdRead_(BD_MANUAL_FILE); } catch (_) { manual = null; }
   try { board = bdRead_(BD_FILE); } catch (_) { board = null; }
-  return { ok: true, now: new Date().toISOString(), board: board, notes: bdNotes_(), sites: bdSites_(!!(body && body.force)) };
+  return { ok: true, now: new Date().toISOString(), board: board, notes: bdNotes_(), manual: manual || {}, sites: bdSites_(!!(body && body.force)) };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -6698,7 +6717,7 @@ const SESSION_SCOPE = {
   queue_enqueue: 'owner', queue_decide: 'owner', queue_claim: 'owner', queue_done: 'owner',
   approval_list: 'owner', approval_decide: 'owner', webhook_last: 'owner', auth_link: 'owner',
   agent_beat: 'owner', usage_get: 'owner', usage_set: 'owner', usage_report: 'owner',
-  board_get: 'owner', board_note: 'owner',
+  board_get: 'owner', board_note: 'owner', board_manual: 'owner',
   agents_get: 'owner', agent_save: 'owner', file_upload: 'owner', file_get: 'owner',
   report_upload: 'owner', report_list: 'owner',
   auth_users_list: 'admin', auth_user_set: 'admin'

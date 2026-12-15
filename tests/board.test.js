@@ -64,6 +64,12 @@ const nf = portalDir.files.find(f => f.name === '포털_현황판_할일.json'),
 nf.content = '{깨짐'; ok(post({ action: 'board_note', key: K, id: 'shop', base: '', next: [], blocked: [] }).ok !== true && nf.content === '{깨짐', '할 일 파일을 못 읽으면 빈 값으로 덮어쓰지 않는다'); nf.content = keepNote;
 r = post({ action: 'board_get', key: K });
 
+console.log('B3) 직접 적는 한도');
+ok(post({ action: 'board_manual', key: nk, id: 'flow_credits', value: 1 }).code === 'scope' && T.SESSION_SCOPE.board_manual === 'owner', '직접 적기는 사람만');
+ok(post({ action: 'board_manual', key: K, id: 'flow_credits', value: 640 }).manual.flow_credits.value === 640 && post({ action: 'board_get', key: K }).manual.flow_credits.value === 640, '적은 숫자와 시각을 저장한다');
+ok([['gemini_app_week', 101], ['gemini_app_week', '50'], ['constructor', 1], ['flow_credits', undefined]].every(x => post({ action: 'board_manual', key: K, id: x[0], value: x[1] }).code === 'bad_request'), '범위 밖·글자·모르는 항목은 거절');
+ok(!post({ action: 'board_manual', key: K, id: 'flow_credits', value: null }).manual.flow_credits, '비우면 확인 안 됨으로 돌아간다');
+
 console.log('C) 플래너북 접속 — 서버가 직접');
 const site = (d, id) => d.sites.items.find(x => x.id === id);
 ok(r.sites.items.length === 4 && site(r, 'admin').up === true && site(r, 'server').db === 'up', '4곳 정상(로그인으로 넘기는 307 도 정상) · DB up');
@@ -106,6 +112,11 @@ h = V.view(Object.assign({}, good, { notes: { shop: { next: [{ t: '<i>고친 일
 ok(/초안 일/.test(h) && /클로드 초안/.test(h) && /&lt;i&gt;고친 일/.test(h) && !/막힌 일/.test(h) && h.indexOf('<b>x') < 0, '고친 할 일이 초안보다 먼저, 글은 이스케이프');
 h = V.view(good, NOW, 'plannermate');
 ok(/<textarea data-f="next"[^>]*>초안 일<\/textarea>/.test(h) && (h.match(/<textarea/g) || []).length === 2, '고치기를 누른 카드만 입력칸');
+
+h = V.view(Object.assign({}, good, { manual: { flow_credits: { value: 640, at: at(-60) }, gemini_app_5h: { value: 30, at: at(-400) } } }), NOW);
+ok(/<b class="">640 남음/.test(h) && /<b class="stale">30% 사용/.test(h) && (h.match(/<b class="t-na">확인 안 됨/g) || []).length === 3, '직접 적은 값 — 오래되면 흐리게, 안 적은 것은 확인 안 됨');
+h = V.view(Object.assign({}, good, { manual: { gcp_krw: { value: 1000, at: '2026-11-30T14:00:00Z' } } }), Date.parse('2026-11-30T16:00:00Z'));
+ok(/지난달 값/.test(h), '달이 바뀌면 지난달 요금이라고 말한다(한국 시간)');
 
 console.log('E) 배선');
 const html = fs.readFileSync(path.join(ROOT, 'board', 'index.html'), 'utf8');
