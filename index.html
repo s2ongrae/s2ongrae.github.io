@@ -2028,7 +2028,7 @@ function renderQueueStatus(st){
   if(!bar) return;
   const on = !!(st && st.ok && st.connected !== false);
   const stamp = on && st.at ? '상태 ' + clockText(st.at) + ' · 5분 캐시 · 눌러서 새로고침' : '눌러서 새로고침';
-  bar.innerHTML = qstatLights(st).map(b =>
+  bar.innerHTML = '<a class="stat" style="text-decoration:none;flex:none" href="board/" title="AI 한도·플래너북 서버·노트북 상태를 한 화면에서"><span class="k">📡 현황판</span></a>' + qstatLights(st).map(b =>
     `<button class="stat ${esc(b.cls)}" title="${esc(b.title)}" onclick="refreshQueueStatus(true)">` +
     `<span class="dot"></span><span class="k">${esc(b.label)}</span><span class="v">${esc(b.val)}</span></button>`
   ).join('') + `<span class="stat-note">${esc(stamp)}</span>`;

@@ -29,6 +29,12 @@ const { ESLint } = require('eslint'); const globals = require('globals');
     console.log('정의 안 된 이름(auth-client.js):', serrs.length ? '❌\n  ' + serrs.slice(0, 8).map(m => `줄 ${m.line}: ${m.message}`).join('\n  ') : '✅ 없음');
     if (serrs.length) bad++;
   }
+  // 📡 현황판 화면 코드(2026-12-15)
+  const boardPath = path.join(ROOT, 'board', 'app.js');
+  const [bres] = await eslint.lintText(fs.readFileSync(boardPath, 'utf8'), { filePath: boardPath });
+  const berrs = bres.messages.filter(m => m.severity === 2);
+  console.log('정의 안 된 이름(board/app.js):', berrs.length ? '❌\n  ' + berrs.slice(0, 8).map(m => `줄 ${m.line}: ${m.message}`).join('\n  ') : '✅ 없음');
+  if (berrs.length) bad++;
   const dead = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'deadcode.js'), path.join(ROOT, 'index.html')], { encoding: 'utf8' }));
   console.log('죽은 함수:', dead.length ? '⚠️ ' + dead.join(', ') + ' (끊긴 기능인지 먼저 확인)' : '✅ 없음');
   // 서버 코드(apps-script/*.gs) 문법 — 2026-12-01 추가: GisAuth.gs 처럼 파일이 늘어도 같이 본다.
