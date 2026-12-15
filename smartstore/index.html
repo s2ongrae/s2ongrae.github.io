@@ -221,6 +221,13 @@ table.t td.name{white-space:normal;min-width:120px}
 .trow.crit .tt b{color:var(--crit)}
 .trow.warn .tt b{color:var(--warn)}
 .trow .btn{flex:0 0 auto}
+/* 홈 상단 정직 패널 — 실제 상태 5줄(P0-1) */
+.sys-lines{display:grid;margin:0 0 8px;border-bottom:1px solid var(--line-2);padding-bottom:4px}
+.sys-lines .hline{padding:3.5px 0;border-bottom:0;font-size:11.5px;gap:6px}
+.sys-lines .hline .k{flex:0 0 58px;font-size:10.5px;letter-spacing:-.2px}
+.sys-lines .hline .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys-lines .hline .pill{font-size:9.5px;padding:1px 5px}
+.sys-lines .more{font-size:10.5px;color:var(--accent);text-align:right;font-weight:700;padding:2px 0}
 /* 정직 패널 5줄 */
 .hline{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12px}
 .hline:last-child{border-bottom:0}
@@ -311,7 +318,7 @@ body.live-mode .tabs #tabsToggle{display:none}
         <span class="hint" id="todayHint"></span>
         <button class="btn ghost tiny" id="todayRefresh">새로고침</button>
       </div>
-      <button class="sys-line" id="sysLine" type="button"><span class="dot"></span><span class="t" id="sysLineText">상태 확인 중…</span><span class="chev">›</span></button>
+      <div id="sysLines" class="sys-lines"></div>
       <div id="todayRows"></div>
       <p class="note" id="todayFoot"></p>
     </div>

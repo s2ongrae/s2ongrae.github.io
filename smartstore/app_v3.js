@@ -350,10 +350,17 @@ function renderToday(v) {
   $('#todayTitle').textContent = `오늘 (${d.getMonth() + 1}/${d.getDate()} ${wd})${dday}`;
   $('#todayHint').textContent = LIVE ? '시트 실값' : '시트 미연결';
 
-  const sum = (LIVE && LIVE.summary) ? LIVE.summary : { level: 'UNKNOWN', text: '시트 미연결 — 아래 숫자는 계산할 수 없습니다' };
-  const line = $('#sysLine');
-  line.className = `sys-line ${sum.level === 'GOOD' ? '' : sum.level === 'WARN' ? 'warn' : sum.level === 'CRIT' ? 'crit' : 'unknown'}`;
-  $('#sysLineText').textContent = sum.text;
+  // P0-1 — 홈 상단에 '실제 상태 5줄'을 그대로 노출한다(한 번 더 누르지 않아도 보이게).
+  const lines = healthLinesNow();
+  const dark = lines.find((l) => l.level === 'CRIT') || lines.find((l) => l.level === 'WARN') || null;
+  $('#sysLines').innerHTML = (lines.length
+    ? lines.map((l) => `<div class="hline"><span class="k">${esc(l.label)}</span><span class="t">${esc(l.text)}</span><span class="pill ${LEVEL_CLASS[l.level] || 'mute'}">${LEVEL_TEXT[l.level] || l.level}</span></div>`).join('')
+    : '<div class="hline"><span class="k">상태</span><span class="t">상태 계산기를 불러오지 못했습니다</span><span class="pill mute">미확인</span></div>')
+    + '<button class="more" id="sysMore" type="button">원인·다음 행동 ›</button>';
+  const more = $('#sysMore');
+  if (more) more.onclick = openHealthSheet;
+  // 홈 카드 제목 줄의 색은 가장 나쁜 상태를 따른다
+  $('#todayCard').className = `card today${dark ? ' ' + (dark.level === 'CRIT' ? 'crit' : 'warn') : ''}`;
 
   const rows = GasClient
     ? ((LIVE && LIVE.rows) ? LIVE.rows : GasClient.todayRows({ buckets: null, stockRisk: liveContext().stockRisk, monitor: MODEL.monitor || null }))
@@ -1167,7 +1174,6 @@ function openTrackingSheet() {
 }
 
 $('#todayRefresh').addEventListener('click', () => { refreshNow(true); });
-$('#sysLine').addEventListener('click', openHealthSheet);
 $('#tabsToggle').addEventListener('click', () => {
   TABS_OPEN = !TABS_OPEN;
   $('#tabs').classList.toggle('show-folded', TABS_OPEN);
