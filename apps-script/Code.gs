@@ -55,7 +55,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 // 2026-12-14 지휘 구조 확정(레이 님 19:10) — 역할 칩(@총괄보조·@조사·@비교문서·@생활·@홍보) + 자동 배정,
 //              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
-const SERVER_VERSION = '2026-12-14.chief-roles';
+// 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
+const SERVER_VERSION = '2026-12-15.duet-name';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
