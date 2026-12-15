@@ -465,6 +465,7 @@
       claims: snap.claims ? snap.claims.map(mapClaim) : null,
       buckets: buckets,
       rows: todayRows({ buckets: buckets, stockRisk: ctx.stockRisk, monitor: ctx.monitor, openingDate: ctx.openingDate, now: now }),
+      recentLogs: (health && health.recentLogs) || [],
       errors: snap.errors || [],
       live: !!(snap.orders || snap.health),
     };

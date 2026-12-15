@@ -1141,6 +1141,7 @@ function openHealthSheet() {
     <p class="note">말이 아니라 시트에 적힌 사실입니다. 값이 없으면 “미확인”으로 둡니다.</p>
     ${lines.length ? lines.map((l) => `<div class="hline"><span class="k">${esc(l.label)}</span><span class="t">${esc(l.text)}</span><span class="pill ${LEVEL_CLASS[l.level] || 'mute'}">${LEVEL_TEXT[l.level] || l.level}</span></div>`).join('') : '<p class="muted">상태를 계산할 수 없습니다.</p>'}
     ${alerts ? `<p class="note">최근 24시간 오류 <b>${alerts.total}건</b>${alerts.byCode && alerts.byCode.length ? ' · ' + alerts.byCode.map((c) => esc(c.code) + ' ' + c.count24h + '건').join(' · ') : ''}${alerts.latest ? '<br>최신: ' + esc(alerts.latest.ts) + ' ' + esc(alerts.latest.code) : ''}</p>` : ''}
+    ${(LIVE && LIVE.recentLogs && LIVE.recentLogs.length) ? `<p class="note" style="margin-top:10px"><b>최근 실행 기록</b></p>` + LIVE.recentLogs.map((l) => `<div class="hline"><span class="k">${esc(String(l.ts).slice(5, 16))}</span><span class="t">${esc(l.action || l.job)}${l.detail ? ' — ' + esc(l.detail) : ''}</span><span class="pill ${l.ok === 'FALSE' ? 'crit' : l.level === 'WARN' ? 'warn' : 'mute'}">${esc(l.level || (l.ok === 'FALSE' ? 'FAIL' : 'OK'))}</span></div>`).join('') : ''}
     ${h && h.sheetUrl ? `<a class="btn primary block" href="${esc(h.sheetUrl)}" target="_blank" rel="noopener" style="margin-top:9px">사업장부 시트 열기</a>` : ''}
     <button class="btn ghost block" id="healthRefresh" style="margin-top:6px">지금 다시 읽기(캐시 무시)</button>`);
   const b = $('#healthRefresh');
