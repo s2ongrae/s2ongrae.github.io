@@ -100,13 +100,65 @@
     }).join('') + '</ul>';
   }
 
-  function view(d, now) {
+  /** 사람이 고친 할 일이 있으면 그것, 없으면 노트북이 보낸 초안 */
+  function noteOf(p, notes) {
+    var n = notes && notes[p.id], d = p.draft || {};
+    if (n) return { next: n.next || [], blocked: n.blocked || [], at: n.at || '', draft: false };
+    return { next: (d.next || []).map(function (t) { return { t: t, done: false }; }), blocked: d.blocked || [], at: '', draft: true };
+  }
+  function link(url, text) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text) + '</a>' : esc(text); }
+  function projectHtml(p, notes, now, editId) {
+    var n = noteOf(p, notes), h = '<article class="pj" data-id="' + esc(p.id) + '"><div class="pj-h"><h3>' + esc(p.name) + '</h3>';
+    if (editId === p.id) {
+      var open = n.next.filter(function (x) { return !x.done; }).map(function (x) { return x.t; });
+      return h + '</div><label>다음 할 일 (한 줄에 하나)<textarea data-f="next" rows="5">' + esc(open.join('\n')) + '</textarea></label>' +
+        '<label>막힌 것 (한 줄에 하나)<textarea data-f="blocked" rows="3">' + esc(n.blocked.join('\n')) + '</textarea></label>' +
+        '<p class="t-bad" data-f="msg" role="alert"></p><div class="acts"><button type="button" class="btn" data-act="save">저장</button><button type="button" class="lnk" data-act="cancel">취소</button></div></article>';
+    }
+    h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
+    if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-warn">' + esc(t) + '</li>'; }).join('') + '</ul>';
+    h += '<p class="sub">다음 할 일' + (n.draft && n.next.length ? ' (클로드 초안)' : '') + '</p>';
+    h += n.next.length ? '<ul class="ck">' + n.next.map(function (x, i) {
+      return '<li><label><input type="checkbox" data-act="tick" data-i="' + i + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' + esc(x.t) + '</span></label></li>';
+    }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
+    h += '<p class="sub">진행 중</p>';
+    if (p.state !== 'ok') return h + na(p) + '</article>';
+    h += p.prs && p.prs.length ? '<ul>' + p.prs.slice(0, 3).map(function (x) { return li(link(x.url, '#' + x.n + ' ' + x.title), '', '', esc(ago(x.at, now)) + ' 바뀜'); }).join('') + '</ul>' +
+      (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '') : '<p class="note">열려 있는 PR이 없어요.</p>';
+    return h + '<p class="note">' + (p.last ? '마지막 작업 ' + esc(ago(p.last.at, now)) + ': ' + link(p.last.url, p.last.title) + '<br>' : '') + '최근 7일 작업 ' + num(p.week) + '건</p></article>';
+  }
+
+  /** 직접 적는 한도 — hours 가 지나면 흐리게. month: 달이 바뀌면 지난달 값이라고 말한다 */
+  var MANUAL = [
+    { id: 'gemini_app_5h', name: '제미나이 앱 · 5시간', unit: '% 사용', hours: 5, max: 100, url: 'https://gemini.google.com/', where: '제미나이 앱 메뉴의 사용량' },
+    { id: 'gemini_app_week', name: '제미나이 앱 · 주간', unit: '% 사용', hours: 48, max: 100, url: 'https://gemini.google.com/', where: '제미나이 앱 메뉴의 사용량' },
+    { id: 'flow_credits', name: 'Flow 크레딧', unit: ' 남음', hours: 72, url: 'https://labs.google/flow', where: 'Flow 오른쪽 위 프로필', month: true },
+    { id: 'claude_api_usd', name: '클로드 API 이번 달', unit: '달러 사용', hours: 72, url: 'https://platform.claude.com/', where: '클로드 콘솔의 비용', month: true },
+    { id: 'gcp_krw', name: 'GCP 이번 달', unit: '원 사용', hours: 72, url: 'https://console.cloud.google.com/billing', where: '구글 클라우드 결제 보고서', month: true }
+  ];
+  function kstMonth(t) { return new Date(t + 9 * 3600e3).toISOString().slice(0, 7); }
+  function manualHtml(manual, now, editM) {
+    return '<ul class="mn">' + MANUAL.map(function (m) {
+      var v = manual && manual[m.id], t = v ? ms(v.at) : null, link1 = link(m.url, m.where);
+      if (editM === m.id) {
+        return '<li data-m="' + m.id + '"><label>' + esc(m.name) + '<input type="number" inputmode="decimal" min="0"' + (m.max ? ' max="' + m.max + '"' : '') + ' step="any" value="' + (v ? esc(v.value) : '') + '"></label>' +
+          '<span class="acts"><button type="button" class="btn" data-act="m-save">저장</button><button type="button" class="lnk" data-act="m-cancel">취소</button></span></li>';
+      }
+      var oldMonth = v && m.month && t !== null && kstMonth(t) !== kstMonth(now), old = !v || t === null || oldMonth || now - t > m.hours * 60 * MIN;
+      return '<li data-m="' + m.id + '"><span>' + esc(m.name) + '<small>' + (v ? esc(ago(v.at, now)) + ' 적음' + (oldMonth ? ' (지난달 값)' : '') + ' · ' : '') + link1 + '</small></span>' +
+        '<span class="mv"><b class="' + (v ? (old ? 'stale' : '') : 't-na') + '">' + (v ? num(v.value) + esc(m.unit) : '확인 안 됨') + '</b><button type="button" class="lnk" data-act="m-edit" aria-label="' + esc(m.name) + ' 적기">적기</button></span></li>';
+    }).join('') + '</ul>';
+  }
+
+  function view(d, now, editId, editM) {
     var b = d.board, st = isStale(b, now) ? ' stale' : '';
     var t = todo(d, now);
     var h = '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
       ? '<ul>' + t.map(function (x) { return '<li class="t-' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>'
       : '<p class="t-ok">지금 챙길 것이 없어요.</p>') + '</section>';
+    if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId); }).join('') + '</div></section>';
     h += '<section class="wide"><h2>AI 한도</h2><div class="ai' + st + '">' + (b && b.ai && b.ai.length ? b.ai.map(function (a) { return aiHtml(a, now); }).join('') : na()) + '</div></section>';
+    h += '<section class="wide"><h2>직접 적는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 화면에서 본 숫자를 적어 두면 여기서 같이 볼 수 있어요.</p>' + manualHtml(d.manual, now, editM) + '<p class="t-bad" id="m-msg" role="alert"></p></section>';
 
     var sites = (d.sites && d.sites.items) || [];
     h += '<section><h2>플래너북 서버</h2><ul>' + sites.map(function (s) {
@@ -159,29 +211,95 @@
     return /알 수 없는 요청/.test(String(d.error || '')) ? 'old' : 'net';
   }
 
-  root.BoardView = { view: view, todo: todo, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
+  root.BoardView = { view: view, todo: todo, noteOf: noteOf, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
   if (!root.document || !root.document.getElementById('main')) return;
 
   var $ = function (id) { return root.document.getElementById(id); };
-  var busy = false, data = null, lastAt = 0;
+  var busy = false, data = null, lastAt = 0, editId = '', editM = '';
   function ls(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
   function paint() {
     var now = Date.now();
-    $('main').innerHTML = view(data, now);
+    $('main').innerHTML = view(data, now, editId, editM);
     $('stamp').textContent = data.board ? '노트북 보고 ' + ago(data.board.at, now) : '노트북 보고 없음';
   }
+  function auth(body) {
+    var key = ls('portal_server_key');
+    if (key) body.key = key; else body.session = root.GisClient.session();
+    return body;
+  }
+  function saveNote(p, next, blocked, fail) {
+    if (busy) { fail('잠시 뒤 다시 눌러 주세요.'); return; }
+    busy = true;
+    root.GisClient.post(root.GisClient.url(), auth({ action: 'board_note', id: p.id, next: next, blocked: blocked, base: noteOf(p, data.notes).at })).then(function (r) {
+      if (!r.ok) { fail(r.code === 'conflict' ? r.error : errKind(r) === 'auth' ? MSG.auth : '저장하지 못했어요. 다시 해 주세요.'); return; }
+      data.notes = data.notes || {}; data.notes[p.id] = r.note;
+      if (editId === p.id) editId = '';
+      paintKeep();
+    }).catch(function () { fail('서버에 연결하지 못해 저장하지 않았어요.'); }).then(function () { busy = false; });
+  }
+  /** 다른 카드를 고치는 중이면 적던 글을 지키고 다시 그린다 */
+  function paintKeep() {
+    var keep = {}, box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
+    var mi = editM && root.document.querySelector('[data-m="' + editM + '"] input'), mv = mi ? mi.value : null;
+    if (box) box.querySelectorAll('textarea').forEach(function (t) { keep[t.dataset.f] = t.value; });
+    paint();
+    mi = mv !== null && editM && root.document.querySelector('[data-m="' + editM + '"] input'); if (mi) mi.value = mv;
+    box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
+    if (box) box.querySelectorAll('textarea').forEach(function (t) { if (t.dataset.f in keep) t.value = keep[t.dataset.f]; });
+  }
+  function lines(v) { return String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function manualAct(el, id) {
+    var act = el.dataset.act, row = el.closest('[data-m]');
+    if (act !== 'm-save') {
+      editM = act === 'm-edit' ? id : ''; paintKeep();
+      var inp = root.document.querySelector('[data-m="' + id + '"] input'); if (inp) inp.focus();
+      return;
+    }
+    var raw = row.querySelector('input').value.trim(), say = function (m) { $('m-msg').textContent = m; };
+    var m = MANUAL.filter(function (x) { return x.id === id; })[0], v = raw === '' ? null : Number(raw);
+    if (v !== null && !(v >= 0 && v <= (m.max || 1e10))) { say(m.max ? '0부터 ' + m.max + ' 사이로 적어 주세요.' : '0 이상의 숫자로 적어 주세요.'); return; }
+    if (busy) { say('잠시 뒤 다시 눌러 주세요.'); return; }
+    busy = true;
+    root.GisClient.post(root.GisClient.url(), auth({ action: 'board_manual', id: id, value: v })).then(function (r) {
+      if (!r.ok) { say(errKind(r) === 'auth' ? MSG.auth : '저장하지 못했어요. 숫자를 확인하고 다시 해 주세요.'); return; }
+      data.manual = r.manual || {}; editM = ''; paintKeep();
+    }).catch(function () { say('서버에 연결하지 못해 저장하지 않았어요.'); }).then(function () { busy = false; });
+  }
+  $('main').addEventListener('keydown', function (e) {
+    var row = e.key === 'Enter' && e.target.closest('[data-m]'), b = row && e.target.tagName === 'INPUT' && row.querySelector('[data-act="m-save"]');
+    if (b) b.click();
+  });
+  $('main').addEventListener('click', function (e) {
+    var mel = e.target.closest('[data-act^="m-"]');
+    if (mel && data) { manualAct(mel, mel.closest('[data-m]').dataset.m); return; }
+    var el = e.target.closest('[data-act]'), card = el && el.closest('.pj');
+    if (!card || !data) return;
+    var p = data.board.projects.filter(function (x) { return x.id === card.dataset.id; })[0], act = el.dataset.act;
+    if (!p) return;
+    var n = noteOf(p, data.notes);
+    if (act === 'edit') {
+      if (editId && editId !== p.id && !root.confirm('고치던 내용을 버릴까요?')) return;
+      editId = p.id; paintKeep();
+      var ta = root.document.querySelector('.pj[data-id="' + p.id + '"] textarea'); if (ta) ta.focus();
+    } else if (act === 'cancel') { editId = ''; paintKeep(); }
+    else if (act === 'save') {
+      var get = function (f) { return card.querySelector('[data-f="' + f + '"]'); };
+      saveNote(p, lines(get('next').value).map(function (t) { return { t: t, done: false }; }), lines(get('blocked').value), function (m) { get('msg').textContent = m; });
+    } else if (act === 'tick') {
+      var i = Number(el.dataset.i);
+      saveNote(p, n.next.map(function (x, k) { return { t: x.t, done: k === i ? el.checked : !!x.done }; }), n.blocked, function (m) { el.checked = !el.checked; $('stamp').textContent = m; });
+    }
+  });
   function load(force) {
     if (busy) return;
     var url = root.GisClient.url(), key = ls('portal_server_key'), session = root.GisClient.session();
     if (!url || (!key && !session)) { $('main').innerHTML = gate('noconfig'); $('stamp').textContent = '로그인 전'; return; }
     busy = true; $('refresh').disabled = true;
-    var body = { action: 'board_get', force: !!force };
-    if (key) body.key = key; else body.session = session;
-    root.GisClient.post(url, body).then(function (d) {
+    root.GisClient.post(url, auth({ action: 'board_get', force: !!force })).then(function (d) {
       if (!d.ok) { data = null; $('main').innerHTML = gate(errKind(d)); $('stamp').textContent = '불러오지 못함'; return; }
-      data = d; lastAt = Date.now(); paint();
+      data = d; lastAt = Date.now(); paintKeep();
     }).catch(function () {
-      if (data) { paint(); $('stamp').textContent = '새로고침 실패 · ' + $('stamp').textContent; }
+      if (data) { paintKeep(); $('stamp').textContent = '새로고침 실패 · ' + $('stamp').textContent; }
       else { $('main').innerHTML = gate('net'); $('stamp').textContent = '불러오지 못함'; }
     }).then(function () { busy = false; $('refresh').disabled = false; });
   }
