@@ -26,6 +26,15 @@ const LS = {
   resale: 'myohan.v3.resale',
 };
 
+/* 이벤트 배선은 '요소가 있으면 건다'로 한다. 캐시 때문에 HTML 과 JS 버전이 어긋나면
+ * querySelector 가 null 을 주는데, 그때 null.addEventListener 로 스크립트 전체가 죽어
+ * 화면이 백지가 된다(2026-12-15 실측). 요소가 없으면 그 배선만 건너뛴다. */
+function on(sel, type, fn) {
+  const el = $(sel);
+  if (el) el.addEventListener(type, fn);
+  return el;
+}
+
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,7 +103,7 @@ function openSheet(html) {
   $('#sheet').hidden = false;
   $('#sheetClose').onclick = () => { $('#sheet').hidden = true; };
 }
-$('#sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('#sheet').hidden = true; });
+on('#sheet', 'click', (ev) => { if (ev.target.id === 'sheet') $('#sheet').hidden = true; });
 
 /* ─────────────── 암호 해제 · 부팅 ─────────────── */
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -157,7 +166,7 @@ async function boot() {
   showLock('');
 }
 
-$('#lockForm').addEventListener('submit', async (ev) => {
+on('#lockForm', 'submit', async (ev) => {
   ev.preventDefault();
   const pass = $('#pass').value;
   if (!pass) return;
@@ -181,7 +190,7 @@ $('#lockForm').addEventListener('submit', async (ev) => {
   }
 });
 
-$('#lockBtn').addEventListener('click', () => {
+on('#lockBtn', 'click', () => {
   if (confirm('잠글까요? 이 기기에 기억된 암호도 지웁니다.')) {
     localStorage.removeItem(LS.pass);
     showLock('');
@@ -1027,7 +1036,7 @@ function resaleSellSheet(assetId) {
     $('#rsSellNet').textContent = won(net);
     $('#rsSellMargin').textContent = pct(price ? Core.trunc2((net / price) * 100) : null);
   };
-  $('#rsSellPrice').addEventListener('input', calc);
+  on('#rsSellPrice', 'input', calc);
   calc();
   $('#rsSellSave').onclick = () => {
     const price = num($('#rsSellPrice').value);
@@ -1173,8 +1182,8 @@ function openTrackingSheet() {
     ${url ? `<a class="btn primary block" href="${esc(url)}" target="_blank" rel="noopener">사업장부 시트 열기</a>` : '<p class="muted" style="font-size:12px">시트 주소를 알려면 GAS 를 먼저 연결해야 합니다.</p>'}`);
 }
 
-$('#todayRefresh').addEventListener('click', () => { refreshNow(true); });
-$('#tabsToggle').addEventListener('click', () => {
+on('#todayRefresh', 'click', () => { refreshNow(true); });
+on('#tabsToggle', 'click', () => {
   TABS_OPEN = !TABS_OPEN;
   $('#tabs').classList.toggle('show-folded', TABS_OPEN);
 });
@@ -1190,7 +1199,7 @@ document.addEventListener('click', (ev) => {
 });
 
 /* GAS 연결 — URL·기기키는 이 기기에만 저장하고 화면에는 가린 값만 보인다 */
-$('#gasSave').addEventListener('click', async () => {
+on('#gasSave', 'click', async () => {
   if (!GasClient) { toast('gas_client.js 가 없습니다'); return; }
   const cfg = GasClient.normalizeConfig({ url: $('#gasUrl').value, key: $('#gasKey').value, source: 'device' });
   if (!cfg.ok) {
@@ -1205,7 +1214,7 @@ $('#gasSave').addEventListener('click', async () => {
   if (!r) toast('저장은 했지만 조회가 실패했습니다 — URL·키·배포 권한을 확인하세요');
 });
 
-$('#gasTest').addEventListener('click', async () => {
+on('#gasTest', 'click', async () => {
   if (!GasClient) { toast('gas_client.js 가 없습니다'); return; }
   const typed = GasClient.normalizeConfig({ url: $('#gasUrl').value, key: $('#gasKey').value });
   const cfg = typed.ok ? typed : gasConfig();
@@ -1220,7 +1229,7 @@ $('#gasTest').addEventListener('click', async () => {
   }
 });
 
-$('#gasClear').addEventListener('click', () => {
+on('#gasClear', 'click', () => {
   if (!GasClient) return;
   if (!confirm('이 기기에 저장한 GAS URL·기기키를 지울까요? (암호문 안 설정은 그대로입니다)')) return;
   localStorage.removeItem(GasClient.CFG_KEY);
@@ -1259,19 +1268,19 @@ function goTab(name) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-$('#tabs').addEventListener('click', (ev) => {
+on('#tabs', 'click', (ev) => {
   const b = ev.target.closest('button[data-go]');
   if (b) goTab(b.dataset.go);
 });
 
-$('#maskBtn').addEventListener('click', () => {
+on('#maskBtn', 'click', () => {
   MASK = !MASK;
   writeLS(LS.mask, MASK);
   renderAll();
   toast(MASK ? '금액을 가립니다' : '금액을 보여 줍니다');
 });
 
-$('#refreshInfo').addEventListener('click', () => {
+on('#refreshInfo', 'click', () => {
   openSheet(`<h3>데이터 갱신 안내</h3>
     <p><b>주문·클레임</b>은 시트에서 바로 읽습니다(<b>5분 캐시</b>, 마지막 조회 ${esc(LIVE_AT ? new Date(LIVE_AT).toLocaleString('ko-KR') : '—')}). 새로 읽으려면 홈의 <b>새로고침</b>을 누르세요.</p>
     <p><b>상품·마진·품절</b>은 화면 빌드 <b>${esc(MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—')}</b> 기준입니다. 도매의신 숫자는 하루 두 번(09:00·18:00) 감시한 스냅샷이고, <b>${esc(String((MODEL.thresholds && MODEL.thresholds.staleWarnHours) || 16))}시간</b>이 지나면 흐려집니다.</p>
@@ -1390,13 +1399,13 @@ function measureSheet(key) {
   };
 }
 
-$('#storeMode').addEventListener('change', (e) => {
+on('#storeMode', 'change', (e) => {
   STORE_MODE = e.target.value;
   writeLS(LS.storeMode, STORE_MODE);
   renderAll();
   toast(STORE_MODE === 'PRE_OPEN_PREP' ? '오픈 준비 모드' : '실운영 모드');
 });
-$('#dataMode').addEventListener('change', (e) => {
+on('#dataMode', 'change', (e) => {
   DATA_MODE = e.target.value;
   writeLS(LS.dataMode, DATA_MODE);
   renderAll();
@@ -1429,16 +1438,16 @@ function applyUpload(res, label) {
   toast(`${res.rows.length}일 치를 읽었습니다`);
 }
 
-$('#inflowFile').addEventListener('change', (e) => { handleFile(e.target.files && e.target.files[0]); e.target.value = ''; });
+on('#inflowFile', 'change', (e) => { handleFile(e.target.files && e.target.files[0]); e.target.value = ''; });
 
-$('#inflowParse').addEventListener('click', async () => {
+on('#inflowParse', 'click', async () => {
   const text = $('#inflowPaste').value.trim();
   if (!text) { toast('붙여넣은 표가 없습니다'); return; }
   const res = await window.V3Upload.parseFile({ text });
   applyUpload(res, '붙여넣기');
 });
 
-$('#inflowUseDemo').addEventListener('click', () => {
+on('#inflowUseDemo', 'click', () => {
   UPLOAD = null;
   localStorage.removeItem(LS.traffic);
   renderAll(); // 다른 탭(홈 KPI)도 데모로 돌아가야 한다
@@ -1448,26 +1457,26 @@ $('#inflowUseDemo').addEventListener('click', () => {
 
 /* 클레임 계산기 */
 ['clType', 'clFault', 'clGrade', 'clSale', 'clSupply', 'clProfit', 'clFee'].forEach((id) => {
-  $('#' + id).addEventListener('input', calcClaim);
-  $('#' + id).addEventListener('change', calcClaim);
+  on('#' + id, 'input', calcClaim);
+  on('#' + id, 'change', calcClaim);
 });
 
 /* 마진 계산기 */
-$('#cPick').addEventListener('change', (e) => {
+on('#cPick', 'change', (e) => {
   const i = Number(e.target.value);
   if (Number.isInteger(i) && MODEL.skus[i]) fillMargin(MODEL.skus[i]);
 });
 ['cSale', 'cSupply', 'cShip', 'cReturn'].forEach((id) => {
-  $('#' + id).addEventListener('input', calcMargin);
+  on('#' + id, 'input', calcMargin);
 });
 
 /* 채널 정리 · 번개 계산기 */
-$('#resaleAdd').addEventListener('click', resaleAddSheet);
-['rsPrice', 'rsCogs'].forEach((id) => $('#' + id).addEventListener('input', resaleCalc));
-['rsCat', 'rsShip'].forEach((id) => $('#' + id).addEventListener('change', resaleCalc));
+on('#resaleAdd', 'click', resaleAddSheet);
+['rsPrice', 'rsCogs'].forEach((id) => on('#' + id, 'input', resaleCalc));
+['rsCat', 'rsShip'].forEach((id) => on('#' + id, 'change', resaleCalc));
 
 /* 일일 마감 */
-$('#dSave').addEventListener('click', () => {
+on('#dSave', 'click', () => {
   const date = $('#dDate').value || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const entry = { date, orders: Number($('#dOrders').value) || 0, sales: Number($('#dSales').value) || 0, returns: Number($('#dReturns').value) || 0 };
   const all = readLS(LS.closing, []);
@@ -1480,8 +1489,8 @@ $('#dSave').addEventListener('click', () => {
   renderSettle(view());
   toast(`${date.slice(5)} 마감 저장`);
 });
-$('#dDate').addEventListener('change', renderClosing);
-$('#main').addEventListener('change', (ev) => {
+on('#dDate', 'change', renderClosing);
+on('#main', 'change', (ev) => {
   if (ev.target && ev.target.id === 'g45input') {
     writeLS(LS.orders45, Math.max(0, Math.min(99, Number(ev.target.value) || 0)));
     render45(view());
@@ -1507,4 +1516,9 @@ boot().then(() => {
   if (['home', 'inflow', 'orders', 'claims', 'products', 'sourcing', 'settle', 'settings'].includes(last)) goTab(last);
   // 시트 직결(P0-3) — 첫 화면을 먼저 그린 뒤 백그라운드로 읽는다(암호 해제·렌더를 막지 않는다).
   refreshLive().catch(() => {});
+}).catch((err) => {
+  // 어떤 이유로든 여는 데 실패하면 백지 대신 이유를 보여 준다.
+  try {
+    showLock('화면을 여는 중 오류가 났습니다 — 새로고침해 주세요. (' + String((err && err.message) || err).slice(0, 80) + ')');
+  } catch (e) { /* 잠금 화면조차 못 그리면 브라우저 콘솔에 남는다 */ }
 });
