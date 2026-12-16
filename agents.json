@@ -737,6 +737,51 @@
       ],
       "autoApproved": [],
       "track": "dev"
+    },
+    {
+      "id": "bird",
+      "name": "버드",
+      "icon": "🐦",
+      "color": "bird",
+      "portalRole": "비서",
+      "roomRole": "버드 · 네이버 전담",
+      "duty": "버드(Bird) — 네이버 생태계 전담: 쇼핑·스마트스토어·플레이스·예약·지도·네이버페이 조회·비교",
+      "sub": "버드 · 네이버 Bird (bird) — 드라이브 15분 브리지",
+      "group": "일일",
+      "reset": "daily04",
+      "quota": true,
+      "mention": true,
+      "builtin": true,
+      "secondary": false,
+      "aliases": [
+        "버드",
+        "bird"
+      ],
+      "roomAliases": [
+        "버드",
+        "bird"
+      ],
+      "targetNames": [
+        "버드"
+      ],
+      "mark": {
+        "c": "mk-bird",
+        "g": "bird",
+        "n": 1
+      },
+      "roomOrder": 15,
+      "briefOrder": 15,
+      "relay": false,
+      "keyDropdown": false,
+      "cycle": "15m(drive)",
+      "strengths": [
+        "네이버 생태계",
+        "쇼핑·스마트스토어",
+        "플레이스·예약·지도",
+        "네이버페이 조회"
+      ],
+      "autoApproved": [],
+      "track": "local"
     }
   ],
   "engineChips": [

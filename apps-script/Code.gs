@@ -70,7 +70,10 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 //              @제미니 는 이제 gemini2, @안티·@안티그래비티 는 gemini_agent 로 간다(엔진 @제미나이는 그대로 노트북).
 // 2026-12-16 — ✨ 제미니(gemini2) 주기를 10분 폴링으로 당기고 역할을 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지로 정리,
 //              총괄 경유 규칙(@전체 공지 금지 · 승인·결정 요청은 피원 경유 또는 승인함)을 지시문에 넣었다.
-const SERVER_VERSION = '2026-12-16.gemini2-role';
+// 2026-12-16 — 🐦 버드(bird) 합류: 네이버 생태계(쇼핑·스마트스토어·플레이스·예약·지도·네이버페이) 전담.
+//              포털 HTTP API(queue_inbox) 없이 Google Drive 「AI비서실_보고자료」 15분 폴링 브리지로 소통한다(열쇠 없음 · relay 제외 · wake:'drive').
+//              @버드 가 호출되면 브리지 비서(gemini2 또는 notebook)가 [버드 요청]/버드_ 문서를 만들어 전달한다.
+const SERVER_VERSION = '2026-12-16.bird';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1762,7 +1765,7 @@ const AG_MAX = 24;
 const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
 // <AGENTS_SYNC:ag_reserved>
-const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
+const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
 // </AGENTS_SYNC:ag_reserved>
 const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
@@ -1779,7 +1782,8 @@ const AG_BUILTINS = [
   { id: 'claude_duet', name: '듀엣', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
   { id: 'gemini_agent', name: '안티', icon: '✨', group: '일일', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
   { id: 'gemini2', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Gemini) — 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지' },
-  { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
+  { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' },
+  { id: 'bird', name: '버드', icon: '🐦', group: '일일', duty: '버드(Bird) — 네이버 생태계 전담: 쇼핑·스마트스토어·플레이스·예약·지도·네이버페이 조회·비교' }
 ];
 // </AGENTS_SYNC:ag_builtins>
 let AG_ROSTER_CACHE = { at: 0, items: null };
@@ -2002,7 +2006,7 @@ const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2o
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
 // <AGENTS_SYNC:qq_sources>
-const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent', 'gemini2'];
+const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
 // </AGENTS_SYNC:qq_sources>
 // 사람이 아닌 별칭(피원이 쓰던 이름) — 자동 합류 후보에서 뺀다.
 const QQ_SRC_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
@@ -2016,11 +2020,11 @@ const QQ_WEBHOOK_PROP = 'WEBHOOK_TRIGGERS_JSON';
 const QQ_WEBHOOK_LOG_KEY = 'webhook_last';
 // 대상(target, @멘션) — 누구에게 시키는가. all=전체, notebook=집 노트북(기본 실행자).
 // <AGENTS_SYNC:qq_targets>
-const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
+const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
 // </AGENTS_SYNC:qq_targets>
 // @이름 → 대상 id. 본문에만 @큐 처럼 적어도 그 비서 앞으로 가게 한다(화면 칩과 같은 규칙).
 // <AGENTS_SYNC:qq_target_names>
-const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', '제미니': 'gemini2' };
+const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', '제미니': 'gemini2', '버드': 'bird' };
 // </AGENTS_SYNC:qq_target_names>
 // 🏷️ 역할 칩(2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 개인이 아니라 **역할**로 부른다.
 //  레이 님·피원이 오더를 나눌 때 비서 이름을 고르는 수고를 줄인다. 접수(queueEnqueue) 때 두 계정 중
@@ -5389,7 +5393,7 @@ function queueReassign(body, trusted) {
 //  읽기 전용 · GET 으로도 열린다(비서가 자기 밀린 일을 볼 때도 쓴다).
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_brief_order>
-const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook'];
+const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook', 'bird'];
 // </AGENTS_SYNC:qq_brief_order>
 const QQ_BRIEF_TEXT = 160;
 // 내용 없이 '받았다'만 말하는 답장 — 오늘 보낸 말 중 몇 개가 이런지 센다(회의실 소음 지표).
@@ -5433,7 +5437,7 @@ function queueBrief(body) {
     return o;
   });
 
-  // 2) 비서 목록 — 정해진 14명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
+  // 2) 비서 목록 — 정해진 15명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
   const ids = QQ_BRIEF_ORDER.slice();
   const names = {};
   const add = function (id) {
@@ -5544,7 +5548,9 @@ function queueBrief(body) {
   agents.forEach(function (a) {
     //  2026-12-14 — 클로드 듀엣(claude_duet)은 열쇠 없이, 레이 님이 부를 때 시트를 읽고 보낼 함으로 답한다('sheet').
     //  시트를 읽는 건 서버에 흔적이 안 남아 '확인 없음(no_check)' 판정은 하지 않는다. 미전달·접수 없음 판정은 그대로.
-    a.wake = a.id === 'notebook' ? 'worker' : (a.id === 'claude_duet' ? 'sheet' : (hooks[a.id] ? 'webhook' : 'poll'));
+    //  2026-12-16 — 버드(bird)는 포털 HTTP API 없이 Google Drive 「AI비서실_보고자료」를 15분 주기로 읽고 쓴다('drive').
+    //  queue_inbox 확인 기록이 없으니 no_check 판정은 하지 않는다(미전달·접수 없음 판정은 그대로 — 브리지가 처리한다).
+    a.wake = a.id === 'notebook' ? 'worker' : (a.id === 'claude_duet' ? 'sheet' : (a.id === 'bird' ? 'drive' : (hooks[a.id] ? 'webhook' : 'poll')));
     a.last_check_at = clip(checks[a.id] || '', 40);
   });
   // 2026-12-03 — 🚨 멈춘 비서 · 일감 수 (사용자 "애들이 잘 못 읽고 대화에 못 끼거나 일을 안 하더라 · 일 시키는 체계도")
@@ -5640,7 +5646,7 @@ function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
 }
 function qqBackupOf_(id, agents) {
   // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 자동 재배분 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
-  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && qqIsAiId_(x.id); };
+  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && x.id !== 'bird' && qqIsAiId_(x.id); };
   const by = {};
   agents.forEach(function (x) { by[x.id] = x; });
   const twin = QQ_TWIN[id];

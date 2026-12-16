@@ -1193,9 +1193,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   const agItems = () => post({action: 'agents_get', key: KS}).items;
   const cust = () => agItems().filter(x => !x.builtin);
 
-  // ① 기본 참여자 11명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28 · 2026-12-10 뮤원·뮤투 · 2026-12-14 클로드·안티 · 2026-12-16 제미니(gemini2))
+  // ① 기본 참여자 12명은 서버가 이름·담당(duty)까지 알고 있다(2026-11-25 v28 · 2026-12-10 뮤원·뮤투 · 2026-12-14 클로드·안티 · 2026-12-16 제미니(gemini2)·버드)
   let r = post({action: 'agents_get', key: KS});
-  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 11 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 11명만');
+  ok(r.ok === true && Array.isArray(r.items) && r.items.length === 12 && r.items.every(x => x.builtin === true), '처음엔 기본 참여자 12명만');
   ok(r.items.every(x => /^[a-z0-9_-]{2,12}$/.test(x.id) && typeof x.duty === 'string' && x.duty.length > 5), '기본 참여자 모두 담당(duty)이 있다');
   const museRow = r.items.filter(x => x.id === 'muse')[0] || {};
   ok(museRow.name === '뮤원' && museRow.icon === '🎵' && /뮤즈/.test(museRow.duty || ''), '뮤원(muse)이 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
@@ -1211,6 +1211,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   // 2026-12-16 — 새 제미니(gemini2). 표시명 제미니 · 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지
   const g2Row = r.items.filter(x => x.id === 'gemini2')[0] || {};
   ok(g2Row.name === '제미니' && g2Row.icon === '✨' && /심층 리서치·교차검증/.test(g2Row.duty || ''), '제미니(gemini2)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
+  // 2026-12-16 — 버드(bird). 네이버 생태계 전담 · Drive 15분 브리지(포털 HTTP API 없음)
+  const bdRow = r.items.filter(x => x.id === 'bird')[0] || {};
+  ok(bdRow.name === '버드' && bdRow.icon === '🐦' && /네이버 생태계/.test(bdRow.duty || '') && /쇼핑·스마트스토어/.test(bdRow.duty || ''), '버드(bird)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
   ok(!r.items.some(x => x.id === 'claude') && !r.items.some(x => x.id === 'agy') && !r.items.some(x => x.id === 'gemini'), '엔진(claude·agy·gemini)은 비서 명부에 들어오지 않는다 — 클로드 듀엣·제미니와 섞이지 않는다');
   ok(r.max === 24, '명부 상한(24명)을 알려준다');
 
@@ -1294,9 +1297,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.sources_seen.indexOf('portal') < 0, '내(portal) 말은 합류 후보가 아니다');
   ok(r.sources_seen.indexOf('cue2') >= 0, '새 비서(cue2)도 큐에 말을 걸면 후보로 온다');
   ok(r.sources_seen.indexOf('pickle') < 0, '피원 별칭(pickle)은 사람이 아니라 후보에서 뺀다');
-  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2']),
-    'targets 목록에 큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니가 들어간다');
-  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0 && r.sources.indexOf('muse2') >= 0 && r.sources.indexOf('claude_duet') >= 0 && r.sources.indexOf('gemini_agent') >= 0 && r.sources.indexOf('gemini2') >= 0, 'sources 목록에도 들어간다');
+  ok(JSON.stringify(r.targets) === JSON.stringify(['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']),
+    'targets 목록에 큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니·버드가 들어간다');
+  ok(r.sources.indexOf('cue') >= 0 && r.sources.indexOf('keyring') >= 0 && r.sources.indexOf('muse') >= 0 && r.sources.indexOf('muse2') >= 0 && r.sources.indexOf('claude_duet') >= 0 && r.sources.indexOf('gemini_agent') >= 0 && r.sources.indexOf('gemini2') >= 0 && r.sources.indexOf('bird') >= 0, 'sources 목록에도 들어간다');
 
   // ⑨ 본문에 @이름만 적어도 그 비서 앞으로 — 화면 칩과 같은 규칙(서버도 한 번 더 본다)
   const enq = (prompt, extra) => post(Object.assign({action: 'queue_enqueue', key: KS, type: 'claude_prompt',
@@ -1365,6 +1368,11 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.item.target === 'gemini_agent', '@gemini_agent(영문 id) → gemini_agent');
   r = enq('@gemini2 상태');
   ok(r.item.target === 'gemini2', '@gemini2(영문 id) → gemini2');
+  // 2026-12-16 — @버드 → bird (Drive 15분 브리지 — 포털 HTTP API 없음)
+  r = enq('@버드 네이버 쇼핑 최저가 비교해줘');
+  ok(r.item.target === 'bird', '@버드 → target=bird(네이버 전담)');
+  r = enq('@bird 플레이스 예약 후보 조회해줘');
+  ok(r.item.target === 'bird', '@bird(영문 id) → bird');
   const mixedG = enq('@제미니 리뷰야', {payload: {prompt: '@제미니 리뷰야', mode: 'ask', engine: 'agy'}});
   ok(mixedG.ok === true && mixedG.item.target === 'gemini2', '@제미니 + 엔진 agy 를 함께 실어도 대상은 비서(gemini2)로 접수된다');
   post({action: 'agent_save', key: KS, items: [{id: 'cue2', name: '큐2'}]});
@@ -1716,12 +1724,13 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   let b = post({ action: 'queue_brief', key: KB });
   const ag = id => (b.agents || []).find(a => a.id === id) || {};
   ok(b.ok === true && b.scanned === 10 && b.version === p.version, '브리핑 응답 — 훑은 줄 수·버전');
-  ok((b.agents || []).slice(0, 14).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook', '비서 14명이 정해진 순서로 온다(기록이 없어도)');
+  ok((b.agents || []).slice(0, 15).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 15명이 정해진 순서로 온다(기록이 없어도)');
   ok(ag('muse') && ag('muse').name === '뮤원' && ag('muse').wake === 'poll', '뮤원 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('muse2') && ag('muse2').name === '뮤투' && ag('muse2').wake === 'poll', '뮤투 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('claude_duet') && ag('claude_duet').name === '듀엣' && ag('claude_duet').wake === 'sheet', '듀엣 줄 — 이름이 서고 깨우는 방식은 부를 때 시트 확인(sheet, 열쇠 없음)(2026-12-15 이름 고침)');
   ok(ag('gemini_agent') && ag('gemini_agent').name === '안티' && ag('gemini_agent').wake === 'poll', '안티 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('gemini2') && ag('gemini2').name === '제미니' && ag('gemini2').wake === 'poll', '제미니(gemini2) 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
+  ok(ag('bird') && ag('bird').name === '버드' && ag('bird').wake === 'drive', '버드(bird) 줄 — 이름이 서고 깨우는 방식은 드라이브 15분 폴링(drive, 포털 HTTP API 없음)');
   ok(ag('cue').unread === 1 && ag('cue').replied_open === 1, '큐 — 안 읽음 1 · 답만 하고 안 닫음 1 을 가른다');
   ok(ag('cue').oldest_unread && ag('cue').oldest_unread.id === 'Q-b1' && ag('cue').oldest_unread.from === 'pi1' && /임명/.test(ag('cue').oldest_unread.text), '가장 오래 안 읽은 말 — 누가·무슨 말');
   ok(ag('vooy2').unread === 1 && ag('pi1').unread === 0, '뷔투 안 읽음 1 · 피원은 다 처리');
@@ -3421,6 +3430,7 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
   let ib = post({ action: 'queue_inbox', key: KS, as: 'cue' });
   ok(ib.relay && ib.relay.order.slice(0, 4).join() === 'pi1,pi2,cue,cue2', '순서는 피원→피투→큐→큐투→…');
   ok(ib.relay.order.slice(-5).join() === 'muse,muse2,claude_duet,gemini_agent,gemini2', '순서 맨 뒤는 뮤원→뮤투→클로드→안티→제미니(새 비서가 기존 차례를 흔들지 않는다)');
+  ok(ib.relay.order.indexOf('bird') < 0, '버드는 드라이브 15분 브리지라 한도 인계(relay) 순서에서 빠진다');
   ok(ib.relay.lead === 'pi1' && ib.relay.out.length === 0, '한도가 남아 있으면 총괄은 피원');
   ok(ib.relay.next === 'cue2', '큐 다음 차례는 큐투');
 

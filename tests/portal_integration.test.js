@@ -721,8 +721,8 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(/위험/.test(sum) && /임박/.test(sum) && /정상/.test(sum) && /미확인/.test(sum), '사용량 요약(위험·임박·정상·미확인)');
   // 2026-11-25 v34 리뉴얼 — 남는 말은 표로, 폰 입력바는 ＋로 접는다
   ok(/id="room-roles"/.test(html) && /id="role-table"/.test(html), '역할표(누가 무엇을 맡나) 패널이 있다');
-  // 2026-12-14 — #39(피원) + #38(클로드 듀엣) + 안티(Antigravity) · 2026-12-16 제미니(gemini2) 반영: 11명
-  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 11, '역할표에 참여 비서 11명(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니·노트북)이 그려진다');
+  // 2026-12-14 — #39(피원) + #38(클로드 듀엣) + 안티(Antigravity) · 2026-12-16 제미니(gemini2)·버드(bird) 반영: 12명
+  ok((D13.el('role-table').innerHTML.match(/class="role-row"/g) || []).length === 12, '역할표에 참여 비서 12명(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)이 그려진다');
   ok(/오더 나누기/.test(D13.el('role-table').innerHTML) && /id="room-plus"/.test(html), '역할표에 담당이 보이고, 폰 입력바에 도구 열기 버튼이 있다');
 
   // ② 참여자·대상 칩은 레지스트리에서 나온다
@@ -730,7 +730,7 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   const ment = D13.el('ord-mentions').innerHTML;
   ok(/@전체/.test(ment) && /@총괄보조/.test(ment) && /@조사/.test(ment) && /@비교문서/.test(ment) && /@생활/.test(ment) && /@홍보/.test(ment) && /@피원/.test(ment) && /@피투/.test(ment) && /@노트북/.test(ment), '@전체·역할 칩 5개·@피원·@피투·@노트북 대상 칩');
   ok(/더 보기/.test(ment), '개인 칩은 「더 보기」 뒤로 접힌다');
-  ok(D13.run('ordTargetList().length') === 19, '대상 목록 = 전체 + 역할 5 + 참여 비서 11 + 엔진 2(노트북제미나이·정품클로드)');
+  ok(D13.run('ordTargetList().length') === 20, '대상 목록 = 전체 + 역할 5 + 참여 비서 12 + 엔진 2(노트북제미나이·정품클로드)');
   D13.run('ordTargetSet({dataset:{t:"__more__"}})');
   const ment2 = D13.el('ord-mentions').innerHTML;
   ok(/@노트북제미나이/.test(ment2) && /@정품클로드/.test(ment2) && /@큐/.test(ment2) && /@제미니/.test(ment2), '더 보기를 누르면 개인·엔진 칩(@노트북제미나이·@정품클로드·@큐·@제미니)이 펼쳐진다');
@@ -741,11 +741,12 @@ console.log('V) 💬 비서 통합 회의실 — 카톡 타임라인·@멘션·�
   ok(D13.run("ordTargetFromText('@듀엣 오더 나눠줘')") === 'claude_duet', '글로 적은 @듀엣은 새 비서(claude_duet) 앞으로');
   ok(D13.run("ordTargetFromText('@클로드 부탁해')") !== 'claude_duet', '@클로드 는 더 이상 비서(claude_duet)로 풀리지 않는다(별칭 제거)');
   ok(D13.run("ordTargetFromText('@제미니 리서치해줘')") === 'gemini2' && D13.run("ordTargetFromText('@안티 UI 검수해줘')") === 'gemini_agent', '글로 적은 @제미니는 gemini2 · @안티는 gemini_agent(안티그래비티) 앞으로');
+  ok(D13.run("ordTargetFromText('@버드 네이버 최저가 비교해줘')") === 'bird' && D13.run("ordTargetFromText('@bird 플레이스 조회해줘')") === 'bird', '글로 적은 @버드·@bird 는 bird(네이버 전담) 앞으로');
   ok(D13.run("ordEngineTarget('claude_duet')") === null && D13.run("ordEngineTarget('gemini_agent')") === null && D13.run("ordEngineTarget('gemini2')") === null, 'claude_duet·gemini_agent·gemini2 는 엔진 대상이 아니다(엔진 고정 안 걸림)');
   ok(D13.run("ordTargetLabel('claude_duet').label") === '@듀엣' && D13.run("ordTargetLabel('claude').label") === '@정품클로드' && D13.run("ordTargetLabel('gemini2').label") === '@제미니' && D13.run("ordTargetLabel('gemini_agent').label") === '@안티' && D13.run("ordTargetLabel('gemini').label") === '@노트북제미나이', '같은 이름이 두 칸에 겹치지 않는다(비서=@듀엣·@제미니·@안티 / 엔진=@정품클로드·@노트북제미나이)');
   const labels = D13.run('ordTargetList().map(t=>t.label)');
   ok(new Set(labels).size === labels.length, '대상 칩 이름이 서로 겹치지 않는다(같은 @이름 두 칩 없음)', labels);
-  ok(D13.run('ordTargetList().map(t=>t.id)').indexOf('claude_duet') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('claude') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini_agent') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini2') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini') >= 0, '대상 목록에 비서(claude_duet·gemini_agent·gemini2)와 엔진(claude·gemini)이 따로 있다');
+  ok(D13.run('ordTargetList().map(t=>t.id)').indexOf('claude_duet') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('claude') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini_agent') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini2') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('gemini') >= 0 && D13.run('ordTargetList().map(t=>t.id)').indexOf('bird') >= 0, '대상 목록에 비서(claude_duet·gemini_agent·gemini2·bird)와 엔진(claude·gemini)이 따로 있다');
   ok(D13.run("ordTargetKey({target:'gemini', kind:'chat'})") === 'notebook' && D13.run("ordNeedsWorker({target:'gemini', kind:'chat', source:'portal'})") === true, '엔진 대상 대화는 노트북이 집는다(집이 노트북이라서)');
   ok(D13.run("ordTargetView({target:'gemini'})") === 'gemini' && D13.run("ordTargetLabel(ordTargetView({target:'gemini'})).label") === '@노트북제미나이', '말풍선에는 @노트북이 아니라 @노트북제미나이로 보인다');
   ok(/블로그 초안/.test(D13.el('ord-presets').innerHTML) && /상태 확인/.test(D13.el('ord-presets').innerHTML), '빠른 오더 프리셋 버튼');
@@ -949,10 +950,11 @@ console.log('W) 👥 큐·부이·키링 기본 탑재 · 서버 명부 공유 �
   ok(/@큐/.test(ment) && /@부이/.test(ment) && /@키링/.test(ment), '대상 칩에 @큐·@부이·@키링이 기본으로 있다(더 보기 펼침)');
   ok(D14.run("['cue','vooy','keyring'].every(id=>!!agentById(id))"), '명부(AGENT_SEED)에 cue·vooy·keyring 이 있다');
   ok(D14.run("['cue','vooy','keyring'].every(id=>useDefs().some(d=>d.id===id))"), '사용량 카드에도 셋 다 있다');
-  ok(D14.run('ordTargetList().length') === 19, '대상 목록 = 전체 + 역할 5 + 11명 + 엔진 2(노트북제미나이·정품클로드)');
+  ok(D14.run('ordTargetList().length') === 20, '대상 목록 = 전체 + 역할 5 + 12명 + 엔진 2(노트북제미나이·정품클로드)');
   ok(D14.run("ordSenderList().some(a=>a.id==='cue') && !ordSenderList().some(a=>a.id==='notebook')"), '발신 후보에는 큐가 있고 노트북은 뺀다');
   ok(/큐|부이|키링/.test(D14.el('use-grid').innerHTML), '사용량판에 큐·부이·키링 카드가 그려진다');
-  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 14, '사용량 줄 14개(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니·엔진3·회사PC)');
+  ok(/나와의|위험/.test(D14.el('use-sum').innerHTML) && D14.run('useDefs().length') === 15, '사용량 줄 15개(피원·피투·큐·부이·키링·뮤원·뮤투·듀엣·안티·제미니·버드·엔진3·회사PC)');
+  ok(D14.run("useDefs().some(d=>d.id==='bird')"), '사용량판에 버드(bird) 줄도 있다');
   ok(D14.run("useDefs().some(d=>d.id==='muse') && useDefs().some(d=>d.id==='muse2')"), '사용량판에 뮤원·뮤투 줄도 있다');
   ok(D14.run("useDefs().some(d=>d.id==='claude_duet') && useDefs().some(d=>d.id==='claude') && useDefs().some(d=>d.id==='gemini_agent') && useDefs().some(d=>d.id==='gemini2') && useDefs().some(d=>d.id==='agy')"), '사용량판에 듀엣·안티·제미니(비서)와 엔진(claude·agy) 줄이 따로 있다');
 
@@ -1551,10 +1553,10 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
 {
   const P = makeDevice(S);
   const mark = id => P.run(`agentMark('${id}')`);
-  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
-  // ① 14명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
+  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
+  // ① 15명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
   const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-  ok(new Set(sigs).size === 14, '편대 14명의 마크가 모두 다르다');
+  ok(new Set(sigs).size === 15, '편대 15명의 마크가 모두 다르다');
   // ② 계열 = 색, 호기 = 채움(1) vs 테두리(2)
   ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피클 계열 pi1은 에메랄드 · pi2는 청록 테두리');
   ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐 계열 cue는 다크 슬레이트 · cue2는 밝은 테두리');
@@ -1568,6 +1570,7 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
   ok(/class="mk mk-gem"/.test(mark('gemini2')) && /<span class="mk-b">1<\/span>/.test(mark('gemini2')), '제미니(gemini2)는 스파클 계열 1호기(채움·① 배지)');
   ok(/class="mk mk-gem"/.test(mark('gemini')) && !/mk-b/.test(mark('gemini')), '엔진 gemini 마크는 그대로(단일 스파클·배지 없음) — 새 비서와 섞이지 않는다');
   ok(/class="mk mk-nb"/.test(mark('notebook')), '집 노트북은 블루 모니터 마크');
+  ok(/class="mk mk-bird"/.test(mark('bird')) && /<span class="mk-b">1<\/span>/.test(mark('bird')), '버드(bird)는 네이버 그린 새 마크 · 1호기 배지');
   // ③ 숫자 배지 — 2호기는 2, 1호기도 1 (작은 글씨·색 구분이 어려운 눈에도 읽힌다)
   ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('pi2')), '1호기 1 · 2호기 2 배지');
   ok(/<span class="mk-b">2<\/span>/.test(mark('cue2')) && /<span class="mk-b">2<\/span>/.test(mark('vooy2')) && /<span class="mk-b">2<\/span>/.test(mark('keyring2')), '큐투·뷔투·키투 모두 2 배지');
@@ -1597,13 +1600,13 @@ console.log('AD) 🎨 마크를 쓰는 화면들 — 칩·관제·사용량·역
   const chips = Q.el('ord-filters').innerHTML;
   const use = Q.el('use-grid').innerHTML;
   const roles = Q.el('role-table').innerHTML;
-  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2']
-    .every(id => ment.indexOf('data-mark="' + id + '"') >= 0), '대상 칩(@전체~@제미니)마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2']
+  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
+    .every(id => ment.indexOf('data-mark="' + id + '"') >= 0), '대상 칩(@전체~@버드)마다 마크가 붙는다');
+  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
     .every(id => chips.indexOf('data-mark="' + id + '"') >= 0), '발신 필터 칩마다 마크가 붙는다');
   ok(['pi1', 'pi2', 'cue', 'vooy', 'keyring'].every(id => use.indexOf('data-mark="' + id + '"') >= 0),
     '사용량 카드마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
     '역할표에도 같은 마크');
   const b = Q.run(`chatOut({id: 'X1', source: 'cue', target: 'portal', kind: 'chat', status: 'DONE', prompt: '@큐 확인', result: 'ok'}, true)`);
   ok(/class="chat-av" role="img" aria-label="큐"><span class="mk mk-cue"/.test(b) && /<span class="who w-cue"><span class="mk mk-cue mini"/.test(b),
@@ -1871,11 +1874,12 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
   // ① 서버 브리핑 — 9명이 정해진 순서로, 누가 밀렸는지
   ok(DB.run('BRIEF_MODE') === 'server' && DB.calls.some(c => JSON.parse(c.opts.body).action === 'queue_brief'), '서버 queue_brief 로 읽는다(POST·키)');
   const order = [...list().matchAll(/data-brief="([a-z0-9_-]+)"/g)].map(m => m[1]);
-  ok(order.slice(0, 14).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook', '비서 14명이 정해진 순서로 그려진다');
+  ok(order.slice(0, 15).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 15명이 정해진 순서로 그려진다');
   ok(/data-brief="muse"/.test(list()) && /뮤원/.test(list()), '뮤원 줄도 브리핑에 그려진다');
   ok(/data-brief="muse2"/.test(list()) && /뮤투/.test(list()), '뮤투 줄도 브리핑에 그려진다');
   ok(/data-brief="claude_duet"/.test(list()) && /듀엣/.test(list()), '듀엣 줄도 브리핑에 그려진다(2026-12-15 이름 고침)');
   ok(/data-brief="gemini_agent"/.test(list()) && /안티/.test(list()) && /data-brief="gemini2"/.test(list()) && /제미니/.test(list()), '안티·제미니 줄도 브리핑에 그려진다');
+  ok(/data-brief="bird"/.test(list()) && /버드/.test(list()), '버드 줄도 브리핑에 그려진다');
   ok(/data-brief="cue"[^>]*>[\s\S]*?미전달 1/.test(list()), '큐 줄에 미전달 1(새 서버는 안 읽음을 미전달·전달됨·접수로 가른다)');
   ok(/가장 오래 미전달된 말 · 피원/.test(list()), '가장 오래 미전달된 말 — 누가 보냈는지 이름으로');
   ok(!/<img src=x/.test(list()) && /&lt;img src=x/.test(list()), '비서가 쓴 말은 이스케이프한다(XSS)');

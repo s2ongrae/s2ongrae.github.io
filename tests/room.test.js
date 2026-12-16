@@ -167,11 +167,11 @@ function coreTests() {
   const C = mod.exports;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  console.log('F) 편대 14명 · 멘션 칩 17개');
-  ok(C.ROOM_AGENTS.length === 14, '편대 14명');
-  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '듀엣', '안티', '제미니']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·듀엣·안티·제미니 — 2026-12-16 제미니(gemini2) 합류·안티 개명)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니']), '멘션 칩 17개·순서(노트북 뒤에 엔진 이름, 비서 듀엣·안티·제미니는 맨 뒤 — 2026-12-16)');
+  console.log('F) 편대 15명 · 멘션 칩 18개');
+  ok(C.ROOM_AGENTS.length === 15, '편대 15명');
+  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']), '편대 순서·id');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '듀엣', '안티', '제미니', '버드']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·듀엣·안티·제미니·버드 — 2026-12-16 제미니(gemini2)·버드(bird) 합류·안티 개명)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드']), '멘션 칩 18개·순서(노트북 뒤에 엔진 이름, 비서 듀엣·안티·제미니·버드는 맨 뒤 — 2026-12-16)');
   // 2026-12-14 지휘 구조 확정 — 역할 칩 5개가 개인 칩 앞에 오고, 개인 칩은 「더 보기」 뒤로 접힌다
   ok(eq(C.ROOM_ROLE_CHIPS, ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보']), '역할 칩 5개·순서');
   ok(eq(C.ROOM_ROLE_MAP['@총괄보조'], ['pi1', 'pi2']) && eq(C.ROOM_ROLE_MAP['@조사'], ['cue', 'cue2']) && eq(C.ROOM_ROLE_MAP['@비교문서'], ['vooy', 'vooy2']) && eq(C.ROOM_ROLE_MAP['@생활'], ['keyring', 'keyring2']) && eq(C.ROOM_ROLE_MAP['@홍보'], ['muse', 'muse2']), '역할 칩 → 두 계정 짝');
@@ -185,7 +185,7 @@ function coreTests() {
   // 2026-12-13 A-5(회의실 정비안) — 시험·게이트웨이 계정은 말 걸기 버튼·현황판에서 숨긴다(데이터는 남는다)
   ok(eq(C.ROOM_HIDE, ['audit', 'zztest', 'freellmapi']), '숨김 목록 = audit·zztest·freellmapi');
   ok(C.roomHidden('audit') && C.roomHidden('ZZTEST') && C.roomHidden('freellmapi') && !C.roomHidden('cue') && !C.roomHidden(''), '숨김 판정(대소문자·빈 값)');
-  ok(C.roomTargetLabel('gemini').label === '@노트북제미나이' && C.roomTargetLabel('claude').label === '@정품클로드' && C.roomTargetLabel('claude_duet').label === '@듀엣' && C.roomTargetLabel('gemini2').label === '@제미니' && C.roomTargetLabel('gemini_agent').label === '@안티', '대상 라벨 — 엔진은 @노트북제미나이·@정품클로드, 비서는 @듀엣·@제미니·@안티');
+  ok(C.roomTargetLabel('gemini').label === '@노트북제미나이' && C.roomTargetLabel('claude').label === '@정품클로드' && C.roomTargetLabel('claude_duet').label === '@듀엣' && C.roomTargetLabel('gemini2').label === '@제미니' && C.roomTargetLabel('gemini_agent').label === '@안티' && C.roomTargetLabel('bird').label === '@버드', '대상 라벨 — 엔진은 @노트북제미나이·@정품클로드, 비서는 @듀엣·@제미니·@안티·@버드');
   ok(C.roomTargetKey({target: 'gemini'}) === 'notebook' && C.roomNeedsWorker({target: 'gemini', kind: 'chat', source: 'portal'}) === true, '엔진 대상 대화는 노트북이 집는다');
   ok(C.roomTargetView({target: 'gemini'}) === 'gemini' && C.roomTargetView({target: 'cue'}) === 'cue' && C.roomTargetView({}) === 'notebook', '말풍선 표시 — 엔진 이름 그대로, 나머지는 예전 그대로');
   ok(C.roomTargetFromText('@노트북제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@제미나이 맹점 3개') === 'gemini' && C.roomTargetFromText('@정품클로드 PR 봐') === 'claude', '글로 적은 @노트북제미나이·@제미나이·@정품클로드도 그 엔진 앞으로');
@@ -193,6 +193,8 @@ function coreTests() {
   ok(C.roomTargetFromText('@듀엣 오더 나눠줘') === 'claude_duet' && C.roomTargetFromText('@클로드듀엣 봐') === 'claude_duet', '글로 적은 @듀엣·@클로드듀엣은 새 비서 앞으로');
   ok(C.roomTargetFromText('@클로드 부탁해') !== 'claude_duet', '@클로드 는 더 이상 비서(claude_duet)로 풀리지 않는다(별칭 제거)');
   ok(C.roomTargetFromText('@제미니 리서치해줘') === 'gemini2' && C.roomTargetFromText('@안티 UI 봐줘') === 'gemini_agent' && C.roomTargetFromText('@안티그래비티 SPEC 써줘') === 'gemini_agent', '글로 적은 @제미니는 gemini2 · @안티·@안티그래비티는 gemini_agent 앞으로');
+  ok(C.roomTargetFromText('@버드 네이버 쇼핑 비교해줘') === 'bird' && C.roomTargetFromText('@bird 플레이스 조회') === 'bird', '글로 적은 @버드·@bird 는 bird 앞으로');
+  ok(C.roomCycleLabel('15m(drive)') === '🐦 드라이브 15분', '버드 주기 라벨 = 드라이브 15분');
   ok(C.ROOM_AGENTS.every(a => a.duty && a.icon), '모두 역할 한 줄·이모지가 있음');
 
   console.log('G) @멘션 → 대상 (긴 이름 우선 · 조사 허용 · 옛 부름)');
@@ -721,7 +723,7 @@ function coreTests() {
     const mark = id => C.roomMark(id);
     const IDS = C.ROOM_AGENTS.map(a => a.id);
     const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-    ok(new Set(sigs).size === 14, '편대 14명의 마크가 모두 다르다');
+    ok(new Set(sigs).size === 15, '편대 15명의 마크가 모두 다르다');
     ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피원은 초록 채움 · 피투는 청록 테두리');
     ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐는 다크 채움 · 큐투는 밝은 테두리');
     ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이는 보라 채움 · 뷔투는 테두리');
@@ -735,6 +737,7 @@ function coreTests() {
     ok(/class="mk mk-gem2 v2"/.test(mark('gemini_agent')) && /<span class="mk-b">2<\/span>/.test(mark('gemini_agent')) && C.roomMarkInfo('안티').c === 'mk-gem2', '안티(Antigravity)는 스파클 계열 2호기 — @안티도 같은 마크');
     ok(/class="mk mk-gem"/.test(mark('gemini2')) && /<span class="mk-b">1<\/span>/.test(mark('gemini2')) && C.roomMarkInfo('제미니').c === 'mk-gem', '제미니(gemini2)는 스파클 계열 1호기 — @제미니는 이 마크');
     ok(/class="mk mk-gem"/.test(mark('gemini')) && !/mk-b/.test(mark('gemini')), '엔진 gemini 마크는 그대로(새 비서와 섞이지 않는다)');
+    ok(/class="mk mk-bird"/.test(mark('bird')) && /<span class="mk-b">1<\/span>/.test(mark('bird')) && C.roomMarkInfo('버드').c === 'mk-bird', '버드(bird)는 네이버 그린 새 마크 · 1호기 — @버드도 같은 마크');
     ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('cue2')), '1·2 숫자 배지로 호기를 가른다');
     ok(!/mk-b/.test(C.roomMark('cue2', {mini: true})), '작은 칩(mini)은 배지를 뻐다');
     ok(/<svg/.test(mark('keyring')) && !/<img|https?:\/\//.test(IDS.map(mark).join('')), '외부 이미지 없이 인라인 SVG');
@@ -745,7 +748,7 @@ function coreTests() {
     ok(C.roomMarkInfo('모르는이름').g === 'me' && C.roomMarkInfo('portal').c === 'mk-me', '모르는 id 는 내 마크로 안전하게');
     // 화면 곳곳이 같은 마크를 쓴다
     ok(/roomMark\(/.test(js) && (js.match(/roomMark\(/g) || []).length >= 8, '아바타·이름·칩·관제·서람이 모두 roomMark 를 쓴다');
-    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css) && /\.mk-muse2\{/.test(css) && /\.mk-cla2\{/.test(css) && /\.mk-gem2\{/.test(css), '마크·테두리·계열 색 스타일(뮤투·클로드·제미니 색 포함)');
+    ok(/\.mk\{/.test(css) && /\.mk\.v2\{/.test(css) && /\.mk-pi2\{/.test(css) && /\.mk-key2\{/.test(css) && /\.mk-muse2\{/.test(css) && /\.mk-cla2\{/.test(css) && /\.mk-gem2\{/.test(css) && /\.mk-bird\{/.test(css), '마크·테두리·계열 색 스타일(뮤투·클로드·제미니·버드 색 포함)');
     // 2026-11-27 — 첨부 사진은 <img> 로 그리지만 주소는 서버(file_get)가 준 data URL 뿐이다.
     ok(!/<img[^>]+src=\\s*["']?https?:/i.test(js) && !/cdn\.[a-z]/i.test(css), '바깥 CDN 이미지에 기대지 않는다(첨부는 서버에서 받는다)');
   }
@@ -931,13 +934,15 @@ function coreTests() {
   {
     ok(Array.isArray(C.ROOM_TRACKS) && C.ROOM_TRACKS.length === 5, '역할군 5개 정의(총괄·개발·SNS·리서치·생활)');
     const groups = C.roomGroupedAgents(C.ROOM_AGENTS, C.ROOM_TRACKS);
-    ok(groups.length === 5, '모든 14명이 5개 역할군에 누락 없이 배치');
+    ok(groups.length === 5, '모든 15명이 5개 역할군에 누락 없이 배치');
     const total = groups.reduce((s, g) => s + g.agents.length, 0);
-    ok(total === C.ROOM_AGENTS.length, '그룹 합계 === 전체 편대 수(14명)');
+    ok(total === C.ROOM_AGENTS.length, '그룹 합계 === 전체 편대 수(15명)');
     const dev = groups.find(g => g.track.id === 'dev');
     ok(dev && dev.agents.some(a => a.id === 'claude_duet') && dev.agents.some(a => a.id === 'gemini_agent') && dev.agents.some(a => a.id === 'notebook'), '개발·설계·QA 역할군에 클로드·안티·노트북 포함');
     const res = groups.find(g => g.track.id === 'research');
     ok(res && res.agents.some(a => a.id === 'gemini2'), '일정·리서치 역할군에 제미니(gemini2) 포함');
+    const loc = groups.find(g => g.track.id === 'local');
+    ok(loc && loc.agents.some(a => a.id === 'bird'), '생활·예약·커머스 역할군에 버드(bird) 포함');
     ok(C.roomCycleLabel('webhook') === '⚡ 즉시', '웹훅 주기 라벨');
     ok(C.roomAuthLabels(['instagram_upload', 'threads_upload'])[0] === '인스타·스레드 전권', 'SNS 전권 라벨');
     ok(C.roomAuthLabels(['youtube_upload'])[0] === '유튜브 전권', '유튜브 전권 라벨');
