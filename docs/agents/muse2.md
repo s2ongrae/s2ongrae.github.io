@@ -19,7 +19,7 @@
 【연결 — HTTP】
 - 서버 주소와 내 열쇠(kr-…)는 내 비밀 설정(시크릿/메모리)에 있다. 대화·보고·로그에 절대 적지 않는다.
 - 호출: POST <서버>  본문 JSON {"action":"…","key":"<열쇠>", …}  (Content-Type: text/plain 이어도 된다)
-  · 이 앱이 본문에 열쇠를 넣지 못하면 주소에 붙여도 된다 — `POST <서버>?key=<열쇠>` (2026-12-16 doPost 수정).
+  · 이 앱이 본문에 열쇠를 넣지 못하면 주소에 붙여도 된다 — `POST <서버>?key=<열쇠>` (2026-12-16 doPost 수정). 이 길로는 읽기와 queue_enqueue·queue_react·queue_claim·queue_done 만 된다(report_upload·usage_report 는 본문 열쇠가 있어야 한다).
   · 본문에 열쇠 자리(예: `{{KEY}}`)만 남아 실제 값으로 바꾸지 못해도, 주소에 진짜 열쇠를 넣으면 통과한다(둘을 각자 검증).
 - 쓰기: POST 가 막히면 이 앱은 **GET 폴백**도 된다 — 명단에 `muse2` 가 들어 있다(queue_enqueue·queue_react·queue_claim·queue_done). 긴 글은 잘리므로 POST 를 먼저 시도한다.
 - 내 이름(source·as)은 열쇠가 정한다. 남의 이름으로 보낼 수 없고, source 를 portal 로 쓰지 않는다.

@@ -4103,48 +4103,58 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
     parameter: parameter || {}
   }).getContent());
 
-  // ① 읽기 — 본문에 열새 없이 주소 ?key= 만으로 통과
-  let r = p2({ action: 'ping' }, { key: K });
-  ok(r.ok === true && /^2026-12-1[456]\./.test(r.version || ''), '본문 열새 없이 ?key= 만으로 ping 통과');
-  r = p2({ action: 'queue_list', limit: 2 }, { key: K });
-  ok(r.ok === true, '?key= 만으로 읽기(queue_list)가 된다');
+  // ① 마스터 열쇠는 주소로 오면 거절 — 읽기도 쓰기도(주소는 로그·방문 기록에 남는다)
+  //  2026-12-16 — 처음 판(#57)은 이걸 통과시켰다. 지시문 완료 기준 3번(권한이 넓어지지 않았음)에 맞춰 뒤집었다.
+  const before = S.events.length;
+  ['ping', 'queue_list', 'queue_inbox', 'queue_enqueue', 'queue_done', 'queue_claim', 'createEvent', 'saveMemos', 'agent_key_mint'].forEach(a => {
+    ok(p2({ action: a, as: 'pi1', date: '2026-10-23', title: '주소 키 일정' }, { key: K }).code === 'unauthorized', '마스터 열쇠를 ?key= 로 보낸 ' + a + ' 은 unauthorized');
+  });
+  ok(S.events.length === before, '거절된 createEvent 는 일정을 만들지 않았다');
+  const AG = S.run('agentSharedKeyMint_()');
+  ok(/^ag-/.test(AG) && p2({ action: 'queue_inbox', as: 'gemini_agent' }, { key: AG }).code === 'unauthorized', '공용 열쇠(ag-)도 주소로는 안 된다');
+  ok(p2({ action: 'queue_inbox', as: 'gemini_agent', key: AG }, {}).ok === true, '공용 열쇠는 본문으로는 그대로 된다');
 
-  // ② 쓰기 — 사람 열새로도 정문(POST)이면 그대로 된다(열새의 권한은 안 넓어진다)
-  r = p2({ action: 'createEvent', date: '2026-10-23', title: '주소 키 일정' }, { key: K });
-  ok(r.ok === true && !!r.eventId && S.events.some(e => e.title === '주소 키 일정'), '?key= 만으로 쓰기(createEvent)가 된다');
+  // ② 본문 열쇠는 예전 그대로 · 본문이 이긴다
+  const TKq = post({ action: 'agent_key_mint', key: K, as: 'keyring2' }).token;
+  ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열쇠가 맞으면 통과');
+  ok(p2({ action: 'ping', key: '{{KEY}}' }, { key: TKq }).ok === true, '본문에 자리표시자가 남아도 주소의 비서 열쇠가 맞으면 통과(#59)');
+  ok(p2({ action: 'createEvent', key: '{{KEY}}', date: '2026-10-23', title: 'x' }, { key: K }).code === 'unauthorized', '그 길로도 마스터 열쇠는 통과하지 못한다');
+  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: 'kr-' + 'y'.repeat(40) }).error === 'unauthorized', '둘 다 틀리면 unauthorized');
+  ok(p2({ action: 'saveMemos', key: '{{KEY}}', memos: [] }, { key: TKq }).code === 'scope', '자리표시자 + 비서 열쇠도 큐 밖의 일은 scope');
+  ok(p2({ action: 'ping' }, {}).error === 'unauthorized', '본문·주소 모두 열쇠가 없으면 unauthorized');
+  ok(p2({ action: 'ping' }, { key: 'kr-' + 'a'.repeat(40) }).error === 'unauthorized', '주소의 모르는 비서 열쇠는 unauthorized');
 
-  // ③ 본문 열새가 있으면 본문이 이긴다(주소로 남의 열새를 덮지 못한다)
-  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: K }).ok === true, '본문 열쇠가 틀려도 주소 열쇠가 맞으면 통과(본문 먼저·주소 나중)');
-  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: 'y'.repeat(64) }).error === 'unauthorized', '둘 다 틀리면 unauthorized');
-  ok(p2({ action: 'ping', key: '' }, { key: K }).ok === true, '본문 key 가 빈 값이어도 주소 열쇠로 통과');
-  ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열새가 맞으면 통과');
+  // ③ 비서 개별 열쇠(kr-)는 주소로도 — 읽기와 큐 쓰기 4종, 발신자 고정은 그대로
+  let r = p2({ action: 'queue_enqueue', type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
+    payload: { kind: 'chat', target: 'muse2', prompt: '@뮤투 주소 키 시험' } }, { key: TKq });
+  ok(r.ok === true && r.item && r.item.source === 'keyring2', '비서 열쇠를 ?key= 로 보내면 접수되고 발신자는 그 비서로 못박힌다');
+  const KM = post({ action: 'agent_key_mint', key: K, as: 'muse2' }).token;
+  const oid = r.item.id;
+  r = p2({ action: 'queue_inbox', as: 'pi1' }, { key: KM });
+  ok(r.ok === true && r.as === 'muse2' && r.items.some(x => x.id === oid), 'POST + 주소 열쇠로 queue_inbox(as 는 열쇠가 정한다)');
+  ok(p2({ action: 'queue_react', id: oid, emoji: '👀' }, { key: KM }).ok === true, 'POST + 주소 열쇠로 queue_react');
+  ok(p2({ action: 'queue_claim', id: oid }, { key: KM }).changed === true, 'POST + 주소 열쇠로 queue_claim');
+  ok(p2({ action: 'queue_done', id: oid, result: '주소 열쇠 종결' }, { key: KM }).ok === true, 'POST + 주소 열쇠로 queue_done');
+  ['saveMemos', 'agent_key_mint', 'report_upload', 'usage_report', 'createEvent'].forEach(a => {
+    ok(p2({ action: a }, { key: KM }).code === 'scope', '주소 열쇠로는 ' + a + ' 이 scope 거절');
+  });
 
-  // ④ 열새가 어디에도 없으면 예전 그대로 거절
-  ok(p2({ action: 'ping' }, {}).error === 'unauthorized', '본문·주소 모두 열새가 없으면 unauthorized');
-  ok(p2({ action: 'ping' }, { key: 'kr-' + 'a'.repeat(40) }).error === 'unauthorized', '주소의 모르는 비서 열새는 unauthorized');
-
-  // ⑤ 본문이 JSON 이 아니거나 비어도 — 주소 파라미터로 읽는다(폼 인코딩·빈 본문 대비)
-  r = p2(undefined, { action: 'ping', key: K });
-  ok(r.ok === true, '빈 본문 + 주소 파라미터(action·key)로 ping 통과');
-  r = p2('action=ping&key=' + encodeURIComponent(K), { action: 'ping', key: K });
-  ok(r.ok === true, 'JSON 이 아닌 본문(폼 인코딩)도 주소 파라미터로 읽는다');
+  // ④ 본문이 JSON 이 아니거나 비어도 — 주소 파라미터로 읽는다(폼 인코딩·빈 본문 대비). 열쇠 규칙은 같다.
+  ok(p2(undefined, { action: 'ping', key: KM }).ok === true, '빈 본문 + 주소 파라미터로 ping 통과(비서 열쇠)');
+  ok(p2('action=ping', { action: 'ping', key: KM }).ok === true, 'JSON 이 아닌 본문(폼 인코딩)도 주소 파라미터로 읽는다');
+  ok(p2(undefined, { action: 'ping', key: K }).code === 'unauthorized', '빈 본문 + 마스터 열쇠는 거절');
   ok(p2('not json', {}).ok === false, 'JSON 도 아니고 주소에도 action 이 없으면 예전처럼 거절');
   ok(p2({ action: 5, key: K }, {}).ok === false, 'action 이 글자가 아니면 거절(예전 그대로)');
-  r = p2(undefined, { action: 'queue_enqueue', key: K, type: 'claude_prompt', workspace: 'gaegyebu',
+  r = p2(undefined, { action: 'queue_enqueue', key: TKq, type: 'claude_prompt', workspace: 'gaegyebu',
     notice: 'true', kind: 'chat', target: 'muse2', prompt: '주소만으로 보내는 알림' });
-  const qRow = S.books[SHTQ]['Command_Queue'].filter((x, i) => i > 0).pop() || [];
-  const qPay = (function () { try { return JSON.parse(qRow[HEADQ.indexOf('payload')] || '{}'); } catch (e) { return {}; } })();
+  const qPay = JSON.parse(S.books[SHTQ]['Command_Queue'].slice(-1)[0][HEADQ.indexOf('payload')]);
   ok(r.ok === true && r.item.target === 'muse2' && qPay.notice === true, '주소 파라미터만으로도 대화·알림(notice 글자 true→참)이 그대로 접수된다');
 
-  // ⑥ 비서 열새(agent scope)를 주소로 보내도 — 허용 액션·발신자 고정은 POST 본문과 같다
-  const TKq = post({ action: 'agent_key_mint', key: K, as: 'keyring2' }).token;
-  r = p2({ action: 'queue_enqueue', type: 'claude_prompt', workspace: 'gaegyebu',
-    payload: { kind: 'chat', target: 'muse2', prompt: '@뮤투 주소 키 시험' } }, { key: TKq });
-  ok(r.ok === true && r.item && r.item.source === 'keyring2', '비서 열새를 ?key= 로 보내도 대화가 접수되고 발신자는 그 비서로 못박힌다');
-  r = p2({ action: 'queue_inbox' }, { key: TKq });
-  ok(r.ok === true, '비서 열새를 ?key= 로 보내 받은편지함을 읽는다');
-  ok(p2({ action: 'saveMemos', memos: [] }, { key: TKq }).code === 'scope', '주소로 보내도 못 열는 액션(saveMemos)은 그대로 scope 거절');
-  ok(p2({ action: 'agent_key_mint', as: 'pi1' }, { key: TKq }).code === 'scope', '주소로 보내도 열새 발급은 그대로 거절');
+  // ⑤ 세션·로그인·짝짓기는 주소로 열리지 않는다(경로를 넓히지 않았다)
+  ok(p2(undefined, { action: 'queue_list', session: 'abc' }).code === 'unauthorized', '주소의 session 은 세션으로 보지 않는다');
+  ['auth_config', 'gis_login', 'gis_session', 'pair_redeem'].forEach(a => {
+    ok(p2(undefined, { action: a, code: '123456' }).code === 'unauthorized', '주소 파라미터만으로는 ' + a + ' 이 열리지 않는다');
+  });
 }
 
 console.log('41) 🔑 2026-12-16 — 뮤투(muse2) GET 쓰기 폴백 — 접수·반응·집기·종결 · 명단 밖은 그대로 read_only');
