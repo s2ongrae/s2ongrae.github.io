@@ -4061,6 +4061,60 @@ console.log('39) 🧭 지휘 구조 확정 — 역할 칩 배정 · 듀엣 문�
   ok(relay === 'vooy', '릴레이 인계도 듀엣을 건너뛴다');
 }
 
+console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 받는다(뮤투 보고: 본문에 열새를 못 넣는 플랫폼)');
+{
+  const S = mk(), K = S.KEY, post = S.post;
+  const SHTQ = 'SHEETidPostQueryKey';
+  const HEADQ = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SHTQ, { 'Command_Queue': [HEADQ.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SHTQ;
+  // body 를 JSON 으로·parameter 로 나뉘여 보내는 헬퍼(실제 doPost e 모양 그대로)
+  const p2 = (body, parameter) => JSON.parse(S.sb.doPost({
+    postData: body === undefined ? undefined : { contents: typeof body === 'string' ? body : JSON.stringify(body) },
+    parameter: parameter || {}
+  }).getContent());
+
+  // ① 읽기 — 본문에 열새 없이 주소 ?key= 만으로 통과
+  let r = p2({ action: 'ping' }, { key: K });
+  ok(r.ok === true && /^2026-12-1[456]\./.test(r.version || ''), '본문 열새 없이 ?key= 만으로 ping 통과');
+  r = p2({ action: 'queue_list', limit: 2 }, { key: K });
+  ok(r.ok === true, '?key= 만으로 읽기(queue_list)가 된다');
+
+  // ② 쓰기 — 사람 열새로도 정문(POST)이면 그대로 된다(열새의 권한은 안 넓어진다)
+  r = p2({ action: 'createEvent', date: '2026-10-23', title: '주소 키 일정' }, { key: K });
+  ok(r.ok === true && !!r.eventId && S.events.some(e => e.title === '주소 키 일정'), '?key= 만으로 쓰기(createEvent)가 된다');
+
+  // ③ 본문 열새가 있으면 본문이 이긴다(주소로 남의 열새를 덮지 못한다)
+  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: K }).error === 'unauthorized', '본문 열새가 틀리면 주소 키가 맞아도 거절(본문 우선)');
+  ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열새가 맞으면 통과');
+
+  // ④ 열새가 어디에도 없으면 예전 그대로 거절
+  ok(p2({ action: 'ping' }, {}).error === 'unauthorized', '본문·주소 모두 열새가 없으면 unauthorized');
+  ok(p2({ action: 'ping' }, { key: 'kr-' + 'a'.repeat(40) }).error === 'unauthorized', '주소의 모르는 비서 열새는 unauthorized');
+
+  // ⑤ 본문이 JSON 이 아니거나 비어도 — 주소 파라미터로 읽는다(폼 인코딩·빈 본문 대비)
+  r = p2(undefined, { action: 'ping', key: K });
+  ok(r.ok === true, '빈 본문 + 주소 파라미터(action·key)로 ping 통과');
+  r = p2('action=ping&key=' + encodeURIComponent(K), { action: 'ping', key: K });
+  ok(r.ok === true, 'JSON 이 아닌 본문(폼 인코딩)도 주소 파라미터로 읽는다');
+  ok(p2('not json', {}).ok === false, 'JSON 도 아니고 주소에도 action 이 없으면 예전처럼 거절');
+  ok(p2({ action: 5, key: K }, {}).ok === false, 'action 이 글자가 아니면 거절(예전 그대로)');
+  r = p2(undefined, { action: 'queue_enqueue', key: K, type: 'claude_prompt', workspace: 'gaegyebu',
+    notice: 'true', kind: 'chat', target: 'muse2', prompt: '주소만으로 보내는 알림' });
+  const qRow = S.books[SHTQ]['Command_Queue'].filter((x, i) => i > 0).pop() || [];
+  const qPay = (function () { try { return JSON.parse(qRow[HEADQ.indexOf('payload')] || '{}'); } catch (e) { return {}; } })();
+  ok(r.ok === true && r.item.target === 'muse2' && qPay.notice === true, '주소 파라미터만으로도 대화·알림(notice 글자 true→참)이 그대로 접수된다');
+
+  // ⑥ 비서 열새(agent scope)를 주소로 보내도 — 허용 액션·발신자 고정은 POST 본문과 같다
+  const TKq = post({ action: 'agent_key_mint', key: K, as: 'keyring2' }).token;
+  r = p2({ action: 'queue_enqueue', type: 'claude_prompt', workspace: 'gaegyebu',
+    payload: { kind: 'chat', target: 'muse2', prompt: '@뮤투 주소 키 시험' } }, { key: TKq });
+  ok(r.ok === true && r.item && r.item.source === 'keyring2', '비서 열새를 ?key= 로 보내도 대화가 접수되고 발신자는 그 비서로 못박힌다');
+  r = p2({ action: 'queue_inbox' }, { key: TKq });
+  ok(r.ok === true, '비서 열새를 ?key= 로 보내 받은편지함을 읽는다');
+  ok(p2({ action: 'saveMemos', memos: [] }, { key: TKq }).code === 'scope', '주소로 보내도 못 열는 액션(saveMemos)은 그대로 scope 거절');
+  ok(p2({ action: 'agent_key_mint', as: 'pi1' }, { key: TKq }).code === 'scope', '주소로 보내도 열새 발급은 그대로 거절');
+}
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);

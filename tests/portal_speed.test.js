@@ -188,7 +188,7 @@ console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10
   const p = post({ action: 'ping', key: KB });
   // 2026-12-07 — 순번은 마지막에 바꾼 것이 이긴다. 같은 날 여러 번 올렸으므로 가장 뒤(제휴 유형)를 기대한다.
   // 2026-12-14 — agents.json 단일 정본 + 비서 공용 열쇠 1개(ag-).
-  ok(/^2026-12-1[456]\./.test(p.version || '') && p.version === '2026-12-16.board-users', 'SERVER_VERSION = 2026-12-16.board-users(현황판 board_get·board_push 포함)');
+  ok(/^2026-12-1[456]\./.test(p.version || '') && p.version === '2026-12-16.dopost-query-key', 'SERVER_VERSION = 2026-12-16.dopost-query-key(doPost 주소 키 허용 포함)');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });
