@@ -158,7 +158,7 @@
     var s = u.users, f = u.funnelWeek, a = u.aiMonth;
     return '<ul>' + li('전체 사용자', n(s.total, '명'), '', '오늘 새 가입 ' + n(s.newToday, '명') + ' · 최근 7일 ' + n(s.newWeek, '명')) +
       li('최근 7일 로그인', n(s.loginWeek, '명')) +
-      li('이용 상태', '결제 이용 ' + n(s.active, '명'), '', '체험 ' + n(s.trial, '명') + ' · 만료 ' + n(s.expired, '명') + ' · 정지 ' + n(s.blocked, '명')) +
+      li('이용 상태', '이용 중 ' + n(s.active, '명'), '', '체험 ' + n(s.trial, '명') + ' · 만료 ' + n(s.expired, '명') + ' · 정지 ' + n(s.blocked, '명')) +
       li('최근 7일 유입', '가입 ' + n(f.signup, '건'), '', '링크 클릭 ' + n(f.click, '번') + ' · 로그인 시작 ' + n(f.login, '번')) +
       li('이번 달 AI 사용', n(a.calls, '번'), '', '실패 ' + n(a.failed, '번') + ' · 어림 비용 ' + n(a.costUsd, '달러')) + '</ul>' + go;
   }
