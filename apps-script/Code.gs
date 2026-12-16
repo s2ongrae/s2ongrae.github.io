@@ -63,7 +63,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-12-16 — 허브 렌더 옵션 통과(자막 크기·연출·올릴 곳·QR·순서·사진) · 현황판(board·projects·users) · doPost 주소 키를 한 판에 합쳤다.
 // 2026-12-16 — 🔑 doPost 가 주소(쿼리)로 온 열쇠도 받는다(뮤투 보고: 본문에 열쇠를 못 넣는 플랫폼). 판정은 authOfKey_ 그대로.
 //              GET 쓰기 폴백에 queue_claim 을 더하고 muse2 를 허용 명단에 넣었다(같은 보고의 교차검토).
-const SERVER_VERSION = '2026-12-16.hub-render-muse2';
+//              본문 열쇠가 자리표시자로 남는 플랫폼을 위해, 본문 열쇠가 틀리면 주소 열쇠로 한 번 더 판정한다.
+const SERVER_VERSION = '2026-12-16.hub-render-muse2-keys';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -168,7 +169,8 @@ function doPost(e) {
   catch (_) { body = null; }
   // 2026-12-16 — 🔑 본문에 열쇠를 넣어 줄 수 없는 비서 플랫폼(뮤투 보고)이 있다.
   //  · 본문이 JSON 이 아니면 주소 파라미터(action·key·…)를 본문으로 읽는다.
-  //  · 본문에 key 가 없으면 주소의 ?key= 를 같은 열쇠로 본다(본문 열쇠가 있으면 본문이 이긴다).
+  //  · 본문에 key 가 없으면 주소의 ?key= 를 같은 열쇠로 본다.
+  //  · 본문 key 가 틀렸는데(플랫폼이 자리표시자를 실제 값으로 바꿔 넣지 못한 경우) 주소 key 가 맞으면, 판정에서 주소를 한 번 더 본다.
   //  판정·발신자 고정은 아래 authOfKey_ 한 곳 그대로 — 열쇠의 권한이 넓어지지는 않는다.
   if (!isObj(body)) body = qqPostParamsBody_(params);
   if (isObj(body) && typeof body.action !== 'string' && typeof params.action === 'string') body.action = params.action;
@@ -213,7 +215,13 @@ function doPost(e) {
     }
   }
   // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
-  const auth = authOfKey_(body.key);
+  // 2026-12-16 — 본문 열쇠가 틀렸는데 주소(쿼리) 열쇠는 맞는 클라이언트가 있다(플랫폼이 본문 속 열쇠를
+  //  진짜 값으로 바꿔 주지 못해 자리표시자가 남는 경우). 둘 다 **각자 검증**하고, 맞는 것이 있으면 통과한다.
+  //  본문이 먼저이고, 본문이 실패할 때만 주소를 본다 — 어느 쪽이든 권한은 그 열쇠의 scope 그대로다.
+  let auth = authOfKey_(body.key);
+  if (!auth && params.key && String(body.key == null ? '' : body.key) !== String(params.key)) {
+    auth = authOfKey_(params.key);
+  }
   if (!auth) {
     Utilities.sleep(300);
     return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
