@@ -119,7 +119,7 @@ h = V.view(Object.assign({}, good, { manual: { gcp_krw: { value: 1000, at: '2026
 ok(/지난달 값/.test(h), '달이 바뀌면 지난달 요금이라고 말한다(한국 시간)');
 
 h = V.view(Object.assign({}, good, { board: Object.assign({}, good.board, { users: { state: 'ok', users: { total: 12, newToday: 1, newWeek: 3, loginWeek: 0, active: null }, funnelWeek: { click: 5 }, aiMonth: {} } }) }), NOW);
-ok(/12명/.test(h) && /최근 7일 3명/.test(h) && /결제 이용 확인 안 됨/.test(h) && />0명/.test(h), '사용자 숫자 — 0 은 0, 없는 값은 확인 안 됨');
+ok(/12명/.test(h) && /최근 7일 3명/.test(h) && /이용 중 확인 안 됨/.test(h) && />0명/.test(h), '사용자 숫자 — 0 은 0, 없는 값은 확인 안 됨');
 
 console.log('B4) 플래너북 사용자 합계');
 post({ action: 'board_push', key: nk, board: { users: { state: 'ok', at: '2026-12-16T00:00:00Z', users: { total: 12, newToday: 1, email: 'a@b.kr', active: '3' }, recent: [{ name: '홍길동' }] } } });
