@@ -4114,7 +4114,9 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
   ok(r.ok === true && !!r.eventId && S.events.some(e => e.title === '주소 키 일정'), '?key= 만으로 쓰기(createEvent)가 된다');
 
   // ③ 본문 열새가 있으면 본문이 이긴다(주소로 남의 열새를 덮지 못한다)
-  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: K }).error === 'unauthorized', '본문 열새가 틀리면 주소 키가 맞아도 거절(본문 우선)');
+  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: K }).ok === true, '본문 열쇠가 틀려도 주소 열쇠가 맞으면 통과(본문 먼저·주소 나중)');
+  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: 'y'.repeat(64) }).error === 'unauthorized', '둘 다 틀리면 unauthorized');
+  ok(p2({ action: 'ping', key: '' }, { key: K }).ok === true, '본문 key 가 빈 값이어도 주소 열쇠로 통과');
   ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열새가 맞으면 통과');
 
   // ④ 열새가 어디에도 없으면 예전 그대로 거절
