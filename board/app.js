@@ -86,7 +86,7 @@
       }
       h += '<div class="lim ' + tone(w.used) + '"><div class="lim-t"><span>' + esc(w.label) + '</span><b>' + esc(w.used) + '% 사용</b></div>' +
         '<div class="bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, Number(w.used) || 0)) + '%"></i></div>' +
-        '<p class="note">' + (w.reset_at ? esc(when(w.reset_at, now)) + ' 초기화' : '초기화 시각 확인 안 됨') + '</p></div>';
+        (w.reset_at ? '<p class="note">' + esc(when(w.reset_at, now)) + ' 초기화</p>' : w.used ? '<p class="note">초기화 시각 확인 안 됨</p>' : '') + '</div>';
     });
     return h + '</div>';
   }
@@ -117,15 +117,15 @@
     }
     h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
     if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-warn">' + esc(t) + '</li>'; }).join('') + '</ul>';
-    h += '<p class="sub">다음 할 일' + (n.draft && n.next.length ? ' (클로드 초안)' : '') + '</p>';
+    if (n.next.length || !n.blocked.length) h += '<p class="sub">다음 할 일' + (n.draft && n.next.length ? ' (클로드 초안)' : '') + '</p>';
     h += n.next.length ? '<ul class="ck">' + n.next.map(function (x, i) {
       return '<li><label><input type="checkbox" data-act="tick" data-i="' + i + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' + esc(x.t) + '</span></label></li>';
-    }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
-    h += '<p class="sub">진행 중</p>';
-    if (p.state !== 'ok') return h + na(p) + '</article>';
+    }).join('') + '</ul>' : n.blocked.length ? '' : '<p class="note">적어 둔 것이 없어요.</p>';
+    if (p.state !== 'ok') return h + '<p class="sub">진행 중</p>' + na(p) + '</article>';
+    h += '<details data-k="pj-' + esc(p.id) + '"><summary>열린 PR ' + num(p.pr_count) + '개 · 최근 7일 작업 ' + num(p.week) + '건</summary>';
     h += p.prs && p.prs.length ? '<ul>' + p.prs.slice(0, 3).map(function (x) { return li(link(x.url, '#' + x.n + ' ' + x.title), '', '', esc(ago(x.at, now)) + ' 바뀜'); }).join('') + '</ul>' +
       (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '') : '<p class="note">열려 있는 PR이 없어요.</p>';
-    return h + '<p class="note">' + (p.last ? '마지막 작업 ' + esc(ago(p.last.at, now)) + ': ' + link(p.last.url, p.last.title) + '<br>' : '') + '최근 7일 작업 ' + num(p.week) + '건</p></article>';
+    return h + '<p class="note">' + (p.last ? '마지막 작업 ' + esc(ago(p.last.at, now)) + ': ' + link(p.last.url, p.last.title) : '') + '</p></details></article>';
   }
 
   /** 직접 적는 한도 — hours 가 지나면 흐리게. month: 달이 바뀌면 지난달 값이라고 말한다 */
@@ -137,12 +137,12 @@
     { id: 'gcp_krw', name: 'GCP 이번 달', unit: '원 사용', hours: 72, url: 'https://console.cloud.google.com/billing', where: '구글 클라우드 결제 보고서', month: true }
   ];
   function kstMonth(t) { return new Date(t + 9 * 3600e3).toISOString().slice(0, 7); }
-  function manualHtml(manual, now, editM) {
-    return '<ul class="mn">' + MANUAL.map(function (m) {
+  function manualHtml(list, manual, now, editM) {
+    return '<ul class="mn">' + list.map(function (m) {
       var v = manual && manual[m.id], t = v ? ms(v.at) : null, link1 = link(m.url, m.where);
       if (editM === m.id) {
         return '<li data-m="' + m.id + '"><label>' + esc(m.name) + '<input type="number" inputmode="decimal" min="0"' + (m.max ? ' max="' + m.max + '"' : '') + ' step="any" value="' + (v ? esc(v.value) : '') + '"></label>' +
-          '<span class="acts"><button type="button" class="btn" data-act="m-save">저장</button><button type="button" class="lnk" data-act="m-cancel">취소</button></span></li>';
+          '<span class="acts"><button type="button" class="btn" data-act="m-save">저장</button><button type="button" class="lnk" data-act="m-cancel">취소</button></span><p class="t-bad" id="m-msg" role="alert"></p></li>';
       }
       var oldMonth = v && m.month && t !== null && kstMonth(t) !== kstMonth(now), old = !v || t === null || oldMonth || now - t > m.hours * 60 * MIN;
       return '<li data-m="' + m.id + '"><span>' + esc(m.name) + '<small>' + (v ? esc(ago(v.at, now)) + ' 적음' + (oldMonth ? ' (지난달 값)' : '') + ' · ' : '') + link1 + '</small></span>' +
@@ -156,10 +156,8 @@
     if (!u || u.state !== 'ok') return na(u) + go;
     var n = function (v, unit) { return typeof v === 'number' ? num(v) + unit : '확인 안 됨'; };
     var s = u.users, f = u.funnelWeek, a = u.aiMonth;
-    return '<ul>' + li('전체 사용자', n(s.total, '명'), '', '오늘 새 가입 ' + n(s.newToday, '명') + ' · 최근 7일 ' + n(s.newWeek, '명')) +
-      li('최근 7일 로그인', n(s.loginWeek, '명')) +
-      li('이용 상태', '이용 중 ' + n(s.active, '명'), '', '체험 ' + n(s.trial, '명') + ' · 만료 ' + n(s.expired, '명') + ' · 정지 ' + n(s.blocked, '명')) +
-      li('최근 7일 유입', '가입 ' + n(f.signup, '건'), '', '링크 클릭 ' + n(f.click, '번') + ' · 로그인 시작 ' + n(f.login, '번')) +
+    return '<ul>' + li('사용자', n(s.total, '명'), '', '이용 중 ' + n(s.active, '명') + ' · 체험 ' + n(s.trial, '명') + ' · 만료 ' + n(s.expired, '명') + ' · 정지 ' + n(s.blocked, '명')) +
+      li('최근 7일 새 가입', n(s.newWeek, '명'), '', '오늘 ' + n(s.newToday, '명') + ' · 로그인 ' + n(s.loginWeek, '명') + ' · 링크 클릭 ' + n(f.click, '번') + ' · 로그인 시작 ' + n(f.login, '번')) +
       li('이번 달 AI 사용', n(a.calls, '번'), '', '실패 ' + n(a.failed, '번') + ' · 어림 비용 ' + n(a.costUsd, '달러')) + '</ul>' + go;
   }
 
@@ -169,17 +167,22 @@
     var h = '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
       ? '<ul>' + t.map(function (x) { return '<li class="t-' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>'
       : '<p class="t-ok">지금 챙길 것이 없어요.</p>') + '</section>';
-    if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId); }).join('') + '</div></section>';
     h += '<section class="wide"><h2>AI 한도</h2><div class="ai' + st + '">' + (b && b.ai && b.ai.length ? b.ai.map(function (a) { return aiHtml(a, now); }).join('') : na()) + '</div></section>';
-    h += '<section class="wide"><h2>직접 적는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 화면에서 본 숫자를 적어 두면 여기서 같이 볼 수 있어요.</p>' + manualHtml(d.manual, now, editM) + '<p class="t-bad" id="m-msg" role="alert"></p></section>';
+    var has = function (m) { return !!(d.manual && d.manual[m.id]); };
+    var filled = MANUAL.filter(has), empty = MANUAL.filter(function (m) { return !has(m); });
+    if (filled.length) h += '<section class="wide"><h2>직접 적은 한도와 요금</h2>' + manualHtml(filled, d.manual, now, editM) + '</section>';
 
-    var sites = (d.sites && d.sites.items) || [];
+    var sites = (d.sites && d.sites.items) || [], okAll = sites.length && sites.every(function (s) { return s.up && s.db !== 'down'; });
+    h += '<section class="wide"><h2>플래너북</h2><ul>' + li('서버', !sites.length ? '확인 안 됨' : okAll ? '정상' : '문제 있음', !sites.length ? 't-na' : okAll ? 't-ok' : 't-bad', esc(ago(d.sites && d.sites.at, now)) + ' 확인') + '</ul>' +
+      '<div class="' + st + '">' + usersHtml(b && b.users) + '</div></section>';
+    if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId); }).join('') + '</div></section>';
+
+    h += '<details class="wide more" data-k="more"><summary>자세히 보기</summary><div class="more-b">';
+    if (empty.length) h += '<section class="wide"><h2>직접 적을 수 있는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 숫자를 적으면 위 화면에 나와요.</p>' + manualHtml(empty, d.manual, now, editM) + '</section>';
     h += '<section><h2>플래너북 서버</h2><ul>' + sites.map(function (s) {
       return li(esc(s.name), s.up ? '정상' : (s.code ? '오류 ' + esc(s.code) : '접속 안 됨'), s.up ? 't-ok' : 't-bad',
         (s.db ? 'DB ' + (s.db === 'up' ? '정상' : s.db === 'down' ? '응답 없음' : '확인 안 됨') + ' · ' : '') + '응답 ' + num(s.ms) + 'ms');
-    }).join('') + '</ul><p class="note">' + esc(ago(d.sites && d.sites.at, now)) + ' 서버가 직접 확인. Cloud Run 사용량과 Cloud SQL 용량은 아직 연결 전이에요.</p></section>';
-
-    h += '<section><h2>플래너북 사용자</h2><div class="' + st + '">' + usersHtml(b && b.users) + '</div></section>';
+    }).join('') + '</ul><p class="note">Cloud Run 사용량과 Cloud SQL 용량은 아직 연결 전이에요.</p></section>';
 
     var p = (b && b.planner) || null;
     h += '<section><h2>플래너북 배포와 러너</h2><div class="' + st + '">';
@@ -208,7 +211,7 @@
     h += '<section><h2>집 노트북</h2><div class="' + st + '">' + (l && l.state === 'ok'
       ? '<ul>' + li('C드라이브 남은 공간', num(l.disk_free_gb) + 'GB', l.disk_free_gb < 3 ? 't-bad' : l.disk_free_gb < 10 ? 't-warn' : '', '전체 ' + num(l.disk_total_gb) + 'GB') +
         li('마지막 보고', esc(ago(b.at, now)), st ? 't-bad' : 't-ok') + '</ul>' : na(l)) + '</div></section>';
-    return h;
+    return h + '</div></details>';
   }
 
   var MSG = {
@@ -233,8 +236,10 @@
   var busy = false, data = null, lastAt = 0, editId = '', editM = '';
   function ls(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
   function paint() {
-    var now = Date.now();
+    var now = Date.now(), open = [];
+    root.document.querySelectorAll('#main details[open]').forEach(function (x) { open.push(x.dataset.k); });
     $('main').innerHTML = view(data, now, editId, editM);
+    root.document.querySelectorAll('#main details').forEach(function (x) { x.open = open.indexOf(x.dataset.k) >= 0; });
     $('stamp').textContent = data.board ? '노트북 보고 ' + ago(data.board.at, now) : '노트북 보고 없음';
   }
   function auth(body) {

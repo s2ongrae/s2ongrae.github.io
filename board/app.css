@@ -14,7 +14,7 @@ h3{font-size:15px;font-weight:700}
 a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 main{max-width:1080px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-@media (min-width:860px){main{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.ai{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.ai>div{border:0!important;padding:0!important}}
+@media (min-width:860px){main{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.ai{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.ai>div{border:0!important;padding:0!important}}
 .ai>div+div{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 @media (min-width:860px){.ai>div+div{margin-top:0}}
 .lim{margin-top:10px}
@@ -59,3 +59,11 @@ button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}
 .mn label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
 .mn input{width:160px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
 .mn .btn{margin-top:0}
+summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--sub);font-weight:600}
+summary::before{content:"▸"}
+details[open]>summary::before{content:"▾"}
+summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.more>summary{font-size:15px;color:var(--blue);padding:0 4px}
+.more-b{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:8px}
+@media (min-width:860px){.more-b{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mn #m-msg{width:100%}
