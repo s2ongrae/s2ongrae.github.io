@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 // 김성래 포털 — Google Apps Script 서버 (보안 강화판)
 //
-//  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문으로 전달)
+//  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문 또는 주소의 ?key= — 2026-12-16)
 //    예외 — ⑴ 짝짓기 코드 교환(pair_redeem), ⑵ 구글 원클릭 로그인(auth_config·gis_login·gis_session),
 //    ⑶ 구글 로그인 세션(session)으로 여는 액션 — 표(SESSION_SCOPE)에 있는 것만(2026-12-01 GIS UI)
 //    설계는 docs/GOOGLE_GIS_AUTH_SPEC.md
@@ -29,7 +29,7 @@ const TZ            = 'Asia/Seoul';
 const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple', 'mc-white'];
 
 // ── 진입점 ─────────────────────────────────────────
-//  · POST: 모든 액션(쓰기 포함). 본문에 key.  ← **이쪽이 정문**이다.
+//  · POST: 모든 액션(쓰기 포함). 본문에 key(2026-12-16 부터 주소의 ?key= 도 같은 열쇠).  ← **이쪽이 정문**이다.
 //  · GET : **읽기 전용 몇 개만**(2026-11-25 v27 — 큐·키링처럼 가볍게 훑는 비서용).
 //          `?action=queue_list&target=keyring&limit=5&key=…` 처럼 쓴다.
 //          쓰기 액션은 GET 으로 절대 받지 않는다(링크 미리보기·로그에 키가 남는 위험을 줄이기 위해
@@ -56,8 +56,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //              하루 두 번 한 장 보고(dailyBrief, 08:00·22:00 — 트리거는 레이 님이 편집기에서 켠다),
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
 // 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
-// 2026-12-16 — 허브 렌더 옵션 통과(자막 크기·연출·올릴 곳·QR·순서·사진)와 현황판(board·projects·users)을 한 판에 합쳤다.
-const SERVER_VERSION = '2026-12-16.hub-render';
+// 2026-12-16 — 허브 렌더 옵션 통과(자막 크기·연출·올릴 곳·QR·순서·사진) · 현황판(board·projects·users) · doPost 주소 키를 한 판에 합쳤다.
+const SERVER_VERSION = '2026-12-16.hub-render-dopost';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -139,13 +139,35 @@ function doGet(e) {
   }
 }
 
+// 2026-12-16 — POST 본문이 JSON 이 아닐 때(폼 인코딩·빈 본문) 주소 파라미터로 만드는 요청.
+//  주소 값은 모두 글자라, 참·거짓으로만 쓰이는 이름만 true/false 로 되돌린다(action 이 없으면 null).
+const POST_PARAM_BOOLS = ['notice', 'done', 'final', 'progress', 'allDay', 'allowDuplicate', 'force', 'dryRun'];
+function qqPostParamsBody_(params) {
+  const p = isObj(params) ? params : {};
+  if (typeof p.action !== 'string' || !p.action) return null;
+  const o = {};
+  Object.keys(p).forEach(function (k) {
+    const v = p[k];
+    o[k] = (POST_PARAM_BOOLS.indexOf(k) >= 0 && (v === 'true' || v === 'false')) ? (v === 'true') : v;
+  });
+  return o;
+}
+
 function doPost(e) {
-  let body;
+  const params = (e && e.parameter) || {};
+  let body = null;
   try { body = JSON.parse((e && e.postData && e.postData.contents) || ''); }
-  catch (_) { return out({ ok: false, error: '잘못된 요청이에요.' }); }
+  catch (_) { body = null; }
+  // 2026-12-16 — 🔑 본문에 열쇠를 넣어 줄 수 없는 비서 플랫폼(뮤투 보고)이 있다.
+  //  · 본문이 JSON 이 아니면 주소 파라미터(action·key·…)를 본문으로 읽는다.
+  //  · 본문에 key 가 없으면 주소의 ?key= 를 같은 열쇠로 본다(본문 열쇠가 있으면 본문이 이긴다).
+  //  판정·발신자 고정은 아래 authOfKey_ 한 곳 그대로 — 열쇠의 권한이 넓어지지는 않는다.
+  if (!isObj(body)) body = qqPostParamsBody_(params);
+  if (isObj(body) && typeof body.action !== 'string' && typeof params.action === 'string') body.action = params.action;
   if (!isObj(body) || typeof body.action !== 'string') {
     return out({ ok: false, error: '잘못된 요청이에요.' });
   }
+  if (!body.key && params.key) body.key = params.key;
   // 2026-11-29 — 짝짓기 코드 교환은 열쇠가 없다. 코드(6자리·10분·1회용)가 곧 증표다.
   //  이 문은 **비서 발신 키를 만드는 일만** 한다 — 오더·메모·일정·승인과 무관하다.
   if (body.action === 'pair_redeem') {
@@ -4556,7 +4578,8 @@ function qqEnvelopeOf_(body) {
     if (!isObj(p)) p = { prompt: raw };
   }
   p = isObj(p) ? Object.assign({}, p) : {};
-  ['prompt', 'mode', 'engine', 'kind', 'target', 'reply_to', 'replied_by', 'risk'].forEach(function (k) {
+  // 2026-12-16 — notice·done·final·progress 도 본문 최상위 값이 있으면 봉토로 옮긴다(주소 파라미터만 보내는 플랫폼도 알림·결과 보고를 하게).
+  ['prompt', 'mode', 'engine', 'kind', 'target', 'reply_to', 'replied_by', 'risk', 'notice', 'done', 'final', 'progress'].forEach(function (k) {
     const v = b[k];
     if (v === undefined || v === null || v === '') return;
     if (p[k] === undefined || p[k] === null || p[k] === '') p[k] = v;   // payload 안 값이 우선
