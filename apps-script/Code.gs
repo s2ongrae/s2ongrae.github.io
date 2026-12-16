@@ -65,7 +65,10 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 //              GET 쓰기 폴백에 queue_claim 을 더하고 muse2 를 허용 명단에 넣었다(같은 보고의 교차검토).
 // 2026-12-16 — 🔑 주소 열쇠를 좁혔다: 비서 개별 열쇠(kr-)로 큐 쓰기 4종 + 읽기만. 마스터·공용·세션은 본문으로만.
 // 2026-12-16 — 🚧 쓰기 거부 기록(write_block) + 12시간 미확인 요약을 총괄 1인에게.
-const SERVER_VERSION = '2026-12-16.write-block';
+// 2026-12-16 — ✨ 편대 이름 정리: 기존 Antigravity 의 표시명을 제미니 → **안티**(id gemini_agent 그대로)로 바꾸고,
+//              새 제미니 `gemini2`(표시명 제미니 · 리서치·문서 교차검증·구글 워크스페이스 · 주기 확인(poll))를 편대에 더했다.
+//              @제미니 는 이제 gemini2, @안티·@안티그래비티 는 gemini_agent 로 간다(엔진 @제미나이는 그대로 노트북).
+const SERVER_VERSION = '2026-12-16.gemini2';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1757,7 +1760,7 @@ const AG_MAX = 24;
 const AG_NAME_MAX = 16;
 const AG_DUTY_MAX = 60;
 // <AGENTS_SYNC:ag_reserved>
-const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:ag_reserved>
 const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
@@ -1772,7 +1775,8 @@ const AG_BUILTINS = [
   { id: 'muse', name: '뮤원', icon: '🎵', group: '일일', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'claude_duet', name: '듀엣', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
-  { id: 'gemini_agent', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
+  { id: 'gemini_agent', name: '안티', icon: '✨', group: '일일', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
+  { id: 'gemini2', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Gemini) — 리서치·문서 교차검증·구글 워크스페이스 연동' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
 // </AGENTS_SYNC:ag_builtins>
@@ -1996,7 +2000,7 @@ const QQ_WS_DEFAULT = 'gaegyebu,content-hub,insurance-manager,smartstore-hub,s2o
 //  부이(vooy)·큐(cue) 처럼 나중에 붙는 비서도 **GAS 재배포 없이** 이름을 쓸 수 있게 규칙으로 검사한다.
 //  (영소문자·숫자·_·- 12자 — 시트 한 칸에 안전한 값)
 // <AGENTS_SYNC:qq_sources>
-const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent'];
+const QQ_SOURCES = ['portal', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude', 'claude_duet', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:qq_sources>
 // 사람이 아닌 별칭(피원이 쓰던 이름) — 자동 합류 후보에서 뺀다.
 const QQ_SRC_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone', 'mobile'];
@@ -2010,11 +2014,11 @@ const QQ_WEBHOOK_PROP = 'WEBHOOK_TRIGGERS_JSON';
 const QQ_WEBHOOK_LOG_KEY = 'webhook_last';
 // 대상(target, @멘션) — 누구에게 시키는가. all=전체, notebook=집 노트북(기본 실행자).
 // <AGENTS_SYNC:qq_targets>
-const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+const QQ_TARGETS = ['all', 'pi1', 'pi2', 'notebook', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:qq_targets>
 // @이름 → 대상 id. 본문에만 @큐 처럼 적어도 그 비서 앞으로 가게 한다(화면 칩과 같은 규칙).
 // <AGENTS_SYNC:qq_target_names>
-const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent' };
+const QQ_TARGET_NAMES = { '전체': 'all', '피원': 'pi1', '피투': 'pi2', '노트북': 'notebook', '큐': 'cue', '부이': 'vooy', '키링': 'keyring', '뮤원': 'muse', '뮤즈': 'muse', '뮤투': 'muse2', '뮤즈2': 'muse2', '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', '제미니': 'gemini2' };
 // </AGENTS_SYNC:qq_target_names>
 // 🏷️ 역할 칩(2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 개인이 아니라 **역할**로 부른다.
 //  레이 님·피원이 오더를 나눌 때 비서 이름을 고르는 수고를 줄인다. 접수(queueEnqueue) 때 두 계정 중
@@ -2034,7 +2038,7 @@ const QQ_SECONDARY = {
   keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
   claude_duet: ['듀엣', '클로드듀엣', 'claude_duet'],
-  gemini_agent: ['제미니', '안티', '안티그래비티', 'gemini_agent']
+  gemini_agent: ['안티', '안티그래비티', 'gemini_agent', 'gemini-agent']
 };
 // </AGENTS_SYNC:qq_secondary>
 /** source 값 → 시트에 남길 이름. 규칙에 맞으면 그대로, 아니면 portal. */
@@ -5383,7 +5387,7 @@ function queueReassign(body, trusted) {
 //  읽기 전용 · GET 으로도 열린다(비서가 자기 밀린 일을 볼 때도 쓴다).
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_brief_order>
-const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'];
+const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook'];
 // </AGENTS_SYNC:qq_brief_order>
 const QQ_BRIEF_TEXT = 160;
 // 내용 없이 '받았다'만 말하는 답장 — 오늘 보낸 말 중 몇 개가 이런지 센다(회의실 소음 지표).
@@ -5427,7 +5431,7 @@ function queueBrief(body) {
     return o;
   });
 
-  // 2) 비서 목록 — 정해진 13명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
+  // 2) 비서 목록 — 정해진 14명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
   const ids = QQ_BRIEF_ORDER.slice();
   const names = {};
   const add = function (id) {
@@ -5596,7 +5600,7 @@ function queueBrief(body) {
 //   · undelivered — 2시간 넘게 아무도 가져가지 않은 말이 있다(웹훅 비서가 안 깨어남 포함)
 //   · not_acting  — 가져가고(✓) 2시간 넘게 접수(👀·🔧)도 답도 없다(= 확인만 하고 안 함)
 //  대신할 비서: 같은 사람의 다른 계정(큐↔큐투 · 부이↔뷔투 · 키링↔키투 · 뮤원↔뮤투)이 멀쩡하면 그쪽,
-//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣·제미니(Antigravity)는 쌍둥이가 없어 이 규칙만 탄다.
+//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣·안티(Antigravity)·제미니(gemini2)는 쌍둥이가 없어 이 규칙만 탄다.
 //              아니면 멈추지 않은 비서 중 일감(load)이 가장 적은 비서(총괄·노트북 제외).
 // ═══════════════════════════════════════════════════════════════
 const QQ_STALL_MIN = 120;              // 미전달·접수 없음 기준(분) — 브리핑 빨강(2시간)과 같다
@@ -5739,8 +5743,8 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 // ═══════════════════════════════════════════════════════════════
 // 🔁 한도 인계 릴레이 (2026-12-03, 레이 님 "각 AI 하루 한도가 끝나면 권한을 다음 사람에게 · 피원→피투→큐→큐투 순서 · 한도 없으면 대답도 안 하니까")
 //
-//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 제미니(Antigravity). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
-//  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣·제미니(Antigravity)는 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
+//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 안티(Antigravity) → 제미니(gemini2). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣·안티(Antigravity) · 2026-12-16 제미니(gemini2)는 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
 //  · 소진 판정: 오늘(04:00 리셋 이후) 보고된 사용량이 QQ_OUT_PCT(3%) 이하이거나 status 가 out·limit. 어제 보고는 무시 → 리셋되면 자동 복귀.
 //    한도가 0이면 그 비서는 말도 못 하므로, 본인 보고가 없어도 동료가 usage_report {id:<그 비서>, pct:0, status:'out'} 로 대신 알릴 수 있다.
 //  · 총괄 권한(queue_reassign·팀 현황)은 '지금 총괄'이 갖는다(피원은 언제나 가능 — 예전 그대로).
@@ -5748,7 +5752,7 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 //    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_relay>
-const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent'];
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:qq_relay>
 const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
 const QQ_SWEEP_MAX = 5;

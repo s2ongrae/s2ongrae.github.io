@@ -12,7 +12,7 @@
    순수 로직 (DOM 없음) — 표시를 지우면 테스트가 못 찾아요
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
-/** 편대 13명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·제미니(Antigravity)는 2026-12-14 합류해 맨 뒤 */
+/** 편대 14명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·안티(Antigravity)는 2026-12-14, 제미니(gemini2)는 2026-12-16 합류해 맨 뒤 */
 // <AGENTS_SYNC:room_agents>
 const ROOM_TRACKS = [
   {id: 'ops', name: '총괄·유튜브', icon: '🧭', desc: '일상 오더 창구 · 팀 배분 · 유튜브 전권'},
@@ -34,12 +34,13 @@ const ROOM_AGENTS = [
   {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'claude_duet', name: '듀엣', icon: '⚡', color: 'nb', track: 'dev', role: '듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
-  {id: 'gemini_agent', name: '제미니', icon: '✨', color: 'nb', track: 'dev', role: '제미니 · 설계/보안/UI', duty: '제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']}
+  {id: 'gemini_agent', name: '안티', icon: '✨', color: 'nb', track: 'dev', role: '안티 · 설계/보안/UI', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']},
+  {id: 'gemini2', name: '제미니', icon: '✨', color: 'nb', track: 'research', role: '제미니 · 리서치/교차검증', duty: '제미니(Gemini) — 리서치·문서 교차검증·구글 워크스페이스 연동', quota: true, cycle: '15~30m(poll)', strengths: ['리서치', '문서 교차검증', '구글 워크스페이스']}
 ];
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
 // <AGENTS_SYNC:room_chips>
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@제미니'];
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니'];
 // </AGENTS_SYNC:room_chips>
 /* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**로 부른다.
  *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring·keyring2) @홍보(muse·muse2).
@@ -51,7 +52,7 @@ const ROOM_ROLE_MAP = { '@총괄보조': ['pi1', 'pi2'], '@조사': ['cue', 'cue
 const ROOM_CHIPS_VISIBLE = 6;   // @전체·@피원·@피투·@노트북·@노트북제미나이·@정품클로드
 const ROOM_CHIPS_MORE = '더 보기';
 /* 🧩 엔진 이름으로 부르는 대상 — @노트북제미나이 · @정품클로드 (2026-12-06 통합 비서실 1단계 · 2026-12-14 이름표)
- *  · 2026-12-14 — 새 비서 듀엣(claude_duet, 2026-12-15 표시 이름 '듀엣')이 합류하고, 제미니(gemini_agent)가 @제미니·@안티 를 가져가
+ *  · 2026-12-14 — 새 비서 듀엣(claude_duet, 2026-12-15 표시 이름 '듀엣')이 합류하고, Antigravity 비서(gemini_agent)가 @안티 를(2026-12-16 표시명 안티), 새 제미니(gemini2)가 @제미니 를 가져가
  *    엔진 칩은 @정품클로드 · @노트북제미나이 로 이름표만 바꿨다. @클로드 별칭은 2026-12-15 제거(@듀엣·@클로드듀엣만 claude_duet).
  *  · 이름이 곧 엔진이다. 둘 다 **집 노트북**에서 돌기 때문에 target 은 gemini·claude 로 보내고
  *    노트북이 agy·claude 를 그 하나로만 돌린다(다른 엔진으로 대신 답하지 않음 — 워커 lib/chat.js).
@@ -84,7 +85,8 @@ const ROOM_ALIASES = {
   '뮤원': 'muse', '뮤즈': 'muse', 'muse': 'muse',
   '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
   '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
-  '제미니': 'gemini_agent', '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent',
+  '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent', 'gemini-agent': 'gemini_agent',
+  '제미니': 'gemini2', 'gemini2': 'gemini2', 'gemini-2': 'gemini2',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'
 };
@@ -118,7 +120,7 @@ function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 13명이 안 구분돼서 (포털 index.html 과 같은 규칙)
+/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 14명이 안 구분돼서 (포털 index.html 과 같은 규칙)
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
@@ -135,6 +137,7 @@ const ROOM_MARKS = {
   muse2: {c: 'mk-muse2', g: 'muse', n: 2},
   claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},
   gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},
+  gemini2: {c: 'mk-gem', g: 'gem', n: 1},
   notebook: {c: 'mk-nb', g: 'nb', n: 0},
   // </AGENTS_SYNC:room_marks>
   gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
@@ -1621,7 +1624,7 @@ function roomGroupedAgents(agents, tracks){
       '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
   }
   function emptyChat(){
-    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 13명이 기다리고 있어요</h3>' +
+    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 14명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
       '<div class="eg">' +
       '<button type="button" data-fill="@노트북 지금 큐에 밀린 것 3줄로 알려줘"><b>지금 상황 3줄로</b><i>@노트북 · 바로 답해요</i></button>' +
@@ -2133,7 +2136,7 @@ function roomGroupedAgents(agents, tracks){
   }
 
   /* ── 🧭 1:1 방 — 방 전환·그 비서가 한 일 (2026-12-03) ──────────────────
-   *  · 방 칩: 전체 회의실 + 비서 12명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
+   *  · 방 칩: 전체 회의실 + 비서 14명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
    *  · 작업 판: 실행 중 · 승인·검토 · 차례 대기 · 최근 완료 네 칸. 접힌 채로도 건수가 보이고,
    *    펼치면 한 줄씩 — 누르면 그 말로 내려간다(1초마다 경과 글자만 새로 쓴다).
    */
@@ -3332,7 +3335,7 @@ function roomGroupedAgents(agents, tracks){
     roomOptSync();                   // ⚙️ 입력바 옵션 버튼 동기화 (2026-12-14 UX 슬림화)
     renderHead();
     renderFilters();
-    renderRooms();                   // 🧭 전체 회의실 + 비서 12명 방 칩
+    renderRooms();                   // 🧭 전체 회의실 + 비서 14명 방 칩
     renderDmWork();                  // 🧭 이 기기에 남은 1:1 방이 있으면 그 비서의 일 판
     renderFeed(true);
     renderDrawer();

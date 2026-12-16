@@ -584,13 +584,13 @@
     },
     {
       "id": "gemini_agent",
-      "name": "제미니",
+      "name": "안티",
       "icon": "✨",
       "color": "nb",
       "portalRole": "비서",
-      "roomRole": "제미니 · 설계/보안/UI",
-      "duty": "제미니(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유",
-      "sub": "제미니 · Antigravity (gemini_agent)",
+      "roomRole": "안티 · 설계/보안/UI",
+      "duty": "안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유",
+      "sub": "안티 · Antigravity (gemini_agent)",
       "group": "일일",
       "reset": "daily04",
       "quota": true,
@@ -598,26 +598,24 @@
       "builtin": true,
       "secondary": true,
       "secondaryAliases": [
-        "제미니",
         "안티",
         "안티그래비티",
         "gemini_agent",
         "gemini-agent"
       ],
       "aliases": [
-        "제미니",
         "안티",
         "안티그래비티",
-        "gemini_agent"
+        "gemini_agent",
+        "gemini-agent"
       ],
       "roomAliases": [
-        "제미니",
         "안티",
         "안티그래비티",
-        "gemini_agent"
+        "gemini_agent",
+        "gemini-agent"
       ],
       "targetNames": [
-        "제미니",
         "안티",
         "안티그래비티"
       ],
@@ -630,7 +628,7 @@
       "briefOrder": 12,
       "relay": true,
       "keyDropdown": true,
-      "keyLabel": "제미니 (gemini_agent)",
+      "keyLabel": "안티 (gemini_agent)",
       "cycle": "on-demand",
       "strengths": [
         "SPEC 설계",
@@ -639,6 +637,53 @@
       ],
       "autoApproved": [],
       "track": "dev"
+    },
+    {
+      "id": "gemini2",
+      "name": "제미니",
+      "icon": "✨",
+      "color": "nb",
+      "portalRole": "비서",
+      "roomRole": "제미니 · 리서치/교차검증",
+      "duty": "제미니(Gemini) — 리서치·문서 교차검증·구글 워크스페이스 연동",
+      "sub": "제미니 · Gemini (gemini2)",
+      "group": "일일",
+      "reset": "daily04",
+      "quota": true,
+      "mention": true,
+      "builtin": true,
+      "secondary": false,
+      "aliases": [
+        "제미니",
+        "gemini2",
+        "gemini-2"
+      ],
+      "roomAliases": [
+        "제미니",
+        "gemini2",
+        "gemini-2"
+      ],
+      "targetNames": [
+        "제미니"
+      ],
+      "mark": {
+        "c": "mk-gem",
+        "g": "gem",
+        "n": 1
+      },
+      "roomOrder": 14,
+      "briefOrder": 13,
+      "relay": true,
+      "keyDropdown": true,
+      "keyLabel": "제미니 (gemini2)",
+      "cycle": "15~30m(poll)",
+      "strengths": [
+        "리서치",
+        "문서 교차검증",
+        "구글 워크스페이스"
+      ],
+      "autoApproved": [],
+      "track": "research"
     },
     {
       "id": "notebook",
@@ -680,7 +725,7 @@
         "n": 0
       },
       "roomOrder": 3,
-      "briefOrder": 13,
+      "briefOrder": 14,
       "relay": false,
       "keyDropdown": false,
       "cycle": "1m(daemon)",
