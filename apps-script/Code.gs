@@ -68,7 +68,9 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-12-16 — ✨ 편대 이름 정리: 기존 Antigravity 의 표시명을 제미니 → **안티**(id gemini_agent 그대로)로 바꾸고,
 //              새 제미니 `gemini2`(표시명 제미니 · 리서치·문서 교차검증·구글 워크스페이스 · 주기 확인(poll))를 편대에 더했다.
 //              @제미니 는 이제 gemini2, @안티·@안티그래비티 는 gemini_agent 로 간다(엔진 @제미나이는 그대로 노트북).
-const SERVER_VERSION = '2026-12-16.gemini2';
+// 2026-12-16 — ✨ 제미니(gemini2) 주기를 10분 폴링으로 당기고 역할을 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지로 정리,
+//              총괄 경유 규칙(@전체 공지 금지 · 승인·결정 요청은 피원 경유 또는 승인함)을 지시문에 넣었다.
+const SERVER_VERSION = '2026-12-16.gemini2-role';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1776,7 +1778,7 @@ const AG_BUILTINS = [
   { id: 'muse2', name: '뮤투', icon: '🎵', group: '일일', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행' },
   { id: 'claude_duet', name: '듀엣', icon: '⚡', group: '일일', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)' },
   { id: 'gemini_agent', name: '안티', icon: '✨', group: '일일', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유' },
-  { id: 'gemini2', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Gemini) — 리서치·문서 교차검증·구글 워크스페이스 연동' },
+  { id: 'gemini2', name: '제미니', icon: '✨', group: '일일', duty: '제미니(Gemini) — 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지' },
   { id: 'notebook', name: '집 노트북', icon: '🖥️', group: '일일', duty: '24시간 즉답·코드 실행·숏폼 무토큰 렌더' }
 ];
 // </AGENTS_SYNC:ag_builtins>
