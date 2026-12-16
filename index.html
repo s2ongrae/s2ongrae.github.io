@@ -1181,6 +1181,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .brief-pill b{font-weight:800}
 .brief-pill.bad{background:var(--red-l);color:var(--red)}
 .brief-pill.warn{background:var(--gold-l);color:#B45309}
+.brief-pill.block{background:#EDE9FE;color:#5B21B6}
 .brief-pill.ok{background:var(--green-l);color:var(--green)}
 .brief-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
 .brief-row{appearance:none;font:inherit;text-align:left;color:inherit;display:flex;flex-direction:column;gap:7px;min-width:0;
@@ -1199,11 +1200,13 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .bn{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#F1F3F7;color:var(--text2);white-space:nowrap}
 .bn.bad{background:var(--red-l);color:var(--red)}
 .bn.warn{background:var(--gold-l);color:#B45309}
+.bn.block{background:#EDE9FE;color:#5B21B6}
 .bn.ok{background:var(--green-l);color:var(--green)}
 .brief-line{font-size:12px;color:var(--text2);line-height:1.5;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .brief-line i{font-style:normal;color:var(--muted);margin-right:6px;font-weight:600}
 .brief-line.old{color:#9A3412}
+.brief-line.block,.brief-line.block i{color:#5B21B6}
 .brief-line.none{color:var(--hint)}
 .brief-note{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.5}
 /* 🔔 승인함 (2026-11-27) — 결정할 것이 없으면 한 줄로 접힌다 */
@@ -4455,6 +4458,9 @@ function briefRow(a){
     if(a.seen) nums.push(`<em class="bn" title="접수(👀)하거나 진행 중(🔧)이고 아직 안 끝낸 말">접수 ${numOf(a.seen)}</em>`);
     if(numOf(a.pickup_n) > 0 && numOf(a.pickup_med_min) !== null) nums.push(`<em class="bn" title="오늘 온 말에 처음 반응(✓·👀 등)하기까지 걸린 시간의 중간값 — ${numOf(a.pickup_n)}건 기준">반응 ${numOf(a.pickup_med_min)}분</em>`);
   } else if(a.unread) nums.push(`<em class="bn bad" title="이 비서 앞으로 왔는데 아직 답도 처리도 없는 말">안 읽음 ${numOf(a.unread)}</em>`);
+  // 2026-12-16 — 정체를 셋으로: 미전달(위) · 미접수(가져가고 2시간 넘게 접수 없음) · 쓰기거부(서버가 막음)
+  if(a.stalled && a.stalled.reason === 'not_acting') nums.push(`<em class="bn bad" title="${esc(a.stalled.text || '')}">미접수 ${numOf(a.delivered)}</em>`);
+  if(numOf(a.server_blocked) > 0) nums.push(`<em class="bn block" title="최근 6시간 안에 서버가 거절한 쓰기(보고·접수·종결) 횟수">쓰기거부 ${numOf(a.server_blocked)}</em>`);
   if(a.replied_open) nums.push(`<em class="bn warn" title="답장은 했는데 처리 완료를 찍지 않은 말">답만 함 ${numOf(a.replied_open)}</em>`);
   if(a.running) nums.push(`<em class="bn">실행 중 ${numOf(a.running)}</em>`);
   nums.push(`<em class="bn ok" title="오늘 끝냈거나 답장한 말(같은 말은 한 번)">오늘 처리 ${numOf(a.handled_today) || 0}</em>`);
@@ -4468,7 +4474,16 @@ function briefRow(a){
   const p = briefPulse(a);
   return `<button type="button" class="brief-row lv-${briefLevel(a)}" data-k="who" data-v="${esc(id)}" data-brief="${esc(id)}" onclick="briefPick(this)" title="${esc(name)}의 말만 회의실에서 보기">` +
     `<span class="brief-who">${agentMark(id, {title: name})}<b>${esc(name)}</b><small class="${p.cls}">${esc(p.t)}</small></span>` +
-    `<span class="brief-nums">${nums.join('')}</span>${last}${old}</button>`;
+    `<span class="brief-nums">${nums.join('')}</span>${briefBlockLine(a)}${last}${old}</button>`;
+}
+const BLOCK_WHY = {unauthorized: '열쇠 인증 실패', scope: '이 열쇠로는 못 하는 일', read_only: 'GET 쓰기 허용 명단 밖'};
+const BLOCK_ACT = {queue_enqueue: '보고', queue_react: '반응', queue_done: '종결', queue_claim: '접수', queue_reassign: '재배분', report_upload: '보고서 올리기'};
+/** 쓰기거부 설명 한 줄 — 일이 안 끝난 게 아니라 서버가 막은 것임을 화면에서 바로 알게(2026-12-16) */
+function briefBlockLine(a){
+  const b = a && a.blocked_last;
+  if(!b || !(numOf(a.server_blocked) > 0)) return '';
+  return `<span class="brief-line block"><i>🚧 일이 안 끝난 게 아니라 서버가 막았어요 · ${esc(agoText(briefMin(b.at)) || '')}</i>` +
+    `${esc(BLOCK_ACT[b.action] || b.action || '쓰기')} 거절 — ${esc(BLOCK_WHY[b.code] || b.code || '')}${b.ok ? '' : ' (보낸 쪽이 적은 이름이라 확인은 안 됨)'}</span>`;
 }
 function briefSumHtml(d){
   const t = (d && d.totals) || {};
@@ -4484,6 +4499,7 @@ function briefSumHtml(d){
     if(t.delivered) out.push(pill('warn', `전달됨(접수 전) <b>${numOf(t.delivered)}</b>`, '가져갔지만(✓) 아직 접수(👀)·처리 전 — 가져간 것만 확실하고 이해했는지는 몰라요'));
     if(t.seen) out.push(pill('', `접수 <b>${numOf(t.seen)}</b>`, '접수(👀)·진행 중(🔧)이고 안 끝낸 말'));
   }
+  if(t.server_blocked) out.push(pill('block', `쓰기거부 <b>${numOf(t.server_blocked)}</b>`, '최근 6시간 안에 서버가 거절한 쓰기 — 비서가 일을 안 한 게 아니라 서버가 막은 거예요'));
   if(t.replied_open) out.push(pill('warn', `답만 하고 안 닫음 <b>${numOf(t.replied_open)}</b>`, '답장은 했는데 처리 완료를 안 찍은 말 — 서버 새 배포부터는 답장하면 저절로 닫혀요'));
   out.push(pill('ok', `오늘 처리 <b>${numOf(t.handled_today) || 0}</b>`));
   if(t.failed_today) out.push(pill('bad', `오늘 실패 <b>${numOf(t.failed_today)}</b>`));

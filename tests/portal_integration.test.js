@@ -2005,6 +2005,13 @@ console.log('AI) 👀 이모지 반응 — 말풍선 칩 · 대기 문구 · 브
   ok(DR.run("briefLevel({undelivered:0, delivered:2, seen:0, unread:2, oldest_undelivered:null, oldest_unread:{at:new Date(Date.now()-300*60000).toISOString()}})") === 'warn',
     '가져가기만 하고 5시간 지나도 빨강은 아니다(노랑) — 미전달만 빨강');
   ok(DR.run("briefLevel({undelivered:1, unread:1, oldest_undelivered:{at:new Date(Date.now()-300*60000).toISOString()}})") === 'bad', '5시간 미전달은 빨강');
+  // ⑥ 2026-12-16 — 정체 배지를 셋으로: 미전달 · 미접수(not_acting) · 쓰기거부(server_blocked)
+  const wbRow = DR.run("briefRow({id:'muse2', unread:1, undelivered:0, delivered:1, seen:0, handled_today:0, stalled:{reason:'not_acting', text:'가져가고 11시간째'}, server_blocked:2, blocked_last:{at:new Date(Date.now()-60000).toISOString(), action:'queue_done', code:'unauthorized', ok:false}})");
+  ok(/미접수 1/.test(wbRow) && /쓰기거부 2/.test(wbRow), '미접수와 쓰기거부를 다른 배지로 보여 준다');
+  ok(/일이 안 끝난 게 아니라 서버가 막았어요/.test(wbRow) && /종결 거절 — 열쇠 인증 실패/.test(wbRow) && /확인은 안 됨/.test(wbRow), '쓰기거부는 서버가 막은 것이라고 한 줄로 설명한다');
+  ok(!/쓰기거부|서버가 막/.test(DR.run("briefRow({id:'cue', unread:0, undelivered:0, delivered:0, seen:0, handled_today:0, server_blocked:0, blocked_last:null})")), '거절 기록이 없으면 안 보인다');
+  ok(!/<img/.test(DR.run("briefRow({id:'cue', handled_today:0, server_blocked:1, blocked_last:{at:'', action:'<img>', code:'<img>', ok:true}})")), '기록 값도 이스케이프한다');
+  ok(/쓰기거부 <b>3<\/b>/.test(DR.run("briefSumHtml({totals:{server_blocked:3}, agents:[]})")), '요약 알약에도 쓰기거부');
   // 예전 서버(반응 필드 없음) — 기존 '안 읽음' 표기 그대로
   ok(/안 읽음 2/.test(DR.run("briefRow({id:'cue', unread:2, handled_today:0})")) && !/미전달/.test(DR.run("briefRow({id:'cue', unread:2, handled_today:0})")), '예전 서버 응답은 안 읽음으로 그린다');
 }

@@ -64,7 +64,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-12-16 — 🔑 doPost 가 주소(쿼리)로 온 열쇠도 받는다(뮤투 보고: 본문에 열쇠를 못 넣는 플랫폼). 판정은 authOfKey_ 그대로.
 //              GET 쓰기 폴백에 queue_claim 을 더하고 muse2 를 허용 명단에 넣었다(같은 보고의 교차검토).
 // 2026-12-16 — 🔑 주소 열쇠를 좁혔다: 비서 개별 열쇠(kr-)로 큐 쓰기 4종 + 읽기만. 마스터·공용·세션은 본문으로만.
-const SERVER_VERSION = '2026-12-16.query-key-scope';
+// 2026-12-16 — 🚧 쓰기 거부 기록(write_block) + 12시간 미확인 요약을 총괄 1인에게.
+const SERVER_VERSION = '2026-12-16.write-block';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -76,24 +77,28 @@ function doGet(e) {
   }
   // 2026-11-29 — 비서 발신 키도 받는다(오더 접수·내 확인만). 판정은 authOfKey_ 한 곳.
   const auth = authOfKey_(p.key);
+  // 2026-12-16 — 쓰기를 거절할 때 흔적을 남긴다(qqWriteRefuse_). 읽기 거절은 기록하지 않는다.
+  const refuse = function (res, who) {
+    return out(qqWriteRefuse_(res, { who: who, claim: p.as || p.source, action: action, id: p.id, via: 'get', key_in: p.key ? 'query' : 'none' }));
+  };
   if (!auth) {
     Utilities.sleep(300);
     // 2026-12-03 — 거절에도 code 를 붙인다(예전엔 GET 만 code 가 없어 비서 클라이언트가 '무엇이 잘못됐나'를 몰랐다).
-    return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
+    return refuse({ ok: false, code: 'unauthorized', error: 'unauthorized' }, '');
   }
   if (auth.scope === 'agent') {
     if (!AGENT_ALLOWED[action]) {
-      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
+      return refuse({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' }, auth.id);
     }
     if (getWrite && GET_WRITE_AGENTS.indexOf(String(auth.id || '').toLowerCase()) < 0) {
-      return out({ ok: false, code: 'read_only',
-        error: 'GET 으로 쓰기는 POST 가 막히는 비서만 돼요 — post.html 이나 POST 로 보내주세요.' });
+      return refuse({ ok: false, code: 'read_only',
+        error: 'GET 으로 쓰기는 POST 가 막히는 비서만 돼요 — post.html 이나 POST 로 보내주세요.' }, auth.id);
     }
     if (action === 'queue_list' || action === 'queue_head') p.target = auth.id;
     if (action === 'queue_inbox') p.as = auth.id;
   } else if (auth.scope === 'agent_shared') {
     if (getWrite) {
-      return out({ ok: false, code: 'read_only', error: '공용 비서 열쇠는 POST 로만 쓸 수 있어요.' });
+      return refuse({ ok: false, code: 'read_only', error: '공용 비서 열쇠는 POST 로만 쓸 수 있어요.' }, agentSharedResolve_(p.as || p.source));
     }
     if (!AGENT_ALLOWED[action]) {
       return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 공용 비서 열쇠는 오더 접수·내 확인만 됩니다.' });
@@ -116,7 +121,7 @@ function doGet(e) {
       const ab = agentGetBody_(action, p);
       if (action === 'queue_enqueue') {
         const bad = agentEnqueueGuard_(ab, auth.id);
-        if (bad) return out(bad);
+        if (bad) return refuse(bad, auth.id);
       }
       const body = agentPin_(ab, auth.id);
       if (action === 'queue_enqueue') return out(queueEnqueue(body));
@@ -227,20 +232,22 @@ function doPost(e) {
   }
   // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
   const auth = viaQuery ? authOfQueryKey_(params.key) : authOfKey_(body.key);
+  const wb = { claim: body.as || body.source, action: body.action, id: body.id, via: 'post', key_in: viaQuery ? 'query' : (body.key ? 'body' : 'none') };
+  const refuse = function (res, who) { wb.who = who; return out(qqWriteRefuse_(res, wb)); };
   if (!auth) {
     Utilities.sleep(300);
-    return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
+    return refuse({ ok: false, code: 'unauthorized', error: 'unauthorized' }, '');
   }
   if (viaQuery && QUERY_KEY_ACTIONS.indexOf(body.action) < 0) {
-    return out({ ok: false, code: 'scope', error: '주소에 붙인 열쇠로는 큐 읽기·접수·반응·집기·완료만 돼요 — 다른 일은 본문에 열쇠를 넣어 주세요.' });
+    return refuse({ ok: false, code: 'scope', error: '주소에 붙인 열쇠로는 큐 읽기·접수·반응·집기·완료만 돼요 — 다른 일은 본문에 열쇠를 넣어 주세요.' }, auth.id);
   }
   if (auth.scope === 'agent') {
     if (!agentAllowed_(auth.id, body.action)) {
-      return out({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' });
+      return refuse({ ok: false, code: 'scope', error: '이 키로는 할 수 없어요 — 비서 발신 키는 오더 접수·내 확인만 됩니다.' }, auth.id);
     }
     if (body.action === 'queue_enqueue') {
       const bad = agentEnqueueGuard_(body, auth.id);   // 실행 오더 금지 · 10분 40건
-      if (bad) return out(bad);
+      if (bad) return refuse(bad, auth.id);
     }
     body = agentPin_(body, auth.id);
   } else if (auth.scope === 'agent_shared') {
@@ -254,7 +261,7 @@ function doPost(e) {
       }
       if (body.action === 'queue_enqueue') {
         const bad = agentEnqueueGuard_(body, cid);
-        if (bad) return out(bad);
+        if (bad) return refuse(bad, cid);
       }
       body = agentPin_(body, cid);
     }
@@ -4471,6 +4478,7 @@ function queueInbox(body) {
     }
     qqRelaySweep_(rows, snap, rmap);                    // 소진 비서 앞 안 집힌 말 → 다음 비서(60초에 한 번)
     qqStallSweep_(rows, snap, rmap);                    // 멈춘 비서: 1시간 경고 → 2시간 재배분 (승인함 알림은 2026-12-10 폐지)
+    qqLateDigest_(snap);                                // 12시간 미확인 누적: 총괄에게 한 줄 요약(비서·사유별 24시간 1회)
   } catch (e) { team = null; relay = null; }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
@@ -4483,8 +4491,8 @@ function queueInbox(body) {
 
 function queueWebhookLast() {
   return { ok: true, last: qqWebhookLogAll_(), registered: Object.keys(qqWebhookMap_()).length,
-    react_fail: qqReactFailLogAll_(),
-    note: '최근 6시간 안에 쏜 웹훅의 응답 코드만 남겨요(주소는 저장하지 않아요). react_fail 은 최근 반응(queue_react) 실패 기록이에요.' };
+    react_fail: qqReactFailLogAll_(), write_block: qqWriteBlockAll_(),
+    note: '최근 6시간 안에 쏜 웹훅의 응답 코드만 남겨요(주소는 저장하지 않아요). react_fail 은 최근 반응(queue_react) 실패 기록, write_block 은 서버가 거절한 쓰기 기록이에요.' };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4512,6 +4520,42 @@ function qqReactFailLog_(entry) {
     list.unshift(row);
     CacheService.getScriptCache().put(QQ_REACT_FAIL_KEY, JSON.stringify(list.slice(0, QQ_REACT_FAIL_KEEP)), 21600);
   } catch (e) { /* 기록이 실패해도 원래 거절은 그대로 돌려준다 */ }
+}
+// ═══════════════════════════════════════════════════════════════
+// 🚧 쓰기 거부 기록 — 서버가 쓰기를 막으면 6시간 링버퍼에 한 줄 (2026-12-16)
+//
+//  왜: 12/15~16 뮤투가 일을 끝내고도 보고·접수·종결이 서버에서 거절됐다(doPost 가 본문 열쇠만 읽음 + GET 허용 명단 밖).
+//      거절은 아무 데도 안 남아서, 화면에는 11시간 '정체'로만 보였고 우리는 "일이 안 끝났다"고 오진했다.
+//      같은 일을 두 비서가 겹쳐 하기까지 했다(Q-20261216-004727-km0q). 그래서 '일을 안 함'과 '서버가 막음'을 가른다.
+//  남기는 것: 시각·누구·무엇(액션)·오더 id·사유 코드·통로(get/post)·열쇠가 있던 자리(none/body/query).
+//  남기지 않는 것: 열쇠 값·본문·주소. 액션은 정해진 이름만, id 는 오더 모양일 때만 적는다.
+//  누구: 열쇠로 확인된 비서는 ok:true. 인증이 안 된 요청은 스스로 적은 이름(as·source)뿐이라 ok:false —
+//        아무나 적을 수 있는 값이므로 표시에만 쓰고 배분·재배분 판정에는 쓰지 않는다. 자리도 절반까지만 준다.
+// ═══════════════════════════════════════════════════════════════
+const QQ_WBLOCK_KEY = 'write_block_v1';
+const QQ_WBLOCK_KEEP = 20;
+const QQ_WBLOCK_SEC = 21600;
+const QQ_WBLOCK_CODES = { unauthorized: 1, scope: 1, read_only: 1 };
+const QQ_WBLOCK_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done', 'queue_claim', 'queue_reassign', 'report_upload', 'usage_report', 'reward_add'];
+function qqWriteBlockAll_() {
+  try {
+    const m = JSON.parse(CacheService.getScriptCache().get(QQ_WBLOCK_KEY) || '[]');
+    const from = Date.now() - QQ_WBLOCK_SEC * 1000;        // 새 줄이 캐시 수명을 늘려도 6시간 지난 줄은 버린다
+    return (Array.isArray(m) ? m : []).filter(function (x) { return isObj(x) && Date.parse(String(x.at || '')) >= from; });
+  } catch (e) { return []; }
+}
+/** 거절 응답을 그대로 돌려주면서, 쓰기 거절이면 기록한다. 기록이 실패해도 응답은 같다. */
+function qqWriteRefuse_(res, w) {
+  try {
+    if (!res || !QQ_WBLOCK_CODES[res.code] || QQ_WBLOCK_ACTIONS.indexOf(w.action) < 0) return res;
+    const known = qqLow_(w.who), claim = qqLow_(w.claim), id = String(w.id == null ? '' : w.id);
+    const row = { at: qqNow_(), as: known || (QQ_BRIEF_ORDER.indexOf(claim) >= 0 ? claim : ''), ok: !!known,
+      action: w.action, id: /^Q-[\w-]{1,40}$/.test(id) ? id : '', code: res.code, via: w.via, key_in: w.key_in };
+    let left = QQ_WBLOCK_KEEP / 2;                         // 확인 안 된 요청이 확인된 기록을 밀어내지 못하게
+    const list = [row].concat(qqWriteBlockAll_()).filter(function (x) { return x.ok || left-- > 0; });
+    CacheService.getScriptCache().put(QQ_WBLOCK_KEY, JSON.stringify(list.slice(0, QQ_WBLOCK_KEEP)), QQ_WBLOCK_SEC);
+  } catch (e) { /* 기록은 덤 */ }
+  return res;
 }
 /** queue_react 를 감싸 실패를 남기고 그대로 다시 던진다(응답 모양은 예전 그대로). */
 function qqReactGuarded_(fn, as, id) {
@@ -5393,7 +5437,7 @@ function queueBrief(body) {
   const A = {};
   ids.forEach(function (id) {
     A[id] = { id: id, name: names[id] || '', unread: 0, replied_open: 0, running: 0, oldest: null,
-      undelivered: 0, delivered: 0, seen: 0, lat: [], oldestU: null,
+      undelivered: 0, delivered: 0, seen: 0, late: 0, lateMax: 0, lat: [], oldestU: null,
       handled: {}, sent_today: 0, acks_today: 0, failed_today: 0, last: null, lastMs: 0, lastKind: '' };
   });
 
@@ -5412,7 +5456,11 @@ function queueBrief(body) {
           a.unread++; if (!a.oldest) a.oldest = o;           // 오래된 것부터 돌므로 첫 줄이 가장 오래된 말
           // 안 읽음을 셋으로 가른다 — 아무 반응 없음(미전달) / 가져가기만 함 ✓(전달됨) / 👀·🔧(접수)
           const mine = (rmap[o.id] || []).filter(function (x) { return x.by === owner; });
-          if (mine.some(function (x) { return x.e === '👀' || x.e === '🔧'; })) a.seen++;
+          const acked = mine.some(function (x) { return x.e === '👀' || x.e === '🔧'; });
+          // 2026-12-16 — 12시간 넘게 접수(👀·🔧)도 답도 없는 말: 총괄 요약(qqLateDigest_)의 재료
+          const ageMin = acked ? -1 : qqAgeMin_(o.r.created_at, nowMs);
+          if (ageMin >= QQ_LATE_MIN) { a.late++; a.lateMax = Math.max(a.lateMax, ageMin); }
+          if (acked) a.seen++;
           else if (mine.length) { a.delivered++; if (!a.oldestD) a.oldestD = o; }   // 가져가고 접수 안 한 가장 오래된 말 — '확인만 하고 안 함'
           else { a.undelivered++; if (!a.oldestU) a.oldestU = o; }    // 가장 오래 미전달된 말 — 빨강 판정의 근거
         }
@@ -5494,18 +5542,24 @@ function queueBrief(body) {
   // 2026-12-03 — 🚨 멈춘 비서 · 일감 수 (사용자 "애들이 잘 못 읽고 대화에 못 끼거나 일을 안 하더라 · 일 시키는 체계도")
   //  총괄(pi1)이 배분 전에 '누가 비어 있고 누가 멈췄나'를 보고, 멈춘 비서의 일은 queue_reassign 으로 넘긴다.
   const outMap = qqOutMap_(nowMs);                       // 2026-12-03 — 오늘 한도를 다 쓴 비서(릴레이)
+  const blocks = qqWriteBlockAll_();
   agents.forEach(function (a) {
     const src = A[a.id] || {};
     a.load = a.unread + a.replied_open + a.running;
     a.stalled = qqStallOf_(a, src, nowMs);
     a.warn = a.stalled ? null : qqStallOf_(a, src, nowMs, QQ_WARN_MIN, QQ_WARN_MIN);   // 1시간 경고 등급(멈춤 직전)
     a.out = !!outMap[a.id];
+    a.late = src.late || 0; a.late_min = src.lateMax || 0;
+    const wb = blocks.filter(function (x) { return x.as === a.id; });
+    a.server_blocked = wb.length;                        // 🚧 최근 6시간 — 서버가 막은 쓰기(일을 안 한 게 아니다)
+    a.blocked_last = wb[0] || null;
   });
   agents.forEach(function (a) { a.backup = a.stalled ? qqBackupOf_(a.id, agents) : ''; });
   tot.stalled = agents.filter(function (a) { return !!a.stalled; }).length;
   // 2026-12-03 — 반응(queue_react) 실패도 관제 재료로(부이 안 ④). ③ 화면이 이 값으로 '반응 실패 N건'을 띄운다.
   const reactFails = qqReactFailLogAll_();
   tot.react_fail = reactFails.length;
+  tot.server_blocked = blocks.length;
 
   // 2026-12-13 A-4 — 닫을까요? 접수(👀·🔧) 없이 48시간 넘은 대화(레이 님 지시: 하루 보고에 '닫을까요?' 목록으로).
   //  72시간 넘은 것은 queue_sweep 자동 정리가 '보관'으로 닫으므로(같은 날 개정) 여기엔 48~72시간 창만 온다.
@@ -5523,7 +5577,7 @@ function queueBrief(body) {
   }
 
   return { ok: true, at: qqNow_(), day: today, version: SERVER_VERSION, scanned: scan.scanned,
-    react_fail_recent: reactFails.slice(0, 5),
+    react_fail_recent: reactFails.slice(0, 5), write_block_recent: blocks.slice(0, 5),
     scanned_open: scan.scanned_open, scanned_recent: scan.scanned_recent,
     from: rows.length ? clip(rows[0].created_at, 40) : '', agents: agents, totals: tot,
     closing: closing, closing_n: closing.length };
@@ -5671,7 +5725,8 @@ function qqTeamSnapshot_() {
     at: b.at,
     team: (b.agents || []).filter(function (a) { return a.id !== 'notebook'; }).map(function (a) {
       return { id: a.id, name: a.name || '', load: a.load, unread: a.unread, running: a.running, replied_open: a.replied_open,
-        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, warn: a.warn || null, backup: a.backup || '', out: !!a.out };
+        wake: a.wake, last_check_at: a.last_check_at, stalled: a.stalled || null, warn: a.warn || null, backup: a.backup || '', out: !!a.out,
+        late: a.late || 0, late_min: a.late_min || 0, server_blocked: a.server_blocked || 0 };
     })
   };
   try { CacheService.getScriptCache().put(QQ_TEAM_CACHE, JSON.stringify(v), 300); } catch (e) { /* 진단용 */ }
@@ -5823,8 +5878,8 @@ function qqStallSweep_(rows, snap, rmap) {
       const st = a.stalled || a.warn;
       if (!st) return;
       const rec = log.a[a.id] || (log.a[a.id] = { n: 0, w: 0 });   // al(알림 보냄)은 ③ 폐지로 더 안 쓴다 — 옛 기록에 있어도 무시
-      // ① 경고
-      if (nowMs - (rec.w || 0) >= QQ_WARN_GAP_MS) {
+      // ① 경고 — 12시간 넘게 쌓인 비서(a.late)는 개별 경고를 멈추고 총괄 요약(qqLateDigest_)으로만 알린다(2026-12-16)
+      if (!a.late && nowMs - (rec.w || 0) >= QQ_WARN_GAP_MS) {
         try {
           queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal', payload: { kind: 'chat', target: a.id, notice: true,
             prompt: '[자동 경고] @' + (a.name || a.id) + ' 안 처리한 말이 쌓여 있어요 — ' + st.text + '. 접수(👀·🔧)하거나 내 일이 아니면 🙅, 끝났으면 답장·✅ 로 닫아 주세요. ' +
@@ -5861,6 +5916,41 @@ function qqStallSweep_(rows, snap, rmap) {
     if (acts.length) qqTeamDrop_();
   } catch (e) { /* 자동 관리는 덤 — 받은편지함 응답에는 영향 없다 */ }
   return acts;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 📮 12시간 미확인 누적 — 총괄(pi1) 1인에게 한 줄 요약 (2026-12-16, 레이 님 지시)
+//  받는 비서가 접수(👀·🔧)도 답도 안 한 말이 12시간 넘게 쌓이면, 그 비서에게 6시간마다 가던 개별 경고 대신
+//  피원에게 '누가 몇 건, 가장 오래 몇 시간' 한 줄만 보낸다. 같은 비서·같은 사유는 24시간에 한 번.
+//  2시간 자동 재배분(qqStallSweep_ ②)과 비서들의 주기 확인은 그대로다. 듀엣·노트북은 멈춤 판정처럼 뺀다.
+// ═══════════════════════════════════════════════════════════════
+const QQ_LATE_MIN = 12 * 60;
+const QQ_LATE_GAP_MS = 24 * 3600000;
+const QQ_LATE_KEY = 'qq_late_digest_v1';
+const QQ_LATE_PROP = 'QQ_LATE_LOG_JSON';   // {'cue2|undelivered': 마지막으로 알린 ms}
+function qqLateDigest_(snap) {
+  try {
+    const late = (snap && snap.team || []).filter(function (a) { return a.late > 0 && a.id !== 'notebook' && a.id !== 'claude_duet' && qqIsAiId_(a.id); });
+    if (!late.length) return '';
+    const cache = CacheService.getScriptCache();
+    if (cache.get(QQ_LATE_KEY)) return '';
+    cache.put(QQ_LATE_KEY, '1', 60);
+    const nowMs = Date.now(), props = PropertiesService.getScriptProperties();
+    let old = {};
+    try { old = JSON.parse(props.getProperty(QQ_LATE_PROP) || '{}') || {}; } catch (e) { old = {}; }
+    const log = {};                                      // 24시간 지난 기록은 버린다(쌓이지 않게)
+    Object.keys(old).forEach(function (k) { if (nowMs - Number(old[k]) < QQ_LATE_GAP_MS) log[k] = old[k]; });
+    const keyOf = function (a) { return a.id + '|' + ((a.stalled && a.stalled.reason) || 'late'); };
+    const due = late.filter(function (a) { return !log[keyOf(a)]; });
+    if (!due.length) return '';
+    due.sort(function (x, y) { return y.late_min - x.late_min; });
+    const line = due.map(function (a) { return qqAgentName_(a.id) + ' ' + a.late + '건(최장 ' + Math.floor(a.late_min / 60) + '시간)'; }).join(' · ');
+    const r = queueEnqueue({ type: 'claude_prompt', workspace: qqWorkspaces_()[0] || '', source: 'portal',
+      payload: { kind: 'chat', target: QQ_LEAD, notice: true, prompt: '[미확인 누적] 12시간 넘게 접수 없는 말 — ' + line } });
+    due.forEach(function (a) { log[keyOf(a)] = nowMs; });
+    props.setProperty(QQ_LATE_PROP, JSON.stringify(log));
+    return String((r && r.item && r.item.id) || '');
+  } catch (e) { return ''; }                             // 알림은 덤 — 받은편지함 응답에는 영향 없다
 }
 
 function queueEnqueue(body) {
