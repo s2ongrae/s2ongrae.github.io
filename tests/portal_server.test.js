@@ -2923,7 +2923,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_brief', key: TK }).code === 'scope', '비서 열쇠로 GET 전체 브리핑은 거절(scope)');
   ok(get({ action: 'saveMemos', key: TK, baseRev: 0, memos: [] }).code === 'read_only', '비서 열쇠로 GET 메모 저장은 거절(read_only)');
   ok(get({ action: 'queue_decide', key: TK, id: order3, decision: 'approve' }).code === 'read_only', '비서 열쇠로 GET 승인/거절은 거절');
-  ok(get({ action: 'queue_claim', key: TK, id: order3 }).code === 'read_only', '이번에 연 것은 3종뿐 — GET 오더 집기도 안 된다');
+  ok(get({ action: 'queue_claim', key: TKv, id: order3 }).code === 'read_only', '허용 명단 밖 비서(부이)의 GET 오더 집기는 그대로 read_only');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
   ok(pingG.ok === true && /^2026-12-1[456]\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 최신 배포 버전을 알려준다(' + pingG.version + ')');
@@ -4143,6 +4143,55 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
   ok(r.ok === true, '비서 열새를 ?key= 로 보내 받은편지함을 읽는다');
   ok(p2({ action: 'saveMemos', memos: [] }, { key: TKq }).code === 'scope', '주소로 보내도 못 열는 액션(saveMemos)은 그대로 scope 거절');
   ok(p2({ action: 'agent_key_mint', as: 'pi1' }, { key: TKq }).code === 'scope', '주소로 보내도 열새 발급은 그대로 거절');
+}
+
+console.log('41) 🔑 2026-12-16 — 뮤투(muse2) GET 쓰기 폴백 — 접수·반응·집기·종결 · 명단 밖은 그대로 read_only');
+{
+  const S = mk(), K = S.KEY;
+  const SHEET = 'SHEETidMuseGetWrite';
+  const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet(SHEET, { 'Command_Queue': [HEAD.slice(0)] });
+  S.props.QUEUE_SHEET_ID = SHEET;
+  const post = S.post, get = q => JSON.parse(S.sb.doGet({ parameter: q }).getContent());
+  const KM = post({ action: 'agent_key_mint', key: K, as: 'muse2' }).token;
+  ok(!!KM && /^kr-/.test(KM), '뮤투 비서 열쇠 발급(시험 준비)');
+
+  // 사람이 뮤투 앞으로 남긴 말 — 뮤투가 GET 폴백만으로 한 주기를 끝내는지 본다
+  const ord = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt', workspace: 'gaegyebu',
+    payload: { kind: 'chat', target: 'muse2', prompt: '@뮤투 클립 재료 다시 보내줘' } });
+  ok(ord.ok === true, '사람이 뮤투 앞으로 말을 남길 수 있다(준비)');
+
+  // ① 접수
+  let r = get({ action: 'queue_enqueue', key: KM, workspace: 'gaegyebu', kind: 'chat', target: 'portal', prompt: 'GET 접수 시험' });
+  ok(r.ok === true && r.item && r.item.source === 'muse2', '뮤투 열쇠로 GET 접수 — 발신자는 muse2 로 못박힌다');
+
+  // ② 받은편지함 — as 는 키가 정한 muse2
+  r = get({ action: 'queue_inbox', key: KM });
+  ok(r.ok === true && r.as === 'muse2' && r.count >= 1, '뮤투 열쇠로 GET 받은편지함(as=muse2 고정)');
+
+  // ③ 집기 — 예전엔 read_only 였다(2026-12-16 에 열었다)
+  r = get({ action: 'queue_claim', key: KM, id: ord.item.id });
+  ok(r.ok === true && r.changed === true && r.item && r.item.status === 'RUNNING', '뮤투 열쇠로 GET 오더 집기(queue_claim) → RUNNING');
+  r = get({ action: 'queue_claim', key: KM, id: ord.item.id });
+  ok(r.ok === true && r.changed === false, '두 번 집어도 한 번만 집힌다(changed:false)');
+
+  // ④ 반응
+  r = get({ action: 'queue_react', key: KM, id: ord.item.id, emoji: '👀' });
+  ok(r.ok === true, '뮤투 열쇠로 GET 반응(queue_react)');
+
+  // ⑤ 종결 — 내가 집은 것만
+  r = get({ action: 'queue_done', key: KM, id: ord.item.id, result: 'GET 폴백 종결 시험' });
+  ok(r.ok === true, '뮤투 열쇠로 GET 종결(queue_done)');
+
+  // ⑥ 명단 밖 비서는 그대로 읽기 전용 — GET 쓰기 4종 모두 read_only
+  const KO = post({ action: 'agent_key_mint', key: K, as: 'pi1' }).token;
+  ['queue_enqueue', 'queue_react', 'queue_done', 'queue_claim'].forEach(a => {
+    const x = get({ action: a, key: KO, id: ord.item.id, emoji: '👀', workspace: 'gaegyebu', kind: 'chat', target: 'portal', prompt: 'GET 시도' });
+    ok(x.ok === false && x.code === 'read_only', '피원(pi1) 열쇠의 GET ' + a + ' 은 read_only');
+  });
+  // ⑦ 사람(마스터) 키도 GET 쓰기는 그대로 금지
+  ok(get({ action: 'queue_claim', key: K, id: ord.item.id }).code === 'read_only', '마스터 키의 GET queue_claim 은 read_only');
+  ok(get({ action: 'queue_inbox', key: KM }).ok === true, '읽기는 전과 같이 된다(queue_inbox)');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

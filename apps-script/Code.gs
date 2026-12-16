@@ -35,18 +35,22 @@ const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple
 //          쓰기 액션은 GET 으로 절대 받지 않는다(링크 미리보기·로그에 키가 남는 위험을 줄이기 위해
 //          읽기만 열고, 키는 여전히 64자 전체 비교다).
 //          `?action=queue_head` 는 **최신 1건의 id·시각·대상만** 돌려주는 초경량 확인용이다.
-//          예외는 **비서 발신 키(kr-) 하나**뿐이다(2026-12-01) — 아래 GET_WRITE_ACTIONS 3종.
+//          예외는 **비서 발신 키(kr-) 하나**뿐이다(2026-12-01) — 아래 GET_WRITE_ACTIONS 4종.
 //          64자 마스터 키(사람)는 예전 그대로 GET 쓰기 0건이다.
 //          2026-12-01 — 키링처럼 브라우저·플랫폼만 있는 비서는 `POST` 가 발신 전 자동 확인에
 //          막혀(11/29·12/1 실측) 회의실에 말을 못 걸고 사람이 복붙해야 했다. 그래서 **비서 열쇠에 한해**
 //          오더 접수·반응·완료 3종을 GET 폴백으로도 연다. 판정·발신자 고정은 POST 와 **같은 함수**를 탄다.
+//          2026-12-16 — 뮤투(muse2) 합류: 그 앱의 보안 연결이 POST 본문에 열쇠를 못 넣고, GET 폴백까지 막히면
+//          접수·보고·종결이 통째로 막힌다. 그래서 `queue_claim`(오더 집기)을 GET 쓰기에 더하고 muse2 를 허용 명단에 넣는다.
 const GET_ACTIONS = ['ping', 'queue_status', 'queue_list', 'queue_head', 'queue_brief', 'queue_inbox', 'approval_list', 'usage_get', 'agents_get', 'webhook_last', 'auth_link', 'reward_summary', 'report_list'];
 // GET 으로도 열리는 쓰기 — 비서 발신 키(scope:'agent')만. 마스터 키는 여기 있어도 거절된다(read_only).
-const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done'];
+//  2026-12-16 — queue_claim 을 더했다(집기 → 끝내기가 GET 만 되는 플랫폼에서도 한 주기를 닫게).
+const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done', 'queue_claim'];
 // 2026-12-14 (총책 Claude 권한 정리) — GET 쓰기 폴백은 POST 가 막히는 플랫폼의 비서만 쓴다.
 //  실제로 GET 폴백을 쓰는 곳은 키링(post.html 도 POST 다). 다른 비서 열쇠가 새도 주소창 한 줄로 글을 못 쓰게 좁힌다.
 //  새 비서가 꼭 필요하면 이 목록에 id 를 더한다(PR 로).
-const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
+//  2026-12-16 — muse2(뮤투) 추가: 그 앱 연결이 본문 열쇠를 못 넣어 POST 쓰기가 막혔다(레이 님 승인 #83021 교차검토).
+const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
 // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
@@ -57,7 +61,9 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2'];
 //              듀엣은 레이 님이 부르기 전엔 일을 안 받는다(duet_gate).
 // 2026-12-15 대표 확인(21:12) — 회의실 표시 이름 고침: 클로드 → 듀엣(@클로드 별칭 제거, @듀엣·@클로드듀엣만 claude_duet).
 // 2026-12-16 — 허브 렌더 옵션 통과(자막 크기·연출·올릴 곳·QR·순서·사진) · 현황판(board·projects·users) · doPost 주소 키를 한 판에 합쳤다.
-const SERVER_VERSION = '2026-12-16.hub-render-dopost';
+// 2026-12-16 — 🔑 doPost 가 주소(쿼리)로 온 열쇠도 받는다(뮤투 보고: 본문에 열쇠를 못 넣는 플랫폼). 판정은 authOfKey_ 그대로.
+//              GET 쓰기 폴백에 queue_claim 을 더하고 muse2 를 허용 명단에 넣었다(같은 보고의 교차검토).
+const SERVER_VERSION = '2026-12-16.hub-render-muse2';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -114,6 +120,8 @@ function doGet(e) {
       const body = agentPin_(ab, auth.id);
       if (action === 'queue_enqueue') return out(queueEnqueue(body));
       if (action === 'queue_react')   return out(qqReactGuarded_(function () { return queueReact(body); }, auth.id, body && body.id));
+      // 2026-12-16 — 오더 집기도 GET 폴백에 들어왔다(허용 비서만). 발신자·as 는 agentPin_ 이 키로 못박는다.
+      if (action === 'queue_claim')   return out(queueClaim(body));
       return out(queueDone(body));
     }
     switch (action) {
