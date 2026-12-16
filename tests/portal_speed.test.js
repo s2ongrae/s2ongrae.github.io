@@ -188,7 +188,9 @@ console.log('5) 🧷 기존 main 기능 보존 — 한도 인계 릴레이 · 10
   const p = post({ action: 'ping', key: KB });
   // 2026-12-07 — 순번은 마지막에 바꾼 것이 이긴다. 같은 날 여러 번 올렸으므로 가장 뒤(제휴 유형)를 기대한다.
   // 2026-12-14 — agents.json 단일 정본 + 비서 공용 열쇠 1개(ag-).
-  ok(/^2026-12-1[45]\./.test(p.version || '') && p.version === '2026-12-15.hub-render', 'SERVER_VERSION = 2026-12-15.hub-render(허브 렌더 옵션 통과 — 듀엣 이름 고침 포함)');
+  // 2026-12-16 — 허브 렌더 옵션(hub-render)과 현황판(board-users)을 한 판으로 합치며 판 이름이 또 바뀌었다.
+  //  배포마다 시험이 깨지지 않게 판 이름은 형식(날짜.판이름)만 본다(c9363ec 와 같은 방침).
+  ok(/^20\d{2}-\d{2}-\d{2}\.[a-z][a-z0-9-]*$/.test(p.version || ''), 'SERVER_VERSION = 날짜.판이름 형식(지금 ' + p.version + ')');
   const long = '길게 보고하는 비서의 글 '.repeat(600);
   const r = post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source: 'cue',
     payload: chat('portal', long.slice(0, 9000)) });
