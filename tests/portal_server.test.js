@@ -540,8 +540,37 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   // ⑥ 일반 모드 회귀 — mode 가 없으면 예전 그대로(inputs 1~8 필수 · images·mode 키 없음)
   const plainMv = post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: {content_id: 'C-110', brand: 'daejeon_youth', inputs: ['a.mp4'], images: ['p.jpg']}});
   const plainP = mvOk(plainMv) ? mvPay(plainMv) : {};
-  ok(plainMv.ok === true && plainP.mode === undefined && plainP.images === undefined && JSON.stringify(plainP.inputs) === JSON.stringify(['a.mp4']), 'mode 없는 일반 오더는 예전 그대로 — images·mode 키를 만들지 않는다', plainP);
-  ok(post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: {content_id: 'C-111', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg', 'c.jpg']}}).code === 'bad_request', 'mode 없이 사진만 보내면 예전처럼 거절(일반 영상 규칙 그대로)');
+  // 2026-12-15 — 허브는 일반 오더에도 사진(images)을 싣는다(노트북 lib/render.js 가 받는다). 예전엔 여기서 조용히 사라졌다.
+  ok(plainMv.ok === true && plainP.mode === undefined && JSON.stringify(plainP.images) === JSON.stringify(['p.jpg']) && JSON.stringify(plainP.inputs) === JSON.stringify(['a.mp4']), 'mode 없는 일반 오더 — mode 키는 안 만들고 사진은 그대로 싣는다', plainP);
+  const photoOnly = post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: {content_id: 'C-111', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']}});
+  ok(photoOnly.ok === true && mvPay(photoOnly).inputs === undefined && mvPay(photoOnly).images.length === 5, '사진만 있는 일반 오더도 받는다(inputs 칸 없음)', mvOk(photoOnly) ? mvPay(photoOnly) : photoOnly);
+  ok(post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: {content_id: 'C-112', brand: 'daejeon_youth'}}).code === 'bad_request', '영상도 사진도 없으면 거절');
+  ok(post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: {content_id: 'C-113', brand: 'daejeon_youth', inputs: ['a.jpg.mp4'], images: ['../x.jpg']}}).code === 'bad_request', '사진 이름에 경로가 있으면 거절');
+
+  // ⑥-2 허브 렌더 옵션 통과(2026-12-15) — 올릴 곳·자막 연출·카라오케 크기·목소리 정리·자막 크기·QR·디자인·순서
+  const hxo = (extra, base) => post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'content-hub', payload: Object.assign(base || {content_id: 'C-120', brand: 'daejeon_youth', inputs: ['a.mp4', 'b.mov'], images: ['p.jpg']}, extra)});
+  const hxAll = hxo({platform: 'reels', karaoke: 'sweep', karaoke_scale: 120, voice_clear: 'strong',
+    caption_options: {font: 'Pretendard', size_px: 80, karaoke_word: true, safe_zone: 'reels'},
+    qr_overlay: {url: 'https://naver.me/abc123', x: 800, y: 1500, size: 180, margin: 24, channel: 'shorts'},
+    design: {roles: {caption: {pos: {x: 0, y: 1300}}}},
+    sequence: [[0, 3.5, 1], {image: 'p.jpg', seconds: 2}, [1, 4, 0]], photo_seconds: 2.5, xfade: 0.4});
+  const hxP = mvOk(hxAll) ? mvPay(hxAll) : {};
+  ok(hxAll.ok === true && hxP.platform === 'reels' && hxP.karaoke === 'sweep' && hxP.karaoke_scale === 120 && hxP.voice_clear === 'strong', '올릴 곳·자막 연출·카라오케 크기·목소리 정리가 큐를 지나도 남는다', hxP);
+  ok(hxP.caption_options && hxP.caption_options.size_px === 80 && hxP.caption_options.karaoke_word === true && hxP.caption_options.safe_zone === 'reels', '자막 크기(caption_options.size_px)가 남는다', hxP.caption_options);
+  ok(hxP.qr_overlay && hxP.qr_overlay.url === 'https://naver.me/abc123' && hxP.qr_overlay.size === 180, 'QR 오버레이가 남는다', hxP.qr_overlay);
+  ok(hxP.design && hxP.design.roles.caption.pos.y === 1300, '글자 디자인이 남는다');
+  ok(JSON.stringify(hxP.sequence) === JSON.stringify([[0, 3.5, 1], {image: 'p.jpg', seconds: 2}, [1, 4, 0]]) && hxP.photo_seconds === 2.5 && hxP.xfade === 0.4, '이야기 순서·사진 길이·전환이 남는다', hxP.sequence);
+  ok(hxo({platform: 'youtube'}).code === 'bad_request', '모르는 올릴 곳은 거절(조용히 버리지 않는다)');
+  ok(hxo({karaoke_scale: 150}).code === 'bad_request', '카라오케 크기 범위 밖은 거절');
+  ok(hxo({voice_clear: 'max'}).code === 'bad_request', '모르는 목소리 정리 값은 거절');
+  ok(hxo({caption_options: {size_px: 200}}).code === 'bad_request', '자막 크기 범위 밖은 거절');
+  ok(hxo({qr_overlay: {url: 'https://smartstore.naver.com/x', x: 0, y: 0, size: 180, channel: 'shorts'}}).code === 'bad_request', 'QR 은 naver.me 추적 링크만');
+  ok(hxo({sequence: [[0, 3, 5]]}).code === 'bad_request', '순서의 파일 번호가 영상 목록 밖이면 거절');
+  const hxFin = hxo({stage: 'finish', burn: true, platform: 'tiktok', karaoke: 'off', karaoke_scale: 104, voice_clear: 'off', design: {roles: {}}}, {content_id: 'C-121', brand: 'ppiyak_kimmary'});
+  const hxFinP = mvOk(hxFin) ? mvPay(hxFin) : {};
+  ok(hxFin.ok === true && hxFinP.platform === 'tiktok' && hxFinP.karaoke === 'off' && hxFinP.karaoke_scale === 104 && hxFinP.voice_clear === 'off' && hxFinP.design, '⑥ 마무리 오더에도 같은 칸이 남는다', hxFinP);
+  const hxPlain = hxo({}, {content_id: 'C-122', brand: 'daejeon_youth', inputs: ['a.mp4']});
+  ok(JSON.stringify(mvPay(hxPlain)) === JSON.stringify({content_id: 'C-122', brand: 'daejeon_youth', inputs: ['a.mp4'], profile: 'captions'}), '옵션이 없으면 예전 오더와 글자까지 같다', mvPay(hxPlain));
 
   // ⑦ 왕복 항등 — 허브 hubRenderMvPayload_ 가 내놓은 payload 를 그대로 다시 넣어도 한 글자도 안 바뀌는지
   //  (키 순서까지 같다: 허브도 images 다음에 mv 를 놓고 inputs 를 마지막에 붙인다).
