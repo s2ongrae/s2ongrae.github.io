@@ -178,7 +178,7 @@ function doPost(e) {
   catch (_) { body = null; }
   // 2026-12-16 — 🔑 본문에 열쇠를 넣어 줄 수 없는 비서 플랫폼(뮤투 보고)이 있다.
   //  · 본문이 JSON 이 아니면 주소 파라미터(action·key·…)를 본문으로 읽는다.
-  //  · 본문에 key 가 없으면 주소의 ?key= 를 본다(본문 열쇠가 있으면 본문이 이긴다).
+  //  · 본문에 key 가 없거나 틀리면(플랫폼이 자리표시자를 실제 값으로 못 바꾼 경우) 주소의 ?key= 를 한 번 더 본다.
   //  · 주소 열쇠는 authOfQueryKey_ 가 **비서 개별 열쇠만** 인정하고, QUERY_KEY_ACTIONS 만 된다.
   //  · 짝짓기·구글 로그인·세션은 예전처럼 JSON 본문으로만 열린다(주소로 세션을 받지 않는다).
   const fromJson = isObj(body);
@@ -188,7 +188,6 @@ function doPost(e) {
     return out({ ok: false, error: '잘못된 요청이에요.' });
   }
   if (!fromJson) { delete body.key; delete body.session; delete body.session_token; }
-  const viaQuery = !body.key && !!params.key;
   // 2026-11-29 — 짝짓기 코드 교환은 열쇠가 없다. 코드(6자리·10분·1회용)가 곧 증표다.
   //  이 문은 **비서 발신 키를 만드는 일만** 한다 — 오더·메모·일정·승인과 무관하다.
   if (fromJson && body.action === 'pair_redeem') {
@@ -226,7 +225,10 @@ function doPost(e) {
     }
   }
   // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
-  const auth = viaQuery ? authOfQueryKey_(params.key) : authOfKey_(body.key);
+  // 2026-12-16 — 본문 열쇠가 자리표시자로 남는 플랫폼이 있다(#59). 본문이 먼저이고, 실패할 때만 주소 열쇠를 본다.
+  //  주소 쪽은 authOfQueryKey_ 라 비서 개별 열쇠만 통과한다.
+  let auth = authOfKey_(body.key), viaQuery = false;
+  if (!auth && params.key) { auth = authOfQueryKey_(params.key); viaQuery = !!auth; }
   if (!auth) {
     Utilities.sleep(300);
     return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });

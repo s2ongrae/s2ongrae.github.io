@@ -4117,7 +4117,10 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
   // ② 본문 열쇠는 예전 그대로 · 본문이 이긴다
   const TKq = post({ action: 'agent_key_mint', key: K, as: 'keyring2' }).token;
   ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열쇠가 맞으면 통과');
-  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: TKq }).error === 'unauthorized', '본문 열쇠가 틀리면 주소 열쇠가 맞아도 거절(본문 우선)');
+  ok(p2({ action: 'ping', key: '{{KEY}}' }, { key: TKq }).ok === true, '본문에 자리표시자가 남아도 주소의 비서 열쇠가 맞으면 통과(#59)');
+  ok(p2({ action: 'createEvent', key: '{{KEY}}', date: '2026-10-23', title: 'x' }, { key: K }).code === 'unauthorized', '그 길로도 마스터 열쇠는 통과하지 못한다');
+  ok(p2({ action: 'ping', key: 'x'.repeat(64) }, { key: 'kr-' + 'y'.repeat(40) }).error === 'unauthorized', '둘 다 틀리면 unauthorized');
+  ok(p2({ action: 'saveMemos', key: '{{KEY}}', memos: [] }, { key: TKq }).code === 'scope', '자리표시자 + 비서 열쇠도 큐 밖의 일은 scope');
   ok(p2({ action: 'ping' }, {}).error === 'unauthorized', '본문·주소 모두 열쇠가 없으면 unauthorized');
   ok(p2({ action: 'ping' }, { key: 'kr-' + 'a'.repeat(40) }).error === 'unauthorized', '주소의 모르는 비서 열쇠는 unauthorized');
 
