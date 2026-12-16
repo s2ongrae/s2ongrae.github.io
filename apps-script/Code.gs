@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 // 김성래 포털 — Google Apps Script 서버 (보안 강화판)
 //
-//  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문 또는 주소의 ?key= — 2026-12-16)
+//  · 모든 요청은 비밀 키(SECRET_KEY)가 있어야 함 (POST 본문. 비서 개별 열쇠만 주소 ?key= 도 됨 — 2026-12-16)
 //    예외 — ⑴ 짝짓기 코드 교환(pair_redeem), ⑵ 구글 원클릭 로그인(auth_config·gis_login·gis_session),
 //    ⑶ 구글 로그인 세션(session)으로 여는 액션 — 표(SESSION_SCOPE)에 있는 것만(2026-12-01 GIS UI)
 //    설계는 docs/GOOGLE_GIS_AUTH_SPEC.md
@@ -29,7 +29,7 @@ const TZ            = 'Asia/Seoul';
 const MEMO_COLORS   = ['mc-yellow', 'mc-blue', 'mc-green', 'mc-pink', 'mc-purple', 'mc-white'];
 
 // ── 진입점 ─────────────────────────────────────────
-//  · POST: 모든 액션(쓰기 포함). 본문에 key(2026-12-16 부터 주소의 ?key= 도 같은 열쇠).  ← **이쪽이 정문**이다.
+//  · POST: 모든 액션(쓰기 포함). 본문에 key(2026-12-16 부터 비서 개별 열쇠 kr- 만 주소의 ?key= 도 된다).  ← **이쪽이 정문**이다.
 //  · GET : **읽기 전용 몇 개만**(2026-11-25 v27 — 큐·키링처럼 가볍게 훑는 비서용).
 //          `?action=queue_list&target=keyring&limit=5&key=…` 처럼 쓴다.
 //          쓰기 액션은 GET 으로 절대 받지 않는다(링크 미리보기·로그에 키가 남는 위험을 줄이기 위해
@@ -63,7 +63,8 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-12-16 — 허브 렌더 옵션 통과(자막 크기·연출·올릴 곳·QR·순서·사진) · 현황판(board·projects·users) · doPost 주소 키를 한 판에 합쳤다.
 // 2026-12-16 — 🔑 doPost 가 주소(쿼리)로 온 열쇠도 받는다(뮤투 보고: 본문에 열쇠를 못 넣는 플랫폼). 판정은 authOfKey_ 그대로.
 //              GET 쓰기 폴백에 queue_claim 을 더하고 muse2 를 허용 명단에 넣었다(같은 보고의 교차검토).
-const SERVER_VERSION = '2026-12-16.hub-render-muse2';
+// 2026-12-16 — 🔑 주소 열쇠를 좁혔다: 비서 개별 열쇠(kr-)로 큐 쓰기 4종 + 읽기만. 마스터·공용·세션은 본문으로만.
+const SERVER_VERSION = '2026-12-16.query-key-scope';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -161,6 +162,15 @@ function qqPostParamsBody_(params) {
   return o;
 }
 
+// 2026-12-16 — 주소(?key=)로 온 열쇠로 할 수 있는 일. GET 에서 이미 열려 있는 것과 같다(읽기 + 큐 쓰기 4종).
+//  주소는 방문 기록·로그·리퍼러에 남으므로, 새어도 피해가 작은 비서 개별 열쇠(kr-)만 여기로 받는다.
+const QUERY_KEY_ACTIONS = GET_ACTIONS.concat(GET_WRITE_ACTIONS);
+/** 주소로 온 열쇠 — 비서 개별 열쇠만 인정한다. 마스터(64자)·공용(ag-)은 맞는 값이어도 null(= unauthorized). */
+function authOfQueryKey_(k) {
+  const s = String(k == null ? '' : k);
+  return s.indexOf(AGENT_KEY_PREFIX) === 0 ? authOfKey_(s) : null;
+}
+
 function doPost(e) {
   const params = (e && e.parameter) || {};
   let body = null;
@@ -168,17 +178,20 @@ function doPost(e) {
   catch (_) { body = null; }
   // 2026-12-16 — 🔑 본문에 열쇠를 넣어 줄 수 없는 비서 플랫폼(뮤투 보고)이 있다.
   //  · 본문이 JSON 이 아니면 주소 파라미터(action·key·…)를 본문으로 읽는다.
-  //  · 본문에 key 가 없으면 주소의 ?key= 를 같은 열쇠로 본다(본문 열쇠가 있으면 본문이 이긴다).
-  //  판정·발신자 고정은 아래 authOfKey_ 한 곳 그대로 — 열쇠의 권한이 넓어지지는 않는다.
-  if (!isObj(body)) body = qqPostParamsBody_(params);
+  //  · 본문에 key 가 없으면 주소의 ?key= 를 본다(본문 열쇠가 있으면 본문이 이긴다).
+  //  · 주소 열쇠는 authOfQueryKey_ 가 **비서 개별 열쇠만** 인정하고, QUERY_KEY_ACTIONS 만 된다.
+  //  · 짝짓기·구글 로그인·세션은 예전처럼 JSON 본문으로만 열린다(주소로 세션을 받지 않는다).
+  const fromJson = isObj(body);
+  if (!fromJson) body = qqPostParamsBody_(params);
   if (isObj(body) && typeof body.action !== 'string' && typeof params.action === 'string') body.action = params.action;
   if (!isObj(body) || typeof body.action !== 'string') {
     return out({ ok: false, error: '잘못된 요청이에요.' });
   }
-  if (!body.key && params.key) body.key = params.key;
+  if (!fromJson) { delete body.key; delete body.session; delete body.session_token; }
+  const viaQuery = !body.key && !!params.key;
   // 2026-11-29 — 짝짓기 코드 교환은 열쇠가 없다. 코드(6자리·10분·1회용)가 곧 증표다.
   //  이 문은 **비서 발신 키를 만드는 일만** 한다 — 오더·메모·일정·승인과 무관하다.
-  if (body.action === 'pair_redeem') {
+  if (fromJson && body.action === 'pair_redeem') {
     try { return out(pairRedeem_(body)); }
     catch (err) {
       const res = { ok: false, error: String((err && err.message) || err) };
@@ -191,7 +204,7 @@ function doPost(e) {
   //  · gis_login   : ID 토큰 검증 → 첫 로그인이면 3일 체험 → 서명 세션
   //  · gis_session : 세션 토큰 확인(형식·서명·만료)
   //  이 세 문은 **신원**까지다. 데이터는 아래 `🔐 세션으로 여는 문`(SESSION_SCOPE)에서 액션별로 연다.
-  if (body.action === 'auth_config' || body.action === 'gis_login' || body.action === 'gis_session') {
+  if (fromJson && (body.action === 'auth_config' || body.action === 'gis_login' || body.action === 'gis_session')) {
     try {
       if (body.action === 'auth_config') return out(gisAuthConfig_());
       if (body.action === 'gis_session') return out(gisSession_(body));
@@ -213,10 +226,13 @@ function doPost(e) {
     }
   }
   // 2026-11-29 — 비서 발신 키 프리패스: 오더 접수·내 확인만(관리·승인·메모·일정은 열리지 않는다).
-  const auth = authOfKey_(body.key);
+  const auth = viaQuery ? authOfQueryKey_(params.key) : authOfKey_(body.key);
   if (!auth) {
     Utilities.sleep(300);
     return out({ ok: false, code: 'unauthorized', error: 'unauthorized' });
+  }
+  if (viaQuery && QUERY_KEY_ACTIONS.indexOf(body.action) < 0) {
+    return out({ ok: false, code: 'scope', error: '주소에 붙인 열쇠로는 큐 읽기·접수·반응·집기·완료만 돼요 — 다른 일은 본문에 열쇠를 넣어 주세요.' });
   }
   if (auth.scope === 'agent') {
     if (!agentAllowed_(auth.id, body.action)) {
