@@ -158,7 +158,7 @@ function coreTests() {
     'roomIsNotice', 'roomIsAutoWarn', 'roomIsWatch', 'roomIsMyThing',
     'ROOM_DM_DONE_MAX', 'roomDmValid', 'roomDmTitle', 'roomDmVisible', 'roomDmWork', 'roomDmShort',
     'ROOM_HIDE', 'roomHidden',
-    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong', 'roomBoardModel',
+    'roomSendTarget', 'roomDmLiveCount', 'roomThreadList', 'ROOM_STATUS', 'ROOM_LONG_CHARS', 'ROOM_LONG_LINES', 'roomIsLong', 'roomBoardModel', 'roomKpiSummary', 'roomPriorityItems', 'roomDetailModel', 'roomSafeUrl', 'roomSafeMime',
     'ROOM_TRACKS', 'roomTrackOf', 'roomCycleLabel', 'roomAuthLabels', 'roomGroupedAgents'];
   const mod = { exports: {} };
   try {
@@ -892,7 +892,7 @@ function coreTests() {
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-14 — 역할군 그룹핑 · 배지 추가하며 css v24
-    ok(/app\.js\?v=26/.test(html) && /app\.css\?v=24/.test(html), '화면 자산 app.js v26 · app.css v24');
+    ok(/app\.js\?v=27/.test(html) && /app\.css\?v=25/.test(html), '화면 자산 app.js v27 · app.css v25');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
@@ -947,6 +947,95 @@ function coreTests() {
     ok(C.roomAuthLabels(['instagram_upload', 'threads_upload'])[0] === '인스타·스레드 전권', 'SNS 전권 라벨');
     ok(C.roomAuthLabels(['youtube_upload'])[0] === '유튜브 전권', '유튜브 전권 라벨');
     ok(/class="dg-h"/.test(js) && /class="dwt"/.test(js) && /data-dm-go/.test(js), '서랍 역할군 헤더 · 1:1 역할군 칩 · 1:1 바로가기');
+  }
+
+  console.log('V) 📱 Summary → Detail Progressive Disclosure & XSS 보안 검증 (2026-12-16)');
+  {
+    const now = Date.parse('2026-12-16T23:00:00+09:00');
+    const items = [
+      {id: 'q-appr', source: 'pi1', target: 'portal', kind: 'approval', status: 'WAITING_APPROVAL',
+        title: '결제 승인 요청', summary: '도메인 갱신 결제 15,000원 승인 부탁드려요',
+        created_at: '2026-12-16T22:50:00+09:00'},
+      {id: 'q-run', source: 'portal', target: 'gemini2', kind: 'chat', status: 'RUNNING',
+        summary: '포털 UX 개선 작업 진행 중', claimed_by: 'gemini2',
+        created_at: '2026-12-16T22:55:00+09:00'},
+      {id: 'q-pend', source: 'portal', target: 'cue', kind: 'chat', status: 'PENDING',
+        summary: '대전 맛집 리서치 정리', created_at: '2026-12-16T22:40:00+09:00'},
+      {id: 'q-rev', source: 'notebook', target: 'portal', kind: 'ask', status: 'REVIEW_NEEDED',
+        summary: '자동 PR 게이트 보류 건', block_reason: '테스트 확인 필요',
+        created_at: '2026-12-16T22:30:00+09:00'},
+      {id: 'q-to', source: 'portal', target: 'vooy', kind: 'ask', status: 'TIMEOUT_REVIEW',
+        summary: '응답 없음 격리 작업', error: '20분 초과',
+        created_at: '2026-12-16T20:00:00+09:00'},
+      {id: 'q-done', source: 'portal', target: 'pi2', kind: 'chat', status: 'DONE',
+        summary: '완료된 작업', result: '정상 완료했습니다.',
+        created_at: '2026-12-16T22:58:00+09:00', finished_at: '2026-12-16T22:59:00+09:00',
+        key: 'SHOULD_NEVER_LEAK', session: 'SECRET_SESSION'}
+    ];
+    ok(typeof C.roomKpiSummary === 'function', 'roomKpiSummary 함수 존재');
+    if (typeof C.roomKpiSummary === 'function') {
+      const kpi = C.roomKpiSummary(items, {running: 1, pending: 1, waiting: 1}, null, {}, {}, now);
+      ok(kpi.agentsTotal === C.ROOM_AGENTS.length, 'KPI: 전체 비서 수 === ROOM_AGENTS.length');
+      ok(kpi.agentsActive >= 1 && kpi.agentsActive + kpi.agentsIdle === kpi.agentsTotal, 'KPI: 가동 + 대기/유휴 === 전체 비서 수');
+      ok(kpi.running === 1, 'KPI: 실행 중 1건');
+      ok(kpi.pending === 1, 'KPI: 대기 1건');
+      ok(kpi.approval === 1, 'KPI: 승인 대기 1건');
+      ok(kpi.stalled >= 2, 'KPI: 검토/응답없음(stalled) 2건 이상');
+    }
+    ok(typeof C.roomPriorityItems === 'function', 'roomPriorityItems 함수 존재');
+    if (typeof C.roomPriorityItems === 'function') {
+      const prio = C.roomPriorityItems(items, now);
+      ok(Array.isArray(prio) && prio.length === 3, '우선 카드 3건(승인·검토·응답없음)');
+      ok(prio[0] && prio[0].it.id === 'q-appr' && prio[0].kind === 'approval', '1순위: WAITING_APPROVAL 카드가 맨 앞');
+      ok(prio.some(p => p.it.id === 'q-rev') && prio.some(p => p.it.id === 'q-to'), '검토필요·응답없음 카드 포함');
+    }
+    ok(typeof C.roomDetailModel === 'function', 'roomDetailModel 함수 존재');
+    if (typeof C.roomDetailModel === 'function') {
+      const det = C.roomDetailModel(items[5], items);
+      ok(det && det.id === 'q-done', '상세 모델: id 일치');
+      ok(det.prompt === '완료된 작업' && det.result === '정상 완료했습니다.', '상세 모델: 원문·결과 포함');
+      ok(typeof det.rawJson === 'string' && det.rawJson.indexOf('"q-done"') > -1, '상세 모델: rawJson 생성');
+      ok(det.rawJson.indexOf('SHOULD_NEVER_LEAK') < 0 && det.rawJson.indexOf('SECRET_SESSION') < 0,
+        '상세 모델: rawJson 에서 key·session 비밀 필드 제거');
+    }
+    ok(typeof C.roomSafeUrl === 'function', 'roomSafeUrl 함수 존재');
+    if (typeof C.roomSafeUrl === 'function') {
+      ok(C.roomSafeUrl('https://example.com/a?b=1') === 'https://example.com/a?b=1', 'https URL 허용');
+      ok(C.roomSafeUrl('javascript:alert(1)') === '', 'javascript: URL 차단');
+      ok(C.roomSafeUrl('data:text/html,<script>alert(1)</script>') === '', 'data: URL 차단');
+      ok(C.roomSafeUrl('https://a.com/"onclick="alert(1)') === '', '따옴표 포함 URL 차단');
+    }
+    ok(typeof C.roomSafeMime === 'function', 'roomSafeMime 함수 존재');
+    if (typeof C.roomSafeMime === 'function') {
+      ok(C.roomSafeMime('image/png').safe === true && C.roomSafeMime('image/png').mime === 'image/png', 'image/png 허용');
+      ok(C.roomSafeMime('text/html').inlineUnsafe === true, 'text/html 은 inlineUnsafe 표시');
+      ok(C.roomSafeMime('image/svg+xml').inlineUnsafe === true, 'image/svg+xml 은 inlineUnsafe 표시');
+    }
+    // XSS: roomLinks 는 따옴표/위험 문자를 속성 밖으로 흘리지 않는다
+    const linkXss = C.roomMd('[click](https://evil.com/"onmouseover="alert(1))');
+    ok(linkXss.indexOf('onmouseover="alert') < 0 && linkXss.indexOf('<script') < 0, 'roomMd 링크 속성 탈출 방어');
+
+    // DOM / HTML / CSS 구조 검증
+    ok(/id="kpi-bar"/.test(html), 'room/index.html 에 상단 3초 스캔 #kpi-bar 존재');
+    ok(/id="prio-strip"/.test(html), 'room/index.html 에 우선 승인·멈춤 카드 영역 #prio-strip 존재');
+    ok(/id="detail"[^>]*role="dialog"[^>]*aria-modal="true"/.test(html), 'room/index.html 에 상세 드로어/모달 #detail (aria-modal)');
+    ok(/id="detail-body"/.test(html) && /id="detail-acts"/.test(html) && /id="detail-x"/.test(html), '상세 모달 본문·액션·닫기 버튼 존재');
+    ok(/function openDetail\(/.test(js) && /function closeDetail\(/.test(js), 'app.js 에 openDetail·closeDetail 함수 존재');
+    ok(/function renderKpiBar\(/.test(js) && /function renderPriority\(/.test(js), 'app.js 에 renderKpiBar·renderPriority 함수 존재');
+    ok(/data-det=/.test(js), '압축 카드·말풍선에 상세 열기(data-det) 연결');
+    ok(/setReply[\s\S]{0,250}\$\('rep'\)/.test(js) && /clearReply[\s\S]{0,120}\$\('rep'\)/.test(js),
+      'setReply·clearReply 가 #rep 배너를 올바르게 제어(#rpt 오타 수정)');
+    ok(/window\.open\([^)]*noopener,noreferrer/.test(js), 'room/app.js window.open 에 noopener,noreferrer 지정');
+    ok(/\.kpi-bar\b/.test(css) && /\.prio-strip\b/.test(css) && /\.detail-card\b/.test(css), 'CSS 에 KPI 바 · 우선 카드 · 상세 모달 스타일 정의');
+    ok(/-webkit-line-clamp:\s*2/.test(css), '압축 요약 카드 2줄 클램프(-webkit-line-clamp: 2) 적용');
+    ok(/prefers-reduced-motion/.test(css), 'prefers-reduced-motion 접근성 규칙 포함');
+    ok(/:focus-visible/.test(css), ':focus-visible 키보드 포커스 링 포함');
+
+    // index.html 보안 회귀 검사: onclick 속성 안에 JS 문자열 보간('${esc(...)}') 0건
+    const portalHtml = read(path.join(ROOT, 'index.html'));
+    const badOnclick = portalHtml.match(/onclick="[^"]*(?:\$\{esc\(|'\s*\+\s*esc\()/g) || [];
+    ok(badOnclick.length === 0, 'index.html onclick 내 JS 문자열 이스케이프 취약점 0건 (발견: ' + badOnclick.length + '건)');
+    ok(/window\.open\([^)]*noopener,noreferrer/.test(portalHtml), 'index.html window.open 에 noopener,noreferrer 지정');
   }
 
   console.log('O) 비밀값 하드코딩 없음 (공개 저장소)');

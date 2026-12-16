@@ -141,7 +141,7 @@
 
   function serverUrl(){
     var u = lsGet('portal_server_url');
-    if (!u && URLIN) { lsSet('portal_server_url', URLIN); u = URLIN; }   // 주소는 처음 한 번만 넘기면 남는다
+    if (!u && /^https:\/\/[^\s"'<>]+$/.test(URLIN)) { lsSet('portal_server_url', URLIN); u = URLIN; }   // 주소는 https:// 만 처음 한 번 저장
     return u;
   }
   function agentKey(){ return lsGet(tokenKey(AS)); }

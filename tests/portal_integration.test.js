@@ -1328,7 +1328,7 @@ console.log('Z) 💬 답장 인용 — 원문 미리보기 · 원문으로 이�
   ok(/class="chat-quote-in"/.test(qb2), '답장 말풍선에 인용 박스가 그려진다');
   ok(/🌐 포털/.test(qb2), '인용 박스에 원 작성자 이름');
   ok(/가계부 11월 지출 점검해줘/.test(qb2), '인용 박스에 원문 미리보기');
-  ok(/onclick="ordJumpTo\('Q-q1'\)"/.test(qb2), '인용 박스를 누르면 원문으로 간다(ordJumpTo)');
+  ok(/data-rid="Q-q1"/.test(qb2) && /onclick="ordJumpTo\(this\.dataset\.rid\)"/.test(qb2), '인용 박스를 누르면 원문으로 간다(ordJumpTo)');
   ok(/role="button"/.test(qb2) && /tabindex="0"/.test(qb2) && /onkeydown/.test(qb2), '키보드로도 인용 박스를 누를 수 있다');
   ok(DZ.run("chatOut(ordById('Q-q2'))").indexOf('↩ 가계부') < 0, '본문의 ↩ 인용 줄은 인용 박스와 겹치지 않게 덜어낸다');
   ok(/카드값 마감일은 25일이야/.test(DZ.run("chatOut(ordById('Q-q2'))")), '답장 본문은 그대로 보인다');
@@ -1719,7 +1719,7 @@ console.log('AF) 💬 스레드 — 원문과 이어진 답장·보고 모아보
   // ② 말풍선의 💬 스레드 버튼 — 이어진 말이 2개 이상일 때만
   const outB = DB.run("chatOut(ordById('Q-h1'), false)");
   ok(/💬 스레드 3/.test(outB), '첫 말 말풍선에 “💬 스레드 3”');
-  ok(/ordThreadOpen\('Q-h1'\)/.test(outB), '누르면 그 스레드를 연다');
+  ok(/data-oid="Q-h1"/.test(outB) && /ordThreadOpen\(this\.dataset\.oid\)/.test(outB), '누르면 그 스레드를 연다');
   ok(!/💬 스레드/.test(DB.run("chatOut(ordById('Q-h4'), false)")), '이어진 말이 없는 오더에는 스레드 버튼 없음');
   ok(/💬 스레드/.test(DB.run("chatIn(ordById('Q-h3'))")), '비서 답장 말풍선에도 스레드 버튼');
 
@@ -2211,7 +2211,7 @@ console.log('AL) 📎 파일·이미지 공유 — 붙이기 · 올리기 · 말
   ok(/사진 &lt;b&gt;1&lt;\/b&gt;\.jpg/.test(h) && !/<b>1<\/b>/.test(h), '첨부 이름도 이스케이프한다');
   // 이름은 onclick 문자열에 넣지 않는다 — esc() 는 &#39; 를 풀면 코드가 되는 것을 막지 못한다(2026-11-27)
   const evil = DF.run("ordFilesHtml({id:'Q-z', files:[{id:'1AbCdEfGhIjKlMnOpQrStUvWxYz0777', n:\"x',alert(1),'\", s:10, m:'application/pdf'}]})");
-  ok(!/alert\(/.test(String(evil).split('title=')[0]) && /onclick="ordFileOpen\('1AbCdEfGhIjKlMnOpQrStUvWxYz0777'\)"/.test(evil), '이름이 코드로 새지 않는다(버튼에는 id 만)');
+  ok(!/alert\(/.test(String(evil).split('title=')[0]) && /data-fid="1AbCdEfGhIjKlMnOpQrStUvWxYz0777"/.test(evil) && /onclick="ordFileOpen\(this\.dataset\.fid\)"/.test(evil), '이름이 코드로 새지 않는다(버튼에는 id 만)');
   ok(/x&#39;,alert\(1\)/.test(evil), '이름은 title 에만 이스케이프해 들어간다');
   ok(DF.run("ordFilesHtml({id:'Q-y'})") === '' && DF.run("ordFilesHtml({files:[{n:'x'}]})") === '', '첨부가 없거나 id 가 없으면 안 그린다');
 
