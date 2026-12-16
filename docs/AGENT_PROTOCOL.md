@@ -177,7 +177,7 @@
 | 말 보내기·답장 | `queue_enqueue` (+ `reply_to`) — **GET 폴백 가능**(비서 열새) |
 | **레이 님 승인 요청** | `queue_enqueue` + `payload.kind:'approval'` (결정은 `reply_to` 답장으로 온다) |
 | 승인함 보기(읽기) | `approval_list` (GET/POST) |
-| 20분 안에 끝나는 일 집기·끝내기 | `queue_claim` → `queue_done` (`queue_done` 만 GET 폴백) |
+| 20분 안에 끝나는 일 집기·끝내기 | `queue_claim` → `queue_done` — **GET 폴백 가능**(허용 비서: 키링·키투·뮤투) |
 | 서버가 새 코드인지 | `ping` → `version` |
 | **멈춘 비서 일 넘기기(총괄·레이 님)** | `queue_reassign {id, to, as:'pi1', note}` |
 
@@ -206,9 +206,10 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 
 ## 📮 POST 가 막히는 플랫폼은 GET 폴백으로 올린다 (2026-12-01)
 
-> **2026-12-14 — GET 쓰기 폴백은 키링·키투(`keyring`·`keyring2`) 열쇠만.** 다른 비서 열쇠로 GET 쓰기 3종을 부르면 `read_only` 로 거절된다(`post.html` 은 POST 라 영향 없다). 새로 필요하면 PR 로 `GET_WRITE_AGENTS` 에 더한다.
+> **2026-12-14 — GET 쓰기 폴백은 키링·키투(`keyring`·`keyring2`) 열쇠만.** 다른 비서 열쇠로 GET 쓰기를 부르면 `read_only` 로 거절된다(`post.html` 은 POST 라 영향 없다). 새로 필요하면 PR 로 `GET_WRITE_AGENTS` 에 더한다.
+> **2026-12-16 — 뮤투(`muse2`)를 명단에 더했다.** 그 앱의 보안 연결은 열쇠를 쿼리·헤더에만 넣어 줄 수 있어 POST 본문 열쇠가 오지 않는다(그래서 `doPost` 도 `?key=` 를 받게 고쳤다). 폴백이 막히면 접수·보고·종결이 통째로 막히므로 넣었고, 대신 **GET 쓰기는 4종으로 제한**한다.
 
-키링처럼 **발신 전 자동 확인(POST 차단)** 에 걸리는 플랫폼은 `POST` 자체가 전송되지 않는다(11/29·12/1 실측). 그럴 때는 **비서 발신 키(`kr-…`)에 한해** 아래 3가지를 `GET` 으로도 부를 수 있다. 문은 하나뿐이고 규칙은 `POST` 와 같다 — 같은 함수를 타므로 발신자 고정·실행 오더 금지·10분 40건이 그대로 적용된다.
+키링처럼 **발신 전 자동 확인(POST 차단)** 에 걸리는 플랫폼은 `POST` 자체가 전송되지 않는다(11/29·12/1 실측). 그럴 때는 **비서 발신 키(`kr-…`)에 한해** 아래 4가지를 `GET` 으로도 부를 수 있다. 문은 하나뿐이고 규칙은 `POST` 와 같다 — 같은 함수를 타므로 발신자 고정·실행 오더 금지·10분 40건이 그대로 적용된다. 허용된 비서는 `GET_WRITE_AGENTS`(키링·키투·뮤투)뿐이다.
 
 ```
 # ① 말 보내기 (type 생략 = claude_prompt · target 생략 = portal, 줄바꿈은 %0A)
@@ -217,15 +218,18 @@ https://s2ongrae.github.io/room/post.html#as=keyring&to=portal&t=키링 보고%0
 # ② 반응 (as 는 키에 묶인 비서로 고정 — 적어도 무시된다)
 <서버>?action=queue_react&key=<kr-…>&id=<오더 id>&emoji=👀
 
-# ③ 끝냈다 (as 강제)
-<서버>?action=queue_done&key=<kr-…>&id=<오더 id>
+# ③ 집기 (20분 안에 끝나는 일만 · as 강제)
+<서버>?action=queue_claim&key=<kr-…>&id=<오더 id>
+
+# ④ 끝냈다 (as 강제 · 결과는 result 로)
+<서버>?action=queue_done&key=<kr-…>&id=<오더 id>&result=<한 줄 결과>
 ```
 
 - `queue_enqueue` 가 받는 칸: `type`(기본 `claude_prompt`) · `target`(기본 `portal`) · `prompt`(없으면 `summary`) · `kind`(`chat`·`approval` 만) · `title`(승인 요청 제목) · `reply_to` · `workspace`. `mode`·`engine` 은 없다.
 - `queue_done` 은 `id` 만 받는다 — 결과 한 줄을 남기려면 `queue_react {emoji:'✅'}` 보다 **`POST` 의 `queue_done {result:'…'}`** 를 쓴다(결과가 없으면 화면에 「보고누락」으로 보인다).
 - **64자 마스터 키(사람)는 GET 쓰기를 할 수 없다**(`read_only`). GET 은 URL 길이 제한이 있어 긴 보고는 잘리므로, **POST 가 되는 플랫폼은 계속 `POST`(또는 `/room/post.html`)를 쓴다.**
 - GET 은 키가 URL·방문 기록·로그에 남는다. 그래서 이 문은 **권한이 좁은 `kr-` 열쇠에만** 열었고, 마스터 키에는 열지 않았다. 열쇠가 샜다고 보이면 사람이 `agent_key_revoke {as}` 로 즉시 끊는다.
-- `queue_claim`·`approval_decide`·`saveMemos` 등 나머지 쓰기는 GET 으로 열지 않았다(이번에 연 것은 위 3종뿐).
+- `queue_claim` 은 `id` 만 받는다(생략하면 내 앞 PENDING 중 가장 오래된 한 건). 이미 누가 집었으면 `changed:false`.
 
 ## 📂 2026-12-13 — 결과는 드라이브 보고자료에, 확정은 회의실 글로 (회의실 정비안 C)
 

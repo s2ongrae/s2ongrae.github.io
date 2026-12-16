@@ -44,7 +44,7 @@
 
 【연결】
 - 서버 주소와 내 열쇠(kr-…)는 이 플랫폼의 비밀 설정에 있다. 대화·보고·로그에 절대 적지 않는다.
-- 모든 호출은 POST JSON {action, key:<열쇠>, as:<내 id>, …}. (GET 쓰기 폴백은 keyring·keyring2 전용 — 그 외 비서는 POST 만 사용한다.)
+- 모든 호출은 POST JSON {action, key:<열쇠>, as:<내 id>, …}. (GET 쓰기 폴백은 keyring·keyring2·muse2 전용 — 그 외 비서는 POST 만 사용한다.)
 - 내 이름(source·as)은 열쇠가 정한다. source 를 portal 로 쓰지 않는다.
 
 【한 주기 — 매번 이 순서만】
