@@ -4206,5 +4206,71 @@ console.log('41) 🔑 2026-12-16 — 뮤투(muse2) GET 쓰기 폴백 — 접수�
   ok(get({ action: 'queue_inbox', key: KM }).ok === true, '읽기는 전과 같이 된다(queue_inbox)');
 }
 
+console.log('42) 🚧 쓰기 거부 기록 — 정체와 서버가 막은 것을 가른다 (2026-12-16)');
+{
+  const S = mk(), K = S.KEY, post = S.post;
+  const H = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet('SHEETidWriteBlock', { 'Command_Queue': [H.slice(0)] }); S.props.QUEUE_SHEET_ID = 'SHEETidWriteBlock';
+  const get = q => JSON.parse(S.sb.doGet({ parameter: q }).getContent());
+  const pq = (b, q) => JSON.parse(S.sb.doPost({ postData: { contents: JSON.stringify(b) }, parameter: q || {} }).getContent());
+  const log = () => post({ action: 'webhook_last', key: K }).write_block;
+  const P1 = post({ action: 'agent_key_mint', key: K, as: 'pi1' }).token, M2 = post({ action: 'agent_key_mint', key: K, as: 'muse2' }).token;
+
+  ok(log().length === 0, '처음엔 비어 있다');
+  ok(get({ action: 'queue_done', key: P1, id: 'Q-wb-1', result: '비밀 본문' }).code === 'read_only', '명단 밖 GET 쓰기는 거절');
+  let w = log()[0];
+  ok(w.as === 'pi1' && w.ok === true && w.action === 'queue_done' && w.code === 'read_only' && w.id === 'Q-wb-1' && w.via === 'get' && w.key_in === 'query' && !!w.at, '누가·무엇을·언제·사유 코드가 남는다');
+  ok(pq({ action: 'queue_done', as: 'muse2', id: 'Q-wb-2' }).code === 'unauthorized', '열쇠 없는 쓰기는 거절');
+  w = log()[0];
+  ok(w.as === 'muse2' && w.ok === false && w.code === 'unauthorized' && w.key_in === 'none' && w.via === 'post', '인증 실패 — 스스로 적은 이름은 ok:false, 열쇠가 없었다는 것도 안다');
+  ok(pq({ action: 'report_upload', title: '비밀 제목' }, { key: M2 }).code === 'scope' && log()[0].as === 'muse2' && log()[0].code === 'scope' && log()[0].ok === true, '범위 거부(scope)도 남는다');
+  const n = log().length;
+  get({ action: 'queue_list', key: 'nope' }); pq({ action: 'queue_inbox' }); pq({ action: '<script>', key: 'x' }); pq({ action: 'queue_claim', id: 'Q-none' }, { key: M2 });
+  ok(log().length === n, '읽기 거절·모르는 액션·다른 사유의 실패는 쌓지 않는다');
+  pq({ action: 'queue_done', as: '<b>x</b>', id: '비밀 본문 id', key: 'kr-' + 'c'.repeat(40) });
+  ok(log()[0].as === '' && log()[0].id === '', '모르는 이름·오더 모양이 아닌 id 는 비운다');
+  const raw = JSON.stringify(log());
+  ok(!/kr-/.test(raw) && raw.indexOf(K) < 0 && raw.indexOf('비밀') < 0, '열쇠·본문 값은 남지 않는다');
+
+  const b = post({ action: 'queue_brief', key: K }), ag = id => b.agents.find(a => a.id === id);
+  ok(ag('muse2').server_blocked === 2 && ag('muse2').blocked_last.code === 'scope' && ag('cue').server_blocked === 0 && ag('cue').blocked_last === null, '브리핑 비서 줄에 쓰기 거부 건수·마지막 사유');
+  ok(b.totals.server_blocked === log().length && b.write_block_recent.length === log().length, '합계·최근 기록');
+
+  for (let i = 0; i < 40; i++) pq({ action: 'queue_done', as: 'cue', id: 'Q-flood' });
+  ok(log().some(x => x.as === 'pi1' && x.ok) && log().length <= 20 && log().filter(x => !x.ok).length === 10, '인증 안 된 요청이 쏟아져도 확인된 기록은 안 밀려난다');
+  const old = log(); old.forEach(x => { x.at = new Date(S.sb.Date.now() - 7 * 3600000).toISOString(); });
+  S.sb.CacheService.getScriptCache().put('write_block_v1', JSON.stringify(old), 21600);
+  ok(log().length === 0, '6시간 지난 기록은 안 보인다');
+}
+
+console.log('43) 📮 12시간 미확인 누적 — 총괄에게만 한 줄 요약 (2026-12-16)');
+{
+  const S = mk(), K = S.KEY, post = S.post, now = S.sb.Date.now(), SH = 'SHEETidLateDigest';
+  const H = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  const iso = ms => new Date(ms).toISOString();
+  // 이미 한 번 자동으로 옮겨진 말 — 2시간 재배분이 건드리지 않아 12시간까지 쌓이는 실제 경우
+  const row = (id, h, to) => { const r = new Array(H.length).fill(''); const set = (k, v) => { r[H.indexOf(k)] = v; };
+    set('id', id); set('created_at', iso(now - h * 3600000)); set('source', 'pi1'); set('type', 'claude_prompt'); set('status', 'PENDING');
+    set('payload', JSON.stringify({ kind: 'chat', target: to, prompt: '할 일 ' + id, reassigned: [{ from: 'vooy', to: to, by: 'auto' }] })); return r; };
+  S.addSheet(SH, { 'Command_Queue': [H.slice(0), row('Q-l1', 17, 'cue'), row('Q-l2', 13, 'cue'), row('Q-l3', 14, 'cue2'), row('Q-l4', 11, 'keyring'), row('Q-l5', 20, 'claude_duet'), row('Q-l6', 30, 'muse')],
+    'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 29 * 3600000), 'Q-l6', 'muse', '👀']] });
+  S.props.QUEUE_SHEET_ID = SH;
+  S.sb.CacheService.getScriptCache().put('qq_check_log_v1', JSON.stringify({ cue: iso(now), cue2: iso(now), keyring: iso(now), muse: iso(now) }), 21600);
+  const open = () => { const c = S.sb.CacheService.getScriptCache(); ['qq_team_v1', 'qq_stall_sweep_v1', 'qq_relay_sweep_v1', 'qq_late_digest_v1'].forEach(k => c.put(k, '', 1)); return post({ action: 'queue_inbox', key: K, as: 'vooy2' }); };
+  const pays = re => S.books[SH]['Command_Queue'].slice(1).map(r => JSON.parse(r[H.indexOf('payload')])).filter(p => re.test(p.prompt));
+  ok(open().ok === true, '받은편지함은 그대로 열린다');
+  const d = pays(/^\[미확인 누적\]/);
+  ok(d.length === 1 && d[0].target === 'pi1' && d[0].notice === true, '요약은 피원에게 1건(알림)만');
+  ok(/큐 2건\(최장 17시간\) · 큐투 1건\(최장 14시간\)/.test(d[0].prompt) && !/\n/.test(d[0].prompt), '비서별 건수·최장 경과시간 한 줄: ' + d[0].prompt);
+  ok(!/키링|듀엣|뮤원/.test(d[0].prompt), '12시간 미만(키링)·듀엣·이미 접수한 말(뮤원)은 안 센다');
+  ok(pays(/자동 경고\] @(큐|큐투|cue2) /).length === 0 && pays(/자동 경고\] @키링 /).length === 1, '12시간 넘은 비서에겐 개별 통지를 안 보내고, 그 전 단계 경고는 그대로');
+  open();
+  ok(pays(/^\[미확인 누적\]/).length === 1, '같은 비서·같은 사유는 24시간에 한 번');
+  const lg = JSON.parse(S.props.QQ_LATE_LOG_JSON);
+  Object.keys(lg).forEach(k => { lg[k] -= 25 * 3600000; }); S.props.QQ_LATE_LOG_JSON = JSON.stringify(lg);
+  open();
+  ok(pays(/^\[미확인 누적\]/).length === 2, '24시간이 지나면 다시 한 번');
+}
+
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);
