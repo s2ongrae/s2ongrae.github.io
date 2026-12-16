@@ -12,7 +12,7 @@
    순수 로직 (DOM 없음) — 표시를 지우면 테스트가 못 찾아요
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
-/** 편대 14명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·안티(Antigravity)는 2026-12-14, 제미니(gemini2)는 2026-12-16 합류해 맨 뒤 */
+/** 편대 15명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·안티(Antigravity)는 2026-12-14, 제미니(gemini2)·버드(bird)는 2026-12-16 합류해 맨 뒤 */
 // <AGENTS_SYNC:room_agents>
 const ROOM_TRACKS = [
   {id: 'ops', name: '총괄·유튜브', icon: '🧭', desc: '일상 오더 창구 · 팀 배분 · 유튜브 전권'},
@@ -35,12 +35,13 @@ const ROOM_AGENTS = [
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'claude_duet', name: '듀엣', icon: '⚡', color: 'nb', track: 'dev', role: '듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
   {id: 'gemini_agent', name: '안티', icon: '✨', color: 'nb', track: 'dev', role: '안티 · 설계/보안/UI', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']},
-  {id: 'gemini2', name: '제미니', icon: '✨', color: 'nb', track: 'research', role: '제미니 · 심층 리서치/교차검증', duty: '제미니(Gemini) — 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지', quota: true, cycle: '10m', strengths: ['심층 리서치', '교차검증', '보고서·차트·이미지', '구글 워크스페이스']}
+  {id: 'gemini2', name: '제미니', icon: '✨', color: 'nb', track: 'research', role: '제미니 · 심층 리서치/교차검증', duty: '제미니(Gemini) — 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지', quota: true, cycle: '10m', strengths: ['심층 리서치', '교차검증', '보고서·차트·이미지', '구글 워크스페이스']},
+  {id: 'bird', name: '버드', icon: '🐦', color: 'bird', track: 'local', role: '버드 · 네이버 전담', duty: '버드(Bird) — 네이버 생태계 전담: 쇼핑·스마트스토어·플레이스·예약·지도·네이버페이 조회·비교', quota: true, cycle: '15m(drive)', strengths: ['네이버 생태계', '쇼핑·스마트스토어', '플레이스·예약·지도', '네이버페이 조회']}
 ];
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
 // <AGENTS_SYNC:room_chips>
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니'];
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드'];
 // </AGENTS_SYNC:room_chips>
 /* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**로 부른다.
  *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring·keyring2) @홍보(muse·muse2).
@@ -87,6 +88,7 @@ const ROOM_ALIASES = {
   '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
   '안티': 'gemini_agent', '안티그래비티': 'gemini_agent', 'gemini_agent': 'gemini_agent', 'gemini-agent': 'gemini_agent',
   '제미니': 'gemini2', 'gemini2': 'gemini2', 'gemini-2': 'gemini2',
+  '버드': 'bird', 'bird': 'bird',
   '레이': 'portal', '포털': 'portal', 'portal': 'portal', 'me': 'portal',
   '집노트북': 'notebook', '노트북': 'notebook', 'notebook': 'notebook', 'hub-agent': 'notebook', 'nb': 'notebook'
 };
@@ -120,7 +122,7 @@ function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 14명이 안 구분돼서 (포털 index.html 과 같은 규칙)
+/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 15명이 안 구분돼서 (포털 index.html 과 같은 규칙)
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
@@ -139,13 +141,14 @@ const ROOM_MARKS = {
   gemini_agent: {c: 'mk-gem2', g: 'gem', n: 2},
   gemini2: {c: 'mk-gem', g: 'gem', n: 1},
   notebook: {c: 'mk-nb', g: 'nb', n: 0},
+  bird: {c: 'mk-bird', g: 'bird', n: 1},
   // </AGENTS_SYNC:room_marks>
   gemini:   {c: 'mk-gem',   g: 'gem',  n: 0},
   claude:   {c: 'mk-cla',   g: 'cla',  n: 0},
   portal:   {c: 'mk-me',    g: 'me',   n: 0},
   all:      {c: 'mk-all',   g: 'all',  n: 0}
 };
-const ROOM_MARK_BASE = {pi: 'pi', cue: 'cue', vooy: 'vooy', buy: 'vooy', key: 'key', keyring: 'key', muse: 'muse', nb: 'nb', notebook: 'nb', portal: 'me', gemini: 'gem', agy: 'gem', claude: 'cla'};
+const ROOM_MARK_BASE = {pi: 'pi', cue: 'cue', vooy: 'vooy', buy: 'vooy', key: 'key', keyring: 'key', muse: 'muse', nb: 'nb', notebook: 'nb', portal: 'me', gemini: 'gem', agy: 'gem', claude: 'cla', bird: 'bird'};
 const ROOM_GLYPH = {
   pi: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">' +
     '<path d="M12 4.1c1.5 0 2.5.8 3.1 2 1.4.3 2.3 1.4 2.5 2.7 1 .6 1.6 1.7 1.6 2.9 0 .9-.4 1.8-1 2.4.5.6.8 1.3.8 2.1 0 1.7-1.3 3-3 3-.6 0-1.2-.2-1.6-.5-.6.6-1.5 1-2.4 1s-1.8-.4-2.4-1c-.5.3-1 .5-1.6.5-1.7 0-3-1.3-3-3 0-.8.3-1.5.8-2.1-.6-.6-1-1.5-1-2.4 0-1.2.6-2.3 1.6-2.9.2-1.3 1.1-2.4 2.5-2.7C9.5 4.9 10.5 4.1 12 4.1z"/>' +
@@ -181,7 +184,9 @@ const ROOM_GLYPH = {
     '<path d="M10.2 2.8c.5 4 1.9 5.4 5.9 5.9-4 .5-5.4 1.9-5.9 5.9-.5-4-1.9-5.4-5.9-5.9 4-.5 5.4-1.9 5.9-5.9z"/>' +
     '<path d="M17.4 13.4c.3 2.2 1 2.9 3.2 3.2-2.2.3-2.9 1-3.2 3.2-.3-2.2-1-2.9-3.2-3.2 2.2-.3 2.9-1 3.2-3.2z"/></g></svg>',
   // 클로드 — 번개
-  cla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2.4 5.4 13.6h4.9l-1.2 8 8.5-11.4h-5.2z" fill="currentColor"/></svg>'
+  cla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2.4 5.4 13.6h4.9l-1.2 8 8.5-11.4h-5.2z" fill="currentColor"/></svg>',
+  // 버드 — 작은 새 (포털 index.html 과 같은 그림)
+  bird: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 6.6c-.7.3-1.4.5-2.1.6.8-.5 1.3-1.2 1.6-2.1-.7.4-1.5.7-2.3.9A3.6 3.6 0 0 0 11.5 9c0 .3 0 .6.1.8-3-.2-5.7-1.6-7.5-3.9-.3.6-.5 1.2-.5 1.9 0 1.3.6 2.4 1.7 3-.6 0-1.1-.2-1.6-.4v.1c0 1.7 1.2 3.2 2.9 3.5-.3.1-.7.1-1 .1-.2 0-.5 0-.7-.1.5 1.4 1.8 2.5 3.4 2.5A7.2 7.2 0 0 1 3 18.2a10.2 10.2 0 0 0 5.5 1.6c6.6 0 10.2-5.5 10.2-10.2v-.5c.7-.5 1.3-1.1 1.7-1.8z" fill="currentColor"/></svg>'
 };
 /** id → {c: 색 클래스, g: 글리프, n: 호기} — 모르는 id 는 별명표를 거쳐 같은 계열로 */
 function roomMarkInfo(id){
@@ -1351,6 +1356,7 @@ function roomCycleLabel(cycle){
   if(c === 'webhook+30m') return '⚡ 즉시+30분';
   if(c === '10m' || c === '10m(browser)') return '🔄 10분';
   if(c === 'sheet(5m)') return '📋 시트(5분)';
+  if(c === '15m(drive)') return '🐦 드라이브 15분';
   if(c === 'on-demand') return '✨ 호출';
   if(c === '1m(daemon)') return '🖥️ 상주';
   return c;
@@ -1624,7 +1630,7 @@ function roomGroupedAgents(agents, tracks){
       '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
   }
   function emptyChat(){
-    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 14명이 기다리고 있어요</h3>' +
+    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 15명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
       '<div class="eg">' +
       '<button type="button" data-fill="@노트북 지금 큐에 밀린 것 3줄로 알려줘"><b>지금 상황 3줄로</b><i>@노트북 · 바로 답해요</i></button>' +
@@ -2136,7 +2142,7 @@ function roomGroupedAgents(agents, tracks){
   }
 
   /* ── 🧭 1:1 방 — 방 전환·그 비서가 한 일 (2026-12-03) ──────────────────
-   *  · 방 칩: 전체 회의실 + 비서 14명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
+   *  · 방 칩: 전체 회의실 + 비서 15명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
    *  · 작업 판: 실행 중 · 승인·검토 · 차례 대기 · 최근 완료 네 칸. 접힌 채로도 건수가 보이고,
    *    펼치면 한 줄씩 — 누르면 그 말로 내려간다(1초마다 경과 글자만 새로 쓴다).
    */
@@ -3335,7 +3341,7 @@ function roomGroupedAgents(agents, tracks){
     roomOptSync();                   // ⚙️ 입력바 옵션 버튼 동기화 (2026-12-14 UX 슬림화)
     renderHead();
     renderFilters();
-    renderRooms();                   // 🧭 전체 회의실 + 비서 14명 방 칩
+    renderRooms();                   // 🧭 전체 회의실 + 비서 15명 방 칩
     renderDmWork();                  // 🧭 이 기기에 남은 1:1 방이 있으면 그 비서의 일 판
     renderFeed(true);
     renderDrawer();
