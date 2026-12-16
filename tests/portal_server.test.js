@@ -1208,9 +1208,9 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   // 2026-12-14 — 안티(Antigravity). id 는 gemini_agent(엔진 id gemini/agy 와 다른 칸). 2026-12-16 표시명 제미니→안티
   const gmRow = r.items.filter(x => x.id === 'gemini_agent')[0] || {};
   ok(gmRow.name === '안티' && gmRow.icon === '✨' && /설계·보안/.test(gmRow.duty || ''), '안티(gemini_agent)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다(2026-12-16 표시명 변경)');
-  // 2026-12-16 — 새 제미니(gemini2). 표시명 제미니 · 리서치·문서 교차검증·구글 워크스페이스
+  // 2026-12-16 — 새 제미니(gemini2). 표시명 제미니 · 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지
   const g2Row = r.items.filter(x => x.id === 'gemini2')[0] || {};
-  ok(g2Row.name === '제미니' && g2Row.icon === '✨' && /리서치·문서 교차검증/.test(g2Row.duty || ''), '제미니(gemini2)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
+  ok(g2Row.name === '제미니' && g2Row.icon === '✨' && /심층 리서치·교차검증/.test(g2Row.duty || ''), '제미니(gemini2)가 기본 참여자로 이름·아이콘·담당과 함께 들어온다');
   ok(!r.items.some(x => x.id === 'claude') && !r.items.some(x => x.id === 'agy') && !r.items.some(x => x.id === 'gemini'), '엔진(claude·agy·gemini)은 비서 명부에 들어오지 않는다 — 클로드 듀엣·제미니와 섞이지 않는다');
   ok(r.max === 24, '명부 상한(24명)을 알려준다');
 

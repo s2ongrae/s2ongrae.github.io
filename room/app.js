@@ -35,7 +35,7 @@ const ROOM_AGENTS = [
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'claude_duet', name: '듀엣', icon: '⚡', color: 'nb', track: 'dev', role: '듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
   {id: 'gemini_agent', name: '안티', icon: '✨', color: 'nb', track: 'dev', role: '안티 · 설계/보안/UI', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', quota: true, cycle: 'on-demand', strengths: ['SPEC 설계', '보안·코드 리뷰', 'Chrome DevTools UI/UX·QA']},
-  {id: 'gemini2', name: '제미니', icon: '✨', color: 'nb', track: 'research', role: '제미니 · 리서치/교차검증', duty: '제미니(Gemini) — 리서치·문서 교차검증·구글 워크스페이스 연동', quota: true, cycle: '15~30m(poll)', strengths: ['리서치', '문서 교차검증', '구글 워크스페이스']}
+  {id: 'gemini2', name: '제미니', icon: '✨', color: 'nb', track: 'research', role: '제미니 · 심층 리서치/교차검증', duty: '제미니(Gemini) — 구글 워크스페이스·심층 리서치·교차검증·보고서/차트/이미지', quota: true, cycle: '10m', strengths: ['심층 리서치', '교차검증', '보고서·차트·이미지', '구글 워크스페이스']}
 ];
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
