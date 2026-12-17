@@ -48,25 +48,36 @@
     else if (mq.addListener) mq.addListener(follow);
   }
 
-  // 지금 읽고 있는 마디를 위쪽 메뉴에 표시한다.
+  // 지금 읽고 있는 마디를 위쪽 메뉴에 표시한다. (맨 위에서는 아무것도 표시하지 않는다)
   var links = [].slice.call(document.querySelectorAll('#nav a'));
   var sections = links.map(function (a) {
     var id = a.getAttribute('href');
     return id && id.charAt(0) === '#' ? document.querySelector(id) : null;
   }).filter(Boolean);
 
-  if (sections.length && 'IntersectionObserver' in window) {
-    var mark = function (id) {
-      links.forEach(function (a) {
-        if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true');
-        else a.removeAttribute('aria-current');
-      });
+  var mark = function (id) {
+    links.forEach(function (a) {
+      if (id && a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  };
+
+  if (sections.length) {
+    var line = 0, waiting = false;
+    var update = function () {
+      waiting = false;
+      var now = null;
+      sections.forEach(function (s) { if (s.getBoundingClientRect().top <= line) now = s.id; });
+      mark(now);
     };
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) mark(entry.target.id);
-      });
-    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
-    sections.forEach(function (s) { io.observe(s); });
+    var queue = function () {
+      line = window.innerHeight * 0.4;
+      if (waiting) return;
+      waiting = true;
+      window.requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue, { passive: true });
+    queue();
   }
 })();

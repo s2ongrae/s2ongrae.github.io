@@ -88,7 +88,7 @@ a:hover { color: var(--ink); }
   letter-spacing: 0.16em; color: var(--muted); vertical-align: 1px;
 }
 .nav {
-  display: flex; gap: 2px; margin-left: auto;
+  display: flex; gap: 2px; margin-left: auto; min-width: 0;
   overflow-x: auto; scrollbar-width: none;
 }
 .nav::-webkit-scrollbar { display: none; }
@@ -131,7 +131,7 @@ h1 {
   color: var(--ink-2); letter-spacing: -0.02em;
 }
 .statement {
-  margin-top: clamp(22px, 3vw, 30px); max-width: 21em;
+  margin-top: clamp(22px, 3vw, 30px); max-width: 24em;
   font-size: clamp(21px, 3.2vw, 29px); line-height: 1.5; font-weight: 700;
   letter-spacing: -0.035em; text-wrap: balance;
 }
@@ -197,6 +197,7 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
 .sec-body > p:first-of-type { margin-top: 18px; }
 .sec-body > h3 { margin-top: 32px; }
 .sec-body > h3 + p { margin-top: 10px; }
+.sec-body > p, .about p, .lede { text-wrap: pretty; }
 
 /* 고객 구성 막대 */
 .bar { margin-top: 26px; }
@@ -216,17 +217,21 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
 /* ── 연차별 ── */
 .tl { margin-top: 26px; border-top: 1px solid var(--line); }
 .tl-row {
-  display: grid; grid-template-columns: 88px minmax(0, 1fr) 168px;
+  display: grid; grid-template-columns: 88px minmax(0, 1fr);
   gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line);
 }
 .tl-when { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 3px; }
 .tl-t { font-size: 16px; font-weight: 700; letter-spacing: -0.025em; }
 .tl-d { margin-top: 7px; font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
 .tl-r {
-  font-size: 12.5px; font-weight: 600; color: var(--gold);
-  text-align: right; line-height: 1.55; padding-top: 3px;
+  margin-top: 10px; padding-left: 11px;
+  border-left: 2px solid var(--gold);
+  font-size: 12.8px; font-weight: 600; color: var(--ink); line-height: 1.6;
 }
-html[data-theme="dark"] .tl-r { color: var(--gold); }
+.tl-r span {
+  display: inline-block; margin-right: 7px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--gold);
+}
 
 /* ── 사례 ── */
 .cases { display: grid; gap: 14px; margin-top: 26px; }
@@ -264,7 +269,16 @@ html[data-theme="dark"] .tl-r { color: var(--gold); }
 .flow-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 15px; background: var(--paper); }
 .flow-box strong { display: block; font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; }
 .flow-box small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
-.flow-line { width: 1px; height: 16px; background: var(--line-2); margin: 6px 0 6px 95px; }
+.flow-line {
+  position: relative; width: 2px; height: 20px; background: var(--line-2);
+  margin: 7px 0 7px 95px;
+}
+.flow-line::after {
+  content: ""; position: absolute; left: -3px; bottom: 0;
+  width: 8px; height: 8px;
+  border-right: 2px solid var(--line-2); border-bottom: 2px solid var(--line-2);
+  transform: rotate(45deg);
+}
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip {
   font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
@@ -278,6 +292,10 @@ html[data-theme="dark"] .tl-r { color: var(--gold); }
 
 /* ── 만든 서비스 ── */
 .prods { display: grid; grid-template-columns: repeat(auto-fit, minmax(248px, 1fr)); gap: 14px; margin-top: 22px; }
+@media (min-width: 700px) {
+  /* 셋째 카드는 두 칸을 다 쓴다 (두 칸으로 접힐 때 마지막 하나가 비지 않게) */
+  .prods .prod:last-child:nth-child(odd) { grid-column: span 2; }
+}
 .prod {
   display: flex; flex-direction: column; gap: 10px;
   border: 1px solid var(--line); border-radius: var(--r);
@@ -322,10 +340,10 @@ html[data-theme="dark"] .tl-r { color: var(--gold); }
 
 /* ── 연락 ── */
 .contact { padding: clamp(52px, 8vw, 92px) 0; border-top: 1px solid var(--line); scroll-margin-top: 84px; }
-.contact .sec-label { padding-top: 0; margin-bottom: 10px; }
+.contact .sec-label { padding-top: 8px; }
 .contact h2 { max-width: 26em; }
-.contact p { margin-top: 16px; font-size: 15.5px; line-height: 1.8; color: var(--ink-2); max-width: 56ch; }
-.contact .cta { margin-top: 26px; }
+.contact .sec-body p { margin-top: 16px; font-size: 15.5px; line-height: 1.8; color: var(--ink-2); max-width: 56ch; }
+.contact .sec-body .cta { margin-top: 26px; }
 
 .foot {
   display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between;
@@ -346,8 +364,7 @@ html[data-theme="dark"] .tl-r { color: var(--gold); }
   .stat { padding: 18px 16px; border-right: 1px solid var(--line); }
   .stat:nth-child(2n) { border-right: 0; }
   .stat:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
-  .tl-row { grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 18px 0; }
-  .tl-r { grid-column: 1 / -1; text-align: left; padding-top: 0; }
+  .tl-row { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 18px 0; }
   .case-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .auto7 { grid-template-columns: minmax(0, 1fr); }
   .ways { grid-template-columns: minmax(0, 1fr); }
