@@ -592,6 +592,12 @@ html:not(.has-js) .demo-panel:last-child { border-bottom: 0; }
   .log-line { background: #f4f4f4; color: #222; }
   .funnel-bar { background: #eee; }
   .funnel-bar i { background: #111; }
+  /* 배경색을 넣은 요소는 종이에서도 그대로 찍히게 한다(기본값은 배경을 안 찍는다). */
+  .funnel-bar, .funnel-bar i, .log-line, .agent-state, .pill, .order,
+  .client[aria-pressed="true"], .pj-metrics li, .sales-draft, .office-bar {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .sec { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .sec-label { color: #555; }
   .case, .flow, .stats, .ways, .pj-card, .demo, .sales-detail { box-shadow: none; border-color: #ccc; }
