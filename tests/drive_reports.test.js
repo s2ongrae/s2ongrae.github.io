@@ -82,6 +82,10 @@ console.log('B-2) 📂 프로젝트 하위 폴더 — 플래너북·묘한살림
   ok(post({ action: 'report_upload', key: K, name: '스마트스토어 상세페이지 점검.md', content: '상세페이지 점검 내용입니다 열두 글자', author: 'keyring2' }).folder === '묘한살림', '스마트스토어 → 묘한살림');
   ok(post({ action: 'report_upload', key: K, name: '12월 파트너스 정산 대사.md', content: '정산 대사 결과 열두 글자 이상', author: 'pi2' }).folder === '위촉', '파트너스 → 위촉');
   ok(post({ action: 'report_upload', key: K, name: '보험 비교 요약.md', content: '보험 비교 결과 열두 글자 이상', author: 'vooy' }).folder === '생활', '보험 → 생활');
+  // 🌉 2026-12-17 — 브리지 요청 문서([버드 요청])는 예약·스마트스토어 낱말이 있어도 뿌리에 둔다(버드·report_list 는 뿌리만 본다)
+  const rb = post({ action: 'report_upload', key: K, name: '[버드 요청] 스마트스토어 예약 가능 시간 조회.md', content: '원 요청 Q-20261217-090000-abcd 할 일 열두 글자', author: 'gemini2' });
+  ok(rb.ok === true && rb.folder === 'AI비서실_보고자료' && /^\d{4}-\d{2}-\d{2}_gemini2_\[버드 요청\]/.test(rb.name), "[버드 요청] 문서는 서랍이 아니라 뿌리 폴더 — 이름은 날짜_작성자_[버드 요청]…", rb);
+  ok(post({ action: 'report_upload', key: K, name: '버드 예약 메모.md', content: '표식 없는 문서는 예전처럼 서랍 열두 글자', author: 'pi1' }).folder === '생활', '표식이 없으면 예전처럼 서랍으로');
   // ③ 같은 이름은 같은 서랍에서 덮어쓴다(다른 서랍에 같은 이름이 있어도 서로를 침범하지 않는다)
   const r2 = post({ action: 'report_upload', key: K, name: '플래너북 이번 주 편성.md', content: '고친 주간 계획입니다 열두 글자', author: 'pi1' });
   ok(r2.updated === true && sub('플래너북').files.length === 1, '같은 이름은 그 서랍에서 내용만 바꾼다');

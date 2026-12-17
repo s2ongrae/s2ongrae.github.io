@@ -28,6 +28,14 @@ for (const a of agents) {
   if (marks.has(mkSig)) throw new Error(`중복 마크: ${a.id} (${mkSig})`);
   marks.add(mkSig);
 }
+// 브리지(2026-12-17) — 열쇠 없이 드라이브로만 일하는 비서의 회의실 말을 대신 받는 비서. 열쇠가 있는(keyDropdown) 다른 비서여야 한다.
+for (const a of agents) {
+  if (!a.bridge) continue;
+  const via = agents.find(x => x.id === a.bridge);
+  if (!via || via.id === a.id) throw new Error(`${a.id}: bridge 는 명단에 있는 다른 비서 id 여야 합니다 (${a.bridge})`);
+  if (!via.keyDropdown) throw new Error(`${a.id}: bridge(${via.id})는 열쇠가 있는 비서(keyDropdown)여야 합니다`);
+  if (a.keyDropdown) throw new Error(`${a.id}: 열쇠가 있는 비서는 bridge 를 두지 않습니다`);
+}
 
 const sq = s => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const arr = xs => `[${xs.map(sq).join(', ')}]`;
@@ -58,6 +66,8 @@ const gsSecondary = 'const QQ_SECONDARY = {\n' +
   '\n};';
 const gsBriefOrder = `const QQ_BRIEF_ORDER = ${arr(byBrief.map(a => a.id))};`;
 const gsRelay = `const QQ_RELAY = ${arr(relayIds)};`;
+const bridged = agents.filter(a => a.bridge);
+const gsBridge = `const QQ_BRIDGE = {${bridged.length ? ' ' + bridged.map(a => `${a.id}: ${sq(a.bridge)}`).join(', ') + ' ' : ''}};`;
 
 // ── index.html ──
 const idxSeed = builtins.map(a => {
@@ -145,7 +155,8 @@ const TARGETS = [
       ['qq_target_names', gsTargetNames],
       ['qq_secondary', gsSecondary],
       ['qq_brief_order', gsBriefOrder],
-      ['qq_relay', gsRelay]
+      ['qq_relay', gsRelay],
+      ['qq_bridge', gsBridge]
     ]
   },
   {
