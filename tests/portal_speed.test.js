@@ -105,7 +105,7 @@ console.log('2) 💾 확인시각·받은편지함 커서 영속화 — 6시간 
   const again = post({ action: 'queue_inbox', key: KB, as: 'vooy2' });
   ok(!(again.items || []).some(x => /7시간 자는 동안/.test(x.summary)), '같은 @전체 말은 한 번만 전달된다(되풀이 없음)');
 
-  const fresh = post({ action: 'queue_inbox', key: KB, as: 'keyring2' });
+  const fresh = post({ action: 'queue_inbox', key: KB, as: 'bird' });
   ok(fresh.ok === true && !(fresh.items || []).some(x => /7시간 자는 동안/.test(x.summary)),
     '확인 기록이 없는 비서는 예전처럼 최근 6시간만 본다(규칙 유지)');
   ok(Object.keys(prop()).length <= 40, '영속 저장소는 작은 표 하나(비서 40명까지)');

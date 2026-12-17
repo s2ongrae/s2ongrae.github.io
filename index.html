@@ -270,7 +270,7 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .rl-el{margin-left:auto;color:var(--rhint);font-weight:700;font-variant-numeric:tabular-nums}
 .rl-none{font-size:11.5px;color:var(--rmut);line-height:1.5;padding:2px 1px 1px}
 .rl-more{font-size:10.5px;font-weight:700;color:var(--rhint);padding:1px 2px}
-/* 2026-11-27 — 가로 스크롤(스크롤바 숨김)이라 폰에서 키링·키투가 잘려 보였다 → 줄바꿈으로 9명 전부 보이게 */
+/* 2026-11-27 — 가로 스크롤(스크롤바 숨김)이라 폰에서 뒤쪽 비서가 잘려 보였다 → 줄바꿈으로 전원 보이게 */
 .rl-ags{display:flex;flex-wrap:wrap;gap:6px;padding:1px 1px 3px}
 .rl-ag{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;
   border:1px solid var(--rl);background:#fff;font-family:inherit;cursor:pointer;min-height:26px;
@@ -2077,7 +2077,7 @@ function agentById(id){
   const k = String(id || '').toLowerCase();
   const list = agents();
   for(let i = 0; i < list.length; i++) if(list[i].id === k) return list[i];
-  return null;
+  return agentRetired(k);        // 2026-12-17 — 명단에서 뺸 비서의 옛 말·옛 대상 표시만(새 글·멘션 대상은 아니다)
 }
 /** 사용량 카드에 보일 비서들 */
 function agentQuotas(){ return agents().filter(a => a.quota); }
@@ -2175,12 +2175,11 @@ async function agentPush(items, removed){
 }
 /** 큐에 처음 말을 건 비서(sources_seen)를 참여자로 자동 합류 — 어느 기기에서든 @멘션으로 부를 수 있게 */
 // 2026-11-25 사용자 확정 — 부계정 비서 호칭. 명부에 오르기 전에도 @멘션·표시 이름이 맞아야 한다.
-//  · 큐투(cue2) · 뷔투(vooy2) · 키투(keyring2) — 옛 부름(@큐2·@부이2·@키링2)도 같은 사람으로 본다.
+//  · 큐투(cue2) · 뷔투(vooy2) · 뮤투(muse2) — 옛 부름(@큐2·@부이2)·영문 id(@cue2)도 같은 사람으로 본다.
 // <AGENTS_SYNC:agent_secondary>
 const AGENT_SECONDARY = {
   cue2: {name: '큐투', icon: '🌀', color: 'cue', duty: '큐의 부계정 — 리서치·팩트체크 보조', aliases: ['큐투', '큐2', 'cue2']},
   vooy2: {name: '뷔투', icon: '🫛', color: 'vooy', duty: '부이의 부계정 — 비교·정리 보조', aliases: ['뷔투', '부이2', '부이투', 'vooy2']},
-  keyring2: {name: '키투', icon: '🔑', color: 'key', duty: '키링의 부계정 — 예약·전화 보조', aliases: ['키투', '키링2', '키링투', 'keyring2']},
   muse2: {name: '뮤투', icon: '🎵', color: 'muse', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', aliases: ['뮤투', '뮤즈2', '뮤즈투', 'muse2']},
   claude_duet: {name: '듀엣', icon: '⚡', color: 'nb', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', aliases: ['클로드', '클로드듀엣', '듀엣', 'claude_duet', 'claude-duet']},
   gemini_agent: {name: '안티', icon: '✨', color: 'nb', duty: '안티(Antigravity) — 설계·보안·UI/UX·QA 전담, 비서실 요청은 피원 경유', aliases: ['안티', '안티그래비티', 'gemini_agent', 'gemini-agent']}
@@ -2188,8 +2187,20 @@ const AGENT_SECONDARY = {
 // </AGENTS_SYNC:agent_secondary>
 /** id → 부계정 정보(명부에 없을 때 화면·멘션이 쓰는 기본값) */
 function agentSecondaryById(id){ return AGENT_SECONDARY[String(id || '').toLowerCase()] || null; }
+/* 2026-12-17 — 명단에서 뺸 비서(레이 님 결정: 키투)의 **옛 기록 표시**만 남긴다.
+ *  왜: 지난 말·오더의 source·target 이 'keyring2' 라, 그냥 지우면 그 글이 레이 님 말(오른쪽)로 뒤바뀌고 이름이 사라진다.
+ *  · 명단·멘션 칩·배분·대상 고르기에는 넣지 않는다 — 새 글은 이 id 로 갈 수 없다(서버 QQ_TARGETS·QQ_SECONDARY 에도 없다).
+ *  · 마크는 키링 계열 2호기 그대로(색·배지로 옛 말임을 읽는다). */
+const RETIRED_AGENTS = {
+  keyring2: {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', retired: true,
+    duty: '명단에서 빠짐(2026-12-17) — 옛 기록 표시용', mark: {c: 'mk-key2', g: 'key', n: 2}}
+};
+function agentRetired(id){
+  const r = RETIRED_AGENTS[String(id == null ? '' : id).toLowerCase().trim()];
+  return r ? Object.assign({}, r) : null;
+}
 // 2026-11-26 사용자 확정 — **한 비서를 여러 이름으로 부른다**. 어느 쪽으로 적어도 같은 비서 앞으로 간다.
-//  · 보이는 이름은 하나(큐투·뷔투·키투)지만, 입력·멘션은 옛 부름(@큐2·@부이2·@키링2)·영문 id(@cue2)도 받는다.
+//  · 보이는 이름은 하나(큐투·뷔투·뮤투)지만, 입력·멘션은 옛 부름(@큐2·@부이2)·영문 id(@cue2)도 받는다.
 //  · 명부(portal_agents_v1·서버 명부)에 같은 이름이 있으면 그쪽이 이긴다(agentMentionMap).
 // <AGENTS_SYNC:agent_aliases>
 const AGENT_ALIASES = {
@@ -2200,7 +2211,6 @@ const AGENT_ALIASES = {
   vooy: ['부이', 'vooy'],
   vooy2: ['뷔투', '부이2', '부이투', 'vooy2'],
   keyring: ['키링', 'keyring'],
-  keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse: ['뮤원', '뮤즈', 'muse'],
   muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
   claude_duet: ['듀엣', '클로드듀엣', 'claude_duet'],
@@ -2225,7 +2235,7 @@ function agentAliasId(v){
 }
 /**
  * 명부에 남은 이름을 화면에 쓸 이름으로 고친다 — 부계정은 **확정 호칭이 옛 이름보다 우선**(2026-11-26).
- *  · 서버 명부에 auto:true 로 '큐2'·'부이2'·'키링2' 가 저장돼 있어도 화면은 큐투·뷔투·키투다.
+ *  · 서버 명부에 auto:true 로 '큐2'·'부이2' 가 저장돼 있어도 화면은 큐투·뷔투다.
  *  · 사람이 직접 붙인 다른 이름(auto 아님·별칭 아님)은 건드리지 않는다.
  */
 function agentLabelName(id, name, auto){
@@ -2257,7 +2267,7 @@ function agentMentionMap(){
   AGENT_SELF_ALIASES.forEach(nm => { if(!map['@' + nm]) map['@' + nm] = 'portal'; });
   return map;
 }
-// 2026-11-25(v28): 부계정 비서(cue2·vooy2·keyring2·pi3·*_2)도 **코드 수정 없이**
+// 2026-11-25(v28): 부계정 비서(cue2·vooy2·pi3·*_2)도 **코드 수정 없이**
 //  베이스 모델의 닉네임·이모지를 따라가게 한다. 예: cue2 → 🌀 큐2 · pi3 → 🤖 피3
 const AGENT_BASES = {
   cue:     {name: '큐',   icon: '🌀', duty: '레이 님 일정 관리 전담 · 최신 정보 리서치·팩트체크'},
@@ -2273,7 +2283,7 @@ function agentAutoInfo(id){
   if(k === 'pi1') return {name: '피원', icon: '🍋', duty: '결과 합치기·배분 조율·워크팩 초안·GitHub 이슈'};
   if(k === 'pi2') return {name: '피투', icon: '🤖', duty: 'GitHub PR/이슈·분산 실행·SNS/커머스 보조'};
   if(k === 'muse') return {name: '뮤원', icon: '🎵', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행'};
-  const sec = agentSecondaryById(k);          // 사용자 확정 호칭: cue2→큐투 · vooy2→뷔투 · keyring2→키투 · muse2→뮤투
+  const sec = agentSecondaryById(k);          // 사용자 확정 호칭: cue2→큐투 · vooy2→뷔투 · muse2→뮤투
   if(sec) return {name: sec.name, icon: sec.icon, duty: sec.duty};
   const m = /^([a-z][a-z_]*?)(?:_?(\d{1,2}))$/.exec(k);
   const base = m ? m[1] : k;
@@ -2284,7 +2294,7 @@ function agentAutoInfo(id){
 }
 // 사람이 아닌 별칭(피원이 쓰던 이름)은 합류시키지 않는다 — 화면이 이미 pi1 로 읽는다.
 /* ── 🎨 비서 마크 (2026-11-26) ─────────────────────────────
- *  아이콘만 보고는 편대가 안 구분된다는 요청(피원·피투 / 큐·큐투 / 부이·뷔투 / 키링·키투 / 뮤원·뮤투 / 듀엣·정품클로드 / 제미니·안티 / 노트북제미나이 / 버드).
+ *  아이콘만 보고는 편대가 안 구분된다는 요청(피원·피투 / 큐·큐투 / 부이·뷔투 / 뮤원·뮤투 / 듀엣·정품클로드 / 제미니·안티 / 노트북제미나이 / 버드).
  *  · 계열 = 글리프 + 색 : 피클(오이·초록) · 큐(손·슬레이트) · 부이(V·보라) · 키링(열쇠·앰버) · 뮤즈(음표·핑크) · 노트북(모니터·블루)
  *  · 호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 색을 못 가려도 모양으로 읽힌다.
  *  외부 CDN·이미지 없이 인라인 SVG 라서 오프라인·작은 화면에서도 깨지지 않는다.
@@ -2298,7 +2308,6 @@ const MARK_SEED = {
   vooy: {c: 'mk-vooy', g: 'vooy', n: 1},
   vooy2: {c: 'mk-vooy2', g: 'vooy', n: 2},
   keyring: {c: 'mk-key', g: 'key', n: 1},
-  keyring2: {c: 'mk-key2', g: 'key', n: 2},
   muse: {c: 'mk-muse', g: 'muse', n: 1},
   muse2: {c: 'mk-muse2', g: 'muse', n: 2},
   claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},
@@ -2366,6 +2375,8 @@ const MARK_GLYPH = {
 function markInfo(id){
   const k = String(id == null ? '' : id).toLowerCase().trim();
   if(MARK_SEED[k]) return MARK_SEED[k];
+  const ret = agentRetired(k);                               // 2026-12-17 — 명단에서 뺸 비서의 옛 말은 그 마크 그대로
+  if(ret) return ret.mark;
   const m = /^([a-z][a-z_]*?)_?(\d{1,2})$/.exec(k);          // 큐3·피4 같은 새 부계정
   const base = m ? m[1] : k;
   const no = m ? Number(m[2]) : 0;
@@ -2454,7 +2465,7 @@ const ORD_ROLE_TARGETS = [
   {id: '총괄보조', label: '@총괄보조', name: '총괄보조 (피원·피투)', icon: '🧭', roles: ['pi1', 'pi2']},
   {id: '조사', label: '@조사', name: '조사 (큐·큐투)', icon: '🔍', roles: ['cue', 'cue2']},
   {id: '비교문서', label: '@비교문서', name: '비교문서 (부이·뷔투)', icon: '🫛', roles: ['vooy', 'vooy2']},
-  {id: '생활', label: '@생활', name: '생활 (키링·키투)', icon: '🔑', roles: ['keyring', 'keyring2']},
+  {id: '생활', label: '@생활', name: '생활 (키링)', icon: '🔑', roles: ['keyring']},
   {id: '홍보', label: '@홍보', name: '홍보 (뮤원·뮤투)', icon: '🎵', roles: ['muse', 'muse2']}
 ];
 function ordRoleTarget(id){
@@ -4374,7 +4385,7 @@ function renderOrders(){
  */
 const BRIEF_TTL = 60000;
 // <AGENTS_SYNC:brief_order>
-const BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook', 'bird'];
+const BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook', 'bird'];
 // </AGENTS_SYNC:brief_order>
 const BRIEF_ACK_RE = /^(?:@\S+\s*)*(?:네[,.!\s]|넵|확인했어요|확인했습니다|확인 완료|수신 완료|알겠습니다|알겠어요|접수했어요|접수했습니다|접수 완료|잘 받았|받았어요|받았습니다)/;
 const BRIEF_WAKE_TXT = {webhook: '⚡ 즉시', poll: '⏱ 주기 확인', worker: '🖥️ 워커', sheet: '🗂️ 부를 때 시트 확인', drive: '🐦 드라이브 15분'};

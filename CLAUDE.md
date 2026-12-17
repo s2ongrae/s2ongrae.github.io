@@ -6,7 +6,7 @@
 
 ## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md`)
 
-- **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 15명(피원·피투·큐·큐투·부이·뷔투·키링·키투·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다).
+- **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 14명(피원·피투·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다).
 - **비서를 더하거나 역할을 바꾸면 지시문도 같이**: `docs/agents/<id>.md` 의 회의실 명단·인계 순서·"누가 뭘 맡나" 줄과 운영 문서(PROTOCOL·ONBOARDING·PLAYBOOK) 표를 고친다. `tests/agent_docs.test.js` 가 정본과 대조해 빠진 곳을 잡는다.
 - **🌉 열쇠 없는 비서는 브리지 한 명이 받는다(2026-12-17)**: 버드(`bird`)는 `queue_inbox` 를 못 불러 `agents.json` 의 `bridge:"gemini2"` → 서버 `QQ_BRIDGE`. `@버드` 말은 제미니 받은편지함에 `items[].bridge` 로 뜨고 제미니의 👀·🔧 가 버드의 접수로 세어진다. `[버드 요청]` 보고자료는 서랍으로 나누지 않고 뿌리 폴더에.
 - **규칙은 세 곳이 같다**: 포털 `index.html` · 서버 `apps-script/Code.gs` · 전용 앱 `room/`. 한 곳만 고치면 화면이 갈라진다(`tests/room.test.js`·`portal_integration` 이 대조).
