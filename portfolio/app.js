@@ -226,6 +226,11 @@
     if (task) a.task = task;
   }
 
+  function clearQueue(name) {
+    var a = agent(name);
+    if (a) a.q = 0;
+  }
+
   function orderFlow() {
     if (running) return;
     queueCount += 1;
@@ -240,10 +245,14 @@
       function () { log('코드 — 화면에 반영하고 PR을 올렸습니다'); },
       function () { setAgent('검수', '진행', '결과를 다시 읽는 중'); log('검수 — 다른 역할이 결과를 다시 읽었습니다'); },
       function () {
-        setAgent('총괄', '완료', '오더 배분 마침');
+        setAgent('총괄', '진행', '남은 오더 2건 확인 중');
         setAgent('코드', '완료', 'PR #13 열림');
+        setAgent('콘텐츠', '완료', '문구 3벌 작성');
         setAgent('검수', '완료', '검토 마침');
-        prCount += 1;
+        clearQueue('코드');
+        clearQueue('콘텐츠');
+        clearQueue('검수');
+        clearQueue('팩트체크');        prCount += 1;
         queueCount = Math.max(0, queueCount - 1);
         log('PR #13 열림 · 슬랙 보고 완료 · 오더 대기 ' + queueCount + '건');
       }
