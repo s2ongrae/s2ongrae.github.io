@@ -1011,3 +1011,123 @@ button.ac:active{transform:scale(.97)}
 .msg.tiny .bub{background:none; border:0; box-shadow:none; padding:0 0 0 4px; min-height:0}
 .msg.tiny .txt{font-size:11.5px; color:var(--hint); line-height:1.4}
 .msg.tiny .bwrap{padding-left:38px}
+
+/* ═══════════════════════════════════════════════════════════
+   📱 Summary → Detail Progressive Disclosure (2026-12-16)
+   · 3초 스캔 KPI 바 · 우선 승인/멈춤 카드 · 2줄 압축 카드 · 상세 드로어
+   ═══════════════════════════════════════════════════════════ */
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible{
+  outline:2px solid var(--run); outline-offset:2px;
+}
+
+/* 📊 상단 3초 스캔 KPI 바 */
+.kpi-bar{
+  flex:0 0 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;
+  padding:8px 10px; background:var(--card); border-bottom:1px solid var(--line);
+}
+.kpi-bar[hidden]{display:none}
+.kpi-tile{
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px;
+  min-height:48px; padding:6px 9px; border-radius:12px;
+  background:var(--card2); border:1px solid var(--line); text-align:left;
+  transition:border-color .15s, background .15s, transform .12s;
+}
+.kpi-tile:active{transform:scale(.98)}
+.kpi-l{font-size:11px; font-weight:800; color:var(--sub); line-height:1.2; white-space:nowrap}
+.kpi-v{font-size:18px; font-weight:900; line-height:1.15; color:var(--txt); font-variant-numeric:tabular-nums}
+.kpi-v small{font-size:12px; font-weight:700; color:var(--hint); margin-left:1px}
+.kpi-s{font-size:10.5px; font-weight:700; color:var(--hint); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.kpi-tile.ag .kpi-v{color:var(--ok)}
+.kpi-tile.run.on{border-color:rgba(47,111,237,.42); background:rgba(47,111,237,.08)}
+.kpi-tile.run.on .kpi-v{color:var(--run)}
+.kpi-tile.pend.on{border-color:rgba(183,121,31,.42); background:rgba(183,121,31,.08)}
+.kpi-tile.pend.on .kpi-v{color:var(--warn)}
+.kpi-tile.warn.alert{border-color:rgba(214,69,69,.48); background:rgba(214,69,69,.09)}
+.kpi-tile.warn.alert .kpi-v, .kpi-tile.warn.alert .kpi-s{color:var(--bad)}
+@media (max-width:420px){
+  .kpi-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* 🚨 우선 확인 카드 (승인 대기 · 멈춤/검토) */
+.prio-strip{
+  flex:0 0 auto; display:flex; flex-direction:column; gap:6px;
+  padding:8px 10px 9px; background:rgba(183,121,31,.06); border-bottom:1px solid var(--line);
+}
+.prio-strip[hidden]{display:none}
+.prio-h{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px}
+.prio-t{font-size:12px; font-weight:900; color:var(--txt)}
+.prio-t b{color:var(--bad); font-variant-numeric:tabular-nums}
+.prio-sub{font-size:11px; font-weight:700; color:var(--hint)}
+.prio-list{display:flex; flex-direction:column; gap:6px}
+.prio-card{
+  display:flex; flex-direction:column; gap:4px; width:100%; min-height:44px; text-align:left;
+  padding:9px 11px; border-radius:12px; background:var(--card);
+  border:1px solid var(--line); border-left:3.5px solid var(--warn);
+  box-shadow:0 1px 2px rgba(16,24,42,.04);
+}
+.prio-card.stall{border-left-color:var(--bad)}
+.prio-card:active{transform:scale(.99)}
+.prio-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:11.5px}
+.prio-b{font-size:11px; font-weight:900; padding:2px 7px; border-radius:999px; background:rgba(183,121,31,.16); color:#8A5A12}
+.prio-card.stall .prio-b{background:rgba(214,69,69,.14); color:#B02A2A}
+.prio-who{display:inline-flex; align-items:center; gap:4px; font-weight:800; color:var(--txt)}
+.prio-tm{margin-left:auto; font-size:11px; font-weight:700; color:var(--hint); font-variant-numeric:tabular-nums}
+.prio-sum, .bd-what{
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  font-size:13.5px; font-weight:700; color:var(--txt); line-height:1.45; word-break:break-word;
+}
+
+/* 📄 상세 드로어/모달 (#detail) */
+.detail-card{
+  max-width:620px; width:calc(100% - 20px); max-height:86dvh;
+  display:flex; flex-direction:column; gap:10px; padding:16px;
+}
+.det-head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.det-head h2{
+  margin:0; display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;
+  font-size:15.5px; font-weight:900; color:var(--txt);
+}
+.det-head .x{
+  min-width:44px; min-height:44px; border-radius:10px; display:grid; place-items:center;
+  font-size:16px; color:var(--sub); background:var(--card2); border:1px solid var(--line);
+}
+.det-body{
+  flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  display:flex; flex-direction:column; gap:10px; padding-right:2px;
+}
+.det-meta{
+  display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px; border-radius:10px;
+  background:var(--card2); border:1px solid var(--line); font-size:12px; color:var(--sub);
+}
+.det-meta b{color:var(--txt); font-weight:800}
+.det-meta .det-id{margin-left:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:var(--hint)}
+.det-sec{display:flex; flex-direction:column; gap:5px}
+.det-sec h3{margin:0; font-size:12px; font-weight:900; color:var(--sub)}
+.det-txt{
+  padding:10px 12px; border-radius:11px; background:var(--card2); border:1px solid var(--line);
+  font-size:14px; line-height:1.55; color:var(--txt); white-space:pre-wrap; word-break:break-word;
+}
+.det-sec.err .det-txt{background:rgba(214,69,69,.08); border-color:rgba(214,69,69,.32); color:var(--bad)}
+.det-raw{border:1px solid var(--line); border-radius:10px; background:var(--card2); padding:6px 10px}
+.det-raw summary{cursor:pointer; font-size:12px; font-weight:800; color:var(--sub); min-height:36px; display:flex; align-items:center}
+.det-json{
+  margin:8px 0 2px; padding:10px; border-radius:8px; background:var(--bg2); color:var(--txt);
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11.5px; line-height:1.45;
+  overflow-x:auto; max-height:240px; white-space:pre;
+}
+.det-acts{display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; padding-top:4px; border-top:1px solid var(--line)}
+.det-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; padding:0 13px; border-radius:11px; text-decoration:none;
+  font-size:13px; font-weight:800; background:var(--card2); border:1px solid var(--line2); color:var(--txt);
+}
+.det-btn.primary{background:var(--run); border-color:var(--run); color:#fff}
+.det-btn.appr{background:var(--warn); border-color:var(--warn); color:#fff}
+@media (prefers-color-scheme: dark){
+  .prio-strip{background:rgba(183,121,31,.12)}
+  .prio-b{background:rgba(183,121,31,.28); color:#F6D08A}
+  .prio-card.stall .prio-b{background:rgba(214,69,69,.28); color:#FFB4B4}
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important}
+}

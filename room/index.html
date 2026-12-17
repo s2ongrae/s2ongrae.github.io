@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=24">
+<link rel="stylesheet" href="app.css?v=25">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -51,6 +51,12 @@
 
   <!-- 🔔 승인 대기 — 레이 님이 결정할 것이 있으면만 보인다(결정은 포털 승인함에서) -->
   <a class="apprb" id="apprb" href="../#approval-card" target="_blank" rel="noopener" hidden></a>
+
+  <!-- 📊 3초 스캔 KPI 바 (2026-12-16) — 가동 비서 · 실행 · 대기 · 승인/주의를 한눈에 -->
+  <section class="kpi-bar" id="kpi-bar" aria-label="3초 핵심 현황" hidden></section>
+
+  <!-- 🚨 우선 확인 카드 (2026-12-16) — 승인 대기 · 멈춤/검토 필요 항목을 맨 앞에 노출 -->
+  <section class="prio-strip" id="prio-strip" aria-label="우선 확인 — 승인·멈춤" hidden></section>
 
   <!-- 🧭 방 전환 (2026-12-03) — '전체 회의실' + 비서 전원. 한 명을 누르면 그 비서와의 1:1 방으로.
        누르는 즉시 그 방의 말만 보이고, 보내기 대상도 그 비서로 고정된다. renderRooms() 가 그림 -->
@@ -270,6 +276,19 @@
   </div>
 </div>
 
-<script src="app.js?v=26" defer></script>
+<!-- 📄 상세 드로어/모달 (2026-12-16) — 전체 프롬프트 · 결과 · 원문 JSON/로그 · 실행 제어 -->
+<div class="sheet" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-t">
+  <div class="bg" id="detail-bg"></div>
+  <div class="card detail-card">
+    <div class="det-head">
+      <h2 id="detail-t">📄 상세 보기</h2>
+      <button class="x" id="detail-x" type="button" aria-label="상세 닫기">✕</button>
+    </div>
+    <div class="det-body" id="detail-body"></div>
+    <div class="acts det-acts" id="detail-acts"></div>
+  </div>
+</div>
+
+<script src="app.js?v=27" defer></script>
 </body>
 </html>

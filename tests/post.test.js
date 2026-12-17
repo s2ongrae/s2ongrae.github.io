@@ -109,6 +109,17 @@ const TK = 'kr-' + 'a'.repeat(40);
     ok(r.calls.length === 1 && r.calls[0].url === URL0, '저장한 주소로 보낸다');
   }
 
+  console.log('5-2) 보안: #u 에 https:// 외의 주소(javascript:, http:)가 오면 저장하지 않는다');
+  {
+    const r1 = runPage('#as=keyring&u=' + encodeURIComponent('javascript:alert(1)') + '&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
+    await new Promise(res => setTimeout(res, 20));
+    ok(!r1.box.localStorage.getItem('portal_server_url'), 'javascript: 주소는 저장하지 않는다');
+    ok(r1.calls.length === 0, '비정상 주소로는 fetch 하지 않는다');
+    const r2 = runPage('#as=keyring&u=' + encodeURIComponent('http://evil.example/exec') + '&t=안녕', { ['portal_agent_key_keyring']: TK }, { ok: true });
+    await new Promise(res => setTimeout(res, 20));
+    ok(!r2.box.localStorage.getItem('portal_server_url'), 'http:// 비암호화 주소는 저장하지 않는다');
+  }
+
   console.log('6) 열쇠가 없으면 보내지 않는다');
   {
     const r = runPage('#as=keyring&t=안녕', { portal_server_url: URL0 }, { ok: true });

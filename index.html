@@ -2991,8 +2991,8 @@ function ordMissCard(it){
     `<span class="ord-chip c-miss">완료·보고누락</span>` +
     `<span class="ord-when">${esc(ordWhen(it.finished_at || it.created_at))}</span></div>` +
     `<div class="chat-text err">⚠️ 끝났다고만 남기고 회의실에 결과 보고가 없어요 — 무엇을 했고 결과가 어떤지 물어볼까요?</div>` +
-    `<div class="chat-acts"><button class="chat-a" onclick="ordAskReport('${esc(it.id)}')">📣 결과 보고 요청</button>` +
-    `<button class="chat-a" onclick="ordReplyById('${esc(it.id)}')">↩ 답장</button></div></div></div>`;
+    `<div class="chat-acts"><button class="chat-a" data-oid="${esc(it.id)}" onclick="ordAskReport(this.dataset.oid)">📣 결과 보고 요청</button>` +
+    `<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordReplyById(this.dataset.oid)">↩ 답장</button></div></div></div>`;
 }
 /** 보고를 요청하는 말을 입력칸에 **채우기만** 한다(자동 전송 없음) */
 function ordAskReport(id){
@@ -3051,7 +3051,7 @@ function ordThreadBtn(it){
   if(!it || !it.id) return '';
   const n = ordThreadCount(it.id);
   if(n < 2) return '';
-  return `<button class="chat-a th-open" onclick="ordThreadOpen('${esc(it.id)}')" title="원문과 거기 이어진 답장·보고만 모아 보기">💬 스레드 ${n}</button>`;
+  return `<button class="chat-a th-open" data-oid="${esc(it.id)}" onclick="ordThreadOpen(this.dataset.oid)" title="원문과 거기 이어진 답장·보고만 모아 보기">💬 스레드 ${n}</button>`;
 }
 function ordThreadRow(it){
   const mine = ordIsMine(it);
@@ -3069,8 +3069,8 @@ function ordThreadRow(it){
     `<div class="th-txt">${ordMentionHtml(esc(body))}</div>` +
     ordFilesHtml(it) +
     (res && res !== body ? `<div class="th-res">${ordMentionHtml(esc(res))}</div>` : '') +
-    `<div class="th-acts"><button class="chat-a" onclick="ordThreadJump('${esc(it.id)}')">↗ 타임라인에서</button>` +
-    `<button class="chat-a" onclick="ordReplyById('${esc(it.id)}')">↩ 답장</button></div></div>`;
+    `<div class="th-acts"><button class="chat-a" data-oid="${esc(it.id)}" onclick="ordThreadJump(this.dataset.oid)">↗ 타임라인에서</button>` +
+    `<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordReplyById(this.dataset.oid)">↩ 답장</button></div></div>`;
 }
 function ordThreadRender(){
   const box = document.getElementById('ord-thread');
@@ -3624,7 +3624,7 @@ function ordLiveRow(x){
   const warn = stale ? '<span class="rl-warn" title="' + esc(stale.why) + '">⚠ 정체 의심</span>' : '';
   const id = String(it.id || '');
   const tip = ordSumLine(it) + (x.owner ? '' : '\n@전체 — 먼저 확인한 비서가 집어 가요');
-  return '<button type="button" class="rl-work ' + s.c + '" onclick="ordJumpTo(\'' + esc(id) + '\')" title="' + esc(tip) + '">' +
+  return '<button type="button" class="rl-work ' + s.c + '" data-oid="' + esc(id) + '" onclick="ordJumpTo(this.dataset.oid)" title="' + esc(tip) + '">' +
     '<span class="rl-who">' + agentMark(x.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
     '<span class="rl-what">' + esc(ordLiveWhat(it)) + '</span>' +
     '<span class="rl-tail"><span class="rl-chip ' + s.c + '">' + esc(s.t) + '</span>' + warn +
@@ -3836,10 +3836,10 @@ function useCard(def){
   const duty = String(def.duty || def.sub || '');
   const act = editing
     ? `<div class="use-edit"><input class="use-inp" id="use-inp-${esc(def.id)}" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${pct === null ? '' : esc(String(pct))}" placeholder="잔여 %" onkeydown="useKey(event,'${esc(def.id)}')">` +
-      `<button class="use-ok" onclick="useCommit('${esc(def.id)}')">저장</button>` +
+      `<button class="use-ok" data-id="${esc(def.id)}" onclick="useCommit(this.dataset.id)">저장</button>` +
       `<button class="use-no" onclick="useCancel()">취소</button></div>`
-    : `<button class="use-act" onclick="useEditStart('${esc(def.id)}')">잔여 입력</button>` +
-      (def.custom ? `<button class="use-del" onclick="useRemove('${esc(def.id)}')" title="이 비서를 목록에서 빼기">🗑 빼기</button>` : '');
+    : `<button class="use-act" data-id="${esc(def.id)}" onclick="useEditStart(this.dataset.id)">잔여 입력</button>` +
+      (def.custom ? `<button class="use-del" data-id="${esc(def.id)}" onclick="useRemove(this.dataset.id)" title="이 비서를 목록에서 빼기">🗑 빼기</button>` : '');
   return `<div class="use-dev ${st}">` +
     `<div class="use-top"><span class="use-name">${agentMark(def.id)}${esc(def.name)}</span><span class="use-badge">${esc(USE_STATE_TXT[st])}</span></div>` +
     (duty ? `<div class="use-duty" title="${esc(duty)}">${esc(duty)}</div>` : '') +
@@ -4046,7 +4046,7 @@ function ordQuoteBox(it){
   const rid = ordReplyToId(it);
   if(!rid || !it || rid === String(it.id || '')) return '';
   const orig = ordById(rid);
-  const open = `role="button" tabindex="0" onclick="ordJumpTo('${esc(rid)}')" onkeydown="ordJumpKey(event,'${esc(rid)}')"`;
+  const open = `role="button" tabindex="0" data-rid="${esc(rid)}" onclick="ordJumpTo(this.dataset.rid)" onkeydown="ordJumpKey(event,this.dataset.rid)"`;
   if(!orig){
     return `<div class="chat-quote-in miss" ${open} title="원문이 지금 목록에 없어요 — 누르면 찾아볼게요">` +
       `<span class="cq-who">↩ 원문 · 지금 목록에 없어요</span>` +
@@ -4134,8 +4134,8 @@ function chatOut(it, left){
   const av = left ? `<div class="chat-av" role="img" aria-label="${esc(who.name)}">${agentMark(ordSenderKey(it), {title: who.name})}</div>` : '';
   const qb = ordQuoteBox(it);
   const acts = it.id ? `<div class="chat-acts">` +
-    (it.needs_decision && ordIsApproval(it) ? `<button class="chat-a" onclick="apprFocus('${esc(it.id)}')" title="맨 위 승인함에서 승인·보류·거절">🔔 승인함에서 결정</button>` : '') +
-    `<button class="chat-a" onclick="ordReplyById('${esc(it.id)}')" title="이 말에 답장하며 원문을 인용해요">↩ 답장</button>${ordThreadBtn(it)}</div>` : '';
+    (it.needs_decision && ordIsApproval(it) ? `<button class="chat-a" data-oid="${esc(it.id)}" onclick="apprFocus(this.dataset.oid)" title="맨 위 승인함에서 승인·보류·거절">🔔 승인함에서 결정</button>` : '') +
+    `<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordReplyById(this.dataset.oid)" title="이 말에 답장하며 원문을 인용해요">↩ 답장</button>${ordThreadBtn(it)}</div>` : '';
   return `<div class="chat-row ${left ? 'in' : 'out'}"${it.id ? ` id="chat-${esc(it.id)}"` : ''}>${av}<div class="chat-bubble${left ? ' side-in' : ''}">` +
     `<div class="chat-meta">${ordWhoBadge(ordSenderKey(it))}${to}` +
     (plain ? '' : `<span class="ord-chip ${s.c}">${esc(s.t)}</span>`) +
@@ -4216,15 +4216,15 @@ function chatIn(it){
   if(st === 'RUNNING') inner = inner + ordStaleBadge(it);
   // 답장·결과에 붙는 버튼 — 인용 답장 · 오더로 · 복사 · 다시 실행
   if(st === 'DONE' || st === 'FAILED' || st === 'TIMEOUT_REVIEW' || st === 'EXPIRED' || st === 'REJECTED' || st === 'REVIEW_NEEDED'){
-    if(it.id) acts.push(`<button class="chat-a" onclick="ordReplyById('${esc(it.id)}')" title="이 답장에 인용 답장을 달아요">↩ 답장</button>`);
+    if(it.id) acts.push(`<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordReplyById(this.dataset.oid)" title="이 답장에 인용 답장을 달아요">↩ 답장</button>`);
     const thBtn = ordThreadBtn(it);
     if(thBtn) acts.push(thBtn);
-    acts.push(`<button class="chat-a" onclick="ordPromoteById('${esc(it.id)}')">📦 오더로</button>`);
-    acts.push(`<button class="chat-a" onclick="ordCopyById('${esc(it.id)}')">📋 복사</button>`);
+    acts.push(`<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordPromoteById(this.dataset.oid)">📦 오더로</button>`);
+    acts.push(`<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordCopyById(this.dataset.oid)">📋 복사</button>`);
     if((it.type === 'git_pull' || it.type === 'toss_sync') && (st === 'FAILED' || st === 'TIMEOUT_REVIEW' || st === 'EXPIRED'))
       acts.push(`<button class="ord-again" data-type="${esc(it.type)}" onclick="quickOrder(this.dataset.type)">🔄 다시 실행</button>`);
   }
-  if(st === 'DONE' && it.branch) acts.push(`<button class="chat-a" onclick="ordMergeById('${esc(it.id)}')">⧉ 병합 1줄</button>`);
+  if(st === 'DONE' && it.branch) acts.push(`<button class="chat-a" data-oid="${esc(it.id)}" onclick="ordMergeById(this.dataset.oid)">⧉ 병합 1줄</button>`);
   return `<div class="chat-row in">${av}<div class="chat-bubble ${cls}">${meta}${inner}` +
     (acts.length ? `<div class="chat-acts">${acts.join('')}</div>` : '') + '</div></div>';
 }
@@ -5182,12 +5182,11 @@ function ordFilesHtml(it){
     // 이름은 onclick 문자열에 넣지 않는다 — esc() 는 HTML 만 막고, 따옴표가 풀리면 그대로 코드가 된다.
     //  버튼에는 서버가 검증한 id(/^[A-Za-z0-9_-]{10,80}$/)만 넣고 이름은 표에서 찾는다.
     ORD_FILE_NAME[id] = name;
-    const open = 'ordFileOpen(\'' + esc(id) + '\')';
     if(/^image\//i.test(mime)){
-      return '<button class="chat-img-btn" type="button" onclick="' + open + '" title="' + esc(name + ' · ' + size + ' — 눌러서 크게 보기') + '">' +
+      return '<button class="chat-img-btn" type="button" data-fid="' + esc(id) + '" onclick="ordFileOpen(this.dataset.fid)" title="' + esc(name + ' · ' + size + ' — 눌러서 크게 보기') + '">' +
         '<img class="chat-img" data-fid="' + esc(id) + '" data-fname="' + esc(name) + '" alt="' + esc(name) + '"></button>';
     }
-    return '<button class="chat-file" type="button" onclick="' + open + '" title="' + esc(name + ' — 눌러서 열기') + '">' +
+    return '<button class="chat-file" type="button" data-fid="' + esc(id) + '" onclick="ordFileOpen(this.dataset.fid)" title="' + esc(name + ' — 눌러서 열기') + '">' +
       '<span>' + esc(ordFileIcon(mime)) + '</span><span>' + esc(name) + '</span><small>' + esc(size) + '</small></button>';
   }).join('');
   return rows ? '<div class="chat-files">' + rows + '</div>' : '';
@@ -5201,7 +5200,9 @@ async function ordFileData(id){
   let d = null;
   try { d = await post({action: 'file_get', id: k}); } catch(e){ d = null; }
   if(!d || d.ok !== true || !d.data) return '';
-  const url = 'data:' + String(d.m || 'application/octet-stream') + ';base64,' + String(d.data);
+  const rawMime = String(d.m || 'application/octet-stream').trim().toLowerCase().split(';')[0].trim();
+  const safeMime = /^[a-z0-9][a-z0-9.+-]{0,40}\/[a-z0-9][a-z0-9.+-]{0,60}$/.test(rawMime) ? rawMime : 'application/octet-stream';
+  const url = 'data:' + safeMime + ';base64,' + String(d.data);
   ORD_FILE_CACHE[k] = url;
   return url;
 }
@@ -5249,7 +5250,9 @@ async function ordFileOpen(id){
     a.download = String(name || 'file');
     if(document.body && document.body.appendChild){ document.body.appendChild(a); a.click(); if(a.remove) a.remove(); return; }
   }catch(_){}
-  try{ if(typeof window !== 'undefined' && window.open) window.open(url, '_blank'); }catch(_){}
+  const headMime = (String(url || '').match(/^data:([^;,]+)/i) || [])[1] || '';
+  if(/^(text\/html|image\/svg\+xml|application\/xhtml\+xml)$/i.test(headMime)){ sync('보안상 이 형식은 새 창으로 바로 열지 않아요', 4000); return; }
+  try{ if(typeof window !== 'undefined' && window.open) window.open(url, '_blank', 'noopener,noreferrer'); }catch(_){}
 }
 
 async function sendOrder(){
@@ -5492,7 +5495,7 @@ function ordMergeBlock(it){
   }
   const id = String((it && it.id) || '');
   return '<div class="ord-mrg"><code class="ord-cmd">' + esc(cmd) + '</code>' +
-    '<button class="btn sm" id="ord-mrg-' + esc(id) + '" type="button" onclick="ordMergeCopy(\'' + esc(id) + '\')">⧉ 병합 1줄 복사</button>' +
+    '<button class="btn sm" id="ord-mrg-' + esc(id) + '" type="button" data-oid="' + esc(id) + '" onclick="ordMergeCopy(this.dataset.oid)">⧉ 병합 1줄 복사</button>' +
     '<span class="ord-note">집 노트북(hub-agent 폴더)에서 main 으로 받은 뒤 확인하고 git push</span></div>';
 }
 /** 검토할 브랜치를 합칠 1줄 — 집 노트북(hub-agent 폴더)에서 실행한다. */

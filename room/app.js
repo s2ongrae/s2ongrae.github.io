@@ -755,17 +755,37 @@ function roomNotifyHtml(it){
     return '<span class="ntf-c" title="이 답장이 그 스레드에 참여한 비서에게 바로 알려졌어요"><b class="mt">@' + esc(nm) + '</b> 스레드 알림</span>';
   }).join('') + '</div>';
 }
+/** 🔐 안전한 외부 링크 검증 — http(s) 만 허용, 따옴표·꺾쇠·위험 스킴 차단 */
+function roomSafeUrl(u){
+  const raw = String(u == null ? '' : u).trim();
+  const decoded = raw.replace(/&amp;/g, '&');
+  if(!/^https?:\/\/[^\s"'<>]{3,1000}$/i.test(decoded)) return '';
+  if(/&quot;|&#39;|&lt;|&gt;/i.test(raw)) return '';
+  return decoded;
+}
+/** 🔐 안전한 MIME 검증 — inline 실행 가능(HTML·SVG) 여부 판별 */
+function roomSafeMime(m){
+  const raw = String(m == null ? '' : m).trim().toLowerCase().split(';')[0].trim();
+  const ok = /^[a-z0-9][a-z0-9.+-]{0,40}\/[a-z0-9][a-z0-9.+-]{0,60}$/.test(raw);
+  const mime = ok ? raw : 'application/octet-stream';
+  const inlineUnsafe = mime === 'text/html' || mime === 'image/svg+xml' || mime === 'application/xhtml+xml';
+  return {mime: mime, safe: ok && !inlineUnsafe, inlineUnsafe: inlineUnsafe};
+}
 /** 링크 — [이름](주소) 과 맨 주소를 둘 다 <a> 로. 두 번 감싸지 않게 자리표시자를 거친다 */
 function roomLinks(s){
   const links = [];
   let h = String(s).replace(/\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)/g, (m, label, url) => {
-    links.push('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
+    const safe = roomSafeUrl(url);
+    if(!safe) return m;
+    links.push('<a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
     return '\u0001' + (links.length - 1) + '\u0001';
   });
   h = h.replace(/https?:\/\/[^\s<]+/g, (m) => {
     const clean = m.replace(/[),.!?]+$/, '');          // 문장 끝 구두점은 링크 밖으로
     const tail = m.slice(clean.length);
-    links.push('<a href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + '</a>');
+    const safe = roomSafeUrl(clean);
+    if(!safe) return m;
+    links.push('<a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">' + esc(safe) + '</a>');
     return '\u0001' + (links.length - 1) + '\u0001' + tail;
   });
   return h.replace(/\u0001(\d+)\u0001/g, (m, i) => links[Number(i)] || '');
@@ -1384,6 +1404,99 @@ function roomGroupedAgents(agents, tracks){
   if(other.agents.length) out.push(other);
   return out;
 }
+/** 📊 3초 스캔 KPI 요약 모델 (2026-12-16) — 가동/유휴 비서 · 실행 · 대기 · 승인 · 멈춤/검토 */
+function roomKpiSummary(items, sum, hb, sigs, usage, now){
+  const list = Array.isArray(items) ? items : [];
+  const at = isFinite(now) ? now : Date.now();
+  const c = sum || {};
+  const agentsTotal = ROOM_AGENTS.length;
+  const agentsActive = roomOnlineCount(list, hb, at);
+  const agentsIdle = Math.max(0, agentsTotal - agentsActive);
+  const live = roomLiveItems(list);
+  const running = Math.max(Number(c.running) || 0, live.filter(x => x.state === 'RUNNING').length);
+  const pending = Math.max(Number(c.pending) || 0, live.filter(x => x.state === 'PENDING').length);
+  const apprFromItems = list.filter(it => it && String(it.status || '').toUpperCase() === 'WAITING_APPROVAL').length;
+  const approval = Math.max(Number(c.waiting) || 0, apprFromItems);
+  const stalledItems = list.filter(it => {
+    if(!it || roomIsWatch(it) || roomIsAutoWarn(it)) return false;
+    const st = String(it.status || '').toUpperCase();
+    return st === 'REVIEW_NEEDED' || st === 'TIMEOUT_REVIEW' || roomReportState(it, list) === 'miss';
+  }).length;
+  return {
+    agentsTotal: agentsTotal,
+    agentsActive: agentsActive,
+    agentsIdle: agentsIdle,
+    running: running,
+    pending: pending,
+    approval: approval,
+    stalled: stalledItems
+  };
+}
+/** 🚨 우선 확인 카드 모델 (2026-12-16) — 승인 대기(1순위) → 검토·응답없음·보고누락(2순위), 최대 5건 */
+function roomPriorityItems(items, now){
+  const list = Array.isArray(items) ? items : [];
+  const appr = [], stalled = [];
+  list.forEach(it => {
+    if(!it || !it.id || roomIsWatch(it) || roomIsAutoWarn(it)) return;
+    const st = String(it.status || '').toUpperCase();
+    const owner = roomReplyWhoKey(it) || roomTargetKey(it) || roomSenderKey(it);
+    const summary = roomShort(String(it.title || roomLiveWhat(it) || roomMsgText(it) || '').replace(/\s+/g, ' ').trim(), 90);
+    const when = roomReplyAt(it) || it.created_at || '';
+    if(st === 'WAITING_APPROVAL'){
+      appr.push({it: it, kind: 'approval', badge: '🔔 승인 대기', owner: owner, summary: summary, when: when});
+    } else if(st === 'REVIEW_NEEDED'){
+      stalled.push({it: it, kind: 'review', badge: '🔍 검토 필요', owner: owner, summary: summary, when: when});
+    } else if(st === 'TIMEOUT_REVIEW'){
+      stalled.push({it: it, kind: 'stalled', badge: '⏱ 응답 없음', owner: owner, summary: summary, when: when});
+    } else if(roomReportState(it, list) === 'miss'){
+      stalled.push({it: it, kind: 'miss', badge: '⚠ 보고 누락', owner: owner, summary: summary, when: when});
+    }
+  });
+  return appr.concat(stalled).slice(0, 5);
+}
+/** 📄 상세 드로어/모달 모델 (2026-12-16) — 전체 원문·결과·메타·비밀필드 제거된 JSON */
+function roomDetailModel(it, items){
+  if(!it) return null;
+  const id = String(it.id || '');
+  const senderKey = roomSenderKey(it);
+  const targetKey = roomTargetView(it);
+  const st = roomStatus(it);
+  const rawSt = String(it.status || '').toUpperCase();
+  const prompt = roomMsgText(it) || '';
+  const result = String(it.result || '').trim();
+  const error = String(it.error || it.block_reason || '').trim();
+  const redact = obj => {
+    if(!obj || typeof obj !== 'object') return obj;
+    if(Array.isArray(obj)) return obj.map(redact);
+    const out = {};
+    Object.keys(obj).forEach(k => {
+      if(/^(key|session|token|secret|password|auth)$/i.test(k)) return;
+      out[k] = redact(obj[k]);
+    });
+    return out;
+  };
+  let rawJson = '';
+  try { rawJson = JSON.stringify(redact(it), null, 2); } catch(_) { rawJson = '{}'; }
+  return {
+    id: id,
+    senderKey: senderKey,
+    senderName: (roomAgentById(senderKey) || ROOM_ME).name,
+    targetKey: targetKey,
+    targetLabel: roomTargetLabel(targetKey).label,
+    status: st,
+    rawStatus: rawSt,
+    created_at: String(it.created_at || ''),
+    finished_at: String(roomReplyAt(it) || ''),
+    duration_ms: roomNum(it.duration_ms),
+    workspace: String(it.workspace || ''),
+    prompt: prompt,
+    result: result,
+    error: error,
+    threadCount: id ? roomThreadCount(Array.isArray(items) ? items : [], id) : 0,
+    needsApproval: rawSt === 'WAITING_APPROVAL',
+    rawJson: rawJson
+  };
+}
 // </ROOM_CORE>
 
 /* ─────────────────────────────────────────────────────────
@@ -1572,9 +1685,63 @@ function roomGroupedAgents(agents, tracks){
       : '비서들이 주고받는 말까지 전부 보여요';
     toast(msg);
   }
+  /** 📊 3초 스캔 KPI 바 — 가동 비서 · 실행 · 대기 · 승인/주의 */
+  function renderKpiBar(){
+    const box = $('kpi-bar');
+    if(!box) return;
+    if(!configured() || !S.loaded){ box.hidden = true; box.innerHTML = ''; return; }
+    const k = roomKpiSummary(S.items, S.sum, S.hb, S.sigs, S.usage, Date.now());
+    const attnN = k.approval + k.stalled;
+    box.hidden = false;
+    box.innerHTML =
+      '<button type="button" class="kpi-tile ag" data-kpi="agents" title="편대 15명 가동 현황 보기">' +
+        '<span class="kpi-l">가동 비서</span>' +
+        '<strong class="kpi-v">' + k.agentsActive + '<small>/' + k.agentsTotal + '</small></strong>' +
+        '<span class="kpi-s">유휴 ' + k.agentsIdle + '</span>' +
+      '</button>' +
+      '<button type="button" class="kpi-tile run' + (k.running ? ' on' : '') + '" data-kpi="running" title="실행 중인 작업 보기">' +
+        '<span class="kpi-l">실행 중</span>' +
+        '<strong class="kpi-v">' + k.running + '</strong>' +
+        '<span class="kpi-s">' + (k.running ? '진행 중' : '한가함') + '</span>' +
+      '</button>' +
+      '<button type="button" class="kpi-tile pend' + (k.pending ? ' on' : '') + '" data-kpi="pending" title="대기 중인 작업 보기">' +
+        '<span class="kpi-l">대기</span>' +
+        '<strong class="kpi-v">' + k.pending + '</strong>' +
+        '<span class="kpi-s">' + (k.pending ? '차례 대기' : '밀림 없음') + '</span>' +
+      '</button>' +
+      '<button type="button" class="kpi-tile warn' + (attnN ? ' alert' : '') + '" data-kpi="approval" title="승인 대기 및 멈춤·검토 필요">' +
+        '<span class="kpi-l">승인·주의</span>' +
+        '<strong class="kpi-v">' + attnN + '</strong>' +
+        '<span class="kpi-s">' + (k.approval ? '승인 ' + k.approval : (k.stalled ? '주의 ' + k.stalled : '이상 없음')) + '</span>' +
+      '</button>';
+  }
+  /** 🚨 우선 확인 카드 — 승인 대기 · 멈춤/검토 항목을 맨 앞에 노출(탭하면 상세 드로어) */
+  function renderPriority(){
+    const box = $('prio-strip');
+    if(!box) return;
+    if(!configured() || DM || !S.loaded){ box.hidden = true; box.innerHTML = ''; return; }
+    const list = roomPriorityItems(S.items, Date.now());
+    if(!list.length){ box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    const shown = list.slice(0, 3);
+    box.innerHTML =
+      '<div class="prio-h"><span class="prio-t">🚨 우선 확인 <b>' + list.length + '</b></span>' +
+      '<span class="prio-sub">누르면 상세·원문·제어 열림</span></div>' +
+      '<div class="prio-list">' + shown.map(p => {
+        const who = liveWho(p.owner);
+        const cls = p.kind === 'approval' ? 'appr' : 'stall';
+        return '<button type="button" class="prio-card ' + cls + '" data-det="' + esc(p.it.id) + '">' +
+          '<div class="prio-top"><span class="prio-b">' + esc(p.badge) + '</span>' +
+          '<span class="prio-who">' + roomMark(p.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
+          '<span class="prio-tm">' + esc(roomWhen(p.when)) + '</span></div>' +
+          '<div class="prio-sum">' + esc(p.summary || '(내용 없음)') + '</div></button>';
+      }).join('') + '</div>';
+  }
   function renderHead(){
     const sub = $('hd-s'), ppl = $('ppl'), pt = $('ppl-t'), tl = $('ttl');
     if(tl) tl.textContent = roomDmTitle(DM).title;   // 🧭 1:1 방이면 제목도 그 비서
+    renderKpiBar();                                  // 📊 3초 스캔 KPI 바
+    renderPriority();                                // 🚨 우선 승인·멈춤 카드
     renderLive();                                    // 🔴 지금 작업 중도 같이 산다(설정 전엔 스스로 숨김)
     renderAttn();                                    // 🎯 챙길 것 한 줄
     renderTabs();                                    // 🙋 내 것 / 비서끼리 탭
@@ -1675,6 +1842,7 @@ function roomGroupedAgents(agents, tracks){
     if(!id) return '';
     const n = roomThreadCount(S.items, id);
     return '<div class="acts">' +
+      '<button type="button" class="act" data-det="' + esc(id) + '" title="전체 원문·결과·JSON 로그·제어 보기">📄 상세</button>' +
       '<button type="button" class="act" data-rep="' + esc(id) + '" title="이 말에 답장하며 원문을 인용해요">↩ 답장</button>' +
       (n >= 2 ? '<button type="button" class="act" data-th="' + esc(id) + '" title="원문과 거기 이어진 답장·보고만 모아 보기">💬 스레드 ' + n + '</button>' : '') +
       '</div>';
@@ -1873,7 +2041,7 @@ function roomGroupedAgents(agents, tracks){
     const it = S.items.filter(x => x && x.id === String(id || ''))[0];
     if(!it) return;
     REPLY = {id: it.id, who: roomQuoteAuthor(it), text: roomShort(roomQuoteText(it), 60)};
-    const box = $('rpt');
+    const box = $('rep');
     if(box){
       box.hidden = false;
       $('rep-who').textContent = REPLY.who + '에게 답장';
@@ -1886,7 +2054,7 @@ function roomGroupedAgents(agents, tracks){
   }
   function clearReply(){
     REPLY = null;
-    const box = $('rpt');
+    const box = $('rep');
     if(box) box.hidden = true;
     onInput();                                  // → 칩을 원래 규칙(@멘션·@전체)으로 되돌린다
   }
@@ -1997,6 +2165,47 @@ function roomGroupedAgents(agents, tracks){
     const box = $('thread');
     if(box) box.classList.remove('on');
   }
+  /* ── 📄 상세 드로어/모달 (2026-12-16 Summary → Detail Progressive Disclosure) ── */
+  let DETAIL_ID = '';
+  function openDetail(id){
+    const targetId = String(id || '');
+    const it = OPT.concat(S.items).filter(x => x && String(x.id || '') === targetId)[0];
+    const box = $('detail'), body = $('detail-body'), acts = $('detail-acts'), ttl = $('detail-t');
+    if(!box || !body || !it) return;
+    const m = roomDetailModel(it, S.items);
+    if(!m) return;
+    DETAIL_ID = m.id;
+    if(ttl) ttl.innerHTML = roomMark(m.senderKey, {mini: true}) + '<span>' + esc(m.senderName) + '</span>' +
+      '<span class="chip ' + esc(m.status.c) + '">' + esc(m.status.t) + '</span>';
+    const metaBits = [
+      '<span>대상 <b>' + esc(m.targetLabel) + '</b></span>',
+      m.workspace ? '<span>위치 <b>' + esc(m.workspace) + '</b></span>' : '',
+      m.created_at ? '<span>시각 <b>' + esc(roomWhen(m.created_at)) + '</b></span>' : '',
+      m.duration_ms !== null ? '<span>소요 <b>' + esc(roomDur(m.duration_ms)) + '</b></span>' : '',
+      '<span class="det-id">' + esc(m.id) + '</span>'
+    ].filter(Boolean).join('');
+    body.innerHTML =
+      '<div class="det-meta">' + metaBits + '</div>' +
+      '<section class="det-sec"><h3>요청 · 프롬프트</h3><div class="det-txt">' + roomMd(m.prompt || '(내용 없음)') + '</div></section>' +
+      (m.result ? '<section class="det-sec"><h3>결과 · 보고</h3><div class="det-txt">' + roomMd(m.result) + '</div></section>' : '') +
+      (m.error ? '<section class="det-sec err"><h3>오류 · 보류 사유</h3><div class="det-txt">' + esc(m.error) + '</div></section>' : '') +
+      roomReportLinksHtml(it) +
+      '<details class="det-raw"><summary>원문 JSON · 로그 보기</summary><pre class="det-json">' + esc(m.rawJson) + '</pre></details>';
+    if(acts){
+      acts.innerHTML =
+        (m.needsApproval ? '<a class="det-btn appr" href="../#approval-card" target="_blank" rel="noopener noreferrer">🔔 포털 승인함</a>' : '') +
+        '<button type="button" class="det-btn primary" data-det-act="reply" data-id="' + esc(m.id) + '">↩ 답장</button>' +
+        (m.threadCount >= 2 ? '<button type="button" class="det-btn" data-det-act="thread" data-id="' + esc(m.id) + '">💬 스레드 ' + m.threadCount + '</button>' : '') +
+        '<button type="button" class="det-btn" data-det-act="jump" data-id="' + esc(m.id) + '">↗ 타임라인</button>' +
+        '<button type="button" class="det-btn" data-det-act="copy" data-id="' + esc(m.id) + '">📋 복사</button>';
+    }
+    box.classList.add('on');
+  }
+  function closeDetail(){
+    DETAIL_ID = '';
+    const box = $('detail');
+    if(box) box.classList.remove('on');
+  }
   function thRow(it){
     const mine = roomIsMine(it);
     const key = mine ? roomSenderKey(it) : roomReplyWhoKey(it);
@@ -2039,7 +2248,7 @@ function roomGroupedAgents(agents, tracks){
       const since = roomLiveSince(x.it);
       const dur = since ? '<span class="li-el" data-since="' + since + '">' + esc(roomDur(Date.now() - since)) + '</span>' : '';
       const id = String((x.it && x.it.id) || '');
-      return '<button type="button" class="bd-card ' + cls + '" data-go="' + esc(id) + '">' +
+      return '<button type="button" class="bd-card ' + cls + '" data-det="' + esc(id) + '">' +
         '<div class="bd-top"><span class="bd-who">' + roomMark(x.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
         '<span class="bd-st">' + esc(ROOM_LIVE_ST[x.state] || '대기') + '</span>' +
         '<span class="bd-tm">' + dur + '</span></div>' +
@@ -2048,7 +2257,7 @@ function roomGroupedAgents(agents, tracks){
     const doneCards = m.done.length ? m.done.map(d => {
       const who = liveWho(d.owner);
       const id = String((d.it && d.it.id) || '');
-      return '<button type="button" class="bd-card ' + (d.failed ? 'bad' : 'done') + '" data-go="' + esc(id) + '">' +
+      return '<button type="button" class="bd-card ' + (d.failed ? 'bad' : 'done') + '" data-det="' + esc(id) + '">' +
         '<div class="bd-top"><span class="bd-who">' + roomMark(d.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
         '<span class="bd-st">' + (d.failed ? '실패' : '완료') + '</span>' +
         '<span class="bd-tm">' + esc(roomWhen(d.when)) + '</span></div>' +
@@ -2062,7 +2271,7 @@ function roomGroupedAgents(agents, tracks){
         '<div class="bd-kpi wait"><span>⏳ 대기·승인</span><b>' + m.waiting.length + '</b></div>' +
         '<div class="bd-kpi done"><span>✅ 최근 완료</span><b>' + m.done.length + '</b></div>' +
       '</div>' +
-      '<section class="bd-sec"><div class="bd-hd"><h3>🔴 지금 작업 중 · 대기</h3><small>' + active.length + '건 · 누르면 대화로 이동</small></div><div class="bd-list">' + activeCards + '</div></section>' +
+      '<section class="bd-sec"><div class="bd-hd"><h3>🔴 지금 작업 중 · 대기</h3><small>' + active.length + '건 · 누르면 상세·제어 열림</small></div><div class="bd-list">' + activeCards + '</div></section>' +
       '<section class="bd-sec"><div class="bd-hd"><h3>✅ 최근 완료한 일 (뭐 했는지)</h3><small>최신 ' + m.done.length + '건</small></div><div class="bd-list">' + doneCards + '</div></section>' +
       '</div>';
   }
@@ -2719,7 +2928,8 @@ function roomGroupedAgents(agents, tracks){
     let d = null;
     try { d = await api('file_get', {id: k}); } catch(e){ d = null; }
     if(!d || d.ok !== true || !d.data) return '';
-    const url = 'data:' + String(d.m || 'application/octet-stream') + ';base64,' + String(d.data);
+    const sm = roomSafeMime(d.m);
+    const url = 'data:' + sm.mime + ';base64,' + String(d.data);
     FCACHE[k] = url;
     return url;
   }
@@ -2757,7 +2967,9 @@ function roomGroupedAgents(agents, tracks){
       if(a.remove) a.remove();
       return;
     }catch(_){}
-    try{ window.open(url, '_blank'); }catch(_){}
+    const headMime = (String(url || '').match(/^data:([^;,]+)/i) || [])[1] || '';
+    if(roomSafeMime(headMime).inlineUnsafe){ toast('보안상 이 형식은 새 창으로 바로 열지 않아요'); return; }
+    try{ window.open(url, '_blank', 'noopener,noreferrer'); }catch(_){}
   }
   function onPaste(e){
     try{
@@ -3216,10 +3428,11 @@ function roomGroupedAgents(agents, tracks){
         mb.textContent = EXP[mid] ? '접기 ▴' : '더 보기 ▾';
         return;
       }
-      const b = (t && t.closest) ? t.closest('[data-rep],[data-th],[data-go],[data-file],[data-retry]') : null;
+      const b = (t && t.closest) ? t.closest('[data-det],[data-rep],[data-th],[data-go],[data-file],[data-retry]') : null;
       if(!b) return;
-      const id = b.getAttribute('data-rep') || b.getAttribute('data-th') || b.getAttribute('data-go') || b.getAttribute('data-retry');
+      const id = b.getAttribute('data-det') || b.getAttribute('data-rep') || b.getAttribute('data-th') || b.getAttribute('data-go') || b.getAttribute('data-retry');
       if(b.hasAttribute('data-file')) fileOpen(b.getAttribute('data-file'), b.getAttribute('data-fname'));
+      else if(b.hasAttribute('data-det')) openDetail(id);
       else if(b.hasAttribute('data-retry')) resend(b.getAttribute('data-retry'));
       else if(b.hasAttribute('data-rep')) setReply(id);
       else if(b.hasAttribute('data-th')) openThread(id);
@@ -3280,6 +3493,50 @@ function roomGroupedAgents(agents, tracks){
     }
     if($('thread-bg')) $('thread-bg').onclick = closeThread;
     if($('thread-x')) $('thread-x').onclick = closeThread;
+    // 📊 KPI 바 · 🚨 우선 카드 · 📄 상세 드로어 바인딩 (2026-12-16)
+    const kpiBox = $('kpi-bar');
+    if(kpiBox && kpiBox.addEventListener){
+      kpiBox.addEventListener('click', e => {
+        const b = e && e.target && e.target.closest ? e.target.closest('[data-kpi]') : null;
+        if(!b) return;
+        const k = b.getAttribute('data-kpi');
+        if(k === 'agents') drawerOpen();
+        else if(k === 'running' || k === 'pending'){ if(!DM) setTab('board'); else setFilter('st', 'live'); }
+        else if(k === 'approval'){
+          const prio = roomPriorityItems(S.items, Date.now());
+          if(prio.length) openDetail(prio[0].it.id);
+          else if(!DM) setTab('board');
+        }
+      });
+    }
+    const prioBox = $('prio-strip');
+    if(prioBox && prioBox.addEventListener){
+      prioBox.addEventListener('click', e => {
+        const b = e && e.target && e.target.closest ? e.target.closest('[data-det]') : null;
+        if(b) openDetail(b.getAttribute('data-det'));
+      });
+    }
+    if($('detail-bg')) $('detail-bg').onclick = closeDetail;
+    if($('detail-x')) $('detail-x').onclick = closeDetail;
+    const detActs = $('detail-acts');
+    if(detActs && detActs.addEventListener){
+      detActs.addEventListener('click', e => {
+        const b = e && e.target && e.target.closest ? e.target.closest('[data-det-act]') : null;
+        if(!b) return;
+        const act = b.getAttribute('data-det-act'), id = b.getAttribute('data-id') || DETAIL_ID;
+        if(act === 'reply'){ closeDetail(); setReply(id); }
+        else if(act === 'thread'){ closeDetail(); openThread(id); }
+        else if(act === 'jump'){
+          closeDetail();
+          if(TAB === 'board'){ TAB = 'team'; lsSet('room_tab', TAB); S.sig = ''; renderTabs(); renderFeed(true); }
+          jumpToMsg(id);
+        } else if(act === 'copy'){
+          const it = OPT.concat(S.items).filter(x => x && String(x.id || '') === String(id))[0];
+          const txt = it ? (roomMsgText(it) + (it.result ? '\n\n' + it.result : '')) : id;
+          try { navigator.clipboard.writeText(txt); toast('원문을 복사했어요'); } catch(_) { toast('ID: ' + id); }
+        }
+      });
+    }
     if($('rpt-refresh')) $('rpt-refresh').onclick = () => renderReports(true);
     const tl = $('thread-list');
     if(tl && tl.addEventListener){
@@ -3311,7 +3568,8 @@ function roomGroupedAgents(agents, tracks){
     $('s-key').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); saveSheet(); } });
     document.addEventListener('keydown', e => {
       if(e.key !== 'Escape') return;
-      if($('sheet').classList.contains('on')) closeSheet();
+      if($('detail') && $('detail').classList.contains('on')) closeDetail();
+      else if($('sheet').classList.contains('on')) closeSheet();
       else if($('thlist').classList.contains('on')) closeThreads();
       else if($('rpt') && $('rpt').classList.contains('on')) closeReports();
       else if($('thread').classList.contains('on')) closeThread();
