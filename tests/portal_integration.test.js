@@ -1086,6 +1086,7 @@ console.log('X) 🏷️ 말풍선 닉네임·이모지 · 부계정(*2·_2·pi3)
   ok(D17.run("agentById('vooy2').name") === '뷔투' && D17.run("agentById('vooy2').icon") === '🫛', 'vooy2 → 🫛 뷔투');
   ok(D17.run("agentById('pi3').name") === '피3' && D17.run("agentById('pi3').icon") === '🤖', 'pi3 → 🤖 피3');
   ok(D17.run("agentById('keyring_2').name") === '키링2', 'keyring_2 도 같은 규칙(_2)');
+  ok(D17.run("agentAutoJoin(['keyring2'])").length === 0 && D17.run("agentById('keyring2').retired") === true, '명단에서 뺀 비서(keyring2)는 옛 발신자로 다시 합류하지 않고, 옛 기록 표시로만 남는다');
   ok(/부계정/.test(D17.run("agentById('cue2').duty")) && D17.run("agentById('cue2').icon") === D17.run("agentById('cue').icon"), '부계정은 자기 담당(부계정 일)과 베이스 이모지를 가진다');
   ok(D17.run("agentAutoInfo('pi1').name") === '피원' && D17.run("agentAutoInfo('pi4').name") === '피4', 'pi1 은 피원, pi4 는 피4');
   D17.run('renderRoom()');

@@ -79,7 +79,9 @@ const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 // 2026-12-17 — 🗑️ 키투(keyring2) 제거: 레이 님 결정(12/17 12:12)으로 포털 명단에서 뺐다. 담당은 키링·제미니·버드·부이로,
 //              GET 쓰기 폴백은 키링·뮤투만, 역할 칩 @생활 은 키링 혼자, 한도 인계·브리핑·멈춤 쌍둥이에서도 빠졌다.
 //              옛 말(source/target=keyring2)은 화면에서 키투로 남아 레이 님 말로 뒤바뀌지 않는다(클라이언트 RETIRED_AGENTS).
-const SERVER_VERSION = '2026-12-17.okeyring2';
+// 2026-12-17 — 🗑️ 키투 제거 뒤처리(2판): 옛 기록이 시트에 3,000줄 있어 브리핑·팀 현황·자동 합류(sources_seen)에
+//              다시 살아나던 것을 AG_RETIRED 로 막았다(화면은 RETIRED_AGENTS·AGENT_RETIRED 로 옛 말만 표시).
+const SERVER_VERSION = '2026-12-17.okeyring2b';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -1774,6 +1776,9 @@ const AG_DUTY_MAX = 60;
 const AG_RESERVED = ['all', 'portal', 'phone', 'telegram', 'notebook', 'pi1', 'pi2', 'cue', 'vooy', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
 // </AGENTS_SYNC:ag_reserved>
 const AG_HIDE = ['audit', 'zztest', 'freellmapi'];
+// 2026-12-17 — 명단에서 뺀 비서(레이 님 결정: 키투). 옛 기록(source/target=keyring2)은 시트에 그대로 두되,
+//  브리핑·팀 현황·자동 합류(sources_seen)에 다시 나타나지 않는다 — 3,000줄 옛 기록이 매번 되살리면 안 된다.
+const AG_RETIRED = ['keyring2'];
 // 기본 참여자와 담당 한 줄(2026-11-25 v28, 레이 님 지시) — API(agents_get·usage_get·queue_list)로도 보인다.
 //  정본은 agents.json — `npm run sync-agents` 로 Code.gs·index.html·room/ 을 함께 갱신한다.
 // <AGENTS_SYNC:ag_builtins>
@@ -4083,7 +4088,7 @@ function queueList(body) {
   for (let i = rows.length - 1; i >= 0 && srcSeen.length < 12; i--) {
     const s = String(rows[i].source == null ? '' : rows[i].source).trim().toLowerCase();
     if (!QQ_AGENT_ID_RE.test(s) || s === 'portal' || srcSeen.indexOf(s) >= 0) continue;
-    if (QQ_SRC_ALIAS.indexOf(s) >= 0) continue;
+    if (QQ_SRC_ALIAS.indexOf(s) >= 0 || AG_RETIRED.indexOf(s) >= 0) continue;
     srcSeen.push(s);
   }
   return {
@@ -5468,7 +5473,7 @@ function queueBrief(body) {
   const names = {};
   const add = function (id) {
     id = qqLow_(id);
-    if (qqIsAiId_(id) && QQ_SRC_ALIAS.indexOf(id) < 0 && ids.indexOf(id) < 0) ids.push(id);
+    if (qqIsAiId_(id) && QQ_SRC_ALIAS.indexOf(id) < 0 && AG_RETIRED.indexOf(id) < 0 && ids.indexOf(id) < 0) ids.push(id);
   };
   try { agentRoster_().forEach(function (a) { names[a.id] = a.name; add(a.id); }); } catch (err) { /* 명부 없이도 된다 */ }
   meta.forEach(function (o) { add(o.src); });
