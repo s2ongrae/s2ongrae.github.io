@@ -1,5 +1,5 @@
 /* 김성래 포트폴리오 — 테마·읽는 자리 표시와, 프로젝트 절의 예시 데모 세 가지.
-   데모에 쓰는 이름·수치·상태는 모두 예시 데이터다. 실제 고객 정보나 실측값은 넣지 않는다. */
+   데모에 쓰는 회사 이름·수치·상태는 모두 예시 데이터다. 실제 고객 정보나 실측값은 넣지 않는다. */
 (function () {
   'use strict';
 
@@ -119,7 +119,7 @@
   }
 
   if (tabs.length) {
-    showTab('office', false);
+    showTab('pipeline', false);
     tabs.forEach(function (t, i) {
       t.addEventListener('click', function () { showTab(t.getAttribute('data-demo-tab'), false); });
       t.addEventListener('keydown', function (e) {
@@ -135,236 +135,95 @@
     });
   }
 
-  /* ── 데모 ① AI 비서실 관제 ── */
-  var START = [
-    { name: '총괄', role: '오더를 쪼개 배분', state: '진행', task: '오늘 오더 2건 나누는 중', q: 0 },
-    { name: '코드', role: '화면·PR', state: '진행', task: 'PR #12 마무리', q: 2 },
-    { name: '리서치', role: '자료 찾기', state: '완료', task: '어제 자료 12건 정리', q: 0 },
-    { name: '팩트체크', role: '숫자·출처 확인', state: '대기', task: '다음 오더 기다리는 중', q: 0 },
-    { name: '콘텐츠', role: '글·카드뉴스', state: '진행', task: '카드뉴스 3장 쓰는 중', q: 1 },
-    { name: '검수', role: '교차 검토', state: '대기', task: '검토할 결과 기다리는 중', q: 1 }
-  ];
-  var agents = JSON.parse(JSON.stringify(START));
-  var ORDERS = ['주간 보고 정리', '카드뉴스 문구 다시 쓰기'];
-  var orders = ORDERS.slice();
-  var prCount = 1;
-  var runId = 0;
-  var running = false;
-
-  function agent(name) {
-    for (var i = 0; i < agents.length; i++) if (agents[i].name === name) return agents[i];
-    return null;
-  }
-
-  function count(field, value) {
-    var n = $('[data-office="' + field + '"]');
-    if (n) n.textContent = String(value);
-  }
-
-  function paintOffice() {
-    var board = $('[data-office="agents"]');
-    if (!board) return;
-    board.textContent = '';
-    agents.forEach(function (a) {
-      var li = node('li', 'agent');
-      li.appendChild(node('span', 'agent-name', a.name));
-      li.appendChild(node('span', 'agent-state is-' + (a.state === '진행' ? 'doing' : a.state === '완료' ? 'done' : 'wait'), a.state));
-      li.appendChild(node('span', 'agent-role', a.role + (a.q > 0 ? ' · 대기 ' + a.q + '건' : '')));
-      li.appendChild(node('span', 'agent-task', a.task));
-      board.appendChild(li);
-    });
-
-    var doing = 0, done = 0;
-    agents.forEach(function (a) {
-      if (a.state === '진행') doing++;
-      if (a.state === '완료') done++;
-    });
-    count('queue', orders.length);
-
-    var queueList = $('[data-office="orders"]');
-    if (queueList) {
-      queueList.textContent = '';
-      if (!orders.length) queueList.appendChild(node('li', 'order-empty', '큐가 비었습니다'));
-      orders.forEach(function (o) {
-        queueList.appendChild(node('li', 'order', o));
-      });
-    }
-    count('doing', doing);
-    count('done', done);
-    count('pr', prCount);
-  }
-
-  function log(text) {
-    var list = $('[data-office="log"]');
-    if (!list) return;
-    var li = node('li', 'log-line', text);
-    list.insertBefore(li, list.firstChild);
-    while (list.children.length > 5) list.removeChild(list.lastChild);
-  }
-
-  function buttonsLock(lock) {
-    running = lock;
-    $$('[data-office-act]').forEach(function (b) {
-      if (b.getAttribute('data-office-act') === 'reset') return;
-      b.disabled = lock;
-    });
-    var panel = $('#panel-office');
-    if (panel) panel.setAttribute('aria-busy', lock ? 'true' : 'false');
-  }
-
-  function play(steps) {
-    var token = ++runId;
-    buttonsLock(true);
-    var i = 0;
-    (function step() {
-      if (token !== runId) return;
-      if (i >= steps.length) { buttonsLock(false); return; }
-      var s = steps[i++];
-      window.setTimeout(function () {
-        if (token !== runId) return;
-        s();
-        paintOffice();
-        step();
-      }, pause(i === 1 ? 120 : 820));
-    })();
-  }
-
-  function setAgent(name, state, task) {
-    var a = agent(name);
-    if (!a) return;
-    a.state = state;
-    if (task) a.task = task;
-  }
-
-  function clearQueue(name) {
-    var a = agent(name);
-    if (a) a.q = 0;
-  }
-
-  function orderFlow() {
-    if (running) return;
-    orders.unshift('데모 문구 다시 쓰기');
-    paintOffice();
-    play([
-      function () { log('새 오더 — "데모 문구 다시 쓰기" 큐에 들어왔습니다'); },
-      function () { setAgent('총괄', '진행', '오더를 여섯 갈래로 쪼개는 중'); log('총괄 — 오더를 여섯 갈래로 쪼개 배분했습니다'); },
-      function () { setAgent('리서치', '진행', '쓸 자료 다시 찾는 중'); setAgent('콘텐츠', '진행', '새 문구 쓰는 중'); log('리서치·콘텐츠 — 동시에 시작했습니다'); },
-      function () { setAgent('리서치', '완료', '자료 12건 정리'); log('리서치 — 자료 12건을 정리해 넘겼습니다'); },
-      function () { setAgent('콘텐츠', '완료', '문구 3벌 작성'); setAgent('팩트체크', '진행', '숫자와 출처 12건 확인 중'); log('콘텐츠 — 문구 3벌 완료, 팩트체크로 넘겼습니다'); },
-      function () { setAgent('팩트체크', '완료', '12건 확인'); setAgent('코드', '진행', '화면에 반영하고 PR 올리는 중'); log('팩트체크 — 숫자와 출처 12건을 확인했습니다'); },
-      function () { log('코드 — 화면에 반영하고 PR을 올렸습니다'); },
-      function () { setAgent('검수', '진행', '결과를 다시 읽는 중'); log('검수 — 다른 역할이 결과를 다시 읽었습니다'); },
-      function () {
-        setAgent('총괄', '진행', '남은 오더 2건 확인 중');
-        setAgent('코드', '완료', 'PR #13 열림');
-        setAgent('콘텐츠', '완료', '문구 3벌 작성');
-        setAgent('검수', '완료', '검토 마침');
-        clearQueue('코드');
-        clearQueue('콘텐츠');
-        clearQueue('검수');
-        clearQueue('팩트체크');        prCount += 1;
-        orders.shift();
-        log('PR #13 열림 · 슬랙 보고 완료 · 오더 대기 ' + orders.length + '건');
-      }
-    ]);
-  }
-
-  function rebalance() {
-    if (running) return;
-    var workers = agents.filter(function (a) { return a.name !== '총괄'; });
-    var max = null, min = null;
-    workers.forEach(function (a) {
-      if (!max || a.q > max.q) max = a;
-      if (!min || a.q < min.q) min = a;
-    });
-    if (!max || !min || max.q - min.q < 1) {
-      log('병목 없음 — 다섯 역할에 일이 고르게 나뉘어 있습니다');
-      return;
-    }
-    var moved = max.q;
-    max.q -= 1;
-    min.q += 1;
-    max.state = max.q > 0 ? '진행' : '대기';
-    min.state = min.q > 0 ? '진행' : min.state;
-    log('병목 자동 재배분 — ' + max.name + '에 몰린 ' + moved + '건 중 1건을 ' + min.name + '으로 넘겼습니다');
-    paintOffice();
-  }
-
-  function resetOffice() {
-    runId += 1;
-    buttonsLock(false);
-    agents = JSON.parse(JSON.stringify(START));
-    orders = ORDERS.slice();
-    prCount = 1;
-    var list = $('[data-office="log"]');
-    if (list) list.textContent = '';
-    log('처음 상태로 돌아왔습니다 — 오더 대기 2건, 진행 3건');
-    paintOffice();
-  }
-
-  if ($('[data-office="agents"]')) {
-    paintOffice();
-    log('지금 도는 일 — 코드에 일이 2건 몰려 있습니다');
-    $$('[data-office-act]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var act = b.getAttribute('data-office-act');
-        if (act === 'order') orderFlow();
-        else if (act === 'rebalance') rebalance();
-        else if (act === 'reset') resetOffice();
-      });
-    });
-  }
-
-  /* ── 데모 ② 세일즈·고객관리 화면 (가명) ── */
-  var CLIENTS = [
+  /* ── 데모 ① B2B 세일즈 파이프라인·리드 분류 (가명) ── */
+  // 2023년 거래 500여 건의 실패 사유를 나눠 만든 다섯 갈래. 회사 이름과 내용은 모두 예시다.
+  var LEADS = [
     {
-      key: 'minjun', name: '김민준', state: '가망 고객',
-      last: '3일 전', next: '견적 회신 확인', due: '12월 22일',
-      sum: '서른 명 규모 회사의 운영 담당. 지난 상담에서 예산 시기와 결재선을 확인했습니다. 담당자 한 명을 거쳐 대표 결재만 남아 있습니다.',
-      todo: ['예산 시기 확인', '결재선 정리', '도입 사례 한 장 준비'],
-      draft: '김민준 님, 지난 상담에서 말씀하신 예산 시기와 결재선 기준으로 견적을 다시 정리했습니다. 12월 22일까지 회신 주시면 이번 달 안에 도입 일정을 잡을 수 있습니다.'
+      key: 'lab', name: '한빛융합연구원', kind: '연구기관',
+      size: '연구원 40여 명', next: '관리지침 대조표 회신',
+      points: [
+        '기관 연구노트 관리지침을 먼저 읽고 조항별로 답을 준비',
+        '연구책임자와 전산 담당을 따로 만나 요구가 다른 지점을 정리',
+        '도입 뒤 점검 절차를 문서로 남겨 담당자 교체에도 남게'
+      ],
+      todo: ['관리지침 대조표 만들기', '전산 담당 보안 질의 회신', '기관 예산 주기 확인'],
+      draft: '한빛융합연구원 담당자님, 보내주신 연구노트 관리지침과 저희 도입 안내서를 조항별로 대조한 표를 정리했습니다. 보존 기간과 점검 절차는 저희 쪽 설정으로 맞출 수 있습니다. 다음 주 화요일 오전에 전산 담당자분과 30분만 이야기할 수 있을까요?'
     },
     {
-      key: 'seoyeon', name: '박서연', state: '진행 중',
-      last: '오늘 오전', next: '시범 계정 열어 주기', due: '12월 19일',
-      sum: '팀 단위로 먼저 써 보고 정하겠다고 한 고객. 사용 인원과 권한 설정이 남아 있어 시범 계정 세팅을 기다리고 있습니다.',
-      todo: ['사용 인원 확정', '권한 설정', '첫 사용 안내 보내기'],
-      draft: '박서연 님, 말씀하신 사용 인원 기준으로 시범 계정을 열어 두었습니다. 12월 19일까지 한 번 써 보시고, 권한 설정에서 막히는 곳이 있으면 알려 주세요.'
+      key: 'univ', name: '서해대학교 산학협력단', kind: '대학',
+      size: '연구실 12곳', next: '견적서와 규정 답변 발송',
+      points: [
+        '구매 규정과 예산 집행 시기를 먼저 확인해 일정을 역산',
+        '학과별로 쓰는 방식이 달라 공통으로 맞출 항목을 따로 정리',
+        '시범 사용 뒤 정식 계약으로 넘어가는 순서를 제안'
+      ],
+      todo: ['예산 집행 시기 확인', '규정 검토 답변 정리', '학과 공통 항목표 작성'],
+      draft: '서해대학교 산학협력단 담당자님, 문의하신 구매 규정 관련해 답변과 견적서를 함께 보내드립니다. 예산 집행 시기가 2월이라고 하셔서, 그 전에 시범 사용으로 검토를 마칠 수 있게 일정을 잡아 두었습니다. 검토에 필요한 서류가 더 있으면 말씀해 주세요.'
     },
     {
-      key: 'dohyun', name: '이도현', state: '기존 고객',
-      last: '2주 전', next: '갱신 안내 발송', due: '1월 10일',
-      sum: '지난해 도입해 지금까지 쓰는 고객. 만료가 1월 중순이라 60일 전 안내를 보낸 상태이고, 이용 인원 확대 여지를 함께 보고 있습니다.',
-      todo: ['사용 현황 정리', '갱신 조건 확인', '인원 확대 제안'],
-      draft: '이도현 님, 이용 기간 만료가 1월 10일이라 미리 안내드립니다. 올해 사용 기록을 보니 팀 두 곳에서 더 쓰실 수 있는 자리가 있었습니다. 갱신 조건과 함께 정리해 보내드리겠습니다.'
+      key: 'startup', name: '노바랩스', kind: '스타트업',
+      size: '구성원 30여 명', next: '시범 계정 열어 주기',
+      points: [
+        '팀 단위로 먼저 써 보고 정하겠다는 요구가 많아 시범 계정부터',
+        '사용 인원과 권한 설정이 남아 있어 세팅을 먼저 끝내기',
+        '도입 사례 한 장으로 대표 결재를 가볍게'
+      ],
+      todo: ['사용 인원 확정', '권한 설정', '도입 사례 한 장 준비'],
+      draft: '노바랩스 담당자님, 말씀하신 사용 인원 기준으로 시범 계정을 열어 두었습니다. 권한 설정에서 막히는 곳이 있으면 알려 주세요. 함께 보낸 도입 사례는 같은 규모 회사 기준이라 대표님께 보고하실 때 쓰기 편하실 겁니다.'
+    },
+    {
+      key: 'voucher', name: '대성정밀', kind: '바우처',
+      size: '연구소 8명', next: '공고 일정과 증빙 안내',
+      points: [
+        '올해 공고 일정과 지원 한도를 먼저 확인해 신청 시기를 맞춤',
+        '결제 뒤 이용 실적과 증빙이 남아야 하니 그 절차를 미리 안내',
+        '3주가 지나도 쓰지 않으면 따로 연락하는 순서를 붙임'
+      ],
+      todo: ['공고 일정 확인', '증빙 서류 목록 발송', '이용 실적 점검일 등록'],
+      draft: '대성정밀 담당자님, 올해 바우처 공고 일정과 필요 서류를 정리해 보내드립니다. 결제 뒤 1주 안에 계정을 열어 드리고, 이용 실적은 제가 주기적으로 확인해 챙기겠습니다. 신청 마감이 다가오면 따로 연락드리겠습니다.'
+    },
+    {
+      key: 'agency', name: '케이비즈파트너스', kind: '대행사',
+      size: '영업 인력 25명', next: '중복 검수 결과 공유',
+      points: [
+        '파트너가 이미 접촉한 기업과 겹치지 않게 중복을 먼저 검수',
+        '수수료와 정산 조건을 문서로 남겨 서로 해석이 갈리지 않게',
+        '파트너가 바로 쓸 수 있는 소개 자료와 교육을 함께'
+      ],
+      todo: ['접촉 이력 대조', '정산 조건서 발송', '파트너 교육 일정 잡기'],
+      draft: '케이비즈파트너스 담당자님, 보내주신 접촉 기업 목록을 저희 거래 기록과 대조했습니다. 겹치는 곳은 세 곳이라 그 건은 제가 맡고, 나머지는 파트너 쪽에서 진행하시면 됩니다. 정산 조건서와 소개 자료도 함께 보내드리니 확인 부탁드립니다.'
     }
   ];
-  var picked = CLIENTS[0];
+  var picked = LEADS[0];
 
-  function setSales(field, value) {
-    var n = $('[data-sales="' + field + '"]');
+  function setPipe(field, value) {
+    var n = $('[data-pipe="' + field + '"]');
     if (n) n.textContent = value;
   }
 
   function paintProgress() {
-    var boxes = $$('[data-sales="todo"] input');
+    var boxes = $$('[data-pipe="todo"] input');
     var on = boxes.filter(function (b) { return b.checked; }).length;
-    setSales('progress', on + ' / ' + boxes.length + ' 확인');
+    setPipe('progress', on + ' / ' + boxes.length + ' 확인');
   }
 
-  function paintClient() {
-    setSales('name', picked.name);
-    setSales('state', picked.state);
-    setSales('last', picked.last);
-    setSales('next', picked.next);
-    setSales('due', picked.due);
-    setSales('sum', picked.sum);
+  function paintLead() {
+    setPipe('name', picked.name);
+    setPipe('kind', picked.kind);
+    setPipe('size', picked.size);
+    setPipe('next', picked.next);
 
-    var ul = $('[data-sales="todo"]');
-    if (ul) {
-      ul.textContent = '';
+    var points = $('[data-pipe="points"]');
+    if (points) {
+      points.textContent = '';
+      picked.points.forEach(function (p) { points.appendChild(node('li', null, p)); });
+    }
+
+    var todo = $('[data-pipe="todo"]');
+    if (todo) {
+      todo.textContent = '';
       picked.todo.forEach(function (item, i) {
-        var id = 'todo-' + picked.key + '-' + i;
+        var id = 'pipe-' + picked.key + '-' + i;
         var li = node('li');
         var box = document.createElement('input');
         box.type = 'checkbox';
@@ -375,46 +234,215 @@
         label.textContent = item;
         li.appendChild(box);
         li.appendChild(label);
-        ul.appendChild(li);
+        todo.appendChild(li);
       });
     }
 
-    var draft = $('[data-sales="draft"]');
+    var draft = $('[data-pipe="draft"]');
     if (draft) draft.hidden = true;
-    setSales('draftBody', '');
+    setPipe('draftBody', '');
     paintProgress();
   }
 
-  if ($('[data-sales="list"]')) {
-    var list = $('[data-sales="list"]');
-    CLIENTS.forEach(function (c, i) {
+  if ($('[data-pipe="list"]')) {
+    var list = $('[data-pipe="list"]');
+    LEADS.forEach(function (c, i) {
       var li = node('li');
-      var b = node('button', 'client');
+      var b = node('button', 'lead');
       b.type = 'button';
-      b.setAttribute('data-client', c.key);
+      b.setAttribute('data-lead', c.key);
       b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
-      b.appendChild(node('span', 'client-name', c.name));
-      b.appendChild(node('span', 'client-state', c.state));
+      b.appendChild(node('span', 'lead-name', c.name));
+      b.appendChild(node('span', 'lead-kind', c.kind));
       b.addEventListener('click', function () {
         picked = c;
-        $$('[data-client]').forEach(function (o) {
-          o.setAttribute('aria-pressed', o.getAttribute('data-client') === c.key ? 'true' : 'false');
+        $$('[data-lead]').forEach(function (o) {
+          o.setAttribute('aria-pressed', o.getAttribute('data-lead') === c.key ? 'true' : 'false');
         });
-        paintClient();
+        paintLead();
       });
       li.appendChild(b);
       list.appendChild(li);
     });
-    paintClient();
+    paintLead();
 
-    var draftBtn = $('[data-sales-act="draft"]');
+    var draftBtn = $('[data-pipe-act="draft"]');
     if (draftBtn) {
       draftBtn.addEventListener('click', function () {
-        var draft = $('[data-sales="draft"]');
-        setSales('draftBody', picked.draft);
+        var draft = $('[data-pipe="draft"]');
+        setPipe('draftBody', picked.draft);
         if (draft) draft.hidden = false;
       });
     }
+  }
+
+  /* ── 데모 ② 세일즈 자동화 7종 작동 흐름 ── */
+  // 한 번의 사건이 일곱 도구를 차례로 지나간다. 문구는 구조를 보여 주기 위한 예시다.
+  var FLOWS = {
+    lead: {
+      name: '신규 리드 유입',
+      steps: [
+        ['리드·콜드메일', '신규 리드 1건을 담당과 유입 경로까지 파이프드라이브에 적었습니다.'],
+        ['신규 유입 DB 분석', '기존 고객과 대행사 접촉 이력과 대조했습니다. 겹치는 곳 0건.'],
+        ['바우처 공고 수집', '기업마당 공고 중 이 기업 조건에 맞는 2건을 붙여 노션에 정리했습니다.'],
+        ['문서 자동화', '도입 안내서와 견적서 초안을 서식으로 만들었습니다.'],
+        ['영업 메일', '첫 메일 초안을 만들고 3일 뒤 회신 재촉을 예약했습니다.'],
+        ['갱신 안내', '만료일을 계산해 12개월 뒤 갱신 안내 대상으로 등록했습니다.'],
+        ['영업 대시보드', '신규 1건, 진행 중 14건으로 현황판을 고치고 슬랙으로 알렸습니다.']
+      ],
+      draft: '안녕하세요, 레드윗 김성래입니다. 보내주신 도입 검토 건으로 안내서와 견적서를 정리해 보냈습니다. 지금 쓰시는 연구노트 관리 방식과 비교해 어디가 달라지는지 한 장으로 만들어 두었습니다. 다음 주에 15분만 시간을 낼 수 있을까요?'
+    },
+    renew: {
+      name: '갱신 60일 전 알림',
+      steps: [
+        ['갱신 안내', '만료 60일 전에 들어온 대상 6곳을 추렸습니다.'],
+        ['영업 대시보드', '갱신 예정 6건과 예상 금액을 현황판에 올렸습니다.'],
+        ['신규 유입 DB 분석', '지난 1년 사용 기록에서 이용 인원 확대 후보 2곳을 찾았습니다.'],
+        ['문서 자동화', '갱신 견적서와 조건 비교표를 서식으로 만들었습니다.'],
+        ['영업 메일', '담당자별 갱신 안내 메일 초안을 만들었습니다.'],
+        ['바우처 공고 수집', '바우처로 결제했던 2곳에는 올해 공고 일정을 함께 붙였습니다.'],
+        ['리드·콜드메일', '확대 후보 2곳에 첫 접촉 메일 초안을 준비하고 슬랙으로 알렸습니다.']
+      ],
+      draft: '한빛융합연구원 담당자님, 이용 기간 만료가 두 달 남아 미리 안내드립니다. 올해 사용 기록을 보니 연구실 두 곳에서 더 쓰실 수 있는 자리가 있었습니다. 갱신 조건과 함께 정리해 보내드리니, 편하실 때 회신 주세요.'
+    }
+  };
+  var runId = 0;
+  var flowRunning = false;
+  var flowKey = null;
+  var flowDone = 0;
+  var flowAlert = 0;
+  var steps = [];
+
+  function setFlow(field, value) {
+    var n = $('[data-flow="' + field + '"]');
+    if (n) n.textContent = value;
+  }
+
+  function paintSteps() {
+    var board = $('[data-flow="steps"]');
+    if (!board) return;
+    board.textContent = '';
+    steps.forEach(function (s, i) {
+      var li = node('li', 'step');
+      li.appendChild(node('span', 'step-n', String(i + 1)));
+      var body = node('span', 'step-body');
+      body.appendChild(node('b', null, s.tool));
+      body.appendChild(node('span', 'step-t', s.text));
+      li.appendChild(body);
+      li.appendChild(node('span', 'step-state is-' + (s.state === '진행' ? 'doing' : s.state === '완료' ? 'done' : 'wait'), s.state));
+      board.appendChild(li);
+    });
+    setFlow('done', flowDone + ' / ' + (steps.length || 7));
+  }
+
+  function log(text) {
+    var board = $('[data-flow="log"]');
+    if (!board) return;
+    var li = node('li', 'log-line', text);
+    board.insertBefore(li, board.firstChild);
+    while (board.children.length > 5) board.removeChild(board.lastChild);
+  }
+
+  function lockFlow(lock) {
+    flowRunning = lock;
+    $$('[data-flow-act]').forEach(function (b) {
+      if (b.getAttribute('data-flow-act') === 'reset') return;
+      b.disabled = lock;
+    });
+    var panel = $('#panel-flow');
+    if (panel) panel.setAttribute('aria-busy', lock ? 'true' : 'false');
+  }
+
+  function draftBox(text) {
+    var box = $('[data-flow="draftBox"]');
+    if (!box) return;
+    if (!text) { box.hidden = true; setFlow('draftBody', ''); return; }
+    setFlow('draftBody', text);
+    box.hidden = false;
+  }
+
+  function emptySteps() {
+    steps = Array.prototype.map.call(['영업 대시보드', '문서 자동화', '리드·콜드메일', '바우처 공고 수집', '영업 메일', '갱신 안내', '신규 유입 DB 분석'], function (t) {
+      return { tool: t, text: '차례를 기다립니다', state: '대기' };
+    });
+  }
+
+  function startFlow(kind) {
+    if (flowRunning) return;
+    var flow = FLOWS[kind];
+    if (!flow) return;
+    flowKey = kind;
+    flowDone = 0;
+    flowAlert = 0;
+    steps = flow.steps.map(function (s) {
+      return { tool: s[0], text: s[1], state: '대기' };
+    });
+    setFlow('run', flow.name);
+    setFlow('alert', '0');
+    draftBox('');
+    var board = $('[data-flow="log"]');
+    if (board) board.textContent = '';
+    log(flow.name + ' — 큐에 한 건이 들어왔습니다');
+    paintSteps();
+
+    var token = ++runId;
+    lockFlow(true);
+    var i = 0;
+    (function step() {
+      if (token !== runId) return;
+      if (i >= steps.length) {
+        setFlow('run', flow.name + ' · 끝');
+        draftBox(flow.draft);
+        log('후속 메일 초안을 만들었습니다 · 사람이 확인한 뒤 발송');
+        lockFlow(false);
+        return;
+      }
+      var idx = i++;
+      window.setTimeout(function () {
+        if (token !== runId) return;
+        steps[idx].state = '진행';
+        paintSteps();
+        window.setTimeout(function () {
+          if (token !== runId) return;
+          steps[idx].state = '완료';
+          flowDone += 1;
+          if (steps[idx].text.indexOf('슬랙') >= 0) flowAlert += 1;
+          log(steps[idx].tool + ' — 끝');
+          setFlow('alert', String(flowAlert));
+          paintSteps();
+          step();
+        }, pause(520));
+      }, pause(idx === 0 ? 120 : 240));
+    })();
+  }
+
+  function resetFlow() {
+    runId += 1;
+    lockFlow(false);
+    flowKey = null;
+    flowDone = 0;
+    flowAlert = 0;
+    emptySteps();
+    setFlow('run', '대기');
+    setFlow('alert', '0');
+    var board = $('[data-flow="log"]');
+    if (board) board.textContent = '';
+    log('처음 상태입니다 — 아래 버튼으로 리드 유입이나 갱신 알림을 눌러 보세요');
+    draftBox('');
+    paintSteps();
+  }
+
+  if ($('[data-flow="steps"]')) {
+    emptySteps();
+    paintSteps();
+    log('처음 상태입니다 — 아래 버튼으로 리드 유입이나 갱신 알림을 눌러 보세요');
+    $$('[data-flow-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-flow-act');
+        if (act === 'reset') resetFlow();
+        else startFlow(act);
+      });
+    });
   }
 
   /* ── 데모 ③ 영업 성과 비교 ── */
@@ -422,12 +450,12 @@
     before: {
       rate: '27%대',
       stages: [['문의', 100], ['상담', 62], ['제안', 34], ['계약', 27]],
-      rows: [['공고 확인', '매일 사람이 검색'], ['문서 작성', '서식에 직접 입력'], ['갱신 안내', '기억과 달력에 의존']]
+      rows: [['공고 확인', '매일 사람이 검색'], ['문서 작성', '서식에 직접 입력'], ['갱신 안내', '기억과 달력에 의존'], ['리드 분류', '담당자마다 다른 기준']]
     },
     after: {
       rate: '40%대',
       stages: [['문의', 100], ['상담', 74], ['제안', 52], ['계약', 40]],
-      rows: [['공고 확인', 'AI가 아침 8시에 알림'], ['문서 작성', '서식에 맞춰 자동 생성'], ['갱신 안내', '60·30·7일 전에 자동']]
+      rows: [['공고 확인', 'AI가 아침 8시에 알림'], ['문서 작성', '서식에 맞춰 자동 생성'], ['갱신 안내', '60·30·7일 전에 자동'], ['리드 분류', '5종 기준으로 자동 분류']]
     }
   };
 

@@ -47,9 +47,24 @@ console.log('C) 팩트 — 하지 않은 일·부업은 넣지 않는다');
 for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '노션 AX', 'AX 3단계', '체크리스트']) {
   ok(!text.includes(w), `넣지 않은 것: ${w}`);
 }
-for (const w of ['레드윗', '파이프드라이브', '구노', '바우처', '플래너북', '가계부', '콘텐츠 허브']) {
+for (const w of ['레드윗', '파이프드라이브', '구노', '바우처']) {
   ok(text.includes(w), `사실로 확인된 것: ${w}`);
 }
+
+console.log('C-2) 레드윗 전용 — 개인 사이드·부업은 0건 (레이 님 지시 2026-12-17)');
+// 포트폴리오는 '레드윗에서 일한 것만' 보여 주는 페이지다. 개인 사이드 프로젝트 이름과
+// 그 화면에 쓰던 가명이 페이지·스타일·스크립트 어디에도 남으면 안 된다.
+const SIDE = ['플래너북', 'PlannerBook', 'plannerbook', '가계부', '콘텐츠 허브', '콘텐츠허브',
+  'AI 비서실', '비서실', '관제 포털', '부업', '사이드 프로젝트', '개인 프로젝트', '개인 채널',
+  '김민준', '박서연', '이도현', '오더 큐', '에이전트'];
+for (const src of [['페이지', text], ['스타일', css], ['스크립트', js]]) {
+  for (const w of SIDE) ok(!src[1].includes(w), `${src[0]}에 개인·부업 단어 0건: ${w}`);
+}
+// 레드윗에서 직접 만든 영업 자동화 7종의 이름이 그대로 남아 있어야 한다.
+for (const w of ['영업 대시보드', '문서 자동화', '리드·콜드메일', '바우처 공고 수집', '영업 메일', '갱신 안내', '신규 유입 DB 분석']) {
+  ok(text.includes(w) && js.includes(w), `자동화 7종 이름: ${w}`);
+}
+for (const w of ['사내 AI 실무 교육', '영업대행사', '백문백답']) ok(text.includes(w), `레드윗에서 한 일: ${w}`);
 
 console.log('D) 수치 — 어림수로만, 끝자리 실측값은 노출하지 않는다');
 for (const s of ['1,200여 건', '21억 원대', '1,000여 곳', '34%', '3억 원대', '18억 원대']) {
@@ -106,7 +121,7 @@ for (const id of ['record', 'work', 'cases', 'ai', 'how', 'about', 'contact']) o
 console.log('H) 프로젝트·데모 — 눌러 볼 수 있는 예시 화면');
 ok(html.includes('id="projects"'), '프로젝트 마디가 있다');
 ok(/href="#projects"/.test(html), '위쪽 메뉴에서 프로젝트로 갈 수 있다');
-for (const k of ['office', 'sales', 'result']) {
+for (const k of ['pipeline', 'flow', 'result']) {
   ok(html.includes(`data-demo-tab="${k}"`), `탭 ${k} 이 있다`);
   ok(new RegExp(`id="panel-${k}"[^>]*role="tabpanel"`).test(html), `패널 ${k} 가 tabpanel`);
   ok(new RegExp(`aria-controls="panel-${k}"`).test(html), `탭 ${k} 가 자기 패널을 가리킨다`);
@@ -133,10 +148,13 @@ ok(/ArrowRight|ArrowLeft/.test(js), '탭을 방향키로도 옮길 수 있다');
 
 console.log('I) 데모 더미데이터 — 가명·안전한 수치');
 const jsText = js.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-for (const w of ['김민준', '박서연', '이도현']) ok(jsText.includes(w), `가명 예시: ${w}`);
+for (const w of ['한빛융합연구원', '노바랩스', '케이비즈파트너스']) ok(jsText.includes(w), `가명 예시: ${w}`);
 for (const w of BANNED) ok(!jsText.includes(w), `데모에도 금지 표현 없음: ${w}`);
 for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '체크리스트', '노션 AX']) {
   ok(!jsText.includes(w), `데모에도 넣지 않은 것: ${w}`);
+}
+for (const w of ['플래너북', '가계부', '콘텐츠 허브', 'AI 비서실', '김민준', '박서연', '이도현']) {
+  ok(!jsText.includes(w), `데모 데이터에 개인·부업 없음: ${w}`);
 }
 for (const s of ['1,239', '2,960', '1,012', '171.9', '34.1%', '21억 2,960']) ok(!jsText.includes(s), `데모에도 끝자리 실측값 없음: ${s}`);
 ok(!/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/.test(jsText), '데모 데이터에 휴대전화 번호 없음');
