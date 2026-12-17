@@ -341,7 +341,7 @@
   ];
   var picked = CLIENTS[0];
 
-  function setText(field, value) {
+  function setSales(field, value) {
     var n = $('[data-sales="' + field + '"]');
     if (n) n.textContent = value;
   }
@@ -349,16 +349,16 @@
   function paintProgress() {
     var boxes = $$('[data-sales="todo"] input');
     var on = boxes.filter(function (b) { return b.checked; }).length;
-    setText('progress', on + ' / ' + boxes.length + ' 확인');
+    setSales('progress', on + ' / ' + boxes.length + ' 확인');
   }
 
   function paintClient() {
-    setText('name', picked.name);
-    setText('state', picked.state);
-    setText('last', picked.last);
-    setText('next', picked.next);
-    setText('due', picked.due);
-    setText('sum', picked.sum);
+    setSales('name', picked.name);
+    setSales('state', picked.state);
+    setSales('last', picked.last);
+    setSales('next', picked.next);
+    setSales('due', picked.due);
+    setSales('sum', picked.sum);
 
     var ul = $('[data-sales="todo"]');
     if (ul) {
@@ -381,7 +381,7 @@
 
     var draft = $('[data-sales="draft"]');
     if (draft) draft.hidden = true;
-    setText('draftBody', '');
+    setSales('draftBody', '');
     paintProgress();
   }
 
@@ -411,7 +411,7 @@
     if (draftBtn) {
       draftBtn.addEventListener('click', function () {
         var draft = $('[data-sales="draft"]');
-        setText('draftBody', picked.draft);
+        setSales('draftBody', picked.draft);
         if (draft) draft.hidden = false;
       });
     }
@@ -433,7 +433,8 @@
 
   function paintResult(which) {
     var d = RESULT[which];
-    setText('rate', d.rate);
+    var rate = $('[data-result="rate"]');
+    if (rate) rate.textContent = d.rate;
 
     var funnel = $('[data-result="funnel"]');
     if (funnel) {
