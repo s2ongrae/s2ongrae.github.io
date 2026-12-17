@@ -145,7 +145,8 @@
     { name: '검수', role: '교차 검토', state: '대기', task: '검토할 결과 기다리는 중', q: 1 }
   ];
   var agents = JSON.parse(JSON.stringify(START));
-  var queueCount = 2;
+  var ORDERS = ['주간 보고 정리', '카드뉴스 문구 다시 쓰기'];
+  var orders = ORDERS.slice();
   var prCount = 1;
   var runId = 0;
   var running = false;
@@ -178,7 +179,16 @@
       if (a.state === '진행') doing++;
       if (a.state === '완료') done++;
     });
-    count('queue', queueCount);
+    count('queue', orders.length);
+
+    var queueList = $('[data-office="orders"]');
+    if (queueList) {
+      queueList.textContent = '';
+      if (!orders.length) queueList.appendChild(node('li', 'order-empty', '큐가 비었습니다'));
+      orders.forEach(function (o) {
+        queueList.appendChild(node('li', 'order', o));
+      });
+    }
     count('doing', doing);
     count('done', done);
     count('pr', prCount);
@@ -233,7 +243,7 @@
 
   function orderFlow() {
     if (running) return;
-    queueCount += 1;
+    orders.unshift('데모 문구 다시 쓰기');
     paintOffice();
     play([
       function () { log('새 오더 — "데모 문구 다시 쓰기" 큐에 들어왔습니다'); },
@@ -253,8 +263,8 @@
         clearQueue('콘텐츠');
         clearQueue('검수');
         clearQueue('팩트체크');        prCount += 1;
-        queueCount = Math.max(0, queueCount - 1);
-        log('PR #13 열림 · 슬랙 보고 완료 · 오더 대기 ' + queueCount + '건');
+        orders.shift();
+        log('PR #13 열림 · 슬랙 보고 완료 · 오더 대기 ' + orders.length + '건');
       }
     ]);
   }
@@ -284,7 +294,7 @@
     runId += 1;
     buttonsLock(false);
     agents = JSON.parse(JSON.stringify(START));
-    queueCount = 2;
+    orders = ORDERS.slice();
     prCount = 1;
     var list = $('[data-office="log"]');
     if (list) list.textContent = '';
