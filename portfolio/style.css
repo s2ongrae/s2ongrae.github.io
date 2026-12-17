@@ -399,16 +399,33 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
 
 /* ── 인쇄 · PDF 저장 ── */
 @media print {
+  /* 어두운 화면으로 보고 있어도 종이에는 검은 글씨로 나가게 색을 되돌린다 */
+  :root, html[data-theme="dark"] {
+    --paper: #fff; --surface: #fff; --surface-2: #f7f7f7;
+    --ink: #000; --ink-2: #222; --muted: #555;
+    --line: #ddd; --line-2: #ccc;
+    --accent: #000; --accent-soft: #f2f2f2; --gold: #000;
+  }
   .top, .skip, .theme { display: none !important; }
   body { background: #fff; color: #000; font-size: 10.5pt; }
-  .wrap, .top-in { max-width: none; padding: 0; }
+  .wrap { max-width: none; padding: 0; }
   .hero { padding: 0 0 18px; }
+  h1 { font-size: 34pt; letter-spacing: -0.03em; }
+  .role { font-size: 11.5pt; }
+  .statement { font-size: 15pt; max-width: none; margin-top: 14px; }
+  .lede { font-size: 10pt; max-width: none; }
+  .stats { margin-top: 16px; }
   .sec, .contact { padding: 16px 0; border-top: 1px solid #ddd; break-inside: avoid; }
   .sec { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .sec-label { color: #555; }
   .case, .prod, .flow, .stats, .ways { box-shadow: none; border-color: #ccc; }
-  .stat b, h2, h1 { color: #000; }
-  .tl-r { color: #000; }
+  .bar-track i, .chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar-track i:nth-child(1) { background: #111; }
+  .bar-track i:nth-child(2) { background: #777; }
+  .bar-track i:nth-child(3) { background: #ccc; }
+  .chip { background: #eee; color: #000; }
+  .tl-r { color: #000; border-left-color: #000; }
+  .tl-r span { color: #000; }
   .cta .btn { display: none; }
   a { color: #000; text-decoration: none; }
   .contact a { text-decoration: underline; }
