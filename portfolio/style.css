@@ -420,6 +420,8 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .stats { margin-top: 16px; }
   .sec, .contact { padding: 16px 0; border-top: 1px solid #ddd; }
   .case, .prod, .tl-row { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .flow, .ways, .stats, .bar { break-inside: avoid; }
   .sec { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .sec-label { color: #555; }
   .case, .prod, .flow, .stats, .ways { box-shadow: none; border-color: #ccc; }
