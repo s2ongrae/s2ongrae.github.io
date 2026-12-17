@@ -9,7 +9,7 @@ if (!m) { console.error('index.html 에서 // <MEMO_CORE> 표시를 찾지 못�
 fs.writeFileSync(path.join(BUILD, 'memo_core.js'), m[1]);
 fs.copyFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), path.join(BUILD, 'portal_gs.js'));
 fs.copyFileSync(path.join(ROOT, 'apps-script', 'GisAuth.gs'), path.join(BUILD, 'gis_auth_gs.js'));   // 🔐 구글 로그인 판정 모듈
-const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server', 'drive_reports', 'portal_speed', 'portal_merge', 'portal_integration', 'prediag', 'memo-safety', 'pwa', 'room', 'agent_docs', 'board', 'post', 'dates', 'partner_reconcile'];
+const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server', 'drive_reports', 'portal_speed', 'portal_merge', 'portal_integration', 'prediag', 'prediag-underwriting', 'memo-safety', 'pwa', 'room', 'agent_docs', 'board', 'post', 'dates', 'partner_reconcile'];
 const only = process.argv[2]; let failed = 0;
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
@@ -17,7 +17,7 @@ for (const name of order) {
   const out = (r.stdout || '') + (r.stderr || '');
   const summary = (out.match(/[^\n]*\d+건 통과, \d+건 실패[^\n]*/g) || []).pop() || '(요약 없음 — 테스트가 중간에 멈춤)';
   const ok = r.status === 0; if (!ok) failed++;
-  console.log(`${ok ? '✅' : '❌'} ${name.padEnd(19)} ${summary.trim()}`);
+  console.log(`${ok ? '✅' : '❌'} ${name.padEnd(21)} ${summary.trim()}`);
   if (!ok) console.log(out.split('\n').filter(l => /❌|Error|^\s+at /.test(l)).slice(0, 15).map(l => '    ' + l).join('\n'));
 }
 process.exit(failed ? 1 : 0);
