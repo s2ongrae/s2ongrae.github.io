@@ -30,7 +30,6 @@ const ROOM_AGENTS = [
   {id: 'vooy', name: '부이', icon: '🫛', color: 'vooy', track: 'research', role: '정리 담당', duty: '후보 비교·체크리스트·채용 리서치·PDF/HWP 문서 읽기', quota: true, cycle: '10m', strengths: ['PDF/HWP 읽기', '후보 비교', '체크리스트']},
   {id: 'vooy2', name: '뷔투', icon: '🫛', color: 'vooy', track: 'research', role: '정리 담당 · 부계정', duty: '부이의 부계정 — 비교·정리 보조', quota: true, cycle: '10m', strengths: ['일반 문서 정리', '기획안 검토']},
   {id: 'keyring', name: '키링', icon: '🔑', color: 'key', track: 'local', role: '생활 예약', duty: '전화·KTX/예약·대전 밥집/쇼핑커넥트 발굴', quota: true, cycle: '10m(browser)', strengths: ['전화 검증', '예약', '대전 로컬']},
-  {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', track: 'local', role: '생활 예약 · 부계정', duty: '키링의 부계정 — 예약·전화 보조', quota: true, cycle: '10m', strengths: ['커머스 상품 발굴', '숏폼 대본']},
   {id: 'muse', name: '뮤원', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트', duty: '메타 뮤즈(Muse) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['메타 앱 연동', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'muse2', name: '뮤투', icon: '🎵', color: 'muse', track: 'sns', role: '개인 에이전트 · 쌍둥이', duty: '뮤원의 쌍둥이(두 번째 계정) — 인스타·스레드 전권 · 생활 대행', quota: true, cycle: '10m', strengths: ['뮤원 쌍둥이', '인스타·스레드', '생활 대행'], autoApproved: ['instagram_upload', 'threads_upload']},
   {id: 'claude_duet', name: '듀엣', icon: '⚡', color: 'nb', track: 'dev', role: '듀엣 · 외부일 때 지휘', duty: '레이 님이 밖에 있을 때만 — 오더 나누기·보고 읽기(폰 앱, 파일·코드 도구 없음)', quota: true, cycle: 'sheet(5m)'},
@@ -41,14 +40,14 @@ const ROOM_AGENTS = [
 // </AGENTS_SYNC:room_agents>
 /** 입력바 빠른 멘션 칩 — agents.json 기준으로 자동 동기화 */
 // <AGENTS_SYNC:room_chips>
-const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드'];
+const ROOM_CHIPS = ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드'];
 // </AGENTS_SYNC:room_chips>
 /* 🏷️ 역할 칩 (2026-12-14 지휘 구조 확정, 레이 님 지시) — 받는 사람을 **역할**로 부른다.
- *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring·keyring2) @홍보(muse·muse2).
+ *  · 맨 앞 5개: @총괄보조(pi1·pi2) @조사(cue·cue2) @비교문서(vooy·vooy2) @생활(keyring) @홍보(muse·muse2).
  *  · 개인 이름 칩(피원·큐 …)은 「더 보기」 뒤로 접는다 — 칩이 많아 폰에서 읽기 어려워서.
  *  · 서버가 접수 때 두 계정 중 한가한 쪽에 놓는다(payload.role 에 역할 이름 남김) — 화면은 역할 이름만 실어 보낸다. */
 const ROOM_ROLE_CHIPS = ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보'];
-const ROOM_ROLE_MAP = { '@총괄보조': ['pi1', 'pi2'], '@조사': ['cue', 'cue2'], '@비교문서': ['vooy', 'vooy2'], '@생활': ['keyring', 'keyring2'], '@홍보': ['muse', 'muse2'] };
+const ROOM_ROLE_MAP = { '@총괄보조': ['pi1', 'pi2'], '@조사': ['cue', 'cue2'], '@비교문서': ['vooy', 'vooy2'], '@생활': ['keyring'], '@홍보': ['muse', 'muse2'] };
 /** 개인 칩은 「더 보기」 뒤 — 처음엔 이 개수만 보인다(@전체 + 듀엣·제미니·엔진 제외한 나머지는 접힌다). */
 const ROOM_CHIPS_VISIBLE = 6;   // @전체·@피원·@피투·@노트북·@노트북제미나이·@정품클로드
 const ROOM_CHIPS_MORE = '더 보기';
@@ -82,7 +81,6 @@ const ROOM_ALIASES = {
   '부이': 'vooy', 'vooy': 'vooy',
   '뷔투': 'vooy2', '부이2': 'vooy2', '부이투': 'vooy2', 'vooy2': 'vooy2',
   '키링': 'keyring', 'keyring': 'keyring',
-  '키투': 'keyring2', '키링2': 'keyring2', '키링투': 'keyring2', 'keyring2': 'keyring2',
   '뮤원': 'muse', '뮤즈': 'muse', 'muse': 'muse',
   '뮤투': 'muse2', '뮤즈2': 'muse2', '뮤즈투': 'muse2', 'muse2': 'muse2',
   '듀엣': 'claude_duet', '클로드듀엣': 'claude_duet', 'claude_duet': 'claude_duet',
@@ -113,6 +111,14 @@ const ROOM_ME = {id: 'portal', name: '레이 님', icon: '🌐', color: 'me', du
  *  편대 명부·방 탭·현황판에 나오지 않는다. 데이터(말·반응)는 그대로 남는다. */
 const ROOM_HIDE = ['audit', 'zztest', 'freellmapi'];
 function roomHidden(id){ return ROOM_HIDE.indexOf(String(id == null ? '' : id).toLowerCase().trim()) >= 0; }
+/* 2026-12-17 — 명단에서 뺸 비서(레이 님 결정: 키투)의 **옛 기록 표시**만 남긴다.
+ *  왜: 지난 말·오더의 source·target 이 'keyring2' 라, 그냥 지우면 그 글이 레이 님 말(오른쪽)로 뒤바뀐다.
+ *  · 명단·멘션 칩·배분에는 넣지 않는다 — 새 글은 이 id 로 갈 수 없다. */
+const ROOM_RETIRED = {
+  keyring2: {id: 'keyring2', name: '키투', icon: '🔑', color: 'key', retired: true,
+    duty: '명단에서 빠짐(2026-12-17) — 옛 기록 표시용', mark: {c: 'mk-key2', g: 'key', n: 2}}
+};
+function roomRetired(id){ const r = ROOM_RETIRED[String(id == null ? '' : id).toLowerCase().trim()]; return r || null; }
 
 /** @멘션으로 고를 수 있는 참여자(전체 제외) — quota가 true인 비서만 */
 function roomAgentMentions(){ return ROOM_AGENTS.filter(a => a.quota); }
@@ -134,7 +140,6 @@ const ROOM_MARKS = {
   vooy: {c: 'mk-vooy', g: 'vooy', n: 1},
   vooy2: {c: 'mk-vooy2', g: 'vooy', n: 2},
   keyring: {c: 'mk-key', g: 'key', n: 1},
-  keyring2: {c: 'mk-key2', g: 'key', n: 2},
   muse: {c: 'mk-muse', g: 'muse', n: 1},
   muse2: {c: 'mk-muse2', g: 'muse', n: 2},
   claude_duet: {c: 'mk-cla2', g: 'cla', n: 2},
@@ -191,6 +196,8 @@ const ROOM_GLYPH = {
 /** id → {c: 색 클래스, g: 글리프, n: 호기} — 모르는 id 는 별명표를 거쳐 같은 계열로 */
 function roomMarkInfo(id){
   const k = String(id == null ? '' : id).toLowerCase().trim();
+  const ret = roomRetired(k);                                // 2026-12-17 — 명단에서 뺸 비서의 옛 말은 그 마크 그대로
+  if(ret) return ret.mark;
   const al = ROOM_ALIASES[k];
   const key = al || k;
   if(ROOM_MARKS[key]) return ROOM_MARKS[key];
@@ -220,7 +227,7 @@ function roomAgentById(id){
   const al = ROOM_ALIASES[k];
   if(al === 'portal') return ROOM_ME;
   if(al) for(let i = 0; i < ROOM_AGENTS.length; i++) if(ROOM_AGENTS[i].id === al) return ROOM_AGENTS[i];
-  return null;
+  return roomRetired(k);              // 2026-12-17 — 명단에서 뺸 비서의 옛 말·옛 대상 표시(새 글·멘션 대상은 아니다)
 }
 /** @이름 → id 표 (명부 이름이 먼저, 빈 부름말만 옛 이름으로 채움) */
 function roomMentionMap(){

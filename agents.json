@@ -382,52 +382,6 @@
       "track": "local"
     },
     {
-      "id": "keyring2",
-      "name": "키투",
-      "icon": "🔑",
-      "color": "key",
-      "portalRole": "비서",
-      "roomRole": "생활 예약 · 부계정",
-      "duty": "키링의 부계정 — 예약·전화 보조",
-      "sub": "키링의 부계정 (keyring2)",
-      "group": "일일",
-      "reset": "daily04",
-      "quota": true,
-      "mention": false,
-      "builtin": false,
-      "secondary": true,
-      "aliases": [
-        "키투",
-        "키링2",
-        "키링투",
-        "keyring2"
-      ],
-      "roomAliases": [
-        "키투",
-        "키링2",
-        "키링투",
-        "keyring2"
-      ],
-      "targetNames": [],
-      "mark": {
-        "c": "mk-key2",
-        "g": "key",
-        "n": 2
-      },
-      "roomOrder": 9,
-      "briefOrder": 8,
-      "relay": true,
-      "keyDropdown": true,
-      "keyLabel": "키투 (keyring2)",
-      "cycle": "10m",
-      "strengths": [
-        "커머스 상품 발굴",
-        "숏폼 대본"
-      ],
-      "autoApproved": [],
-      "track": "local"
-    },
-    {
       "id": "muse",
       "name": "뮤원",
       "icon": "🎵",

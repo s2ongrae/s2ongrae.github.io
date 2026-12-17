@@ -167,14 +167,14 @@ function coreTests() {
   const C = mod.exports;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  console.log('F) 편대 15명 · 멘션 칩 18개');
-  ok(C.ROOM_AGENTS.length === 15, '편대 15명');
-  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']), '편대 순서·id');
-  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '키투', '뮤원', '뮤투', '듀엣', '안티', '제미니', '버드']), '편대 호칭(큐투·뷔투·키투·뮤원·뮤투·듀엣·안티·제미니·버드 — 2026-12-16 제미니(gemini2)·버드(bird) 합류·안티 개명)');
-  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@키투', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드']), '멘션 칩 18개·순서(노트북 뒤에 엔진 이름, 비서 듀엣·안티·제미니·버드는 맨 뒤 — 2026-12-16)');
+  console.log('F) 편대 14명 · 멘션 칩 17개');
+  ok(C.ROOM_AGENTS.length === 14, '편대 14명');
+  ok(eq(C.ROOM_AGENTS.map(a => a.id), ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']), '편대 순서·id');
+  ok(eq(C.ROOM_AGENTS.map(a => a.name), ['피원', '피투', '노트북', '큐', '큐투', '부이', '뷔투', '키링', '뮤원', '뮤투', '듀엣', '안티', '제미니', '버드']), '편대 호칭(큐투·뷔투·뮤원·뮤투·듀엣·안티·제미니·버드 — 2026-12-17 키투 제거)');
+  ok(eq(C.ROOM_CHIPS, ['@전체', '@피원', '@피투', '@노트북', '@노트북제미나이', '@정품클로드', '@큐', '@큐투', '@부이', '@뷔투', '@키링', '@뮤원', '@뮤투', '@듀엣', '@안티', '@제미니', '@버드']), '멘션 칩 17개·순서(노트북 뒤에 엔진 이름, 비서 듀엣·안티·제미니·버드는 맨 뒤 — 2026-12-16)');
   // 2026-12-14 지휘 구조 확정 — 역할 칩 5개가 개인 칩 앞에 오고, 개인 칩은 「더 보기」 뒤로 접힌다
   ok(eq(C.ROOM_ROLE_CHIPS, ['@총괄보조', '@조사', '@비교문서', '@생활', '@홍보']), '역할 칩 5개·순서');
-  ok(eq(C.ROOM_ROLE_MAP['@총괄보조'], ['pi1', 'pi2']) && eq(C.ROOM_ROLE_MAP['@조사'], ['cue', 'cue2']) && eq(C.ROOM_ROLE_MAP['@비교문서'], ['vooy', 'vooy2']) && eq(C.ROOM_ROLE_MAP['@생활'], ['keyring', 'keyring2']) && eq(C.ROOM_ROLE_MAP['@홍보'], ['muse', 'muse2']), '역할 칩 → 두 계정 짝');
+  ok(eq(C.ROOM_ROLE_MAP['@총괄보조'], ['pi1', 'pi2']) && eq(C.ROOM_ROLE_MAP['@조사'], ['cue', 'cue2']) && eq(C.ROOM_ROLE_MAP['@비교문서'], ['vooy', 'vooy2']) && eq(C.ROOM_ROLE_MAP['@생활'], ['keyring']) && eq(C.ROOM_ROLE_MAP['@홍보'], ['muse', 'muse2']), '역할 칩 → 두 계정 짝');
   ok(C.ROOM_CHIPS_VISIBLE === 6 && C.ROOM_CHIPS_MORE === '더 보기', '개인 칩 접기 — 처음 6개, 더 보기 문구');
   ok(C.roomTargetFromText('@조사 이거 봐줘') === '조사' && C.roomTargetFromText('@총괄보조 정리해') === '총괄보조' && C.roomTargetFromText('@홍보 올려줘') === '홍보', '글로 적은 역할 칩도 역할 이름으로(서버가 두 계정 중 한가한 쪽에 배정)');
   // 2026-12-06 통합 비서실 1단계 — 엔진 이름(@노트북제미나이·@정품클로드)은 편대가 아니라 엔진 대상이다
@@ -202,7 +202,7 @@ function coreTests() {
   ok(C.roomTargetFromText('@큐 확인해줘') === 'cue', '@큐 → cue');
   ok(C.roomTargetFromText('@큐2 봐줘') === 'cue2', '@큐2(옛 부름) → cue2');
   ok(C.roomTargetFromText('@부이2 정리') === 'vooy2', '@부이2 → vooy2');
-  ok(C.roomTargetFromText('@키투 예약') === 'keyring2', '@키투 → keyring2');
+  ok(C.roomTargetFromText('@뮤투 예약') === 'muse2', '@뮤투 → muse2');
   ok(C.roomTargetFromText('@뮤원 예약 확인') === 'muse', '@뮤원 → muse');
   ok(C.roomTargetFromText('@뮤즈 예약 확인') === 'muse', '@뮤즈(옛 부름) → muse');
   ok(C.roomTargetFromText('@muse booking') === 'muse', '@muse(영문 id) → muse');
@@ -210,6 +210,10 @@ function coreTests() {
   ok(C.roomTargetFromText('@뮤투 예약 확인') === 'muse2', '@뮤투 → muse2 ( = @뮤원 으로 새지 않는다)');
   ok(C.roomTargetFromText('@뮤즈투 봐줘') === 'muse2', '@뮤즈투(옛 부름) → muse2');
   ok(C.roomTargetFromText('@muse2 booking') === 'muse2', '@muse2(영문 id) → muse2');
+  // 2026-12-17 — 명단에서 뺀 키투(keyring2)는 새 글·멘션 대상이 아니지만, 옛 기록은 키투로 남는다(레이 님 말로 뒤바뀌지 않는다)
+  ok(C.roomTargetFromText('@키투 예약') === '' && C.roomMentionMap()['@키투'] === undefined, '뺀 비서(@키투)는 새 멘션 대상이 아니다');
+  ok(C.roomSenderKey({source: 'keyring2'}) === 'keyring2' && C.roomIsMine({source: 'keyring2'}) === false, '옛 키투 말은 지금도 왼쪽(비서) 말 — 레이 님 말로 뒤바뀌지 않는다');
+  ok(C.roomTargetLabel('keyring2').label === '@키투' && C.roomMarkInfo('keyring2').c === 'mk-key2', '옛 대상·마크 표시도 @키투 그대로');
   ok(C.roomTargetFromText('@전체 모여라') === 'all', '@전체 → all');
   ok(C.roomTargetFromText('안녕 @피원님') === 'pi1', '@피원님(조사 붙음) → pi1');
   ok(C.roomTargetFromText('@노트북 이거 봐') === 'notebook', '@노트북 → notebook');
@@ -217,9 +221,9 @@ function coreTests() {
   ok(C.roomTargetFromText('멘션 없이 그냥 말') === '', '멘션 없으면 빈 값(기본 @노트북)');
 
   console.log('G-1) 협업 필요 줄 — @ 없이 적은 이름도 칩 (2026-11-26)');
-  const cm = C.roomMentionHtml('4. 협업 필요: 노트북(빌드), 키투(예약)');
+  const cm = C.roomMentionHtml('4. 협업 필요: 노트북(빌드), 키링(예약)');
   ok(/w-nb[^>]*>노트북<\/b>/.test(cm), '협업 줄의 노트북이 칩이 된다');
-  ok(/w-key[^>]*>키투<\/b>/.test(cm), '협업 줄의 키투도 칩이 된다(계열 색)');
+  ok(/w-key[^>]*>키링<\/b>/.test(cm), '협업 줄의 키링도 칩이 된다(계열 색)');
   ok(C.roomMentionHtml('4. 협업 필요: 없음').indexOf('<b') < 0, "'없음' 은 칩 없음");
   ok(C.roomMentionHtml('4. 협업 필요: 큐레이션').indexOf('<b') < 0, "'큐레이션' 의 '큐' 는 칩이 아니다");
   ok(C.roomMentionHtml('4. 협업 필요: 피투에게').indexOf('w-pi2') >= 0, '조사(에게)가 붙어도 칩');
@@ -241,7 +245,7 @@ function coreTests() {
   console.log('G2) 여러 이름 — 어느 쪽으로 적어도 그 비서 (2026-11-26)');
   const route = [['@큐투', 'cue2'], ['@큐2', 'cue2'], ['@cue2', 'cue2'],
     ['@뷔투', 'vooy2'], ['@부이2', 'vooy2'], ['@부이투', 'vooy2'], ['@vooy2', 'vooy2'],
-    ['@키투', 'keyring2'], ['@키링2', 'keyring2'], ['@키링투', 'keyring2'], ['@keyring2', 'keyring2'],
+    ['@뮤투', 'muse2'], ['@뮤즈2', 'muse2'], ['@뮤즈투', 'muse2'], ['@muse2', 'muse2'],
     ['@피원', 'pi1'], ['@피클1', 'pi1'], ['@pi1', 'pi1'], ['@레이의피클', 'pi1'],
     ['@피투', 'pi2'], ['@피클2', 'pi2'], ['@pi2', 'pi2'],
     ['@큐', 'cue'], ['@부이', 'vooy'], ['@키링', 'keyring'], ['@노트북', 'notebook']];
@@ -253,7 +257,7 @@ function coreTests() {
   ok(C.roomAgentById('레이') === null || C.roomAgentById('레이').id === 'portal', '레이 는 나(portal)로 읽힌다');
   ok(C.roomSenderKey({source: '피클1'}) === 'pi1' && C.roomSenderKey({source: 'pickle-pi1'}) === 'pi1', '피클1 발신 → pi1');
   ok(C.roomSenderKey({source: '레이'}) === 'portal', '레이 발신 → 나');
-  ok(C.roomTargetKey({target: '큐2'}) === 'cue2' && C.roomTargetKey({target: '키링2'}) === 'keyring2' && C.roomTargetKey({target: '부이2'}) === 'vooy2',
+  ok(C.roomTargetKey({target: '큐2'}) === 'cue2' && C.roomTargetKey({target: '뮤즈2'}) === 'muse2' && C.roomTargetKey({target: '부이2'}) === 'vooy2',
     'target 에 남은 옛 이름도 제 비서');
   // 포털(index.html)의 AGENT_ALIASES 와 같은 목록을 쓰는지 — 한쪽만 고치면 이름이 갈라진다
   const idx = read(path.join(ROOT, 'index.html'));
@@ -263,10 +267,10 @@ function coreTests() {
   const drift = [];
   pairs.forEach(([id, names]) => names.forEach(nm => { if (C.roomMentionMap()['@' + nm] !== id) drift.push(nm); }));
   ok(drift.length === 0, '포털 별칭이 회의실에도 모두 있다 (빠진 것: ' + drift.join(' ') + ')');
-  // 회의실 편대 이름은 모두 확정 호칭 — 옛 이름(큐2·부이2·키링2)으로 보이지 않는다
-  const old = ['큐2', '부이2', '키링2'];
-  ok(old.every(nm => !C.ROOM_AGENTS.some(a => a.name === nm)), '편대 호칭에 옛 이름이 없다(큐투·뷔투·키투)');
-  ok(C.roomTargetLabel('cue2').label === '@큐투' && C.roomTargetLabel('vooy2').label === '@뷔투' && C.roomTargetLabel('keyring2').label === '@키투', '대상 라벨도 큐투·뷔투·키투');
+  // 회의실 편대 이름은 모두 확정 호칭 — 옛 이름(큐2·부이2·뮤즈2)으로 보이지 않는다
+  const old = ['큐2', '부이2', '뮤즈2'];
+  ok(old.every(nm => !C.ROOM_AGENTS.some(a => a.name === nm)), '편대 호칭에 옛 이름이 없다(큐투·뷔투·뮤투)');
+  ok(C.roomTargetLabel('cue2').label === '@큐투' && C.roomTargetLabel('vooy2').label === '@뷔투' && C.roomTargetLabel('muse2').label === '@뮤투', '대상 라벨도 큐투·뷔투·뮤투');
 
   console.log('H) 발신자·대상·답장 주체');
   ok(C.roomSenderKey({source: 'pi1'}) === 'pi1', 'pi1');
@@ -284,7 +288,7 @@ function coreTests() {
   ok(C.roomTargetLabel('portal').label === '@레이', '나를 가리키면 @레이');
   ok(C.roomTargetLabel('portal').name === '레이 님', '내 이름 표시는 레이 님');
   ok(C.roomTargetLabel('all').label === '@전체', '@전체 라벨');
-  ok(C.roomTargetLabel('keyring2').label === '@키투', '부계정 라벨 @키투');
+  ok(C.roomTargetLabel('muse2').label === '@뮤투', '부계정 라벨 @뮤투');
   ok(C.roomReplyKey({status: 'DONE', source: 'portal', replied_by: 'cue2'}) === 'cue2', '답장은 실제 답한 비서(cue2)');
   ok(C.roomReplyWhoKey({status: 'PENDING', target: 'cue', source: 'portal'}) === 'cue', '대기 중이면 받을 비서(cue) 앞에서 기다림');
   ok(C.roomReplyWhoKey({status: 'DONE', source: 'portal', target: 'notebook'}) === 'notebook', '답한 사람 기록이 없으면 나(레이 님)가 아니라 시킨 상대가 답한 것으로');
@@ -351,7 +355,7 @@ function coreTests() {
   const akr = (js.match(/function akeyReset\(\)\{([\s\S]*?)\n  \}/) || [])[1] || '';
   ok(/box\.hidden = false/.test(akr) && /\.disabled = !has/.test(akr) && /관리자 키로 연결/.test(akr),
      '설정 창을 열면 발급 칸은 늘 보이고, 관리자 키가 없으면 버튼만 잠그고 이유를 말한다');
-  ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','keyring2'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 8명(노트북 제외)을 고른다');
+  ok(['pi1','pi2','cue','cue2','vooy','vooy2','keyring'].every(id => rhtml.indexOf('value="' + id + '"') > -1) && rhtml.indexOf('value="notebook"') < 0, '비서 7명(노트북 제외)을 고른다');
   ok(/const has = !!serverKey\(\)/.test(akr), '발급 버튼은 관리자 키가 있을 때만 켠다');
   ok(/id="hd-set"[^>]*aria-label="서버 설정"/.test(rhtml) && /\$\('hd-set'\)\.onclick = \(\) => \{ drawerClose\(\); openSheet\(\); \}/.test(js),
      '머리에 ⚙️ 서버 설정 버튼이 있고 설정 창을 연다');
@@ -548,11 +552,11 @@ function coreTests() {
     ok(C.roomApprovalChip({kind: 'approval', approval: {decision: 'approve'}}).t === '✅ 승인됨' && C.roomApprovalChip({kind: 'chat', approval: {decision: 'reject'}}).t === '🚫 거절됨', '결정 뒤 표시(대화형 질문도)');
     ok(C.roomApprovalChip({kind: 'chat'}) === null, '보통 대화에는 표시 없음');
     const b = C.roomApprovalBanner({count: 2, items: [
-      {source: 'keyring2', approval_kind: 'request', approval: {title: '블로그 임시저장 수정 <b>2건</b>'}},
+      {source: 'keyring', approval_kind: 'request', approval: {title: '블로그 임시저장 수정 <b>2건</b>'}},
       {source: 'portal', approval_kind: 'order', summary: '포털 코드 고쳐\n둘째 줄'},
       {source: 'vooy', approval_kind: 'request', held: true, approval: {title: '보류한 것'}}]});
     ok(/승인 대기 2건/.test(b) && /포털 승인함에서 결정/.test(b), '배너: 건수와 포털로 가는 안내');
-    ok(/키투 · 블로그 임시저장 수정/.test(b) && /실행 승인 · 포털 코드 고쳐/.test(b) && !/보류한 것/.test(b), '위 3건 제목 — 보류는 빼고, 실행 승인은 그렇게 표시');
+    ok(/키링 · 블로그 임시저장 수정/.test(b) && /실행 승인 · 포털 코드 고쳐/.test(b) && !/보류한 것/.test(b), '위 3건 제목 — 보류는 빼고, 실행 승인은 그렇게 표시');
     ok(!/<b>2건<\/b>/.test(b) && /&lt;b&gt;2건/.test(b), '제목은 이스케이프한다');
     ok(C.roomApprovalBanner({count: 0, items: []}) === '' && C.roomApprovalBanner(null) === '', '없으면 아무것도 안 그린다(배너 숨김)');
     ok(C.roomLiveItems([{id: 'A', kind: 'approval', source: 'zzz', target: 'portal', status: 'PENDING'}, {id: 'B', kind: 'chat', source: 'portal', target: 'cue', status: 'PENDING'}]).map(x => x.it.id).join() === 'B', '작업 리스트에서 승인 요청은 빠진다');
@@ -723,11 +727,11 @@ function coreTests() {
     const mark = id => C.roomMark(id);
     const IDS = C.ROOM_AGENTS.map(a => a.id);
     const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-    ok(new Set(sigs).size === 15, '편대 15명의 마크가 모두 다르다');
+    ok(new Set(sigs).size === 14, '편대 14명의 마크가 모두 다르다');
     ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피원은 초록 채움 · 피투는 청록 테두리');
     ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐는 다크 채움 · 큐투는 밝은 테두리');
     ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이는 보라 채움 · 뷔투는 테두리');
-    ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링은 앰버 채움 · 키투는 테두리');
+    ok(/class="mk mk-key"/.test(mark('keyring')), '키링은 앰버 채움');
     ok(/class="mk mk-nb"/.test(mark('notebook')) && !/mk-b/.test(mark('notebook')), '노트북은 블루 모니터 마크·배지 없음');
     ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 마크·1호기 배지');
     ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열의 2호기(테두리·② 배지)');
@@ -743,7 +747,7 @@ function coreTests() {
     ok(/<svg/.test(mark('keyring')) && !/<img|https?:\/\//.test(IDS.map(mark).join('')), '외부 이미지 없이 인라인 SVG');
     // 옛 부름·영문 id 도 같은 마크
     ok(C.roomMarkInfo('큐투').c === C.roomMarkInfo('cue2').c && C.roomMarkInfo('cue2').n === 2, '옛 부름(큐투)도 같은 마크');
-    ok(C.roomMarkInfo('keyring2').c === 'mk-key2' && C.roomMarkInfo('keyring2').n === 2, '키투는 키링 계열 2호기');
+    ok(C.roomMarkInfo('keyring2').g === 'key' && C.roomMarkInfo('keyring2').n === 2, '명단에 없는 옛 id(keyring2)도 키링 계열 2호기로 그린다(기록 표시용)');
     ok(C.roomMarkInfo('cue3').c === 'mk-cue' && C.roomMarkInfo('cue3').n === 3, '새 부계정 cue3 도 큐 계열·3호기');
     ok(C.roomMarkInfo('모르는이름').g === 'me' && C.roomMarkInfo('portal').c === 'mk-me', '모르는 id 는 내 마크로 안전하게');
     // 화면 곳곳이 같은 마크를 쓴다

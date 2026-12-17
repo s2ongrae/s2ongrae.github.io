@@ -1080,11 +1080,10 @@ console.log('X) 🏷️ 말풍선 닉네임·이모지 · 부계정(*2·_2·pi3)
   ok(avMark(feed17(),'keyring'), '키링이 낸 말도 왼쪽 말풍선(키링 마크)');
 
   // ② 부계정 비서 자동 합류 — 코드 수정 없이 베이스 닉네임·이모지를 따라간다
-  const added = D17.run("agentAutoJoin(['cue2','vooy2','keyring2','pi3','keyring_2'])");
-  ok(added.length === 5, '부계정 5개가 한 번에 합류');
+  const added = D17.run("agentAutoJoin(['cue2','vooy2','pi3','keyring_2'])");
+  ok(added.length === 4, '부계정 4개가 한 번에 합류');
   ok(D17.run("agentById('cue2').name") === '큐투' && D17.run("agentById('cue2').icon") === '🌀', 'cue2 → 🌀 큐투');
   ok(D17.run("agentById('vooy2').name") === '뷔투' && D17.run("agentById('vooy2').icon") === '🫛', 'vooy2 → 🫛 뷔투');
-  ok(D17.run("agentById('keyring2').name") === '키투' && D17.run("agentById('keyring2').icon") === '🔑', 'keyring2 → 🔑 키투');
   ok(D17.run("agentById('pi3').name") === '피3' && D17.run("agentById('pi3').icon") === '🤖', 'pi3 → 🤖 피3');
   ok(D17.run("agentById('keyring_2').name") === '키링2', 'keyring_2 도 같은 규칙(_2)');
   ok(/부계정/.test(D17.run("agentById('cue2').duty")) && D17.run("agentById('cue2').icon") === D17.run("agentById('cue').icon"), '부계정은 자기 담당(부계정 일)과 베이스 이모지를 가진다');
@@ -1092,7 +1091,7 @@ console.log('X) 🏷️ 말풍선 닉네임·이모지 · 부계정(*2·_2·pi3)
   D17.run('renderRoom()');
   D17.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const ment17 = D17.el('ord-mentions').innerHTML;
-  ok(/@큐투/.test(ment17) && /@뷔투/.test(ment17) && /@키투/.test(ment17) && /@피3/.test(ment17), '@큐투·@뷔투·@키투·@피3 멘션 칩이 바로 생긴다(더 보기 펼침)');
+  ok(/@큐투/.test(ment17) && /@뷔투/.test(ment17) && /@키링2/.test(ment17) && /@피3/.test(ment17), '@큐투·@뷔투·@키링2·@피3 멘션 칩이 바로 생긴다(더 보기 펼침)');
   ok(D17.run("ordTargetFromText('@큐2 팩트체크')") === 'cue2', '글로 적은 @큐2 도 그 비서 앞으로 간다');
   const push17 = (() => { let b = null; D17.calls.forEach(c => { const x = JSON.parse(c.opts.body); if (x.action === 'agent_save') b = x; }); return b; })();
   ok(push17 && push17.items.some(x => x.id === 'cue2' && x.name === '큐투' && x.icon === '🌀'), '합류 정보가 서버(agent_save)에도 이름·이모지와 함께 간다');
@@ -1184,7 +1183,7 @@ console.log('X) 💬 회의실 말풍선 — 답장 주체·대기 말풍선 정
   const failB = DX.run("chatIn(ordById('Q-b5'))");
   ok(/options\.cwd/.test(failB) && failB.indexOf('내일 일정 알려줘') < 0, '실패 말풍선에 내 말이 또 들어가지 않는다');
 
-  // ⑤ 멘션 부계정 — 사용자 확정 호칭(큐투·뷔투·키투)은 명부 등록 전에도 그 비서 앞으로
+  // ⑤ 멘션 부계정 — 사용자 확정 호칭(큐투·뷔투·뮤투)은 명부 등록 전에도 그 비서 앞으로
   ok(DX.run("ordTargetFromText('@큐투 팩트체크')") === 'cue2', '@큐투 → cue2');
   ok(DX.run("ordTargetFromText('@큐2 팩트체크')") === 'cue2', '@큐2 → cue2');
   ok(DX.run("ordTargetFromText('@cue2 확인')") === 'cue2', '@cue2 → cue2');
@@ -1192,19 +1191,24 @@ console.log('X) 💬 회의실 말풍선 — 답장 주체·대기 말풍선 정
   ok(DX.run("ordTargetFromText('@부이2 비교')") === 'vooy2', '@부이2 → vooy2');
   ok(DX.run("ordTargetFromText('@부이투 비교')") === 'vooy2', '@부이투 → vooy2');
   ok(DX.run("ordTargetFromText('@vooy2 비교')") === 'vooy2', '@vooy2 → vooy2');
-  ok(DX.run("ordTargetFromText('@키투 예약')") === 'keyring2', '@키투 → keyring2');
-  ok(DX.run("ordTargetFromText('@키링2 예약')") === 'keyring2', '@키링2 → keyring2');
-  ok(DX.run("ordTargetFromText('@키링투 예약')") === 'keyring2', '@키링투 → keyring2');
-  ok(DX.run("ordTargetFromText('@keyring2 예약')") === 'keyring2', '@keyring2 → keyring2');
+  ok(DX.run("ordTargetFromText('@뮤투 예약')") === 'muse2', '@뮤투 → muse2');
+  ok(DX.run("ordTargetFromText('@뮤즈2 예약')") === 'muse2', '@뮤즈2 → muse2');
+  ok(DX.run("ordTargetFromText('@뮤즈투 예약')") === 'muse2', '@뮤즈투 → muse2');
+  ok(DX.run("ordTargetFromText('@muse2 예약')") === 'muse2', '@muse2 → muse2');
   ok(DX.run("ordTargetFromText('@피원님 확인')") === 'pi1', '조사 붙은 @피원님 은 그대로');
   ok(DX.run("ordTargetFromText('@피원2 확인')") === 'pi1', '확정되지 않은 숫자 부계정은 베이스 비서로');
 
-  // ⑤-1 표시 이름도 자연스럽다 — 명부에 오르기 전에도 큐투·뷔투·키투
-  ok(DX.run("agentAutoInfo('cue2').name") === '큐투' && DX.run("agentAutoInfo('vooy2').name") === '뷔투' && DX.run("agentAutoInfo('keyring2').name") === '키투',
-    '자동 합류 이름이 큐투·뷔투·키투');
+  // ⑤-1 표시 이름도 자연스럽다 — 명부에 오르기 전에도 큐투·뷔투·뮤투
+  ok(DX.run("agentAutoInfo('cue2').name") === '큐투' && DX.run("agentAutoInfo('vooy2').name") === '뷔투' && DX.run("agentAutoInfo('muse2').name") === '뮤투',
+    '자동 합류 이름이 큐투·뷔투·뮤투');
   ok(DX.run("ordSenderLabel('cue2').name") === '큐투' && DX.run("ordSenderLabel('vooy2').icon") === '🫛', '말풍선 라벨도 큐투·뷔투(명부 전)');
   ok(/mt-cue/.test(DX.run("ordMentionHtml('@큐투 이거 봐')")) && /mt-vooy/.test(DX.run("ordMentionHtml('@뷔투 이거 봐')")), '멘션 칲도 베이스 색으로 보인다');
   ok(DX.run("agentMentionMap()['@큐투']") === 'cue2', '@큐투 가 멘션표에 있다');
+  // 2026-12-17 — 명단에서 뺀 키투(keyring2)는 새 멘션·대상이 아니지만, 옛 기록은 키투로 남는다(레이 님 말로 뒤바뀌지 않는다)
+  ok(DX.run("agentMentionMap()['@키투']") === undefined && DX.run("ordTargetFromText('@키투 예약')") === '', '뺀 비서(@키투)는 새 멘션 대상이 아니다');
+  ok(DX.run("ordSenderKey({source:'keyring2'})") === 'keyring2' && DX.run("ordIsMine({source:'keyring2'})") === false, '옛 키투 말은 지금도 왼쪽(비서) 말');
+  ok(DX.run("ordSenderLabel('keyring2').name") === '키투' && /mk-key2/.test(DX.run("agentMark('keyring2')")), '옛 이름·마크 표시도 키투 그대로');
+  ok(DX.run("ordTargetLabel('keyring2').label") === '@키투', '옛 대상 표시도 @키투');
 
   // ⑥ 발신자 서명 — 답장자가 바뀌면 목록을 다시 그린다
   const sigA = DX.run("ordSig([{id:'Q-x', status:'DONE', source:'portal', claimed_by:'notebook'}])");
@@ -1553,15 +1557,15 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
 {
   const P = makeDevice(S);
   const mark = id => P.run(`agentMark('${id}')`);
-  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
+  const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
   // ① 15명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
   const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
-  ok(new Set(sigs).size === 15, '편대 15명의 마크가 모두 다르다');
+  ok(new Set(sigs).size === 14, '편대 14명의 마크가 모두 다르다');
   // ② 계열 = 색, 호기 = 채움(1) vs 테두리(2)
   ok(/class="mk mk-pi1"/.test(mark('pi1')) && /class="mk mk-pi2 v2"/.test(mark('pi2')), '피클 계열 pi1은 에메랄드 · pi2는 청록 테두리');
   ok(/class="mk mk-cue"/.test(mark('cue')) && /class="mk mk-cue2 v2"/.test(mark('cue2')), '큐 계열 cue는 다크 슬레이트 · cue2는 밝은 테두리');
   ok(/class="mk mk-vooy"/.test(mark('vooy')) && /class="mk mk-vooy2 v2"/.test(mark('vooy2')), '부이 계열 vooy는 바이올렛 · vooy2는 밝은 테두리');
-  ok(/class="mk mk-key"/.test(mark('keyring')) && /class="mk mk-key2 v2"/.test(mark('keyring2')), '키링 계열 keyring은 앰버 · keyring2는 밝은 테두리');
+  ok(/class="mk mk-key"/.test(mark('keyring')), '키링 계열 keyring은 앰버');
   ok(/class="mk mk-muse"/.test(mark('muse')) && /<span class="mk-b">1<\/span>/.test(mark('muse')), '뮤원은 분홍 음표 · 1호기 배지');
   ok(/class="mk mk-muse2 v2"/.test(mark('muse2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '뮤투는 같은 음표 계열 2호기(테두리·② 배지)');
   ok(/class="mk mk-cla2 v2"/.test(mark('claude_duet')) && /<span class="mk-b">2<\/span>/.test(mark('claude_duet')), '듀엣(claude_duet)는 번개 계열 2호기(테두리·② 배지) — 엔진 claude 의 번개와 다른 그림');
@@ -1573,7 +1577,7 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
   ok(/class="mk mk-bird"/.test(mark('bird')) && /<span class="mk-b">1<\/span>/.test(mark('bird')), '버드(bird)는 네이버 그린 새 마크 · 1호기 배지');
   // ③ 숫자 배지 — 2호기는 2, 1호기도 1 (작은 글씨·색 구분이 어려운 눈에도 읽힌다)
   ok(/<span class="mk-b">1<\/span>/.test(mark('pi1')) && /<span class="mk-b">2<\/span>/.test(mark('pi2')), '1호기 1 · 2호기 2 배지');
-  ok(/<span class="mk-b">2<\/span>/.test(mark('cue2')) && /<span class="mk-b">2<\/span>/.test(mark('vooy2')) && /<span class="mk-b">2<\/span>/.test(mark('keyring2')), '큐투·뷔투·키투 모두 2 배지');
+  ok(/<span class="mk-b">2<\/span>/.test(mark('cue2')) && /<span class="mk-b">2<\/span>/.test(mark('vooy2')) && /<span class="mk-b">2<\/span>/.test(mark('muse2')), '큐투·뷔투·뮤투 모두 2 배지');
   ok(!/mk-b/.test(mark('notebook')), '하나뿐인 노트북에는 숫자 배지 없음');
   ok(!/mk-b/.test(P.run("agentMark('cue2', {mini: true})")), '작은 칩(mini)은 이름이 옆에 있어 배지를 뺀다');
   // ④ 외부 이미지 없이 인라인 SVG — CDN·깨진 아이콘 걱정 없음
@@ -1593,20 +1597,20 @@ console.log('AD) 🎨 마크를 쓰는 화면들 — 칩·관제·사용량·역
   const Q = makeDevice(S);
   Q.config();
   await Q.run('loadOrders()');
-  Q.run("agentAutoJoin(['cue2','vooy2','keyring2'])");
+  Q.run("agentAutoJoin(['cue2','vooy2','muse2'])");
   Q.run('renderRoom()');
   Q.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const ment = Q.el('ord-mentions').innerHTML;
   const chips = Q.el('ord-filters').innerHTML;
   const use = Q.el('use-grid').innerHTML;
   const roles = Q.el('role-table').innerHTML;
-  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
+  ok(['all', 'pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
     .every(id => ment.indexOf('data-mark="' + id + '"') >= 0), '대상 칩(@전체~@버드)마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
+  ok(['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird']
     .every(id => chips.indexOf('data-mark="' + id + '"') >= 0), '발신 필터 칩마다 마크가 붙는다');
   ok(['pi1', 'pi2', 'cue', 'vooy', 'keyring'].every(id => use.indexOf('data-mark="' + id + '"') >= 0),
     '사용량 카드마다 마크가 붙는다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy2', 'muse2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'].every(id => roles.indexOf('data-mark="' + id + '"') >= 0),
     '역할표에도 같은 마크');
   const b = Q.run(`chatOut({id: 'X1', source: 'cue', target: 'portal', kind: 'chat', status: 'DONE', prompt: '@큐 확인', result: 'ok'}, true)`);
   ok(/class="chat-av" role="img" aria-label="큐"><span class="mk mk-cue"/.test(b) && /<span class="who w-cue"><span class="mk mk-cue mini"/.test(b),
@@ -1615,36 +1619,35 @@ console.log('AD) 🎨 마크를 쓰는 화면들 — 칩·관제·사용량·역
   ok(/data-mark="cue2"/.test(c2) && /mk-cue2 v2/.test(c2), '큐투 말풍선은 테두리 마크(cue2)로 갈린다');
 }
 
-console.log('AE) 🏷️ 명부에 남은 옛 이름(큐2·부이2·키링2) → 화면·멘션은 큐투·뷔투·키투 + 여러 이름으로 부르기');
+console.log('AE) 🏷️ 명부에 남은 옛 이름(큐2·부이2·뮤즈2) → 화면·멘션은 큐투·뷔투·뮤투 + 여러 이름으로 부르기');
 {
   // ① 서버 명부에 auto:true 로 옛 이름이 저장돼 있어도 표시 이름은 확정 호칭
   const Z = makeDevice(S);
   Z.run("agentMerge([{id:'cue2',name:'큐2',icon:'🌀',auto:true,at:'2026-11-25T01:00:00Z'}," +
-    "{id:'vooy2',name:'부이2',icon:'🫛',auto:true,at:'2026-11-25T01:00:00Z'}," +
-    "{id:'keyring2',name:'키링2',icon:'🔑',auto:true,at:'2026-11-25T01:00:00Z'}], [])");
-  ok(Z.run("agentById('cue2').name") === '큐투' && Z.run("agentById('vooy2').name") === '뷔투' && Z.run("agentById('keyring2').name") === '키투',
-    '서버 명부의 큐2·부이2·키링2 가 큐투·뷔투·키투로 보인다');
+    "{id:'vooy2',name:'부이2',icon:'🫛',auto:true,at:'2026-11-25T01:00:00Z'}], [])");
+  ok(Z.run("agentById('cue2').name") === '큐투' && Z.run("agentById('vooy2').name") === '뷔투',
+    '서버 명부의 큐2·부이2 가 큐투·뷔투로 보인다');
   const saved = JSON.parse(Z.store.get('portal_agents_v1') || '[]');
-  ok(['cue2', 'vooy2', 'keyring2'].every(id => (saved.find(a => a.id === id) || {}).name !== undefined) &&
-    saved.every(a => !['큐2', '부이2', '키링2'].includes(a.name)), '이 기기 명부에도 옛 이름을 남기지 않는다');
-  ok(saved.every(a => (a.id !== 'cue2' || a.name === '큐투') && (a.id !== 'vooy2' || a.name === '뷔투') && (a.id !== 'keyring2' || a.name === '키투')),
-    '저장된 이름도 큐투·뷔투·키투');
+  ok(['cue2', 'vooy2'].every(id => (saved.find(a => a.id === id) || {}).name !== undefined) &&
+    saved.every(a => !['큐2', '부이2'].includes(a.name)), '이 기기 명부에도 옛 이름을 남기지 않는다');
+  ok(saved.every(a => (a.id !== 'cue2' || a.name === '큐투') && (a.id !== 'vooy2' || a.name === '뷔투')),
+    '저장된 이름도 큐투·뷔투');
 
   // ② 이미 이 기기에 남아 있던 옛 이름(localStorage)도 화면에서는 확정 호칭
   const Y = makeDevice(S, {portal_agents_v1: JSON.stringify([
     {id: 'cue2', name: '큐2', icon: '🌀', auto: true, at: '2026-11-24T01:00:00Z'},
     {id: 'vooy2', name: '부이2', icon: '🫛', auto: true, at: '2026-11-24T01:00:00Z'},
-    {id: 'keyring2', name: '키링2', icon: '🔑', auto: true, at: '2026-11-24T01:00:00Z'}
+    {id: 'muse2', name: '뮤즈2', icon: '🔑', auto: true, at: '2026-11-24T01:00:00Z'}
   ])});
-  ok(Y.run("agentById('cue2').name") === '큐투' && Y.run("agentById('keyring2').name") === '키투', '예전에 저장된 큐2·키링2 도 큐투·키투로 보인다');
+  ok(Y.run("agentById('cue2').name") === '큐투' && Y.run("agentById('muse2').name") === '뮤투', '예전에 저장된 큐2·뮤즈2 도 큐투·뮤투로 보인다');
   Y.run('renderRoom()');
   Y.run('ORD_CHIPS_MORE = true, ordMentionRender()');
   const mentZ = Y.el('ord-mentions').innerHTML, filtZ = Y.el('ord-filters').innerHTML, roleZ = Y.el('role-table').innerHTML;
-  ok(/@큐투/.test(mentZ) && /@뷔투/.test(mentZ) && /@키투/.test(mentZ), '대상 칩이 @큐투·@뷔투·@키투(더 보기 펼침)');
+  ok(/@큐투/.test(mentZ) && /@뷔투/.test(mentZ) && /@뮤투/.test(mentZ), '대상 칩이 @큐투·@뷔투·@뮤투(더 보기 펼침)');
   ok(!/@큐2<|@큐2\b/.test(mentZ.replace(/@큐투/g, '')) && mentZ.indexOf('@큐2') < 0, '대상 칩에 옛 이름(@큐2)이 남지 않는다');
   ok(/큐투/.test(filtZ) && filtZ.indexOf('큐2') < 0, '발신 필터도 큐투(옛 큐2 없음)');
   ok(/<b>큐투<\/b>/.test(roleZ) && /class="role-id">cue2</.test(roleZ) && roleZ.indexOf('큐2') < 0, '역할표도 큐투 · cue2(옛 큐2 없음)');
-  ok(Y.run("ordSenderLabel('cue2').name") === '큐투' && Y.run("ordLiveWho('keyring2').name") === '키투', '말풍선·지금 작업 중 이름도 확정 호칭');
+  ok(Y.run("ordSenderLabel('cue2').name") === '큐투' && Y.run("ordLiveWho('muse2').name") === '뮤투', '말풍선·지금 작업 중 이름도 확정 호칭');
 
   // ③ 사람이 일부러 다른 이름을 붙인 부계정은 건드리지 않는다
   ok(Y.run("agentLabelName('cue2','큐2',false)") === '큐투', '옛 부름(큐2)은 확정 호칭으로');
@@ -1654,7 +1657,7 @@ console.log('AE) 🏷️ 명부에 남은 옛 이름(큐2·부이2·키링2) →
   // ④ 여러 이름 — 어느 쪽으로 적어도 그 비서 앞으로
   const route = [['@큐투', 'cue2'], ['@큐2', 'cue2'], ['@cue2', 'cue2'],
     ['@뷔투', 'vooy2'], ['@부이2', 'vooy2'], ['@부이투', 'vooy2'], ['@vooy2', 'vooy2'],
-    ['@키투', 'keyring2'], ['@키링2', 'keyring2'], ['@키링투', 'keyring2'], ['@keyring2', 'keyring2'],
+    ['@뮤투', 'muse2'], ['@뮤즈2', 'muse2'], ['@뮤즈투', 'muse2'], ['@muse2', 'muse2'],
     ['@피원', 'pi1'], ['@피클1', 'pi1'], ['@pi1', 'pi1'], ['@레이의피클', 'pi1'],
     ['@피투', 'pi2'], ['@피클2', 'pi2'], ['@pi2', 'pi2'],
     ['@큐', 'cue'], ['@부이', 'vooy'], ['@키링', 'keyring'], ['@노트북', 'notebook']];
@@ -1670,7 +1673,7 @@ console.log('AE) 🏷️ 명부에 남은 옛 이름(큐2·부이2·키링2) →
   // ⑥ 발신자·대상 매칭도 같은 별칭표 — 옛/영문 이름으로 남은 줄도 제자리
   ok(Y.run("ordSenderKey({source:'피클1'})") === 'pi1' && Y.run("ordSenderKey({source:'pickle-pi1'})") === 'pi1', '피클1·pickle-pi1 발신 → pi1');
   ok(Y.run("ordSenderKey({source:'레이'})") === 'portal', '레이 발신 → 나(portal)');
-  ok(Y.run("ordTargetKey({target:'큐2'})") === 'cue2' && Y.run("ordTargetKey({target:'키링2'})") === 'keyring2', 'target 에 옛 이름이 남은 줄도 제 비서');
+  ok(Y.run("ordTargetKey({target:'큐2'})") === 'cue2' && Y.run("ordTargetKey({target:'뮤즈2'})") === 'muse2', 'target 에 옛 이름이 남은 줄도 제 비서');
   ok(Y.run("ordTargetKey({target:'부이2'})") === 'vooy2' && Y.run("ordTargetKey({target:'all'})") === 'all' && Y.run("ordTargetKey({target:'없는이름'})") === 'notebook', '그 밖의 대상은 그대로');
 }
 
@@ -1874,7 +1877,7 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
   // ① 서버 브리핑 — 9명이 정해진 순서로, 누가 밀렸는지
   ok(DB.run('BRIEF_MODE') === 'server' && DB.calls.some(c => JSON.parse(c.opts.body).action === 'queue_brief'), '서버 queue_brief 로 읽는다(POST·키)');
   const order = [...list().matchAll(/data-brief="([a-z0-9_-]+)"/g)].map(m => m[1]);
-  ok(order.slice(0, 15).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 15명이 정해진 순서로 그려진다');
+  ok(order.slice(0, 14).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 14명이 정해진 순서로 그려진다');
   ok(/data-brief="muse"/.test(list()) && /뮤원/.test(list()), '뮤원 줄도 브리핑에 그려진다');
   ok(/data-brief="muse2"/.test(list()) && /뮤투/.test(list()), '뮤투 줄도 브리핑에 그려진다');
   ok(/data-brief="claude_duet"/.test(list()) && /듀엣/.test(list()), '듀엣 줄도 브리핑에 그려진다(2026-12-15 이름 고침)');
@@ -1922,11 +1925,11 @@ console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포
 
   // ⑦ 📦 닫을까요? — 48~72시간 미접수 목록(2026-12-13 A-4). 서버 closing 을 그대로 그린다.
   DB.run(`BRIEF = {ok:true, day:'2026-12-13', agents:[], totals:{unread:0}, closing:[
-    {id:'Q-cl1', to:'keyring2', from:'portal', age_h:50, text:'@키투 쇼핑커넥트 발굴'},
+    {id:'Q-cl1', to:'muse2', from:'portal', age_h:50, text:'@뮤투 쇼핑커넥트 발굴'},
     {id:'Q-cl2', to:'cue2', from:'pi1', age_h:60, text:'@큐투 총괄 대장 인계'}
   ], closing_n:2}; renderBrief();`);
   ok(/닫을까요\?/.test(DB.el('brief-sum').innerHTML) && /<b>2<\/b>/.test(DB.el('brief-sum').innerHTML), '요약에 닫을까요? 2');
-  ok(/brief-close/.test(DB.el('brief-list').innerHTML) && /키투/.test(DB.el('brief-list').innerHTML) && /큐투/.test(DB.el('brief-list').innerHTML),
+  ok(/brief-close/.test(DB.el('brief-list').innerHTML) && /뮤투/.test(DB.el('brief-list').innerHTML) && /큐투/.test(DB.el('brief-list').innerHTML),
     '닫을까요? 목록이 브리핑에 그린다(받는 비서 이름)');
   ok(/Q-cl1/.test(DB.el('brief-list').innerHTML) && /50시간째/.test(DB.el('brief-list').innerHTML), '오더 id·나이가 보인다');
   ok(DB.run("briefClosingHtml({closing:[]})") === '', '없으면 아무것도 안 그린다');
@@ -2037,7 +2040,7 @@ console.log('AJ) 🔔 승인함 — 모으기 · 결정 · 타임라인 표시 �
   };
   SP.props.QUEUE_SHEET_ID = 'SHEETidApprUi01';
   SP.addSheet('SHEETidApprUi01', {'Command_Queue': [HEAD.slice(0),
-    row('Q-p1', 30, 'keyring2', 'PENDING', { prompt: '블로그 임시저장 2건 수정 <img src=x onerror=alert(1)>\n발행은 안 함', mode: 'ask', kind: 'approval', target: 'portal', title: '블로그 임시저장 <b>2건</b> 수정', risk: '외부 계정', due: '오늘 18시' }),
+    row('Q-p1', 30, 'muse2', 'PENDING', { prompt: '블로그 임시저장 2건 수정 <img src=x onerror=alert(1)>\n발행은 안 함', mode: 'ask', kind: 'approval', target: 'portal', title: '블로그 임시저장 <b>2건</b> 수정', risk: '외부 계정', due: '오늘 18시' }),
     row('Q-p2', 20, 'vooy2', 'PENDING', { prompt: '상품명 1안으로 진행해도 될까요?', mode: 'ask', kind: 'chat', target: 'portal' }),
     row('Q-p3', 10, 'portal', 'WAITING_APPROVAL', { prompt: '포털 코드 고쳐', mode: 'edit' }, { risk_level: 'HIGH', approval_expires_at: at(nowMs + 10 * 60000) })
   ]});
@@ -2066,7 +2069,7 @@ console.log('AJ) 🔔 승인함 — 모으기 · 결정 · 타임라인 표시 �
   const sheet = SP.books['SHEETidApprUi01']['Command_Queue'];
   const p1 = sheet.find(r => r[0] === 'Q-p1');
   ok(p1[HEAD.indexOf('status')] === 'DONE' && /^✅ 승인 — 발행은 절대 금지/.test(p1[HEAD.indexOf('approval_note')]), '시트에 결정이 남는다');
-  ok(sheet.some(r => { try { const q = JSON.parse(r[HEAD.indexOf('payload')]); return q.target === 'keyring2' && q.reply_to === 'Q-p1'; } catch (e) { return false; } }), '키투에게 결과 답장이 간다');
+  ok(sheet.some(r => { try { const q = JSON.parse(r[HEAD.indexOf('payload')]); return q.target === 'muse2' && q.reply_to === 'Q-p1'; } catch (e) { return false; } }), '뮤투에게 결과 답장이 간다');
   ok(!/data-appr="Q-p1"/.test(L()) && DP.el('appr-badge').textContent === '결정 2', '결정한 건 승인함에서 빠진다');
   // 보류 → 맨 뒤 '보류 중'
   await DP.run("apprDecide('Q-p2','hold')");
@@ -2080,7 +2083,7 @@ console.log('AJ) 🔔 승인함 — 모으기 · 결정 · 타임라인 표시 �
   ok(DP.run("ordIsChat({kind:'approval'}) && ordIsApproval({kind:'approval'}) && !ordIsApproval({kind:'chat'})") === true, '승인 요청은 대화로 그린다');
   ok(/결정 대기/.test(DP.run("ordApprovalChip({kind:'approval'})")) && /✅ 승인됨/.test(DP.run("ordApprovalChip({kind:'approval', approval:{decision:'approve'}})")) && /⏸ 보류/.test(DP.run("ordApprovalChip({kind:'chat', approval:{decision:'hold'}})")), '표시: 결정 대기·승인됨·보류');
   ok(DP.run("ordApprovalChip({kind:'chat'})") === '', '보통 대화엔 표시 없음');
-  ok(DP.run("ordShowReply({kind:'approval', status:'DONE', source:'keyring2', target:'portal', result:'✅ 승인'})") === false, '결정 결과를 요청자 이름의 두 번째 말풍선으로 그리지 않는다');
+  ok(DP.run("ordShowReply({kind:'approval', status:'DONE', source:'muse2', target:'portal', result:'✅ 승인'})") === false, '결정 결과를 요청자 이름의 두 번째 말풍선으로 그리지 않는다');
   ok(/승인함에서 결정/.test(DP.run("chatOut({id:'Q-z', kind:'approval', source:'vooy', target:'portal', status:'PENDING', needs_decision:true, summary:'결제 승인 부탁'}, true)")), '결정 대기 말풍선에 「승인함에서 결정」 버튼');
 
   // 승인 요청은 '지금 작업 중'·대기 건수에 안 들어간다(레이 님 결정 대기 — 승인함에만)

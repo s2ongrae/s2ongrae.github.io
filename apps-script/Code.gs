@@ -50,7 +50,8 @@ const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done', 'queue_
 //  실제로 GET 폴백을 쓰는 곳은 키링(post.html 도 POST 다). 다른 비서 열쇠가 새도 주소창 한 줄로 글을 못 쓰게 좁힌다.
 //  새 비서가 꼭 필요하면 이 목록에 id 를 더한다(PR 로).
 //  2026-12-16 — muse2(뮤투) 추가: 그 앱 연결이 본문 열쇠를 못 넣어 POST 쓰기가 막혔다(레이 님 승인 #83021 교차검토).
-const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
+//  2026-12-17 — keyring2(키투) 제거: 레이 님 결정으로 포털 명단에서 빠졌다(그 몫은 키링·제미니·버드·부이로).
+const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
 // 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
@@ -75,7 +76,10 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 //              @버드 가 호출되면 브리지 비서(gemini2 또는 notebook)가 [버드 요청]/버드_ 문서를 만들어 전달한다.
 // 2026-12-17 — 🌉 버드 브리지를 서버에 실제로 놓았다: @버드 말이 제미니(gemini2) 받은편지함에 items[].bridge 로 뜨고(bridge_rule 동봉),
 //              제미니의 ✓·👀·🔧 를 버드의 전달·접수로 세며(2시간 멈춤 재배분 방지), [버드 요청] 문서는 뿌리 폴더에 둔다.
-const SERVER_VERSION = '2026-12-17.bird-bridge';
+// 2026-12-17 — 🗑️ 키투(keyring2) 제거: 레이 님 결정(12/17 12:12)으로 포털 명단에서 뺐다. 담당은 키링·제미니·버드·부이로,
+//              GET 쓰기 폴백은 키링·뮤투만, 역할 칩 @생활 은 키링 혼자, 한도 인계·브리핑·멈춤 쌍둥이에서도 빠졌다.
+//              옛 말(source/target=keyring2)은 화면에서 키투로 남아 레이 님 말로 뒤바뀌지 않는다(클라이언트 RETIRED_AGENTS).
+const SERVER_VERSION = '2026-12-17.okeyring2';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -396,7 +400,7 @@ function rotateSecretKey() {
 // ═══════════════════════════════════════════════════════════════
 // 🔑 비서 발신 키 (에이전트 전용 · 큐 발신만) — 2026-11-29
 //
-//  왜: 키링·키투처럼 **브라우저 작업자로만** HTTP 를 하는 비서는 지시문에 64자 시크릿 키를 넣는 순간
+//  왜: 키링처럼 **브라우저 작업자로만** HTTP 를 하는 비서는 지시문에 64자 시크릿 키를 넣는 순간
 //      플랫폼 보안 필터에 '시크릿 유출'로 막혀 실행 자체가 안 된다(11/29 실측). 그래서 비서마다
 //      **권한을 좁힌 열쇠**를 따로 준다. 마스터 키를 나눠 주는 것보다 안전하다(지금은 9명이 마스터 키를 쥐고 있다).
 //
@@ -2035,7 +2039,7 @@ const QQ_ROLES = {
   '총괄보조': ['pi1', 'pi2'],
   '조사': ['cue', 'cue2'],
   '비교문서': ['vooy', 'vooy2'],
-  '생활': ['keyring', 'keyring2'],
+  '생활': ['keyring'],
   '홍보': ['muse', 'muse2']
 };
 // 2026-11-25 사용자 확정 — 부계정 호칭. 명부에 오르기 전에도 @멘션이 그 비서 앞으로 간다.
@@ -2043,7 +2047,6 @@ const QQ_ROLES = {
 const QQ_SECONDARY = {
   cue2: ['큐투', '큐2', 'cue2'],
   vooy2: ['뷔투', '부이2', '부이투', 'vooy2'],
-  keyring2: ['키투', '키링2', '키링투', 'keyring2'],
   muse2: ['뮤투', '뮤즈2', '뮤즈투', 'muse2'],
   claude_duet: ['듀엣', '클로드듀엣', 'claude_duet'],
   gemini_agent: ['안티', '안티그래비티', 'gemini_agent', 'gemini-agent']
@@ -2090,7 +2093,7 @@ function qqMentionMap_(fresh) {
   Object.keys(QQ_TARGET_NAMES).forEach(function (nm) { map['@' + nm] = QQ_TARGET_NAMES[nm]; });
   QQ_TARGETS.forEach(function (id) { if (id !== 'all') map['@' + id] = id; });
   // 2026-11-25 — 숫자 부계정(@피원2·@큐3 …)은 명부에 오르기 전에도 베이스 비서 앞으로.
-  //  사용자 확정 호칭(큐투·뷔투·키투)은 그 뒤에 넣어 "@큐2" 가 cue2 로 잡히게 한다.
+  //  사용자 확정 호칭(큐투·뷔투·뮤투)은 그 뒤에 넣어 "@큐2" 가 cue2 로 잡히게 한다.
   Object.keys(map).forEach(function (l) {
     var id = map[l];
     if (id === 'all') return;
@@ -4311,7 +4314,7 @@ function queueAuthLink() {
 // ═══════════════════════════════════════════════════════════════
 // 📥 주기 확인형 비서의 받은편지함·확인 기록 (2026-11-26)
 //
-//  키링·키투·부이·뷔투는 웹훅이 없어 5~30분마다 스스로 큐를 확인한다. 그래서
+//  키링·부이·뷔투는 웹훅이 없어 5~30분마다 스스로 큐를 확인한다. 그래서
 //   ① 확인 한 번이 가볍고 정확해야 한다 — queue_inbox 는 **내가 지금 처리할 말만** 준다
 //      (내 앞·@전체 PENDING 중 내가 아직 답 안 한 것 + 내가 집고 안 끝낸 것). 이미 답한 말은 빼고 건수만.
 //   ② 살아 있는지가 보여야 한다 — 비서가 자기 앞 목록을 읽을 때(queue_inbox·queue_head·queue_list target·queue_claim)
@@ -4703,20 +4706,20 @@ const QQ_AI_REPORT_RE = /(?:^|\n)[ \t]*(?:1[.)][ \t]*)?프로젝트[ \t]*[:：]|
  * 누가 낸 오더인가(source) — 비서가 source 를 빼먹어 '내 말(portal)'이 되는 일을 막는다(2026-11-26).
  *  ① 답장에 replied_by(비서 id)가 있으면 **무조건** 그 비서 — source:'portal' 이 명시돼 있어도.
  *  ② source/client_id/payload.source 를 명시했으면 그대로(포털 UI 는 항상 source:'portal').
- *  ②' 본문 머리에 그 비서의 이름표(`[키투]`·`@전체 [키투]`·`[키투 보고 / 오더 답장]`)가 있으면 그 비서 (2026-11-29).
- *     마스터 키로 쏘는 비서(키투)는 이 이름표만이 자기를 밝히는 표시다 — 지금까지 portal(레이 님)로 남았다.
+ *  ②' 본문 머리에 그 비서의 이름표(`[큐투]`·`@전체 [큐투]`·`[큐투 보고 / 오더 답장]`)가 있으면 그 비서 (2026-11-29).
+ *     열쇠 없이 마스터 키로 쏘는 비서는 이 이름표만이 자기를 밝히는 표시다 — 예전에는 portal(레이 님)로 남았다.
  *  ③ source 가 없고 reply_to 가 있으면 원글의 target 이 비서일 때 그 비서의 답장으로 본다
  *     (AI 보고 모양의 글이거나, 원글이 비서 앞으로 온 것이면).
  *  ④ 그래도 모르면 portal(사용자).
  */
-/** 본문 머리 이름표 — `[키투]`·`【뷔투 …】`, 앞에 `@전체`·`@pi1` 같은 멘션이 붙어도 읽는다. */
+/** 본문 머리 이름표 — `[큐투]`·`【뷔투 …】`, 앞에 `@전체`·`@pi1` 같은 멘션이 붙어도 읽는다. */
 const QQ_LEAD_LABEL_RE = /^\s*(?:@[A-Za-z0-9가-힣_\-]{1,12}\s*)*[【\[]\s*([^\]】\s·:：\/]{1,12})/;
 /** 이름표 글자 — 없으면 ''. */
 function qqLeadLabel_(text) {
   const m = QQ_LEAD_LABEL_RE.exec(String(text == null ? '' : text));
   return m ? String(m[1] || '').trim().toLowerCase() : '';
 }
-/** 그 비서를 가리키는 이름들 — 사용자 확정 별칭(키투 …) · @이름 · id. */
+/** 그 비서를 가리키는 이름들 — 사용자 확정 별칭(큐투 …) · @이름 · id. */
 function qqNamesOf_(id) {
   const t = String(id == null ? '' : id).trim().toLowerCase();
   if (!t) return [];
@@ -4725,7 +4728,7 @@ function qqNamesOf_(id) {
   names.push(t);
   return names;
 }
-/** 본문이 `[키투 보고]`·`【뷔투 …】` 처럼 그 비서의 이름표로 시작하는가 (이름·별칭·id). */
+/** 본문이 `[큐투 보고]`·`【뷔투 …】` 처럼 그 비서의 이름표로 시작하는가 (이름·별칭·id). */
 function qqSelfLabeled_(text, id) {
   const label = qqLeadLabel_(text);
   if (!label) return false;
@@ -4751,7 +4754,7 @@ function qqSourceFor_(body, ctx) {
   const rb = String(b.replied_by || (isObj(b.payload) && b.payload.replied_by) || '').trim().toLowerCase();
   if (qqIsAiId_(rb)) return rb;
   const explicit = String(b.source || b.client_id || (isObj(b.payload) && b.payload.source) || '').trim();
-  // 2026-11-27 — 키투의 `[키투 보고] …` 4건이 source:'portal' 로 들어와 레이 님 말(오른쪽 파란 말풍선)로 찍혔다.
+  // 2026-11-27 — 큐투의 `[큐투 보고] …` 4건이 source:'portal' 로 들어와 레이 님 말(오른쪽 파란 말풍선)로 찍혔다.
   //  명시한 source 가 portal 이어도, 답장(reply_to)의 원글이 비서 앞이고 본문이 그 비서의 이름표로 시작하면 그 비서의 말로 본다.
   let viaPortal = false;
   if (explicit) {
@@ -4762,7 +4765,7 @@ function qqSourceFor_(body, ctx) {
   const replyTo = String(b.reply_to || (isObj(b.payload) && b.payload.reply_to) || '').trim();
   const rep = String(b.summary || (isObj(b.payload) && b.payload.prompt) || '');
   // 2026-11-29 — 본문 머리에 비서 이름표가 있으면 그 비서(답장 여부와 상관없이).
-  //  키투(`keyring2`)는 비서 열쇠가 없어 마스터 키로 쏘고 source 를 비우는데, `@전체 [키투] …`·`@pi1 [키투 보고 / 오더 답장] …`
+  //  열쇠 없이 마스터 키로 쏘는 비서는 source 를 비우는데, `@전체 [큐투] …`·`@pi1 [큐투 보고 / 오더 답장] …`
   //  같은 이름표만이 자기를 밝히는 표시다. 예전 규칙은 머리가 곧바로 `[` 일 때만 읽어 이 모양들을 다 놓쳤다.
   const lead = qqLeadLabelAi_(rep);
   if (lead) return lead;
@@ -4793,7 +4796,7 @@ function qqSourceFor_(body, ctx) {
 //   · 원글의 결과칸이 비어 있으면 `↩ 답장 <id>` 를 적는다. 그 비서가 나중에 queue_done 으로 결과를 주면 바꿔 준다.
 //
 //  2026-11-30 — 발신자가 원글 주인과 달라도 닫는다(사용자 승인 "응 그렇게하고").
-//   왜: 한 사람이 두 계정(cue/cue2 · vooy/vooy2 · keyring/keyring2)을 쓰고, 총괄(pi1)이 대신 답하는 일이 잦다.
+//   왜: 한 사람이 두 계정(cue/cue2 · vooy/vooy2 · muse/muse2)을 쓰고, 총괄(pi1)이 대신 답하는 일이 잦다.
 //       그때 원글이 PENDING 으로 남아 대기 건수·'가장 오래된 대기'를 계속 부풀렸다(11/26 뷔투 미답 건).
 //       답장이 접수됐다는 것은 '누군가 그 말을 처리했다'는 뜻이므로, 주인이 아니어도 닫되 결과칸에 누가 닫았는지
 //       남긴다(`↩ 답장 <id> · 대리 <by>`). 이미 다른 비서가 집은(claimed_by) 오더라면 그 점유 기록은 덮지 않는다.
@@ -5085,7 +5088,7 @@ function approvalDecide(body) {
 
 // ── 🤝 협업 요청 자동 할 일 · 이름 · 어사이드 판정 (2026-11-27) ─────────────
 const QQ_COLLAB_MAX = 3;
-/** id → 부르는 이름(큐투·뷔투·키투 확정 호칭 먼저, 다음 명부) */
+/** id → 부르는 이름(큐투·뷔투·뮤투 확정 호칭 먼저, 다음 명부) */
 function qqAgentName_(id) {
   const k = qqLow_(id);
   if (QQ_SECONDARY[k]) return QQ_SECONDARY[k][0];
@@ -5416,7 +5419,7 @@ function queueReassign(body, trusted) {
 //  읽기 전용 · GET 으로도 열린다(비서가 자기 밀린 일을 볼 때도 쓴다).
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_brief_order>
-const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook', 'bird'];
+const QQ_BRIEF_ORDER = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'notebook', 'bird'];
 // </AGENTS_SYNC:qq_brief_order>
 const QQ_BRIEF_TEXT = 160;
 // 내용 없이 '받았다'만 말하는 답장 — 오늘 보낸 말 중 몇 개가 이런지 센다(회의실 소음 지표).
@@ -5632,14 +5635,14 @@ function queueBrief(body) {
 //   · no_check    — 주기 확인 비서가 3시간 넘게 받은편지함을 안 열었는데 2시간 넘은 안 읽은 말이 있다(= 멈춤)
 //   · undelivered — 2시간 넘게 아무도 가져가지 않은 말이 있다(웹훅 비서가 안 깨어남 포함)
 //   · not_acting  — 가져가고(✓) 2시간 넘게 접수(👀·🔧)도 답도 없다(= 확인만 하고 안 함)
-//  대신할 비서: 같은 사람의 다른 계정(큐↔큐투 · 부이↔뷔투 · 키링↔키투 · 뮤원↔뮤투)이 멀쩡하면 그쪽,
-//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣·안티(Antigravity)·제미니(gemini2)는 쌍둥이가 없어 이 규칙만 탄다.
+//  대신할 비서: 같은 사람의 다른 계정(큐↔큐투 · 부이↔뷔투 · 뮤원↔뮤투 · 피원↔피투)이 멀쩡하면 그쪽,
+//  없으면 QQ_RELAY 순서로 일감(load)이 적은 비서. 클로드 듀엣·안티(Antigravity)·제미니(gemini2)·키링·버드(bird)는 쌍둥이가 없어 이 규칙만 탄다.
 //              아니면 멈추지 않은 비서 중 일감(load)이 가장 적은 비서(총괄·노트북 제외).
 // ═══════════════════════════════════════════════════════════════
 const QQ_STALL_MIN = 120;              // 미전달·접수 없음 기준(분) — 브리핑 빨강(2시간)과 같다
 const QQ_NOCHECK_MIN = 180;            // 주기 확인이 끊겼다고 볼 기준(분)
 // 2026-12-14 지휘 구조 확정(레이 님 19:10) — 피원(pi1)·피투(pi2)도 쌍둥이로: 한쪽이 멈추면 다른 쪽이 이어받는다(지휘 대신).
-const QQ_TWIN = { cue: 'cue2', cue2: 'cue', vooy: 'vooy2', vooy2: 'vooy', keyring: 'keyring2', keyring2: 'keyring', muse: 'muse2', muse2: 'muse', pi1: 'pi2', pi2: 'pi1' };
+const QQ_TWIN = { cue: 'cue2', cue2: 'cue', vooy: 'vooy2', vooy2: 'vooy', muse: 'muse2', muse2: 'muse', pi1: 'pi2', pi2: 'pi1' };
 function qqAgeMin_(v, nowMs) {
   const t = Date.parse(String(v == null ? '' : v));
   return isFinite(t) ? Math.max(0, Math.round((nowMs - t) / 60000)) : -1;
@@ -5776,7 +5779,8 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 // ═══════════════════════════════════════════════════════════════
 // 🔁 한도 인계 릴레이 (2026-12-03, 레이 님 "각 AI 하루 한도가 끝나면 권한을 다음 사람에게 · 피원→피투→큐→큐투 순서 · 한도 없으면 대답도 안 하니까")
 //
-//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 키투 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 안티(Antigravity) → 제미니(gemini2). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 안티(Antigravity) → 제미니(gemini2). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  2026-12-17 키투(keyring2)는 레이 님 결정으로 명단에서 빠졌다 — 그 자리는 키링이 이어받는다.
 //  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣·안티(Antigravity) · 2026-12-16 제미니(gemini2)는 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
 //  · 소진 판정: 오늘(04:00 리셋 이후) 보고된 사용량이 QQ_OUT_PCT(3%) 이하이거나 status 가 out·limit. 어제 보고는 무시 → 리셋되면 자동 복귀.
 //    한도가 0이면 그 비서는 말도 못 하므로, 본인 보고가 없어도 동료가 usage_report {id:<그 비서>, pct:0, status:'out'} 로 대신 알릴 수 있다.
@@ -5785,7 +5789,7 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 //    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_relay>
-const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:qq_relay>
 const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
 const QQ_SWEEP_MAX = 5;
@@ -6135,7 +6139,7 @@ function queueEnqueue(body) {
   // 2026-11-26 — 오더를 낸 화면·비서도 "끝나면 보고를 남기라"는 규칙을 응답에서 바로 본다.
   if (res && res.ok) res.report_rule = QQ_REPORT_RULE;
   // 2026-12-02 — 답장인데 발신자가 portal 로 남았으면 그 자리에서 알린다.
-  //  실측 Q-20261202-221012-xwzi(키투 답장): 본문이 `[키투]` 이름표로 시작하지 않아 source=portal 로 남았고,
+  //  실측 Q-20261202-221012-xwzi(큐투 답장): 본문이 `[큐투]` 이름표로 시작하지 않아 source=portal 로 남았고,
   //  그래서 qqCloseOnReply_ 가 원글(Q-20261202-220236-ohy8)을 닫지 못해 다른 비서 눈에는 '가장 오래된 미확인'이 됐다.
   //  서버는 주인을 임의로 정해 닫지 않는다(레이 님이 직접 쓴 답장과 구분할 수 없다) — 대신 보낸 쪽이 바로 알게 한다.
   if (res && res.ok && !res.duplicate && res.item && res.item.source === 'portal' && QQ_SOURCE_TRACE &&

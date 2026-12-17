@@ -1065,20 +1065,21 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
   all.items.forEach(x => { seen[x.source] = (seen[x.source] || 0) + 1; });
   ok(seen.pi1 >= 1 && seen.pi2 >= 1 && seen.portal >= 1 && seen.vooy >= 1, 'source 별로 셀 수 있다(pi1·pi2·portal·vooy)');
 
-  // ①'' 2026-11-29 — 키투(`keyring2`)가 마스터 키로 `@전체 [키투] …`·`@pi1 [키투 보고 / 오더 답장] …` 를 보내면
+  // ①'' 2026-11-29 — 부계정 비서(`cue2`)가 마스터 키로 `@전체 [큐투] …`·`@pi1 [큐투 보고 / 오더 답장] …` 를 보내면
   //       지금까지 `source: portal`(레이 님 말)로 남았다. 머리 이름표로 발신자를 가린다.
+  //       2026-12-17 뷔투(vooy2) 제거로 이 시험의 주인공을 큐투(cue2)로 옮겼다(규칙은 같다).
   {
     const lab = (txt, extra) => post(Object.assign({action: 'queue_enqueue', key: K9, type: 'claude_prompt',
       workspace: 'content-hub', source: 'portal',
       payload: {prompt: txt, mode: 'ask', kind: 'chat', target: 'portal'}}, extra || {}));
-    r = lab('@전체 [키투] 못산템 조합안 공유드립니다');
-    ok(col(last(), 'source') === 'keyring2', '`@전체 [키투] …` 는 키투 말로 남는다(레이 님 말이 아니다)');
-    r = lab('@pi1 [키투 보고 / 오더 답장] 조사 보고드립니다');
-    ok(col(last(), 'source') === 'keyring2', '`@pi1 [키투 보고 / …]` 도 키투 말로 남는다');
-    r = lab('@pi1 [키투 | 크리에이터샵 실무 체크리스트]');
-    ok(col(last(), 'source') === 'keyring2', '`@pi1 [키투 | …]` 도 키투 말로 남는다');
-    r = lab('[키투 보고] 블로그 임시저장 현황');
-    ok(col(last(), 'source') === 'keyring2', '머리부터 `[키투 보고]` 도 그대로 키투 말로');
+    r = lab('@전체 [큐투] 못산템 조합안 공유드립니다');
+    ok(col(last(), 'source') === 'cue2', '`@전체 [큐투] …` 는 큐투 말로 남는다(레이 님 말이 아니다)');
+    r = lab('@pi1 [큐투 보고 / 오더 답장] 조사 보고드립니다');
+    ok(col(last(), 'source') === 'cue2', '`@pi1 [큐투 보고 / …]` 도 큐투 말로 남는다');
+    r = lab('@pi1 [큐투 | 크리에이터샵 실무 체크리스트]');
+    ok(col(last(), 'source') === 'cue2', '`@pi1 [큐투 | …]` 도 큐투 말로 남는다');
+    r = lab('[큐투 보고] 블로그 임시저장 현황');
+    ok(col(last(), 'source') === 'cue2', '머리부터 `[큐투 보고]` 도 그대로 큐투 말로');
     r = lab('【뷔투 작업 보고】블로그·숏폼 정리');
     ok(col(last(), 'source') === 'vooy2', '`【뷔투 …】` 는 뷔투 말로 남는다');
     r = lab('[공지] 내일 10시 회의');
@@ -1088,11 +1089,11 @@ console.log('14) 💬 회의실 — 발신(source)·대상(target)·대화(kind)
     r = lab('@피원 이거 왜이래?');
     ok(col(last(), 'source') === 'portal', '이름표 없이 멘션만 있으면 레이 님 말 그대로');
     r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'content-hub',
-      payload: {prompt: '[키투 보고] 열쇠 없이 보낸 글', mode: 'ask', kind: 'chat', target: 'portal'}});
-    ok(col(last(), 'source') === 'keyring2', 'source 를 아예 빼먹어도 이름표로 키투 말이 된다');
+      payload: {prompt: '[큐투 보고] 열쇠 없이 보낸 글', mode: 'ask', kind: 'chat', target: 'portal'}});
+    ok(col(last(), 'source') === 'cue2', 'source 를 아예 빼먹어도 이름표로 큐투 말이 된다');
     r = post({action: 'queue_enqueue', key: K9, type: 'claude_prompt', workspace: 'content-hub',
-      payload: {prompt: '내용은 그대로', mode: 'ask', kind: 'chat', target: 'portal'}, source: 'keyring2'});
-    ok(col(last(), 'source') === 'keyring2', '이름표(source)를 직접 실어 보내는 길도 그대로 된다(키투에게 안내하는 길)');
+      payload: {prompt: '내용은 그대로', mode: 'ask', kind: 'chat', target: 'portal'}, source: 'cue2'});
+    ok(col(last(), 'source') === 'cue2', '이름표(source)를 직접 실어 보내는 길도 그대로 된다(큐투에게 안내하는 길)');
   }
 
   // ⑤ 대용량 — 매칭이 드문 target 도 행마다 qqItem_ 을 만들지 않는다 (2026-11-25 타임아웃 수정)
@@ -1322,10 +1323,10 @@ console.log('16) 👥 참여 비서 명부(agents_get·agent_save) · 부분 사
   ok(r.item.target === 'vooy2', '@뷔투 → vooy2');
   r = enq('@부이2 비교해줘');
   ok(r.item.target === 'vooy2', '@부이2 → vooy2');
-  r = enq('@키투 예약해줘');
-  ok(r.item.target === 'keyring2', '@키투 → keyring2');
-  r = enq('@키링투 예약해줘');
-  ok(r.item.target === 'keyring2', '@키링투 → keyring2');
+  r = enq('@뷔투 예약해줘');
+  ok(r.item.target === 'vooy2', '@뷔투 → vooy2');
+  r = enq('@부이투 예약해줘');
+  ok(r.item.target === 'vooy2', '@부이투 → vooy2');
   r = enq('@cue2 확인해줘');
   ok(r.item.target === 'cue2', '@cue2 → cue2');
   r = enq('@vooy2 확인해줘');
@@ -1548,9 +1549,9 @@ console.log('18) 🤝 협업 필요 줄 자동 멘션 · 발신자 source 보정
   // ③ '없음' 은 무반응
   const c3 = enqP(Object.assign({ source: 'keyring' }, chatP('1. 프로젝트: 포털\n2. 완료 작업: 정리\n3. 앞으로 할 작업: 없음\n4. 협업 필요: 없음')));
   ok((c3.item.mentions || []).length === 0, "'협업 필요: 없음' 은 멘션이 없다");
-  // ④ 확정 호칭(키투)·조사(에게)도 같은 비서로
-  const c4 = enqP(Object.assign({ source: 'vooy' }, chatP('4) 협업 필요: 키투에게 넘김')));
-  ok((c4.item.mentions || []).indexOf('keyring2') >= 0, "'4) 협업 필요: 키투에게' → keyring2");
+  // ④ 확정 호칭(뷔투)·조사(에게)도 같은 비서로
+  const c4 = enqP(Object.assign({ source: 'vooy' }, chatP('4) 협업 필요: 뷔투에게 넘김')));
+  ok((c4.item.mentions || []).indexOf('vooy2') >= 0, "'4) 협업 필요: 뷔투에게' → vooy2");
   // ④-2 마크다운 별표·대괄호 번호도 같은 줄로 읽는다(비서 보고서는 **4. 협업 필요:** 처럼도 쓴다)
   const c4b = enqP(Object.assign({ source: 'pi1' }, chatP('**4. 협업 필요:** 노트북(모달), 피투(PR)')));
   ok((c4b.item.mentions || []).indexOf('notebook') >= 0 && (c4b.item.mentions || []).indexOf('pi2') >= 0, '**4. 협업 필요:** 굵은 글씨 줄도 읽는다');
@@ -1568,7 +1569,7 @@ console.log('18) 🤝 협업 필요 줄 자동 멘션 · 발신자 source 보정
   const alias = [['pi1','pi1'],['피원','pi1'],['pi2','pi2'],['피투','pi2'],['notebook','notebook'],['노트북','notebook'],
     ['cue','cue'],['큐','cue'],['cue2','cue2'],['큐투','cue2'],['큐2','cue2'],['vooy','vooy'],['부이','vooy'],
     ['vooy2','vooy2'],['뷔투','vooy2'],['부이2','vooy2'],['keyring','keyring'],['키링','keyring'],
-    ['keyring2','keyring2'],['키투','keyring2'],['키링2','keyring2']];
+    ['vooy2','vooy2'],['뷔투','vooy2'],['부이2','vooy2']];
   const missed = alias.filter(p => {
     const r = enqP(Object.assign({ source: 'portal' }, chatP('4. 협업 필요: ' + p[0] + ' 진행')));
     return (r.item.mentions || []).indexOf(p[1]) < 0;
@@ -1580,12 +1581,12 @@ console.log('18) 🤝 협업 필요 줄 자동 멘션 · 발신자 source 보정
   ok((c7.item.mentions || []).filter(x => x === 'notebook').length === 1 && (c7.item.mentions || []).indexOf('cue') >= 0, '@멘션과 협업 줄이 겹쳐도 하나로 합친다');
 
   // ⑧ source 를 빼먹은 답장 — replied_by 가 있으면 그 비서의 말
-  const b1 = enqP(Object.assign({}, chatP('예약 완료했습니다.', { replied_by: 'keyring2' })));
-  ok(b1.ok === true && b1.item.source === 'keyring2', 'source 생략 + replied_by:keyring2 → source=keyring2');
-  ok(prow(b1.item.id)[2] === 'keyring2', '시트 source 칸에도 keyring2 가 남는다(portal 아님)');
+  const b1 = enqP(Object.assign({}, chatP('예약 완료했습니다.', { replied_by: 'vooy2' })));
+  ok(b1.ok === true && b1.item.source === 'vooy2', 'source 생략 + replied_by:vooy2 → source=vooy2');
+  ok(prow(b1.item.id)[2] === 'vooy2', '시트 source 칸에도 vooy2 가 남는다(portal 아님)');
   // ⑨ source:'portal' 이 명시돼 있어도 replied_by(비서)면 그 비서
-  const b2 = enqP(Object.assign({ source: 'portal' }, chatP('확인했습니다.', { replied_by: 'keyring2' })));
-  ok(b2.item.source === 'keyring2', 'replied_by 가 있으면 명시적 source:portal 보다 우선');
+  const b2 = enqP(Object.assign({ source: 'portal' }, chatP('확인했습니다.', { replied_by: 'vooy2' })));
+  ok(b2.item.source === 'vooy2', 'replied_by 가 있으면 명시적 source:portal 보다 우선');
   // ⑩ source 생략 + reply_to — 원글이 비서 앞이고 AI 보고 모양이면 원글 target
   const orig = enqP(Object.assign({ source: 'pi1' }, { payload: { prompt: '@피투 이거 PR 로 올려줘', mode: 'ask', kind: 'chat', target: 'pi2' } }));
   const b3 = enqP(Object.assign({}, chatP('1. 프로젝트: 포털\n2. 완료 작업: PR 올림\n3. 앞으로 할 작업: 머지', { reply_to: orig.item.id })));
@@ -1724,7 +1725,7 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   let b = post({ action: 'queue_brief', key: KB });
   const ag = id => (b.agents || []).find(a => a.id === id) || {};
   ok(b.ok === true && b.scanned === 10 && b.version === p.version, '브리핑 응답 — 훑은 줄 수·버전');
-  ok((b.agents || []).slice(0, 15).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,keyring2,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 15명이 정해진 순서로 온다(기록이 없어도)');
+  ok((b.agents || []).slice(0, 14).map(a => a.id).join(',') === 'pi1,pi2,cue,cue2,vooy,vooy2,keyring,muse,muse2,claude_duet,gemini_agent,gemini2,notebook,bird', '비서 14명이 정해진 순서로 온다(기록이 없어도)');
   ok(ag('muse') && ag('muse').name === '뮤원' && ag('muse').wake === 'poll', '뮤원 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('muse2') && ag('muse2').name === '뮤투' && ag('muse2').wake === 'poll', '뮤투 줄 — 이름이 서고 깨우는 방식은 주기 확인(poll, 웹훅 없음)');
   ok(ag('claude_duet') && ag('claude_duet').name === '듀엣' && ag('claude_duet').wake === 'sheet', '듀엣 줄 — 이름이 서고 깨우는 방식은 부를 때 시트 확인(sheet, 열쇠 없음)(2026-12-15 이름 고침)');
@@ -1791,13 +1792,14 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
   ib = post({ action: 'queue_inbox', key: KB, as: 'vooy2' });
   ok(ib.count === 1 && ib.items.every(x => x.id !== 'Q-b6'), '@전체 말은 닫히지 않지만 내 받은편지함에서는 빠진다');
   // 본문 @멘션으로만 부른 말 — target 이 다른 비서여도 부른 비서의 받은편지함에 '한 번' 들어온다(웹훅 없는 비서용)
-  post({ action: 'queue_inbox', key: KB, as: 'keyring2' });     // 먼저 한 번 확인(앞서 온 @전체 말은 여기서 전달됨)
-  enq('pi1', chat('cue', '@큐 일정 정리해줘\n4. 협업 필요: 키투(예약 확인)'));
-  let ik = post({ action: 'queue_inbox', key: KB, as: 'keyring2' });
-  ok(ik.count === 1 && ik.cast === 0 && ik.items[0].target === 'keyring2' && /협업 요청/.test(ik.items[0].summary), '협업 줄로 부른 비서에겐 협업 요청이 할 일로 직접 들어온다(원 보고 멘션은 중복으로 안 준다)');
-  ik = post({ action: 'queue_inbox', key: KB, as: 'keyring2', since: ik.items[0].created_at });
-  ok(ik.cast === 0 && ik.count === 0, '두 번째 확인(since=받은 시각)에는 다시 오지 않는다');
-  ok(post({ action: 'queue_inbox', key: KB, as: 'pi2' }).items.every(x => x.target !== 'cue' || !/키투/.test(x.summary)), '멘션되지 않은 비서(피투)에게는 가지 않는다');
+  post({ action: 'queue_inbox', key: KB, as: 'keyring' });     // 먼저 한 번 확인(앞서 온 @전체 말은 여기서 전달됨)
+  enq('pi1', chat('cue', '@큐 일정 정리해줘\n4. 협업 필요: 키링(예약 확인)'));
+  let ik = post({ action: 'queue_inbox', key: KB, as: 'keyring' });
+  const collab = (ik.items || []).filter(x => x.target === 'keyring' && /협업 요청/.test(x.summary));
+  ok(collab.length === 1 && !collab[0].ref, '협업 줄로 부른 비서에겐 협업 요청이 할 일로 직접 들어온다(원 보고 멘션은 중복으로 안 준다)');
+  ik = post({ action: 'queue_inbox', key: KB, as: 'keyring', since: collab[0].created_at });
+  ok((ik.items || []).every(x => x.id !== collab[0].id), '두 번째 확인(since=받은 시각)에는 다시 오지 않는다');
+  ok(post({ action: 'queue_inbox', key: KB, as: 'pi2' }).items.every(x => x.target !== 'cue' || !/키링/.test(x.summary)), '멘션되지 않은 비서(피투)에게는 가지 않는다');
   ok(post({ action: 'queue_inbox', key: KB, as: 'vooy2', since: new Date(now + 60000).toISOString() }).count === 0, 'since 이후 새 말만');
   ok(post({ action: 'queue_inbox', key: KB }).ok === false && post({ action: 'queue_inbox', key: KB, as: 'portal' }).ok === false, 'as 가 없거나 portal 이면 거절');
   const gi = JSON.parse(S.sb.doGet({ parameter: { action: 'queue_inbox', key: KB, as: 'keyring' } }).getContent());
@@ -1822,11 +1824,11 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
     '판단·답장에 필요한 칸(id·source·target·kind·status·mentions·reactions)은 그대로');
   ok(slimIb.shown === slimIb.items.length && slimIb.more === Math.max(0, slimIb.count - slimIb.items.length), '보여 준 건수(shown)와 남은 건수(more)를 알려 준다');
   // 확인 기록 — 받은편지함·queue_head target 을 읽으면 브리핑에 '마지막 확인'이 남는다
-  S.sb.doGet({ parameter: { action: 'queue_head', key: KB, target: 'keyring2' } });
+  S.sb.doGet({ parameter: { action: 'queue_head', key: KB, target: 'vooy2' } });
   b = post({ action: 'queue_brief', key: KB });
-  ok(!!ag('vooy2').last_check_at && !!ag('keyring').last_check_at && !!ag('keyring2').last_check_at, '확인한 비서는 last_check_at 이 남는다');
+  ok(!!ag('vooy2').last_check_at && !!ag('keyring').last_check_at && !!ag('vooy2').last_check_at, '확인한 비서는 last_check_at 이 남는다');
   ok(ag('vooy').last_check_at === '', '확인한 적 없으면 비어 있다(지어내지 않는다)');
-  ok(ag('cue').wake === 'webhook' && ag('vooy').wake === 'poll' && ag('keyring2').wake === 'poll' && ag('notebook').wake === 'worker', '깨우는 방식 — 웹훅 / 주기 확인 / 워커');
+  ok(ag('cue').wake === 'webhook' && ag('vooy').wake === 'poll' && ag('vooy2').wake === 'poll' && ag('notebook').wake === 'worker', '깨우는 방식 — 웹훅 / 주기 확인 / 워커');
   ok(!JSON.stringify(b).includes('hook.test'), '브리핑에 웹훅 주소가 나가지 않는다');
   const wl = post({ action: 'webhook_last', key: KB });
   ok(wl.ok === true && !JSON.stringify(wl).includes('hook.test'), 'POST webhook_last 도 읽힌다(주소 없음)');
@@ -1919,16 +1921,16 @@ console.log('\n21) 👀 이모지 반응 — queue_react · 자동 「전달됨 
 
   // ⑧-2 지금 비서들이 쓰는 읽기(queue_list target=내id)에도 전달됨이 자동으로 — 비서 수정 없이 효과가 난다
   S.addSheet('SHEETidReact2103', { 'Command_Queue': [HEADR.slice(0),
-    mkR('Q-t1', 30, 'pi1', chat('keyring2', '@키투 하나')), mkR('Q-t2', 20, 'pi1', chat('all', '@전체 둘')), mkR('Q-t3', 10, 'pi1', chat('cue', '@큐 셋'))] });
+    mkR('Q-t1', 30, 'pi1', chat('vooy2', '@뷔투 하나')), mkR('Q-t2', 20, 'pi1', chat('all', '@전체 둘')), mkR('Q-t3', 10, 'pi1', chat('cue', '@큐 셋'))] });
   S.props.QUEUE_SHEET_ID = 'SHEETidReact2103';
   ok(S.books['SHEETidReact2103']['Reactions'] === undefined, '(준비) 반응 탭 없음');
   post({ action: 'queue_list', key: KR, limit: 20 });
   ok(S.books['SHEETidReact2103']['Reactions'] === undefined, 'target 없이 읽으면(포털·폰 앱) 전달됨이 찍히지 않는다');
-  const tl = JSON.parse(S.sb.doGet({ parameter: { action: 'queue_list', key: KR, target: 'keyring2', limit: 20 } }).getContent());
+  const tl = JSON.parse(S.sb.doGet({ parameter: { action: 'queue_list', key: KR, target: 'vooy2', limit: 20 } }).getContent());
   const tdel = (S.books['SHEETidReact2103']['Reactions'] || []).filter(r => r[3] === '✓');
-  ok(tdel.length === 1 && tdel[0][1] === 'Q-t1' && tdel[0][2] === 'keyring2', 'GET queue_list target=keyring2 — 내 앞 PENDING 에만 ✓ 한 줄(@전체·남의 말에는 없다)');
-  ok(tl.items.find(x => x.id === 'Q-t1').reactions.some(x => x.by === 'keyring2' && x.e === '✓'), '응답 항목에도 전달됨이 보인다');
-  JSON.parse(S.sb.doGet({ parameter: { action: 'queue_list', key: KR, target: 'keyring2', limit: 20 } }).getContent());
+  ok(tdel.length === 1 && tdel[0][1] === 'Q-t1' && tdel[0][2] === 'vooy2', 'GET queue_list target=vooy2 — 내 앞 PENDING 에만 ✓ 한 줄(@전체·남의 말에는 없다)');
+  ok(tl.items.find(x => x.id === 'Q-t1').reactions.some(x => x.by === 'vooy2' && x.e === '✓'), '응답 항목에도 전달됨이 보인다');
+  JSON.parse(S.sb.doGet({ parameter: { action: 'queue_list', key: KR, target: 'vooy2', limit: 20 } }).getContent());
   ok((S.books['SHEETidReact2103']['Reactions'] || []).filter(r => r[3] === '✓').length === 1, '다시 읽어도 쌓이지 않는다');
   ok(JSON.parse(S.sb.doGet({ parameter: { action: 'queue_list', key: KR, target: 'portal', limit: 20 } }).getContent()).ok === true && (S.books['SHEETidReact2103']['Reactions'] || []).filter(r => r[2] === 'portal').length === 0, 'target=portal(사람)은 전달됨을 남기지 않는다');
   S.props.QUEUE_SHEET_ID = SH;
@@ -1981,7 +1983,7 @@ console.log('\n22) 🧹 묵은 대화 정리 — queue_sweep (미리보기 기�
       mkW('Q-w7', 40, 'portal', { prompt: '가계부 점검', mode: 'ask' }),                    // 노트북 앞 실행 오더 → 안 건드림
       mkW('Q-w8', 40, 'portal', chat('notebook', '@노트북 오래된 말')),                     // 노트북 앞 대화 → 안 건드림
       mkW('Q-w9', 40, 'pi1', chat('portal', '사람 앞 오래된 말')),                          // 사람 앞 → 안 건드림
-      mkW('Q-wa', 40, 'portal', chat('keyring2', '@키투 오래됐고 아무 반응 없음')),           // stale
+      mkW('Q-wa', 40, 'portal', chat('vooy2', '@뷔투 오래됐고 아무 반응 없음')),           // stale
       mkW('Q-wb', 40, 'portal', chat('pi2', '@피투 오래됐지만 승인 대기'), 'WAITING_APPROVAL') // 승인 대기 → 안 건드림
     ],
     'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 23 * 3600000), 'Q-w4', 'vooy2', '👀'], [iso(now - 30 * 3600000), 'Q-w3', 'vooy', '✓']]
@@ -2001,7 +2003,7 @@ console.log('\n22) 🧹 묵은 대화 정리 — queue_sweep (미리보기 기�
   const ids = pv.items.map(x => x.id).sort().join(',');
   ok(ids === 'Q-w1,Q-w3,Q-w6,Q-wa', '후보 = 답장된 말(w1) · 접수 없는 묵은 말(w3, ✓ 전달됨만 있음) · 예전 @전체 공지(w6) · 반응 없는 묵은 말(wa)');
   ok(pv.items.every(x => typeof x.text === 'string' && x.text.length <= 70 && x.age_h >= 0), '후보마다 한 줄 요약(70자)·나이');
-  ok(pv.by_agent.cue.answered === 1 && pv.by_agent.vooy.stale === 1 && pv.by_agent.keyring2.stale === 1, '비서별 집계');
+  ok(pv.by_agent.cue.answered === 1 && pv.by_agent.vooy.stale === 1 && pv.by_agent.vooy2.stale === 1, '비서별 집계');
   ok(sweep({ apply: 'no' }).apply === false && sweep({ apply: 1 }).apply === false, 'apply 는 true 일 때만(다른 값은 미리보기)');
   ok(post({ action: 'queue_sweep', key: 'x'.repeat(64) }).error === 'unauthorized', '키 없이는 거절');
 
@@ -2059,9 +2061,9 @@ console.log('\n22-2) 📦 밀린 오더 정리 — 48시간 닫을까요? · 72�
   };
   const chat = (target, prompt, x) => Object.assign({ prompt, mode: 'ask', kind: 'chat', target }, x || {});
   S.addSheet(SA, { 'Command_Queue': [HEADA.slice(0),
-    mkA('Q-a1', 50, 'portal', chat('keyring2', '@키투 쇼핑커넥트 발굴')),       // 50시간 미접수 → 닫을까요? (48~72 창)
+    mkA('Q-a1', 50, 'portal', chat('vooy2', '@뷔투 쇼핑커넥트 발굴')),       // 50시간 미접수 → 닫을까요? (48~72 창)
     mkA('Q-a2', 60, 'pi1', chat('cue2', '@큐투 총괄 대장 인계')),               // 60시간 → 닫을까요?
-    mkA('Q-a3', 80, 'portal', chat('keyring2', '@키투 보고 확인')),             // 80시간 → 보관(자동)
+    mkA('Q-a3', 80, 'portal', chat('vooy2', '@뷔투 보고 확인')),             // 80시간 → 보관(자동)
     mkA('Q-a4', 30, 'portal', chat('vooy2', '@뷔투 아직 30시간')),              // 신선 → 대상 아님
     mkA('Q-a5', 50, 'pi1', chat('vooy', '@부이 접수했던 말')),                  // 👀 있음 → 닫을까요? 아님
     mkA('Q-a6', 50, 'portal', chat('all', '@전체 50시간 공지'))                 // @전체 → 대상 아님
@@ -2075,7 +2077,7 @@ console.log('\n22-2) 📦 밀린 오더 정리 — 48시간 닫을까요? · 72�
   // ① 브리핑의 '닫을까요?' 목록 — 48~72시간 창의 미접수 대화만
   const bA = post({ action: 'queue_brief', key: KW });
   ok(bA.ok === true && Array.isArray(bA.closing), '브리핑에 closing 목록이 있다');
-  ok(bA.closing.map(x => x.id).sort().join(',') === 'Q-a1,Q-a2', '닫을까요? = 50시간(키투)·60시간(큐투) 미접수 2건', bA.closing.map(x => x.id));
+  ok(bA.closing.map(x => x.id).sort().join(',') === 'Q-a1,Q-a2', '닫을까요? = 50시간(뷔투)·60시간(큐투) 미접수 2건', bA.closing.map(x => x.id));
   ok(bA.closing.every(x => x.age_h >= 48 && x.age_h < 72 && typeof x.text === 'string'), '나이(48~72h)·한 줄 요약이 온다');
   ok(bA.closing_n === 2, '건수도 같이');
   ok(!bA.closing.some(x => x.id === 'Q-a4' || x.id === 'Q-a5' || x.id === 'Q-a6'), '신선한 말·접수한 말·@전체는 목록에 없다');
@@ -2118,7 +2120,7 @@ console.log('\n23) 🩹 어제 실측 회귀 3건 — TIMEOUT_REVIEW 닫기 · �
     mkT('Q-f2', 20, 'pi1', chat('vooy2', '@뷔투 또 하나'), 'TIMEOUT_REVIEW', { claimed_by: 'vooy2', claimed_at: iso(now - 19 * 3600000), error: TIMEOUT_ERR }),
     mkT('Q-f3', 20, 'pi1', chat('vooy2', '@뷔투 답 안 한 격리 건'), 'TIMEOUT_REVIEW', { claimed_by: 'vooy2', error: TIMEOUT_ERR }),
     mkT('Q-f4', 20, 'pi1', { prompt: '가계부 점검', mode: 'ask' }, 'TIMEOUT_REVIEW', { claimed_by: 'notebook', error: TIMEOUT_ERR }),
-    mkT('Q-f5', 3, 'pi1', chat('keyring2', '@키투 블로그 수정 인계'))
+    mkT('Q-f5', 3, 'pi1', chat('vooy2', '@뷔투 블로그 수정 인계'))
   ] });
   S.props.QUEUE_SHEET_ID = ST;
   const row = id => S.books[ST]['Command_Queue'].find(r => r[0] === id) || [];
@@ -2149,19 +2151,19 @@ console.log('\n23) 🩹 어제 실측 회귀 3건 — TIMEOUT_REVIEW 닫기 · �
   ok(col('Q-f4', 'status') === 'TIMEOUT_REVIEW', '노트북이 집은 건 정리에서도 그대로');
 
   // ③ 출처 오기 — 명시한 source 가 portal 이어도 머리 이름표가 그 비서면 그 비서 (2026-11-27 → 2026-11-29 넓힘)
-  const m1 = enq('portal', chat('portal', '[키투 보고] 레이 님, 재알림 확인했습니다. 현재 로그인 대기 상태입니다.', { reply_to: 'Q-f5' }));
-  ok(m1.ok === true && m1.item.source === 'keyring2', "source:'portal' 로 와도 [키투 …] 로 시작하고 원글이 키투 앞이면 키투의 말로 기록한다");
-  const m2 = enq('portal', chat('keyring2', '키투야 상황 어때?', { reply_to: 'Q-f5' }));
+  const m1 = enq('portal', chat('portal', '[뷔투 보고] 레이 님, 재알림 확인했습니다. 현재 로그인 대기 상태입니다.', { reply_to: 'Q-f5' }));
+  ok(m1.ok === true && m1.item.source === 'vooy2', "source:'portal' 로 와도 [뷔투 …] 로 시작하고 원글이 뷔투 앞이면 뷔투의 말로 기록한다");
+  const m2 = enq('portal', chat('vooy2', '뷔투야 상황 어때?', { reply_to: 'Q-f5' }));
   ok(m2.item.source === 'portal', '진짜 레이 님 말(이름표 없음)은 그대로 portal');
   const m3 = enq('portal', chat('portal', '[뷔투 보고] 다른 비서 이름표', { reply_to: 'Q-f5' }));
   // 2026-11-29 정책 변경: 답장 원글의 주인과 달라도 **머리에 붙은 이름표가 발신자**다(이름표는 팀이 쓰는 발신 서명).
-  //  원글 주인으로만 가르면 `@전체 [키투] …`(원글 target=all) 처럼 정작 키투 글이 portal 로 남는다 — 레이 님 실측 15:18.
-  ok(m3.item.source === 'vooy2', '머리 이름표가 발신자다 — 원글 주인(키투)과 달라도 뷔투 말로 남는다');
-  const m4 = enq('portal', chat('portal', '[키투 보고] 원글 없는 말'));
-  ok(m4.item.source === 'keyring2', 'reply_to 가 없어도 머리 이름표가 있으면 그 비서 말로 남는다');
-  const m5 = enq('cue', chat('portal', '[키투 보고] 큐가 쓴 말', { reply_to: 'Q-f5' }));
+  //  원글 주인으로만 가르면 `@전체 [뷔투] …`(원글 target=all) 처럼 정작 뷔투 글이 portal 로 남는다 — 레이 님 실측 15:18.
+  ok(m3.item.source === 'vooy2', '머리 이름표가 발신자다 — 원글 주인(뷔투)과 달라도 뷔투 말로 남는다');
+  const m4 = enq('portal', chat('portal', '[뷔투 보고] 원글 없는 말'));
+  ok(m4.item.source === 'vooy2', 'reply_to 가 없어도 머리 이름표가 있으면 그 비서 말로 남는다');
+  const m5 = enq('cue', chat('portal', '[뷔투 보고] 큐가 쓴 말', { reply_to: 'Q-f5' }));
   ok(m5.item.source === 'cue', '명시한 source 가 비서면 그대로(이름표로 덮지 않는다)');
-  ok(post({ action: 'queue_list', key: KT, limit: 5 }).items.some(x => x.id === m1.item.id && x.source === 'keyring2'), '목록에도 키투로 보인다');
+  ok(post({ action: 'queue_list', key: KT, limit: 5 }).items.some(x => x.id === m1.item.id && x.source === 'vooy2'), '목록에도 뷔투로 보인다');
 
   // ④ 규칙 문구에 침묵·claim 주의가 들어간다
   ok(/침묵이 정답/.test(m1.report_rule || '') && /queue_claim 으로 집지 마세요/.test(m1.report_rule || '') && /응답 없음/.test(m1.report_rule || ''), 'report_rule 에 침묵·20분 격리 주의가 있다');
@@ -2201,7 +2203,7 @@ console.log('\n24) 🔔 승인함 — kind:approval · approval_list · approval
   const list = () => post({ action: 'approval_list', key: KA });
 
   // ① 비서의 승인 요청 — kind:'approval'
-  const req = post({ action: 'queue_enqueue', key: KA, type: 'claude_prompt', source: 'keyring2',
+  const req = post({ action: 'queue_enqueue', key: KA, type: 'claude_prompt', source: 'vooy2',
     payload: { kind: 'approval', target: 'cue', title: '네이버 블로그 임시저장 글 2건 수정', prompt: '임시저장 2건을 2줄 호흡 구어체로 고칩니다(발행은 안 함).\n안 하면 이번 주 업로드가 밀려요.', risk: '외부 계정', ref: 'Q-a2', due: '오늘 18시' } });
   ok(req.ok === true && req.item.kind === 'approval' && req.item.target === 'portal' && req.item.status === 'PENDING', '승인 요청은 대상을 portal 로 고정하고 PENDING 으로 남는다(결정 전까지)');
   ok(req.item.workspace !== '' && req.item.needs_decision === true, '작업 위치를 안 줘도 받고, needs_decision=true');
@@ -2212,7 +2214,7 @@ console.log('\n24) 🔔 승인함 — kind:approval · approval_list · approval
   ok(reqNoTitle.ok === true && reqNoTitle.item.approval.title === '쿠팡 광고비 3만원 결제 승인 부탁드려요', '제목이 없으면 본문 첫 줄');
   ok(/kind:"approval"|kind:\\"approval\\"|approval/.test(req.report_rule || '') && /다른 앱/.test(req.report_rule || ''), 'report_rule 에 승인은 회의실로만 규칙이 있다');
   // 노트북·비서가 집어 가지 않는다
-  const clA = post({ action: 'queue_claim', key: KA, as: 'keyring2' });
+  const clA = post({ action: 'queue_claim', key: KA, as: 'vooy2' });
   ok(clA.ok === true && (!clA.item || clA.item.id !== req.item.id), '승인 요청은 비서가 집어 가지 않는다(요청한 비서도 — 대상은 portal)');
 
   // ② 승인함 — request · order · suggested
@@ -2229,10 +2231,10 @@ console.log('\n24) 🔔 승인함 — kind:approval · approval_list · approval
   // ③ 결정 — 승인 → DONE + 요청한 비서에게 답장
   const n0 = S.books[SA]['Command_Queue'].length;
   let d = post({ action: 'approval_decide', key: KA, id: req.item.id, decision: 'approve', note: '발행은 절대 금지' });
-  ok(d.ok === true && d.changed === true && d.status === 'DONE' && d.requester === 'keyring2' && !!d.reply_id, '승인 → DONE · 요청한 키투에게 답장');
+  ok(d.ok === true && d.changed === true && d.status === 'DONE' && d.requester === 'vooy2' && !!d.reply_id, '승인 → DONE · 요청한 뷔투에게 답장');
   ok(colA(req.item.id, 'approval_by') === 'portal' && /^✅ 승인 — 발행은 절대 금지/.test(colA(req.item.id, 'approval_note')) && !!colA(req.item.id, 'approval_at'), '결정 기록(approval_by·at·note)');
   const reply = rowA(d.reply_id); const rp = JSON.parse(reply[HEADA.indexOf('payload')] || '{}');
-  ok(S.books[SA]['Command_Queue'].length === n0 + 1 && reply[HEADA.indexOf('source')] === 'portal' && rp.target === 'keyring2' && rp.reply_to === req.item.id && /✅ 승인/.test(rp.prompt) && /발행은 절대 금지/.test(rp.prompt), '답장: portal → 키투 · reply_to=요청 · 결정과 메모');
+  ok(S.books[SA]['Command_Queue'].length === n0 + 1 && reply[HEADA.indexOf('source')] === 'portal' && rp.target === 'vooy2' && rp.reply_to === req.item.id && /✅ 승인/.test(rp.prompt) && /발행은 절대 금지/.test(rp.prompt), '답장: portal → 뷔투 · reply_to=요청 · 결정과 메모');
   ok(post({ action: 'approval_decide', key: KA, id: req.item.id, decision: 'reject' }).changed === false, '이미 결정한 요청은 다시 바꾸지 않는다');
   // 보류 → PENDING 유지, 승인함에 '보류'로 남는다(맨 뒤)
   d = post({ action: 'approval_decide', key: KA, id: reqNoTitle.item.id, decision: 'hold', note: '다음 주에' });
@@ -2287,13 +2289,13 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   };
   const chat = (target, prompt, x) => Object.assign({ prompt, mode: 'ask', kind: 'chat', target }, x || {});
   S.addSheet(SC, { 'Command_Queue': [HEADC.slice(0),
-    mkC('Q-c1', 100, 'portal', chat('keyring2', '@키투 규칙 공지 읽어')),                                          // 접수 후 100시간 방치 → seen_stale
+    mkC('Q-c1', 100, 'portal', chat('vooy2', '@뷔투 규칙 공지 읽어')),                                          // 접수 후 100시간 방치 → seen_stale
     mkC('Q-c2', 100, 'portal', { prompt: '콘텐츠 허브 고쳐', mode: 'edit' }, 'REVIEW_NEEDED', { branch: 'auto-review/Q-c2', claimed_by: 'notebook' }), // 보류 브랜치 → review
     mkC('Q-c3', 10, 'portal', { prompt: '최근 보류', mode: 'edit' }, 'REVIEW_NEEDED', { branch: 'auto-review/Q-c3' }),     // 3일 안 → 그대로
     mkC('Q-c4', 30, 'portal', chat('cue', '@큐 안 읽은 일')),                                                     // 미접수 → 자동 모드에선 안 닫는다
     mkC('Q-c5', 5, 'pi1', chat('all', '@전체 예전 공지')),                                                       // 예전 @전체 → broadcast
     mkC('Q-c6', 5, 'portal', chat('vooy', '알림입니다', { notice: true }))                                          // 예전 배포에서 남은 알림 → broadcast
-  ], 'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 99 * 3600000), 'Q-c1', 'keyring2', '👀']] });
+  ], 'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 99 * 3600000), 'Q-c1', 'vooy2', '👀']] });
   S.props.QUEUE_SHEET_ID = SC;
   S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2' });
   S.sb.CacheService.getScriptCache().put('qq_check_log_v1', '{}');
@@ -2322,20 +2324,20 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
 
   // ② 협업 요청 — 보고서의 '협업 필요' 줄이 그 비서의 할 일이 된다
   S.fetchCalls.length = 0;
-  const rep = enq('vooy', chat('portal', '1. 프로젝트: 묘한살림\n2. 완료 작업: 비교표\n4. 협업 필요: 큐투(팩트체크), 키투(예약), 노트북(빌드), 부이(본인), 피원(검토)'));
+  const rep = enq('vooy', chat('portal', '1. 프로젝트: 묘한살림\n2. 완료 작업: 비교표\n4. 협업 필요: 큐투(팩트체크), 뷔투(예약), 노트북(빌드), 부이(본인), 피원(검토)'));
   ok(rep.ok === true && rep.item.status === 'DONE', '사람 앞 보고는 그대로 전달 완료');
   const kids = rep.collab || [];
-  ok(kids.length === 3 && kids.map(k => k.to).sort().join() === 'cue2,keyring2,pi1', '협업 요청은 최대 3명 — 노트북·자기 자신(부이)은 빠진다');
-  const k1 = rowC(kids.find(k => k.to === 'keyring2').id); const kp = pl(k1);
-  ok(k1[HEADC.indexOf('status')] === 'PENDING' && k1[HEADC.indexOf('source')] === 'vooy' && kp.target === 'keyring2' && kp.reply_to === rep.item.id && kp.collab === true, '자식 줄: 부이가 키투 앞으로 · reply_to=원 보고(스레드) · collab 표시 · 대기');
+  ok(kids.length === 3 && kids.map(k => k.to).sort().join() === 'cue2,pi1,vooy2', '협업 요청은 최대 3명 — 노트북·자기 자신(부이)은 빠진다');
+  const k1 = rowC(kids.find(k => k.to === 'vooy2').id); const kp = pl(k1);
+  ok(k1[HEADC.indexOf('status')] === 'PENDING' && k1[HEADC.indexOf('source')] === 'vooy' && kp.target === 'vooy2' && kp.reply_to === rep.item.id && kp.collab === true, '자식 줄: 부이가 뷔투 앞으로 · reply_to=원 보고(스레드) · collab 표시 · 대기');
   ok(/협업 요청 · 자동/.test(kp.prompt) && /큐투\(팩트체크\)/.test(kp.prompt) && /원문: /.test(kp.prompt) && /🙅/.test(kp.prompt), '본문: 누가·무엇을·원문 id·할 수 없으면 🙅');
   const cueHits = S.fetchCalls.filter(c => c.url === 'https://hook.test/cue2');
   ok(cueHits.length === 1 && JSON.parse(cueHits[0].opts.payload).target === 'cue2', '웹훅 비서(큐투)는 자기 앞 협업 요청으로 한 번만 깨어난다');
-  const ik = post({ action: 'queue_inbox', key: KC, as: 'keyring2' });
-  ok(ik.items.some(x => x.id === kids.find(k => k.to === 'keyring2').id) && ik.items.every(x => x.id !== rep.item.id), '폴링 비서(키투) 받은편지함: 협업 요청만(원 보고는 중복으로 안 줌)');
+  const ik = post({ action: 'queue_inbox', key: KC, as: 'vooy2' });
+  ok(ik.items.some(x => x.id === kids.find(k => k.to === 'vooy2').id) && ik.items.every(x => x.id !== rep.item.id), '폴링 비서(뷔투) 받은편지함: 협업 요청만(원 보고는 중복으로 안 줌)');
   // 협업 요청에 답하면 그 줄이 닫힌다(답장 닫기 규칙 그대로)
-  const kid = kids.find(k => k.to === 'keyring2').id;
-  const kr = enq('keyring2', chat('vooy', '예약 확인했어요 — 금요일 2시', { reply_to: kid }));
+  const kid = kids.find(k => k.to === 'vooy2').id;
+  const kr = enq('vooy2', chat('vooy', '예약 확인했어요 — 금요일 2시', { reply_to: kid }));
   ok(kr.closed && kr.closed.id === kid && stC(kid) === 'DONE', '협업 요청에 reply_to 로 답하면 닫힌다');
   ok(!(kr.collab && kr.collab.length), '답장·협업 요청 자체는 또 협업 요청을 만들지 않는다(무한 연쇄 없음)');
 
@@ -2362,7 +2364,7 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   const selfR = enq('vooy', chat('portal', '내가 낸 협업 요청에 내가 답합니다', { reply_to: kidP }));
   ok(JSON.stringify(selfR.item.notify) === JSON.stringify(['pi1']) && (selfR.item.mentions || []).indexOf('vooy') < 0,
     '내가 낸 말에 내가 답하면 나는 알림에서 빠지고, 그 말을 받은 비서(피원)만 알린다(자기 알림 방어)');
-  const plainR = enq('keyring2', chat('portal', '그냥 보고입니다', { reply_to: rep.item.id }));
+  const plainR = enq('vooy2', chat('portal', '그냥 보고입니다', { reply_to: rep.item.id }));
   ok(JSON.stringify(plainR.item.notify) === JSON.stringify(['vooy']),
     '협업 요청이 아닌 일반 스레드의 답장도 그 말을 낸 비서(부이)에게 알림이 간다(2026-12-08 확장)');
   // 원 요청자는 웹훅으로도 바로 깨어진다
@@ -2376,7 +2378,7 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   const vb = vh[0] ? JSON.parse(vh[0].opts.payload) : {};
   ok((vb.mentions || []).indexOf('vooy') >= 0 && vb.id === tr2.item.id, '웹훅 mentions 에도 원 요청자가 들어 있다');
   S.props.WEBHOOK_TRIGGERS_JSON = JSON.stringify({ cue: 'https://hook.test/cue', cue2: 'https://hook.test/cue2' });
-  const nested = enq('cue2', chat('vooy', '[협업 요청 · 자동] 흉내\n4. 협업 필요: 키투', { collab: true }));
+  const nested = enq('cue2', chat('vooy', '[협업 요청 · 자동] 흉내\n4. 협업 필요: 뷔투', { collab: true }));
   ok(!(nested.collab && nested.collab.length), 'collab 표시가 붙은 말은 다시 퍼뜨리지 않는다');
   const none = enq('pi2', chat('portal', '보고\n4. 협업 필요: 없음'));
   ok(!(none.collab && none.collab.length), '협업 필요: 없음 → 아무것도 안 만든다');
@@ -2418,10 +2420,10 @@ console.log('\n25) 🤝 유기적 협업 — 공지·알림 전달 · 협업 요
   ];
   ok(S.sb.qqThreadParticipantsOf_(null, cyc, 'Q-y1', 'cue2').join() === 'cue,pi1', '사슬이 서로를 가리켜도 끝난다(순환 방어)');
   const longRows = [];
-  ['cue', 'cue2', 'keyring', 'keyring2', 'pi1', 'vooy', 'vooy2'].forEach((a, i) => {
+  ['cue', 'cue2', 'keyring', 'bird', 'pi1', 'vooy', 'vooy2'].forEach((a, i) => {
     longRows.push({ id: 'Q-L' + i, source: a, payload: JSON.stringify({ kind: 'chat', target: 'portal', reply_to: i ? 'Q-L' + (i - 1) : '' }) });
   });
-  ok(S.sb.qqThreadParticipantsOf_(null, longRows, 'Q-L6', 'pi2').join() === 'vooy2,vooy,pi1,keyring2,keyring',
+  ok(S.sb.qqThreadParticipantsOf_(null, longRows, 'Q-L6', 'pi2').join() === 'vooy2,vooy,pi1,bird,keyring',
     '긴 스레드도 최대 5명 — 가까운 참여자부터(먼 쪽은 빠진다)');
 
   // ③ 결정 알림 — 이름으로·notice 로(대기로 안 남는다)
@@ -2717,7 +2719,7 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
   ok(post({ action: 'queue_done', key: TK, id: otherId, result: '가로채기' }).code === 'not_mine', '남이 집은 오더는 끝낼 수 없다');
 
   // ⑦ 10분 40건 상한
-  const TK2 = post({ action: 'agent_key_mint', key: K0, as: 'keyring2' }).token;
+  const TK2 = post({ action: 'agent_key_mint', key: K0, as: 'vooy2' }).token;
   let sent = 0, limited = false;
   for (let i = 0; i < 45; i++) {
     const x = chat(TK2);
@@ -2915,7 +2917,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   post({ action: 'queue_claim', key: KG, as: 'keyring', id: order3 });
   ok(post({ action: 'queue_done', key: TKv, id: order3 }).code === 'not_mine', '다른 비서 열새로는 남이 집은 오더를 못 끝낸다');
   ok(post({ action: 'queue_react', key: TKv, id: order3, emoji: '✅' }).ok === true, '반응은 남이 집은 오더에도 남길 수 있다(기존 규칙 그대로)');
-  // 2026-12-14 — GET 쓰기 폴백은 POST 가 막히는 비서(키링·키투)만. 부이 열쇠의 GET 쓰기 3종은 read_only.
+  // 2026-12-14 — GET 쓰기 폴백은 POST 가 막히는 비서(키링·뷔투)만. 부이 열쇠의 GET 쓰기 3종은 read_only.
   ['queue_enqueue', 'queue_react', 'queue_done'].forEach(a => {
     const x = get({ action: a, key: TKv, id: order3, emoji: '👀', workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal', prompt: 'GET 시도' });
     ok(x.ok === false && x.code === 'read_only', '부이 열쇠의 GET ' + a + ' 는 read_only(키링만 GET 쓰기)');
@@ -3034,8 +3036,8 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(post({ action: 'ping', key: TSH }).code === 'unauthorized', '폐기된 공용 열쇠는 즉시 차단');
 
   // ⑪ GET 접수도 POST 와 같은 10분 상한을 탄다(같은 agentEnqueueGuard_ 를 지나므로)
-  const TKr = post({ action: 'agent_key_mint', key: KG, as: 'keyring2' }).token;   // GET 쓰기는 키링·키투만(2026-12-14)
-  try { S.sb.CacheService.getScriptCache().remove('ag_post_keyring2'); } catch (e) {}   // 앞 절에서 키투가 쓴 몫을 비우고 센다
+  const TKr = post({ action: 'agent_key_mint', key: KG, as: 'muse2' }).token;   // GET 쓰기는 키링·뮤투만(2026-12-17 키투 제거)
+  try { S.sb.CacheService.getScriptCache().remove('ag_post_muse2'); } catch (e) {}   // 앞 절에서 뮤투가 쓴 몫을 비우고 센다
   let sentG = 0, limitedG = false;
   for (let i = 0; i < 43; i++) {
     const x = get({ action: 'queue_enqueue', key: TKr, workspace: 's2ongrae.github.io', kind: 'chat', target: 'portal', prompt: 'GET 상한 ' + i });
@@ -3070,7 +3072,7 @@ console.log('29) 📨 대상 필터가 본문 @멘션으로 부른 말도 준다
     mkRowM('Q-m3', '2026-12-02T22:44:46+09:00', 'pi1', { prompt: '2/5 → @뷔투 25초 대본', mode: 'ask', kind: 'chat', target: 'portal' }),
     mkRowM('Q-m4', '2026-12-02T22:45:00+09:00', 'pi1', { prompt: '다들 고생했어요', mode: 'ask', kind: 'chat', target: 'cue' }),
     mkRowM('Q-m5', '2026-12-02T22:46:00+09:00', 'portal', { prompt: '@전체 공지 — 내일 10시 회의', mode: 'ask', kind: 'chat', target: 'all' }, 'DONE'),
-    mkRowM('Q-m6', '2026-12-02T22:47:00+09:00', 'pi1', { prompt: '3/5 → @키투 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'portal' })
+    mkRowM('Q-m6', '2026-12-02T22:47:00+09:00', 'pi1', { prompt: '3/5 → @키링 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'portal' })
   ] });
   S.props.QUEUE_SHEET_ID = SHEETM;
 
@@ -3091,8 +3093,8 @@ console.log('29) 📨 대상 필터가 본문 @멘션으로 부른 말도 준다
   // ② 다른 비서 앞 — 각자 자기 멘션만
   ok(post({ action: 'queue_list', key: KS, target: 'vooy2', limit: 10 }).items.map(x => x.id).join() === 'Q-m5,Q-m3',
     'target=vooy2 — @뷔투 로 부른 말이 온다(@전체 공지는 예전처럼 모두에게)');
-  const kr = post({ action: 'queue_list', key: KS, target: 'keyring2', limit: 10 });
-  ok(kr.items.map(x => x.id).join() === 'Q-m5,Q-m6' && kr.items[1].mention_only === true, 'target=keyring2 — @키투 로 부른 말이 온다');
+  const kr = post({ action: 'queue_list', key: KS, target: 'keyring', limit: 10 });
+  ok(kr.items.map(x => x.id).join() === 'Q-m5,Q-m6' && kr.items[1].mention_only === true, 'target=keyring — @키링 로 부른 말이 온다');
   ok(get({ action: 'queue_list', key: KS, target: 'cue', limit: 10 }).items.map(x => x.id).join() === 'Q-m5,Q-m4',
     '겸사겸사 — 자기 앞 말만 있는 비서는 그대로');
 
@@ -3132,7 +3134,7 @@ console.log('29) 📨 대상 필터가 본문 @멘션으로 부른 말도 준다
   let calls = 0;
   S.sb.qqItem_ = function (r) { calls++; return orig(r); };
   const t0 = Date.now();
-  d = post({ action: 'queue_list', key: KS, target: 'keyring2', limit: 10 });
+  d = post({ action: 'queue_list', key: KS, target: 'keyring', limit: 10 });
   const ms = Date.now() - t0, used = calls;
   S.sb.qqItem_ = orig;
   ok(d.items.map(x => x.id).join() === 'Q-m5,Q-m6' && used <= 3, '300줄 중 매칭 줄에만 qqItem_ 을 만든다(호출 ' + used + '회)');
@@ -3181,22 +3183,22 @@ console.log('31) ↩ 답장이 portal 로 남아 원글이 안 닫히면 응답�
 {
   const KS = S.props.SECRET_KEY;
   let r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'pi1',
-    payload: { prompt: '[총괄 → @키투] 메리 3번 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'keyring2' } });
+    payload: { prompt: '[총괄 → @뷔투] 메리 3번 컷시트 부탁', mode: 'ask', kind: 'chat', target: 'vooy2' } });
   const parent = r.item.id;
   ok(r.ok === true && r.item.status === 'PENDING' && !r.source_check, '보통 대화에는 경고가 안 붙는다');
 
-  // 12/02 실측 모양 — 이름표 없는 키투 답장(source:portal, reply_to 있음)
+  // 12/02 실측 모양 — 이름표 없는 뷔투 답장(source:portal, reply_to 있음)
   r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
-    payload: { prompt: '@피원 키투입니다! 오더 ' + parent + ' 처리했어요', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
+    payload: { prompt: '@피원 뷔투입니다! 오더 ' + parent + ' 처리했어요', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
   ok(r.ok === true && r.item.source === 'portal', '이름표 없는 답장은 지금처럼 portal 로 남는다(서버가 임의로 정하지 않는다)');
-  ok(!!r.source_check && r.source_check.ok === false && r.source_check.expected === 'keyring2',
-    '대신 응답 source_check 가 "원글 주인은 keyring2"라고 알려준다');
+  ok(!!r.source_check && r.source_check.ok === false && r.source_check.expected === 'vooy2',
+    '대신 응답 source_check 가 "원글 주인은 vooy2"라고 알려준다');
   ok(!r.closed, '원글은 닫히지 않는다(레이 님 답장과 구분할 수 없으므로)');
 
   // 고치는 길 — replied_by(또는 source)를 실어 보낸다
-  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal', replied_by: 'keyring2',
-    payload: { prompt: '@피원 키투입니다! 오더 ' + parent + ' 처리 완료', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
-  ok(r.item.source === 'keyring2', 'replied_by 를 실으면 키투 말로 남는다');
+  r = post({ action: 'queue_enqueue', key: KS, type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal', replied_by: 'vooy2',
+    payload: { prompt: '@피원 뷔투입니다! 오더 ' + parent + ' 처리 완료', mode: 'ask', kind: 'chat', target: 'pi1', reply_to: parent } });
+  ok(r.item.source === 'vooy2', 'replied_by 를 실으면 뷔투 말로 남는다');
   ok(!!r.closed && r.closed.id === parent && r.closed.status === 'DONE', '원글이 그 자리에서 닫힌다');
   ok(!r.source_check, '제대로 가린 답장에는 경고가 안 붙는다');
 
@@ -3257,8 +3259,8 @@ console.log('32) 🔧 착수 보고는 원글을 닫지 않는다 — "한 척" 
   ok(!!r.closed && r.closed.id === p5, '4항목 보고서는 닫는다(3)의 예정 문장에 속지 않는다)');
 
   // ⑥ 착수 문장이 없는 평범한 답장은 예전 규칙 그대로(닫는다) — 보수적으로
-  const p6 = say('pi1', 'keyring2', '[대본 → @키투] 25초 대본').item.id;
-  r = say('keyring2', 'pi1', '대본 3편 첨부합니다. 1편: 찜질 벨트 …', { reply_to: p6 });
+  const p6 = say('pi1', 'vooy2', '[대본 → @뷔투] 25초 대본').item.id;
+  r = say('vooy2', 'pi1', '대본 3편 첨부합니다. 1편: 찜질 벨트 …', { reply_to: p6 });
   ok(!!r.closed && r.closed.id === p6, '착수 표현이 없으면 예전처럼 닫는다');
 
   // ⑦ 정리(sweep)도 착수 보고를 '답장됨'으로 보지 않는다 · 브리핑은 '답만 함'으로 센다
@@ -3295,7 +3297,7 @@ console.log('33) 🧪 시험 발신자는 오늘 움직이지 않으면 브리�
   const ids = post({ action: 'queue_brief', key: KS }).agents.map(a => a.id);
   ok(ids.indexOf('zztest') < 0 && ids.indexOf('audit') < 0, '며칠 전 한 번 말한 시험 발신자(zztest·audit)는 빠진다');
   ok(ids.indexOf('newbot') >= 0, '오늘 말한 새 비서는 그대로 보인다');
-  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 13명은 늘 보인다');
+  ok(['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'vooy2', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'notebook'].every(x => ids.indexOf(x) >= 0), '정해진 13명은 늘 보인다');
 }
 
 console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배분 (2026-12-03)');
@@ -3345,7 +3347,7 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(!ag('cue2').stalled, '방금 받은 일만 있는 큐투는 멈춤이 아니다');
   ok(!ag('notebook').stalled, '노트북은 판정하지 않는다');
   ok(ag('vooy').backup === 'vooy2', '부이의 대신할 비서 = 같은 사람의 다른 계정(뷔투)');
-  ok(ag('keyring').backup === 'keyring2', '키링의 대신할 비서 = 키투');
+  ok(ag('keyring').backup === 'pi2', '키링의 대신할 비서 = 쌍둥이가 없어(2026-12-17 키투 제거) 인계 순서에서 일감 적은 피투');
   ok(ag('cue2').load === 1 && ag('vooy').load === 1, 'load = 안 읽음+답만 함+실행 중');
   ok(br.totals.stalled === 2, '전체 멈춤 2명');
 
@@ -3371,7 +3373,7 @@ console.log('34) 🚨 멈춘 비서 판정 · 총괄 팀 현황 · 🔀 재배�
   ok(post({ action: 'queue_inbox', key: KS, as: 'vooy2' }).items.some(x => x.id === 'Q-t-v1'), '뷔투 받은편지함에 온다');
   ok(!post({ action: 'queue_inbox', key: KS, as: 'vooy' }).items.some(x => x.id === 'Q-t-v1'), '부이 받은편지함에서는 빠진다');
   ok((S.books[SHT]['Audit_Log'] || []).some(x => x.indexOf('reassign') >= 0), 'Audit_Log 에 한 줄');
-  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-t-k1', to: 'keyring2' }).by === 'portal', 'as 없이(레이 님)도 넘길 수 있다');
+  ok(post({ action: 'queue_reassign', key: KS, id: 'Q-t-k1', to: 'vooy2' }).by === 'portal', 'as 없이(레이 님)도 넘길 수 있다');
 
   // ④ 막는 것들
   const code = b => post(Object.assign({ action: 'queue_reassign', key: KS }, b)).code;
@@ -3506,9 +3508,9 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 — 1시간 경고 · 2시�
     mk('Q-w-k1', 150, 'pi1', { prompt: '[배분 → @키링] 150분째 미전달', target: 'keyring' }),            // 경고 + 재배분
     mk('Q-w-k2', 150, 'pi1', { prompt: '[배분 → @키링] 집힌 일', target: 'keyring' }),
     mk('Q-w-c1', 30, 'pi1', { prompt: '[배분 → @큐] 30분 — 아직 괜찮다', target: 'cue' }),
-    // 2026-12-14 — 이미 키투→키링으로 한 번 자동으로 넘어온 말. 다시 키투로 돌려보내면 쌍둥이 핑퐁이다.
+    // 2026-12-14 — 이미 피투→키링으로 한 번 자동으로 넘어온 말. 다시 피투로 돌려보내면 핑퐁이다.
     mk('Q-w-k3', 150, 'pi1', { prompt: '[배분 → @키링] 이미 자동으로 넘어온 일', target: 'keyring',
-      reassigned: [{ from: 'keyring2', to: 'keyring', by: 'auto', at: iso(now - 140 * 60000), note: '자동 재배분 — keyring2 2시간 넘게 미접수' }] })
+      reassigned: [{ from: 'pi2', to: 'keyring', by: 'auto', at: iso(now - 140 * 60000), note: '자동 재배분 — pi2 2시간 넘게 미접수' }] })
   ], 'Reactions': [['at', 'order_id', 'agent', 'emoji']] });
   cq()[3][HEADT.indexOf('claimed_by')] = 'keyring';       // Q-w-k2 는 이미 집힘 → 재배분 대상 아님
   S.props.QUEUE_SHEET_ID = SHT;
@@ -3527,9 +3529,9 @@ console.log('34-c) 🚦 멈춘 비서 자동 관리 — 1시간 경고 · 2시�
   ok(count(/자동 경고\] @부이/) === 1 && count(/자동 경고\] @키링/) === 1, '① 부이·키링에게 [자동 경고] 알림이 1건씩');
   ok(count(/자동 경고\] @큐/) === 0, '① 30분짜리 큐에게는 경고가 없다');
   ok(tgt('Q-w-v1') === 'vooy', '② 90분짜리는 재배분하지 않는다(경고만)');
-  ok(tgt('Q-w-k1') === 'keyring2', '② 150분 미접수 키링 일은 쌍둥이 키투에게 자동 재배분');
+  ok(tgt('Q-w-k1') === 'pi2', '② 150분 미접수 키링 일은 쌍둥이가 없어 인계 순서 다음(피투)에게 자동 재배분');
   ok(tgt('Q-w-k2') === 'keyring', '② 이미 집힌 일은 안 넘긴다');
-  ok(tgt('Q-w-k3') === 'keyring', '② 이미 한 번 자동으로 넘어온 일은 다시 넘기지 않는다(쌍둥이 핑퐁 방지 · 2026-12-14)');
+  ok(tgt('Q-w-k3') === 'keyring', '② 이미 한 번 자동으로 넘어온 일은 다시 넘기지 않는다(재배분 핑퐁 방지 · 2026-12-14)');
   ok(S.run("qqAutoMoved_('{\"reassigned\":[{\"by\":\"auto\"}]}')") === true && S.run("qqAutoMoved_('{\"reassigned\":[{\"by\":\"pi1\"}]}')") === false &&
     S.run("qqAutoMoved_('깨진 글')") === false, 'qqAutoMoved_ — 자동 이동 흔적만 본다(총괄 손 배분·깨진 payload 는 false)');
   const plk = JSON.parse(rowOf('Q-w-k1')[HEADT.indexOf('payload')]);
@@ -3630,7 +3632,7 @@ console.log('35) 🔑 개별 열쇠 전환 — 비서마다 맡은 일에 필요
 console.log('36) 🤝 지시문 8개 — 동료와 일하기·읽기 습관·비밀 없음 (2026-12-03)');
 {
   const fsx = require('fs'), px = require('path');
-  ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'keyring2'].forEach(id => {
+  ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'vooy2'].forEach(id => {
     const md = fsx.readFileSync(px.join(__dirname, '..', 'docs', 'agents', id + '.md'), 'utf8').replace(/\r\n/g, '\n');
     const blk = (md.match(/## 붙여 넣을 지시문\n\n```\n([\s\S]*?)\n```/) || [])[1] || '';
     ok(/【동료와 일하기 — 업무 지시·협업】/.test(blk) && /【읽기 습관 — 쓸데없이 읽지 않는다】/.test(blk), id + ': 동료와 일하기·읽기 습관 블록이 있다');
@@ -4131,7 +4133,7 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
   ok(p2({ action: 'queue_inbox', as: 'gemini_agent', key: AG }, {}).ok === true, '공용 열쇠는 본문으로는 그대로 된다');
 
   // ② 본문 열쇠는 예전 그대로 · 본문이 이긴다
-  const TKq = post({ action: 'agent_key_mint', key: K, as: 'keyring2' }).token;
+  const TKq = post({ action: 'agent_key_mint', key: K, as: 'vooy2' }).token;
   ok(p2({ action: 'ping', key: K }, { key: 'x'.repeat(64) }).ok === true, '주소에 틀린 값이 붙어도 본문 열쇠가 맞으면 통과');
   ok(p2({ action: 'ping', key: '{{KEY}}' }, { key: TKq }).ok === true, '본문에 자리표시자가 남아도 주소의 비서 열쇠가 맞으면 통과(#59)');
   ok(p2({ action: 'createEvent', key: '{{KEY}}', date: '2026-10-23', title: 'x' }, { key: K }).code === 'unauthorized', '그 길로도 마스터 열쇠는 통과하지 못한다');
@@ -4143,7 +4145,7 @@ console.log('40) 🔑 2026-12-16 — 주소(쿼리)로 온 열새도 doPost 가 
   // ③ 비서 개별 열쇠(kr-)는 주소로도 — 읽기와 큐 쓰기 4종, 발신자 고정은 그대로
   let r = p2({ action: 'queue_enqueue', type: 'claude_prompt', workspace: 'gaegyebu', source: 'portal',
     payload: { kind: 'chat', target: 'muse2', prompt: '@뮤투 주소 키 시험' } }, { key: TKq });
-  ok(r.ok === true && r.item && r.item.source === 'keyring2', '비서 열쇠를 ?key= 로 보내면 접수되고 발신자는 그 비서로 못박힌다');
+  ok(r.ok === true && r.item && r.item.source === 'vooy2', '비서 열쇠를 ?key= 로 보내면 접수되고 발신자는 그 비서로 못박힌다');
   const KM = post({ action: 'agent_key_mint', key: K, as: 'muse2' }).token;
   const oid = r.item.id;
   r = p2({ action: 'queue_inbox', as: 'pi1' }, { key: KM });

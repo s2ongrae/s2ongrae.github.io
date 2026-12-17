@@ -79,7 +79,7 @@ console.log('B-2) 📂 프로젝트 하위 폴더 — 플래너북·묘한살림
   ok(r.ok === true && r.folder === '플래너북', '플래너북 제목 → 플래너북 서랍', r);
   ok(!!sub('플래너북') && sub('플래너북').files.length === 1, '하위 폴더가 저절로 만들어지고 파일이 그 안에');
   // ② 묘한살림·위촉·생활
-  ok(post({ action: 'report_upload', key: K, name: '스마트스토어 상세페이지 점검.md', content: '상세페이지 점검 내용입니다 열두 글자', author: 'keyring2' }).folder === '묘한살림', '스마트스토어 → 묘한살림');
+  ok(post({ action: 'report_upload', key: K, name: '스마트스토어 상세페이지 점검.md', content: '상세페이지 점검 내용입니다 열두 글자', author: 'keyring' }).folder === '묘한살림', '스마트스토어 → 묘한살림');
   ok(post({ action: 'report_upload', key: K, name: '12월 파트너스 정산 대사.md', content: '정산 대사 결과 열두 글자 이상', author: 'pi2' }).folder === '위촉', '파트너스 → 위촉');
   ok(post({ action: 'report_upload', key: K, name: '보험 비교 요약.md', content: '보험 비교 결과 열두 글자 이상', author: 'vooy' }).folder === '생활', '보험 → 생활');
   // 🌉 2026-12-17 — 브리지 요청 문서([버드 요청])는 예약·스마트스토어 낱말이 있어도 뿌리에 둔다(버드·report_list 는 뿌리만 본다)
