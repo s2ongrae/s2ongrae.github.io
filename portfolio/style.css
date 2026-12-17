@@ -547,6 +547,14 @@ html:not(.has-js) .demo-panel:last-child { border-bottom: 0; }
   .funnel-row { grid-template-columns: 40px minmax(0, 1fr) 30px; gap: 8px; }
 }
 
+@media (max-width: 420px) {
+  /* 폰 폭에서는 데모 탭 세 개가 가로 스크롤 없이 다 보이게 줄인다. */
+  .demo-tabs { padding: 8px 6px; }
+  .demo-tab { height: 34px; padding: 0 9px; font-size: 12px; }
+  .demo-panels { padding: 14px 12px; }
+  .office-counts { gap: 4px 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
