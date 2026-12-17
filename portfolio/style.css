@@ -290,33 +290,179 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   border: 1px solid var(--line); color: var(--ink-2);
 }
 
-/* ── 만든 서비스 ── */
-.prods { display: grid; grid-template-columns: repeat(auto-fit, minmax(248px, 1fr)); gap: 14px; margin-top: 22px; }
-@media (min-width: 700px) {
-  /* 셋째 카드는 두 칸을 다 쓴다 (두 칸으로 접힐 때 마지막 하나가 비지 않게) */
-  .prods .prod:last-child:nth-child(odd) { grid-column: span 2; }
-}
-.prod {
-  display: flex; flex-direction: column; gap: 10px;
+/* ── 프로젝트 ── */
+.pj { display: grid; gap: 14px; margin-top: 24px; }
+.pj-card {
   border: 1px solid var(--line); border-radius: var(--r);
-  background: var(--surface); padding: 20px;
+  background: var(--surface); padding: clamp(18px, 2.6vw, 26px);
 }
-.prod-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.prod-top h3 { font-size: 16px; letter-spacing: -0.025em; }
+.pj-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pj-top h3 { font-size: 17px; letter-spacing: -0.03em; }
 .tag {
   flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em;
   color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px;
 }
-.prod p { font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
-.prod ul { list-style: none; display: grid; gap: 7px; margin-top: 2px; }
-.prod li {
-  display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 8px;
-  font-size: 12.8px; line-height: 1.6; color: var(--ink-2);
+.pj-lede { margin-top: 10px; font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
+.pj-metrics {
+  list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px; margin-top: 16px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
 }
-.prod li::before {
+.pj-metrics li { background: var(--surface-2); padding: 11px 12px; }
+.pj-metrics b {
+  display: block; font-size: clamp(15px, 2.2vw, 17px); font-weight: 800;
+  letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.pj-metrics span { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.pj-feat { list-style: none; display: grid; gap: 6px; margin-top: 16px; }
+.pj-feat li {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 8px;
+  font-size: 13.2px; line-height: 1.65; color: var(--ink-2);
+}
+.pj-feat li::before {
   content: ""; width: 4px; height: 4px; border-radius: 50%;
   background: var(--line-2); margin-top: 9px;
 }
+.pj-res {
+  margin-top: 14px; padding-left: 11px; border-left: 2px solid var(--gold);
+  font-size: 12.8px; font-weight: 600; line-height: 1.65; color: var(--ink);
+}
+.pj-res span {
+  display: inline-block; margin-right: 7px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--gold);
+}
+
+/* ── 직접 눌러 보는 데모 ── */
+.demo {
+  margin-top: 22px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--surface); overflow: hidden;
+}
+/* 자바스크립트가 없으면 탭과 버튼을 감추고 세 화면을 모두 펼쳐 보여 준다. */
+.demo-tabs {
+  display: none; gap: 4px; padding: 10px; border-bottom: 1px solid var(--line);
+  background: var(--surface-2); overflow-x: auto; scrollbar-width: none;
+}
+.has-js .demo-tabs { display: flex; }
+.demo-tabs::-webkit-scrollbar { display: none; }
+.demo-tab {
+  flex: none; height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+  letter-spacing: -0.01em; cursor: pointer;
+  transition: background-color .16s, color .16s, border-color .16s;
+}
+.demo-tab:hover { color: var(--ink); background: var(--paper); }
+.demo-tab[aria-selected="true"] { background: var(--surface); color: var(--accent); border-color: var(--line); }
+.demo-panels { padding: clamp(16px, 2.4vw, 22px); }
+html:not(.has-js) .demo-panel { padding: 6px 0 14px; border-bottom: 1px solid var(--line); }
+html:not(.has-js) .demo-panel:last-child { border-bottom: 0; }
+.demo-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+.has-js .demo-panel { display: none; }
+.has-js .demo-panel.is-on { display: block; }
+.demo-h { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.demo-sub { margin-top: 4px; font-size: 13px; line-height: 1.65; color: var(--muted); max-width: 62ch; }
+.demo-k { font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.demo-k em { font-style: normal; letter-spacing: -0.01em; text-transform: none; }
+.demo-actions { display: none; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.has-js .demo-actions { display: flex; }
+.demo-btn {
+  height: 40px; padding: 0 15px; border-radius: 9px; border: 1px solid var(--line-2);
+  background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: background-color .16s, border-color .16s, color .16s;
+}
+.demo-btn:hover { background: var(--surface-2); border-color: var(--muted); }
+.demo-btn:disabled { opacity: .45; cursor: default; }
+.demo-btn-main { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.demo-btn-main:hover { background: var(--ink-2); border-color: var(--ink-2); color: var(--paper); }
+.demo-btn-quiet { border-color: transparent; color: var(--muted); }
+.demo-foot { margin-top: 13px; font-size: 11.8px; line-height: 1.6; color: var(--muted); max-width: 62ch; }
+
+/* ① 비서실 관제 */
+.office-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 14px; margin-top: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.office-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.office-counts b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.office-live { font-size: 11px; font-weight: 600; color: var(--accent); }
+.office-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; margin-top: 14px; }
+.agents { list-style: none; margin-top: 6px; }
+.agent {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.agent:last-child { border-bottom: 0; }
+.agent-name { font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em; }
+.agent-state {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted);
+}
+.agent-state.is-doing { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
+.agent-state.is-done { border-color: var(--line-2); color: var(--gold); }
+.agent-role { grid-column: 1; font-size: 11.5px; color: var(--muted); }
+.agent-task { grid-column: 1; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.log { list-style: none; margin-top: 6px; display: grid; gap: 6px; }
+.log-line {
+  padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+  font-size: 12px; line-height: 1.55; color: var(--ink-2);
+}
+.log-line:first-child { color: var(--ink); border-left: 2px solid var(--accent); }
+
+/* ② 고객관리 화면 */
+.sales { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 18px; margin-top: 14px; }
+.sales-list ul { list-style: none; margin-top: 6px; display: grid; gap: 6px; }
+.client {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--paper); font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+  transition: border-color .16s, background-color .16s;
+}
+.client:hover { border-color: var(--line-2); background: var(--surface-2); }
+.client[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.client-name { font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em; }
+.client-state { font-size: 11px; color: var(--muted); }
+.client[aria-pressed="true"] .client-state { color: var(--accent); }
+.sales-detail { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--paper); }
+.sales-head { display: flex; align-items: center; gap: 10px; }
+.sales-name { font-size: 16px; font-weight: 800; letter-spacing: -0.03em; }
+.pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.sales-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.sales-meta dt { font-size: 10.5px; letter-spacing: 0.1em; color: var(--muted); }
+.sales-meta dd { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.sales-sum { margin-top: 12px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.sales-detail .demo-k { margin-top: 14px; }
+.sales-progress { margin-left: 8px; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.todo { list-style: none; display: grid; gap: 5px; margin-top: 6px; }
+.todo li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.todo input { flex: none; width: 15px; height: 15px; margin-top: 4px; accent-color: var(--accent); }
+.todo label { cursor: pointer; }
+.todo input:checked + label { color: var(--muted); text-decoration: line-through; }
+.sales-draft { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: 9px; background: var(--surface-2); }
+.sales-draft-body { margin-top: 4px; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+
+/* ③ 영업 성과 비교 */
+.seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.seg-btn {
+  height: 32px; padding: 0 13px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(21, 24, 30, .08); }
+.result-big { display: flex; align-items: baseline; gap: 9px; margin-top: 16px; }
+.result-big b { font-size: clamp(26px, 4vw, 34px); font-weight: 800; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.result-big span { font-size: 12px; color: var(--muted); }
+.funnel { display: grid; gap: 7px; margin-top: 14px; }
+.funnel-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 34px; align-items: center; gap: 10px; }
+.funnel-k { font-size: 11.5px; color: var(--muted); }
+.funnel-bar { display: block; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.funnel-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
+.funnel-v { font-size: 11.5px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.result-rows { list-style: none; margin-top: 16px; border-top: 1px solid var(--line); }
+.result-rows li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid var(--line);
+  font-size: 12.5px; color: var(--muted);
+}
+.result-rows b { font-weight: 600; color: var(--ink); text-align: right; }
 
 /* ── 일하는 방식 ── */
 .ways {
@@ -372,12 +518,15 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .flow-step { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .flow-k { padding-top: 0; }
   .flow-line { margin-left: 0; }
+  .office-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sales { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sales-list ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .client { flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 10px; }
 }
 
-@media (max-width: 560px) {
-  /* 좁은 화면에서는 메뉴를 4개로 줄인다. 6개면 마지막 항목이 잘린 채 보인다. */
-  .nav a:nth-child(2),
-  .nav a:nth-child(5) { display: none; }
+@media (max-width: 640px) {
+  /* 좁은 화면에서는 메뉴에서 둘을 덜어 낸다. 다섯 개면 가로 넘김 없이 들어간다. */
+  .nav a[data-compact="hide"] { display: none; }
 }
 
 @media (max-width: 520px) {
@@ -387,6 +536,10 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .statement { max-width: none; }
   .meta div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .meta dt { padding-top: 0; }
+  .pj-metrics li { padding: 9px 10px; }
+  .pj-metrics b { font-size: 15px; }
+  .sales-meta { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .funnel-row { grid-template-columns: 40px minmax(0, 1fr) 30px; gap: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -419,12 +572,24 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .lede { font-size: 10pt; max-width: none; }
   .stats { margin-top: 16px; }
   .sec, .contact { padding: 16px 0; border-top: 1px solid #ddd; }
-  .case, .prod, .tl-row { break-inside: avoid; }
+  .case, .pj-card, .tl-row { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
   .flow, .ways, .stats, .bar { break-inside: avoid; }
+  /* 데모는 탭과 버튼을 감추고 세 화면을 모두 펼쳐서 싣는다. */
+  .demo-tabs, .demo-actions { display: none !important; }
+  .has-js .demo-panel { display: block !important; }
+  .demo-panel { break-inside: avoid; }
+  .demo-panel + .demo-panel { margin-top: 14px; padding-top: 14px; border-top: 1px solid #ddd; }
+  .demo-h {
+    position: static; width: auto; height: auto; margin: 0 0 4px;
+    overflow: visible; clip: auto; white-space: normal; font-size: 11.5pt;
+  }
+  .log-line { background: #f4f4f4; color: #222; }
+  .funnel-bar { background: #eee; }
+  .funnel-bar i { background: #111; }
   .sec { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .sec-label { color: #555; }
-  .case, .prod, .flow, .stats, .ways { box-shadow: none; border-color: #ccc; }
+  .case, .flow, .stats, .ways, .pj-card, .demo, .sales-detail { box-shadow: none; border-color: #ccc; }
   .bar-track i, .chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar-track i:nth-child(1) { background: #111; }
   .bar-track i:nth-child(2) { background: #777; }

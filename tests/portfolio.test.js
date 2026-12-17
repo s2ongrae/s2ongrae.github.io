@@ -3,6 +3,7 @@
 //  · 팩트: 부업·실행하지 않은 일 금지, 수치는 어림수(끝자리 실측값 노출 금지)
 //  · 공개 저장소: 휴대전화·주소 금지, 이메일은 연락처 한 곳만(privacy-guard: allow 주석과 함께)
 //  · 화면: 반응형·테마·접근성 기본값, 외부 의존은 글꼴 하나
+//  · 데모: 프로젝트 절의 예시 화면은 모두 더미데이터·가명, 조작은 버튼 하나로, 자바스크립트가 없어도 글이 읽힌다
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -101,6 +102,45 @@ for (const id of ['record', 'work', 'cases', 'ai', 'how', 'about', 'contact']) o
   ok(hrefs.length >= 5, `메뉴 항목 ${hrefs.length}개`);
   ok(hrefs.every(h => html.includes(`id="${h}"`)), '메뉴가 가리키는 자리가 모두 있다');
 }
+
+console.log('H) 프로젝트·데모 — 눌러 볼 수 있는 예시 화면');
+ok(html.includes('id="projects"'), '프로젝트 마디가 있다');
+ok(/href="#projects"/.test(html), '위쪽 메뉴에서 프로젝트로 갈 수 있다');
+for (const k of ['office', 'sales', 'result']) {
+  ok(html.includes(`data-demo-tab="${k}"`), `탭 ${k} 이 있다`);
+  ok(new RegExp(`id="panel-${k}"[^>]*role="tabpanel"`).test(html), `패널 ${k} 가 tabpanel`);
+  ok(new RegExp(`aria-controls="panel-${k}"`).test(html), `탭 ${k} 가 자기 패널을 가리킨다`);
+  ok(new RegExp(`id="tab-${k}"`).test(html) && new RegExp(`aria-labelledby="tab-${k}"`).test(html), `패널 ${k} 에 이름표가 붙어 있다`);
+}
+{
+  const tabs = [...html.matchAll(/data-demo-tab="([a-z]+)"/g)].map(m => m[1]);
+  const panels = [...html.matchAll(/data-demo-panel="([a-z]+)"/g)].map(m => m[1]);
+  ok(tabs.length === 3 && tabs.join() === panels.join(), `탭과 패널이 1:1로 짝을 이룬다 (${tabs.join('·')})`);
+}
+ok(/<noscript>/.test(html), '자바스크립트가 꺼진 경우를 알린다');
+ok(text.includes('예시 데이터'), '이 이름·수치가 예시 데이터라고 밝힌다');
+ok(/aria-live="polite"/.test(html), '작업 기록이 화면 낭독기에 읽힌다');
+{
+  const btns = html.match(/<button[\s\S]*?>/g) || [];
+  ok(btns.length >= 8 && btns.every(b => /type="button"/.test(b)), `버튼 ${btns.length}개 모두 type=button`);
+}
+ok(!/onclick|onchange|onsubmit/.test(js), '데모 스크립트에 인라인 이벤트가 없다');
+ok(!/innerHTML|outerHTML|document\.write/.test(js), '데모 화면은 textContent 로만 만든다(주입 위험 없음)');
+ok(/prefers-reduced-motion/.test(js), '동작 줄이기 설정을 스크립트도 존중한다');
+ok(/aria-pressed/.test(js) && /aria-selected/.test(js), '눌린 상태를 스크린리더에 알린다');
+ok(/has-js/.test(js) && /\.has-js/.test(css), '자바스크립트가 없으면 탭·버튼을 감춘다');
+ok(/ArrowRight|ArrowLeft/.test(js), '탭을 방향키로도 옮길 수 있다');
+
+console.log('I) 데모 더미데이터 — 가명·안전한 수치');
+const jsText = js.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+for (const w of ['김민준', '박서연', '이도현']) ok(jsText.includes(w), `가명 예시: ${w}`);
+for (const w of BANNED) ok(!jsText.includes(w), `데모에도 금지 표현 없음: ${w}`);
+for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '체크리스트', '노션 AX']) {
+  ok(!jsText.includes(w), `데모에도 넣지 않은 것: ${w}`);
+}
+for (const s of ['1,239', '2,960', '1,012', '171.9', '34.1%', '21억 2,960']) ok(!jsText.includes(s), `데모에도 끝자리 실측값 없음: ${s}`);
+ok(!/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/.test(jsText), '데모 데이터에 휴대전화 번호 없음');
+ok(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/.test(jsText), '데모 데이터에 메일 주소 없음');
 
 console.log(`\n포트폴리오 페이지: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail ? 1 : 0);
