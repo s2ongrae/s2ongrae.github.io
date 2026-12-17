@@ -399,6 +399,8 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
 }
 
 /* ── 인쇄 · PDF 저장 ── */
+@page { margin: 16mm 14mm; }
+
 @media print {
   /* 어두운 화면으로 보고 있어도 종이에는 검은 글씨로 나가게 색을 되돌린다 */
   :root, html[data-theme="dark"] {
@@ -429,6 +431,8 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .tl-r span { color: #000; }
   .cta { display: none; }
   .contact .mail { margin-top: 10px; color: #000; text-decoration: underline; }
+  .foot { display: block; font-size: 9pt; }
+  .foot span { display: block; margin-top: 2px; }
   a { color: #000; text-decoration: none; }
   .contact a { text-decoration: underline; }
 }
