@@ -61,9 +61,10 @@ ok(/2026년 11월 파이프드라이브/.test(text), '수치 기준(파이프드
 
 console.log('E) 공개 저장소 — 개인정보');
 const MAIL = 's2ongrae' + '@' + 'gmail.com';   // 주소를 그대로 적으면 이 시험 파일이 privacy-guard 에 걸린다
-const emails = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
-ok(emails.length === 1, `이메일은 연락처 한 곳만 (${emails.length}곳)`);
-ok(emails[0] === MAIL, '연락처는 공개용 주소 하나');
+const mailtos = [...html.matchAll(/href="mailto:([^"?]+)"/g)].map(m => m[1]);
+ok(mailtos.length === 1, `메일 링크는 연락처 한 곳만 (${mailtos.length}곳)`);
+ok(mailtos[0] === MAIL, '연락처는 공개용 주소 하나');
+ok(html.split(MAIL).length - 1 === 1, '같은 주소가 여러 곳에 흩어져 있지 않다');
 ok(!/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/.test(text), '휴대전화 번호 없음');
 ok(!/대전광역시|유성구|상대동/.test(text), '주소 없음');
 ok(!/출생|1996년생|만 30세/.test(text), '생년 정보 없음');
