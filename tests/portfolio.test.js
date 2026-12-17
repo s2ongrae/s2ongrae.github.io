@@ -3,6 +3,7 @@
 //  · 팩트: 부업·실행하지 않은 일 금지, 수치는 어림수(끝자리 실측값 노출 금지)
 //  · 공개 저장소: 휴대전화·주소 금지, 이메일은 연락처 한 곳만(privacy-guard: allow 주석과 함께)
 //  · 화면: 반응형·테마·접근성 기본값, 외부 의존은 글꼴 하나
+//  · 데모: 프로젝트 절의 예시 화면은 모두 더미데이터·가명, 조작은 버튼 하나로, 자바스크립트가 없어도 글이 읽힌다
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -46,9 +47,24 @@ console.log('C) 팩트 — 하지 않은 일·부업은 넣지 않는다');
 for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '노션 AX', 'AX 3단계', '체크리스트']) {
   ok(!text.includes(w), `넣지 않은 것: ${w}`);
 }
-for (const w of ['레드윗', '파이프드라이브', '구노', '바우처', '플래너북', '가계부', '콘텐츠 허브']) {
+for (const w of ['레드윗', '파이프드라이브', '구노', '바우처']) {
   ok(text.includes(w), `사실로 확인된 것: ${w}`);
 }
+
+console.log('C-2) 레드윗 전용 — 개인 사이드·부업은 0건 (레이 님 지시 2026-12-17)');
+// 포트폴리오는 '레드윗에서 일한 것만' 보여 주는 페이지다. 개인 사이드 프로젝트 이름과
+// 그 화면에 쓰던 가명이 페이지·스타일·스크립트 어디에도 남으면 안 된다.
+const SIDE = ['플래너북', 'PlannerBook', 'plannerbook', '가계부', '콘텐츠 허브', '콘텐츠허브',
+  'AI 비서실', '비서실', '관제 포털', '부업', '사이드 프로젝트', '개인 프로젝트', '개인 채널',
+  '김민준', '박서연', '이도현', '오더 큐', '에이전트'];
+for (const src of [['페이지', text], ['스타일', css], ['스크립트', js]]) {
+  for (const w of SIDE) ok(!src[1].includes(w), `${src[0]}에 개인·부업 단어 0건: ${w}`);
+}
+// 레드윗에서 직접 만든 영업 자동화 7종의 이름이 그대로 남아 있어야 한다.
+for (const w of ['영업 대시보드', '문서 자동화', '리드·콜드메일', '바우처 공고 수집', '영업 메일', '갱신 안내', '신규 유입 DB 분석']) {
+  ok(text.includes(w) && js.includes(w), `자동화 7종 이름: ${w}`);
+}
+for (const w of ['사내 AI 실무 교육', '영업대행사', '백문백답']) ok(text.includes(w), `레드윗에서 한 일: ${w}`);
 
 console.log('D) 수치 — 어림수로만, 끝자리 실측값은 노출하지 않는다');
 for (const s of ['1,200여 건', '21억 원대', '1,000여 곳', '34%', '3억 원대', '18억 원대']) {
@@ -101,6 +117,71 @@ for (const id of ['record', 'work', 'cases', 'ai', 'how', 'about', 'contact']) o
   ok(hrefs.length >= 5, `메뉴 항목 ${hrefs.length}개`);
   ok(hrefs.every(h => html.includes(`id="${h}"`)), '메뉴가 가리키는 자리가 모두 있다');
 }
+
+console.log('H) 프로젝트·데모 — 눌러 볼 수 있는 예시 화면');
+ok(html.includes('id="projects"'), '프로젝트 마디가 있다');
+ok(/href="#projects"/.test(html), '위쪽 메뉴에서 프로젝트로 갈 수 있다');
+for (const k of ['pipeline', 'flow', 'result']) {
+  ok(html.includes(`data-demo-tab="${k}"`), `탭 ${k} 이 있다`);
+  ok(new RegExp(`id="panel-${k}"[^>]*role="tabpanel"`).test(html), `패널 ${k} 가 tabpanel`);
+  ok(new RegExp(`aria-controls="panel-${k}"`).test(html), `탭 ${k} 가 자기 패널을 가리킨다`);
+  ok(new RegExp(`id="tab-${k}"`).test(html) && new RegExp(`aria-labelledby="tab-${k}"`).test(html), `패널 ${k} 에 이름표가 붙어 있다`);
+}
+{
+  const tabs = [...html.matchAll(/data-demo-tab="([a-z]+)"/g)].map(m => m[1]);
+  const panels = [...html.matchAll(/data-demo-panel="([a-z]+)"/g)].map(m => m[1]);
+  ok(tabs.length === 3 && tabs.join() === panels.join(), `탭과 패널이 1:1로 짝을 이룬다 (${tabs.join('·')})`);
+}
+ok(/<noscript>/.test(html), '자바스크립트가 꺼진 경우를 알린다');
+ok(text.includes('예시 데이터'), '이 이름·수치가 예시 데이터라고 밝힌다');
+ok(/aria-live="polite"/.test(html), '작업 기록이 화면 낭독기에 읽힌다');
+{
+  const btns = html.match(/<button[\s\S]*?>/g) || [];
+  ok(btns.length >= 8 && btns.every(b => /type="button"/.test(b)), `버튼 ${btns.length}개 모두 type=button`);
+}
+ok(!/onclick|onchange|onsubmit/.test(js), '데모 스크립트에 인라인 이벤트가 없다');
+ok(!/innerHTML|outerHTML|document\.write/.test(js), '데모 화면은 textContent 로만 만든다(주입 위험 없음)');
+ok(/prefers-reduced-motion/.test(js), '동작 줄이기 설정을 스크립트도 존중한다');
+ok(/aria-pressed/.test(js) && /aria-selected/.test(js), '눌린 상태를 스크린리더에 알린다');
+ok(/has-js/.test(js) && /\.has-js/.test(css), '자바스크립트가 없으면 탭·버튼을 감춘다');
+ok(/ArrowRight|ArrowLeft/.test(js), '탭을 방향키로도 옮길 수 있다');
+
+console.log('I) 데모 더미데이터 — 가명·안전한 수치');
+const jsText = js.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+for (const w of ['한빛융합연구원', '노바랩스', '케이비즈파트너스']) ok(jsText.includes(w), `가명 예시: ${w}`);
+for (const w of BANNED) ok(!jsText.includes(w), `데모에도 금지 표현 없음: ${w}`);
+for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '체크리스트', '노션 AX']) {
+  ok(!jsText.includes(w), `데모에도 넣지 않은 것: ${w}`);
+}
+for (const w of ['플래너북', '가계부', '콘텐츠 허브', 'AI 비서실', '김민준', '박서연', '이도현']) {
+  ok(!jsText.includes(w), `데모 데이터에 개인·부업 없음: ${w}`);
+}
+for (const s of ['1,239', '2,960', '1,012', '171.9', '34.1%', '21억 2,960']) ok(!jsText.includes(s), `데모에도 끝자리 실측값 없음: ${s}`);
+ok(!/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/.test(jsText), '데모 데이터에 휴대전화 번호 없음');
+ok(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/.test(jsText), '데모 데이터에 메일 주소 없음');
+
+console.log('J) 툴 화면 목업 — 창 프레임·사이드바·KPI·목록·상세·슬랙·문서');
+ok(/class="app"/.test(html) && /class="app-bar"/.test(html), '앱 창 프레임(타이틀바)이 있다');
+ok(/class="app-side"/.test(html), '왼쪽 메뉴(사이드바)가 있다');
+for (const f of ['all', 'week', 'renew', 'research', 'univ', 'startup', 'voucher', 'agency']) {
+  ok(html.includes(`data-filter="${f}"`), `사이드바 묶음: ${f}`);
+}
+ok((html.match(/class="kpi-c"/g) || []).length === 4, 'KPI 카드 4칸');
+ok((html.match(/data-cell="name"/g) || []).length === 5, '리드 목록 5줄');
+ok((html.match(/class="badge tone-/g) || []).length >= 6, '단계 뱃지');
+ok(/data-pipe="points"/.test(html) && /data-pipe="todo"/.test(html) && /data-pipe="draft"/.test(html), '상세 패널(포인트·확인 목록·메일 창)');
+ok(/data-pipe="search"/.test(html), '검색 입력이 있다');
+ok(/class="arch"/.test(html) && (html.match(/class="arch-node"/g) || []).length === 4, '구조 그림 노드 4개(트리거·판정·기록·알림)');
+ok((html.match(/class="chip7"/g) || []).length === 7, '일곱 단계 칩');
+ok(/class="win slack"/.test(html) && text.includes('# sales-alert'), '슬랙 채널 창');
+ok(/class="win doc"/.test(html) && /data-flow="docItems"/.test(html), '문서 미리보기 창');
+ok((html.match(/data-msg="/g) || []).length === 8, '실행마다 다른 슬랙 메시지 카드 4장씩');
+ok((html.match(/class="tool"/g) || []).length === 7, '도구 7장(왜·어떻게·달라진 것)');
+ok(/class="spec"/.test(html) && text.includes('어떻게 짰나'), '도구별 설계 표');
+ok(/class="chart-cols"/.test(html) && (html.match(/class="chart-col[ "]/g) || []).length === 2, '전후 차트 두 벌');
+ok(text.includes('27%') && text.includes('40%'), '전후 전환율이 차트에 있다');
+ok(/@container \(min-width: 660px\)/.test(css) && /container-type: inline-size/.test(css), '창 폭에 따라 상세를 옆에 붙이는 규칙');
+ok(/\.win \{/.test(css) || /\.win\b/.test(css), '창 공통 모양 규칙');
 
 console.log(`\n포트폴리오 페이지: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail ? 1 : 0);
