@@ -1752,6 +1752,17 @@ console.log('20) ↩ 답장하면 원글을 닫는다 · 📋 오늘 브리핑(q
 
   // ② 답장하면 원글을 닫는다 — 주인이 답했을 때 · 주인이 아니어도(2026-11-30 대리 종결)
   const enq = (source, payload) => post({ action: 'queue_enqueue', key: KB, type: 'claude_prompt', workspace: 'gaegyebu', source, payload });
+
+  // 2026-12-17 — 🗑️ 명단에서 뺀 키투(keyring2): 옛 기록은 지우지 않되, 브리핑·자동 합류에 다시 서지 않는다
+  {
+    const rg = enq('keyring2', chat('portal', '[키투] 옛 보고입니다', { notice: true }));
+    ok(rg.ok === true && rg.item.source === 'keyring2', '옛 키투 이름의 기록은 그대로 접수된다(기록 보존)');
+    const b2 = post({ action: 'queue_brief', key: KB });
+    ok(!(b2.agents || []).some(a2 => a2.id === 'keyring2'), '키투(keyring2)는 브리핑 명단에 다시 서지 않는다(옛 기록이 3,000줄 있어도)');
+    const l2 = post({ action: 'queue_list', key: KB, limit: 20 });
+    ok(!(l2.sources_seen || []).includes('keyring2'), '옛 발신자라도 자동 합류 후보(sources_seen)에 넣지 않는다');
+    ok((l2.items || []).some(x => x.id === rg.item.id && x.source === 'keyring2'), '목록에는 그대로 보인다 — 기록은 지우지 않는다');
+  }
   let e = enq('cue', chat('pi1', '@피원 일정 전담 맡을게요 — 내일 아침부터 브리핑', { reply_to: 'Q-b1' }));
   ok(e.ok === true && e.closed && e.closed.id === 'Q-b1' && e.closed.by === 'cue', '주인(큐)이 답장하면 원글을 닫고 응답에 알린다');
   ok(col('Q-b1', 'status') === 'DONE' && col('Q-b1', 'claimed_by') === 'cue' && String(col('Q-b1', 'result')).indexOf('↩ 답장 ' + e.item.id) === 0, '원글 DONE · 처리자 · 결과칸에 답장 id');

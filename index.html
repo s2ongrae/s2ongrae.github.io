@@ -2404,6 +2404,9 @@ const AGENT_ALIAS = ['pickle', 'pk', 'hub-agent', 'nb', 'telegram', 'tg', 'phone
 // 2026-12-13 A-5(회의실 정비안) — 말 걸기 버튼·현황판에서 숨길 계정. 시험(audit·zztest)과
 //  무료 게이트웨이(freellmapi — 엔진이라 비서가 아니다). 데이터는 그대로, 명단·칩에만 안 나온다.
 const AGENT_HIDE = ['audit', 'zztest', 'freellmapi'];
+/* 2026-12-17 — 명단에서 뺀 비서(레이 님 결정: 키투). 옛 기록 표시(RETIRED_AGENTS)로만 남고,
+ *  큐의 옛 발신자(sources_seen)로 **다시 자동 합류하지 않는다** — 3,000줄 옛 기록이 매번 되살리면 안 된다. */
+const AGENT_RETIRED = ['keyring2'];
 function agentAutoJoin(ids){
   const list = Array.isArray(ids) ? ids : [];
   if(!list.length) return [];
@@ -2416,6 +2419,7 @@ function agentAutoJoin(ids){
     if(['all', 'portal', 'phone', 'telegram', 'notebook'].indexOf(id) >= 0) return;
     if(AGENT_ALIAS.indexOf(id) >= 0) return;
     if(AGENT_HIDE.indexOf(id) >= 0) return;             // 2026-12-13 A-5 — 시험·엔진 계정은 명단에 안 세운다
+    if(AGENT_RETIRED.indexOf(id) >= 0) return;          // 2026-12-17 — 명단에서 뺀 비서는 옛 기록으로만 남는다(다시 합류 금지)
     const info = agentAutoInfo(id);
     const rec = {id: id, name: info.name, icon: info.icon, group: '일일', at: at, auto: true, duty: info.duty};
     custom.push(rec); have[id] = 1; added.push(rec);
