@@ -351,7 +351,7 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
   background:#fff;border:1px solid var(--rl2);color:var(--racc-d);line-height:1.65}
 .mt-pi1{background:#E7F8EF;border-color:#A7F3D0;color:#047857}
 .mt-pi2{background:#F0FDFA;border-color:#5EEAD4;color:#0F766E}
-.mt-notebook{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}
+.mt-notebook,.mt-nb{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}
 .mt-cue{background:#F1F5F9;border-color:#CBD5E1;color:#1E293B}
 .mt-vooy{background:#F5F3FF;border-color:#DDD6FE;color:#6D28D9}
 .mt-key{background:#FFFBEB;border-color:#FDE68A;color:#B45309}
@@ -1160,7 +1160,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   .page{padding-left:10px;padding-right:10px}
 }
 
-/* ── 📋 오늘 브리핑 (2026-11-26) — 비서 15명이 오늘 뭘 했고 뭐가 밀렸는지 맨 위 한 판 ── */
+/* ── 📋 오늘 브리핑 (2026-11-26) — 비서 전원이 오늘 뭘 했고 뭐가 밀렸는지 맨 위 한 판 ── */
 /* ♿ 키보드 포커스 링 — 개별 규칙이 없는 요소에 (2026-12-08 접근성 점검) */
 :where(button,a,input,select,textarea,summary,[role="button"],[tabindex="0"]):focus-visible{outline:2px solid #526DFF;outline-offset:2px}
 .day-card{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-top:4px solid #F5A524;min-width:0}
@@ -1360,7 +1360,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     <div class="brief-note" id="day-note"></div>
   </section>
 
-  <!-- 📋 오늘 브리핑 — 비서 15명이 오늘 뭘 했고, 뭐가 밀렸는지 맨 위 한 판 (2026-11-26) -->
+  <!-- 📋 오늘 브리핑 — 비서 전원이 오늘 뭘 했고, 뭐가 밀렸는지 맨 위 한 판 (2026-11-26) -->
   <section class="brief-card" id="brief-card" aria-label="비서 현황">
     <div class="section-head">
       <div class="section-title">🤖 비서 현황 <span class="badge badge-blue" id="brief-badge"></span></div>
@@ -2284,7 +2284,7 @@ function agentAutoInfo(id){
 }
 // 사람이 아닌 별칭(피원이 쓰던 이름)은 합류시키지 않는다 — 화면이 이미 pi1 로 읽는다.
 /* ── 🎨 비서 마크 (2026-11-26) ─────────────────────────────
- *  아이콘만 보고는 15명이 안 구분된다는 요청(피원·피투 / 큐·큐투 / 부이·뷔투 / 키링·키투 / 뮤원·뮤투 / 듀엣·정품클로드 / 제미니·안티 / 노트북제미나이 / 버드).
+ *  아이콘만 보고는 편대가 안 구분된다는 요청(피원·피투 / 큐·큐투 / 부이·뷔투 / 키링·키투 / 뮤원·뮤투 / 듀엣·정품클로드 / 제미니·안티 / 노트북제미나이 / 버드).
  *  · 계열 = 글리프 + 색 : 피클(오이·초록) · 큐(손·슬레이트) · 부이(V·보라) · 키링(열쇠·앰버) · 뮤즈(음표·핑크) · 노트북(모니터·블루)
  *  · 호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 색을 못 가려도 모양으로 읽힌다.
  *  외부 CDN·이미지 없이 인라인 SVG 라서 오프라인·작은 화면에서도 깨지지 않는다.

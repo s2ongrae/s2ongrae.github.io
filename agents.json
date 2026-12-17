@@ -773,6 +773,7 @@
       "briefOrder": 15,
       "relay": false,
       "keyDropdown": false,
+      "bridge": "gemini2",
       "cycle": "15m(drive)",
       "strengths": [
         "네이버 생태계",

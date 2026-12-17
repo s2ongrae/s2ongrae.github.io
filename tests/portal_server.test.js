@@ -2790,7 +2790,7 @@ console.log('\n27) 🧱 구조 3건 — reply_to 대리 종결 · 스캔 1,000�
   S.props.QUEUE_SHEET_ID = SX;
 
   const ping1 = post({ action: 'ping', key: KX });
-  ok(ping1.ok === true && /^2026-12-1[456]\./.test(ping1.version || ''), 'ping 이 최신 배포 버전을 알려준다(' + ping1.version + ')');
+  ok(ping1.ok === true && ping1.version === S.run('SERVER_VERSION'), 'ping 이 최신 배포 버전을 알려준다(' + ping1.version + ')');
 
   // ② 1,000행 — 903행짜리 시트에서 3일 전 말이 목록·브리핑·정리에 다시 보인다
   const lk = post({ action: 'queue_list', key: KX, target: 'keyring', limit: 10 });
@@ -2941,7 +2941,7 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
   ok(get({ action: 'queue_claim', key: TKv, id: order3 }).code === 'read_only', '허용 명단 밖 비서(부이)의 GET 오더 집기는 그대로 read_only');
   ok(get({ action: 'queue_list', key: KG, limit: 3 }).ok === true, 'GET 읽기 액션은 그대로 된다(queue_list)');
   const pingG = get({ action: 'ping', key: TK });
-  ok(pingG.ok === true && /^2026-12-1[456]\./.test(pingG.version || ''), '비서 열쇠 GET ping 이 최신 배포 버전을 알려준다(' + pingG.version + ')');
+  ok(pingG.ok === true && pingG.version === S.run('SERVER_VERSION'), '비서 열쇠 GET ping 이 최신 배포 버전을 알려준다(' + pingG.version + ')');
 
   // ⑩-2 2026-12-10 — 새 비서 뮤즈: 열쇠는 as:'muse' 로 발급하고, 그 열쇠로 한 말은 source 가 muse 로 못박힌다.
   const TM = post({ action: 'agent_key_mint', key: KG, as: 'muse' }).token;
@@ -4286,6 +4286,40 @@ console.log('43) 📮 12시간 미확인 누적 — 총괄에게만 한 줄 요�
   Object.keys(lg).forEach(k => { lg[k] -= 25 * 3600000; }); S.props.QQ_LATE_LOG_JSON = JSON.stringify(lg);
   open();
   ok(pays(/^\[미확인 누적\]/).length === 2, '24시간이 지나면 다시 한 번');
+}
+
+console.log('44) 🌉 버드 브리지 — @버드 말은 제미니(gemini2) 받은편지함에 bridge 로 · 제미니 반응이 버드 접수 · 답장으로 닫힘 (2026-12-17)');
+{
+  const S = mk(), K = S.KEY, post = S.post;
+  const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  S.addSheet('SHEETidBridge', { 'Command_Queue': [HEAD.slice(0)] }); S.props.QUEUE_SHEET_ID = 'SHEETidBridge';
+  ok(S.run('QQ_BRIDGE.bird') === 'gemini2' && S.run("qqBridgeOf_('bird')") === 'gemini2' && S.run("qqBridgeOf_('cue')") === '', '브리지 표: bird → gemini2, 다른 비서는 없음');
+  ok(S.run("qqBridgeTag_('bird')") === '[버드 요청]', '요청 문서 표식은 [버드 요청]');
+  const KG = post({ action: 'agent_key_mint', key: K, as: 'gemini2' }).token, KC = post({ action: 'agent_key_mint', key: K, as: 'cue' }).token;
+  const q = post({ action: 'queue_enqueue', key: K, type: 'claude_prompt', workspace: 'gaegyebu', payload: { kind: 'chat', prompt: '@버드 네이버 쇼핑에서 무선 청소기 최저가 3개만' } });
+  ok(q.ok === true && q.item.target === 'bird', '@버드 → target bird(준비)');
+
+  // ① 제미니 받은편지함에 bridge 로 뜬다 — 참고용(ref)이 아니라 내 일감, 처리 규칙도 같이
+  let ib = post({ action: 'queue_inbox', key: KG });
+  const it = (ib.items || []).find(x => x.id === q.item.id);
+  ok(!!it && it.bridge === 'bird' && !it.ref && it.target === 'bird', '제미니 받은편지함에 버드 앞 말이 bridge:bird 로(참고용 아님)');
+  ok(typeof ib.bridge_rule === 'string' && /\[버드 요청\]/.test(ib.bridge_rule) && /reply_to/.test(ib.bridge_rule), 'bridge_rule 이 같이 온다([버드 요청] 문서 · reply_to 로 닫기)');
+  ok((S.books.SHEETidBridge.Reactions || []).some(r => r[1] === q.item.id && r[2] === 'gemini2' && r[3] === '✓'), '가져가면 전달됨 ✓ 이 제미니 이름으로 남는다');
+  // ② 다른 비서에게는 안 뜬다(멘션도 아님)
+  const ic = post({ action: 'queue_inbox', key: KC });
+  ok(!(ic.items || []).some(x => x.id === q.item.id) && ic.bridge_rule === undefined, '큐(cue) 받은편지함에는 안 뜨고 bridge_rule 도 없다');
+  // ③ 브리핑: 제미니의 반응을 버드의 전달·접수로 센다(2시간 멈춤 재배분이 엉뚱한 비서에게 가지 않게)
+  let bird = (post({ action: 'queue_brief', key: K }).agents || []).find(a => a.id === 'bird') || {};
+  ok(bird.unread === 1 && bird.undelivered === 0 && bird.delivered === 1, '브리핑 — 버드: 미전달 0 · 전달됨 1(제미니가 가져감)');
+  ok(post({ action: 'queue_react', key: KG, id: q.item.id, emoji: '🔧' }).ok === true, '제미니가 🔧(요청 문서 올림)');
+  bird = (post({ action: 'queue_brief', key: K }).agents || []).find(a => a.id === 'bird') || {};
+  ok(bird.seen === 1 && bird.delivered === 0 && bird.wake === 'drive', '브리핑 — 버드: 접수 1(제미니 🔧) · 깨우는 방식 drive');
+  // ④ 결과 문서 링크로 답장하면 원글이 닫히고 받은편지함에서 빠진다
+  const rep = post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 'gaegyebu', payload: { kind: 'chat', target: 'portal', reply_to: q.item.id, done: true,
+    prompt: '1) 프로젝트: 생활\n2) 한 일: 버드 결과 문서 전달\n3) 결과물: https://drive.google.com/file/d/abc/view\n4) 협업 필요: 없음' } });
+  ok(rep.ok === true && rep.closed && rep.closed.id === q.item.id, '제미니 답장(reply_to · done) → 버드 앞 원글이 닫힌다(대리 닫기)');
+  ib = post({ action: 'queue_inbox', key: KG });
+  ok(!(ib.items || []).some(x => x.id === q.item.id) && ib.bridge_rule === undefined, '닫힌 뒤엔 제미니 받은편지함에서 빠지고 규칙도 안 붙는다');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);

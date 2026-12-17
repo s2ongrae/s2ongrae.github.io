@@ -12,7 +12,7 @@
    순수 로직 (DOM 없음) — 표시를 지우면 테스트가 못 찾아요
    ───────────────────────────────────────────────────────── */
 // <ROOM_CORE>
-/** 편대 15명 — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·안티(Antigravity)는 2026-12-14, 제미니(gemini2)·버드(bird)는 2026-12-16 합류해 맨 뒤 */
+/** 편대(인원은 ROOM_AGENTS.length — 정본 agents.json) — 순서는 사용자 확정(머리말·서랍·멘션 칩이 같은 순서). 뮤원·뮤투는 2026-12-10, 클로드(듀엣)·안티(Antigravity)는 2026-12-14, 제미니(gemini2)·버드(bird)는 2026-12-16 합류해 맨 뒤 */
 // <AGENTS_SYNC:room_agents>
 const ROOM_TRACKS = [
   {id: 'ops', name: '총괄·유튜브', icon: '🧭', desc: '일상 오더 창구 · 팀 배분 · 유튜브 전권'},
@@ -122,7 +122,7 @@ function roomNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 15명이 안 구분돼서 (포털 index.html 과 같은 규칙)
+/* ── 🎨 비서 마크 (2026-11-26) — 아이콘만으로 편대가 안 구분돼서 (포털 index.html 과 같은 규칙)
  *  계열 = 글리프 + 색(피클 오이·초록 / 큐 손·슬레이트 / 부이 V·보라 / 키링 열쇠·앰버 / 뮤즈 음표·핑크 / 노트북 모니터·블루)
  *   호기 = 1호기 채움 / 2호기 밝은 바탕 + 계열 테두리 + 숫자 배지 — 작은 폰 화면에서도 모양으로 읽힌다. */
 const ROOM_MARKS = {
@@ -1797,7 +1797,7 @@ function roomDetailModel(it, items){
       '<p>서버가 잠들어 있으면 처음 한 번은 10~20초 걸려요.</p></div>';
   }
   function emptyChat(){
-    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 15명이 기다리고 있어요</h3>' +
+    return '<div class="empty"><div class="big">💬</div><h3>AI 비서 ' + ROOM_AGENTS.length + '명이 기다리고 있어요</h3>' +
       '<p>아래에 말을 걸면 등록된 비서들이 다음 확인 때 답하고,<br>@노트북 을 부르면 집 노트북이 바로 실행해요.</p>' +
       '<div class="eg">' +
       '<button type="button" data-fill="@노트북 지금 큐에 밀린 것 3줄로 알려줘"><b>지금 상황 3줄로</b><i>@노트북 · 바로 답해요</i></button>' +
@@ -2351,7 +2351,7 @@ function roomDetailModel(it, items){
   }
 
   /* ── 🧭 1:1 방 — 방 전환·그 비서가 한 일 (2026-12-03) ──────────────────
-   *  · 방 칩: 전체 회의실 + 비서 15명. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
+   *  · 방 칩: 전체 회의실 + 비서 전원. 진행 중 건수를 배지로 달아 어느 방이 바쁜지 바로 보인다.
    *  · 작업 판: 실행 중 · 승인·검토 · 차례 대기 · 최근 완료 네 칸. 접힌 채로도 건수가 보이고,
    *    펼치면 한 줄씩 — 누르면 그 말로 내려간다(1초마다 경과 글자만 새로 쓴다).
    */
@@ -3599,7 +3599,7 @@ function roomDetailModel(it, items){
     roomOptSync();                   // ⚙️ 입력바 옵션 버튼 동기화 (2026-12-14 UX 슬림화)
     renderHead();
     renderFilters();
-    renderRooms();                   // 🧭 전체 회의실 + 비서 15명 방 칩
+    renderRooms();                   // 🧭 전체 회의실 + 비서 전원 방 칩
     renderDmWork();                  // 🧭 이 기기에 남은 1:1 방이 있으면 그 비서의 일 판
     renderFeed(true);
     renderDrawer();

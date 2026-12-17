@@ -73,7 +73,9 @@ const GET_WRITE_AGENTS = ['keyring', 'keyring2', 'muse2'];
 // 2026-12-16 — 🐦 버드(bird) 합류: 네이버 생태계(쇼핑·스마트스토어·플레이스·예약·지도·네이버페이) 전담.
 //              포털 HTTP API(queue_inbox) 없이 Google Drive 「AI비서실_보고자료」 15분 폴링 브리지로 소통한다(열쇠 없음 · relay 제외 · wake:'drive').
 //              @버드 가 호출되면 브리지 비서(gemini2 또는 notebook)가 [버드 요청]/버드_ 문서를 만들어 전달한다.
-const SERVER_VERSION = '2026-12-16.bird';
+// 2026-12-17 — 🌉 버드 브리지를 서버에 실제로 놓았다: @버드 말이 제미니(gemini2) 받은편지함에 items[].bridge 로 뜨고(bridge_rule 동봉),
+//              제미니의 ✓·👀·🔧 를 버드의 전달·접수로 세며(2시간 멈춤 재배분 방지), [버드 요청] 문서는 뿌리 폴더에 둔다.
+const SERVER_VERSION = '2026-12-17.bird-bridge';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2047,6 +2049,18 @@ const QQ_SECONDARY = {
   gemini_agent: ['안티', '안티그래비티', 'gemini_agent', 'gemini-agent']
 };
 // </AGENTS_SYNC:qq_secondary>
+// 🌉 브리지(2026-12-17) — 열쇠 없이 드라이브로만 일하는 비서(버드 bird)의 회의실 말을 대신 받아 다리를 놓는 비서.
+//  왜: 버드는 queue_inbox 를 못 부른다. @버드 말은 target=bird 로 쌓이는데 아무의 받은편지함에도 안 떠서
+//      2시간 뒤 멈춤 판정 → 엉뚱한 비서에게 재배분됐다(#65 의 "gemini2 또는 notebook" 은 서버에 길이 없었다).
+//  그래서 한 명(정본 agents.json 의 bridge 칸)을 정해 그 비서의 받은편지함에 items[].bridge 로 싣고,
+//  그 비서의 👀·🔧 를 버드의 접수로 센다. 노트북은 남의 오더를 집지 않는 규칙 그대로.
+// <AGENTS_SYNC:qq_bridge>
+const QQ_BRIDGE = { bird: 'gemini2' };
+// </AGENTS_SYNC:qq_bridge>
+/** 이 비서 앞 말을 대신 받는 브리지 비서 id — 없으면 ''. */
+function qqBridgeOf_(id) { const k = qqLow_(id); return Object.prototype.hasOwnProperty.call(QQ_BRIDGE, k) ? QQ_BRIDGE[k] : ''; }
+/** 브리지 비서가 다리를 놓을 때 쓰는 요청 문서 표식 — '[버드 요청]' (이 표식이 든 보고자료는 서랍으로 나누지 않고 뿌리에 둔다) */
+function qqBridgeTag_(id) { const a = AG_BUILTINS.filter(function (x) { return x.id === qqLow_(id); })[0]; return a ? '[' + a.name + ' 요청]' : ''; }
 /** source 값 → 시트에 남길 이름. 규칙에 맞으면 그대로, 아니면 portal. */
 function qqSourceOf_(v) {
   const t = String(v == null ? '' : v).trim().toLowerCase();
@@ -4370,10 +4384,16 @@ function qqCheckMark_(id) {
  *    — 긴 보고 20건이 그대로 내려오던 것을 막는다. 참고용은 `ref:true` 로 표시하고, 일을 맡은 게 아니면 더 읽지 않는다.
  */
 const QQ_INBOX_REF_MAX = 800;
+// 🌉 브리지 일 처리 규칙 — 받은편지함에 items[].bridge 가 있을 때만 응답에 싣는다(지시문을 못 고쳐도 바로 통하게).
+const QQ_BRIDGE_RULE = 'items[].bridge 가 있는 말은 열쇠 없이 드라이브로만 일하는 비서(예: bird 버드) 앞 말이에요 — 내가 다리를 놓아요. ' +
+  '① 처음 보면 👀 → report_upload 로 이름이 \'[버드 요청] <한 줄>\' 인 문서를 올린다(본문: 원 요청 id · 할 일 · 기대 결과물 · 기한 · 승인이 필요한 단계, 서버가 뿌리 폴더에 둔다) → 🔧. ' +
+  '② 다음 주기부터 그 비서의 결과 문서(이름에 _버드_ — report_list {q:"_버드_"}, 구글 문서면 드라이브에서 직접)를 찾아 원 요청에 reply_to + done:true 4항목 보고(결과물 = 문서 링크)로 닫는다. ' +
+  '③ 그 일을 내가 대신 하지 않는다. 24시간 안에 결과 문서가 없으면 원 요청에 reply_to + done:true 로 \'실패: 버드 결과 문서 없음\' 을 남긴다.';
 function qqInboxSlim_(x, me) {
   //  레이 님(사람)이 낸 말은 @전체여도 지시·규칙이라 자르지 않고 참고용으로도 안 친다(2026-12-03 — 규칙 공지가 800자에서 잘리던 문제).
   const human = x.source === 'portal' || x.source === 'phone';
-  const mine = human || x.target === me || (x.status === 'RUNNING' && x.claimed_by === me);
+  const bridged = !!x.target && qqBridgeOf_(x.target) === me;      // 🌉 내가 다리를 놓는 비서 앞 말(2026-12-17)
+  const mine = human || x.target === me || bridged || (x.status === 'RUNNING' && x.claimed_by === me);
   let summary = String(x.summary == null ? '' : x.summary);
   let cut = false;
   if (!mine && summary.length > QQ_INBOX_REF_MAX) { summary = summary.slice(0, QQ_INBOX_REF_MAX) + '…'; cut = true; }
@@ -4384,6 +4404,7 @@ function qqInboxSlim_(x, me) {
   if (x.files && x.files.length) o.files = x.files;
   if (x.approval) o.approval = x.approval;
   if (!mine) { o.ref = true; if (cut) o.cut = true; }
+  if (bridged) o.bridge = x.target;
   //  2026-12-03 — 레이 님이 전체에 낸 규칙·공지는 읽고 반영했다는 ✅ 를 요구한다. 지시문(비서 쪽에 저장)에 이 규칙이 없어도
   //  받은편지함 항목 자체가 알려 주도록 ack 표시를 단다(지시문 수정·재배포 없이 바로 통한다).
   if (human && x.target === 'all') o.ack = true;
@@ -4425,6 +4446,7 @@ function queueInbox(body) {
     const by = qqLow_(r.claimed_by);
     const mineRunning = st === 'RUNNING' && by === me;
     const t = qqRowTarget_(r);
+    const bridged = t !== me && qqBridgeOf_(t) === me;   // 🌉 2026-12-17 — 버드 앞 말은 브리지(제미니)의 일감이다
     const createdMs = Date.parse(String(r.created_at || '')) || 0;
     // 2026-11-27 — '전달 완료'로 닫힌 대화(@전체 공지·알림·사람 앞 보고 속 @멘션)도 마지막 확인 뒤 온 것만 한 번 준다
     let doneCast = false;
@@ -4436,7 +4458,7 @@ function queueInbox(body) {
     }
     if (qqLow_(r.source) === me) continue;               // 내가 보낸 말은 내 일이 아니다
     let isCast = doneCast;
-    if (!mineRunning && (t !== me || doneCast)) {
+    if (!mineRunning && ((t !== me && !bridged) || doneCast)) {
       if (t === 'all') isCast = true;
       else if (doneCast && t === me) {                      // 내 앞 말이 이미 닫혔으면 알림(notice)일 때만 한 번
         if (!/"notice"\s*:\s*true/.test(String(r.payload == null ? '' : r.payload))) continue;
@@ -4494,7 +4516,8 @@ function queueInbox(body) {
   } catch (e) { team = null; relay = null; }
   return { ok: true, at: qqNow_(), as: me, count: count, running: running, replied_open: repliedOpen, cast: cast,
     shown: slim.length, more: Math.max(0, count - slim.length),
-    items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true, team: team || undefined, relay: relay || undefined,
+    items: slim, report_rule: QQ_REPORT_RULE, delivered_mark: true,
+    bridge_rule: slim.some(function (x) { return !!x.bridge; }) ? QQ_BRIDGE_RULE : undefined, team: team || undefined, relay: relay || undefined,
     how: 'items[].ack:true(레이 님이 전체에 낸 규칙·공지)는 읽고 반영했으면 queue_react {id, emoji:"✅"} 만 남기세요 — 글은 쓰지 말고, 서버가 자동으로 다는 ✓ 는 "전달됨"일 뿐 확인이 아니에요. ' +
       '내 앞으로 온 말은 답하거나 닫힐 때까지 계속 보이고, @전체·@멘션으로 부른 말은 한 번만 전달돼요(items[].target 이 me 가 아니면 참고용 — 내 할 일이 없으면 침묵). ' +
       '답할 때 payload.reply_to 에 그 말의 id 를 넣으면 원글이 자동으로 닫혀요(@전체 말은 제외). 확인만 하는 답장("확인했어요")은 보내지 마세요. ' +
@@ -5467,7 +5490,9 @@ function queueBrief(body) {
         else {
           a.unread++; if (!a.oldest) a.oldest = o;           // 오래된 것부터 돌므로 첫 줄이 가장 오래된 말
           // 안 읽음을 셋으로 가른다 — 아무 반응 없음(미전달) / 가져가기만 함 ✓(전달됨) / 👀·🔧(접수)
-          const mine = (rmap[o.id] || []).filter(function (x) { return x.by === owner; });
+          //  🌉 2026-12-17 — 브리지 비서(버드 앞 말은 제미니)의 ✓·👀·🔧 도 그 비서의 전달·접수로 센다.
+          const via = qqBridgeOf_(owner);
+          const mine = (rmap[o.id] || []).filter(function (x) { return x.by === owner || (!!via && x.by === via); });
           const acked = mine.some(function (x) { return x.e === '👀' || x.e === '🔧'; });
           // 2026-12-16 — 12시간 넘게 접수(👀·🔧)도 답도 없는 말: 총괄 요약(qqLateDigest_)의 재료
           const ageMin = acked ? -1 : qqAgeMin_(o.r.created_at, nowMs);
@@ -6785,7 +6810,10 @@ function reportCreate_(name, content, meta) {
   const m = isObj(meta) ? meta : {};
   // 2026-12-13 A-6 — 프로젝트 서랍(플래너북·묘한살림·위촉·생활)으로 나눈다. 못 찾거나 못 만들면 뿌리에 둔다.
   let folder = reportFolder_();
-  const sub = reportSubfolderOf_([m.title, name, m.summary, m.memo, m.project]);
+  //  🌉 2026-12-17 — 브리지 요청 문서([버드 요청])는 서랍으로 나누지 않는다. 버드와 report_list 는 뿌리만 본다
+  //  (예약·스마트스토어 낱말 때문에 생활·묘한살림 서랍으로 들어가 서로 못 찾던 문제).
+  const bridgeDoc = Object.keys(QQ_BRIDGE).some(function (id) { const tag = qqBridgeTag_(id); return !!tag && (String(m.title || '') + ' ' + name).indexOf(tag) >= 0; });
+  const sub = bridgeDoc ? '' : reportSubfolderOf_([m.title, name, m.summary, m.memo, m.project]);
   if (sub) {
     const sf = reportSubfolder_(folder, sub);
     if (sf) folder = sf;
