@@ -160,5 +160,28 @@ for (const s of ['1,239', '2,960', '1,012', '171.9', '34.1%', '21억 2,960']) ok
 ok(!/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/.test(jsText), '데모 데이터에 휴대전화 번호 없음');
 ok(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/.test(jsText), '데모 데이터에 메일 주소 없음');
 
+console.log('J) 툴 화면 목업 — 창 프레임·사이드바·KPI·목록·상세·슬랙·문서');
+ok(/class="app"/.test(html) && /class="app-bar"/.test(html), '앱 창 프레임(타이틀바)이 있다');
+ok(/class="app-side"/.test(html), '왼쪽 메뉴(사이드바)가 있다');
+for (const f of ['all', 'week', 'renew', 'research', 'univ', 'startup', 'voucher', 'agency']) {
+  ok(html.includes(`data-filter="${f}"`), `사이드바 묶음: ${f}`);
+}
+ok((html.match(/class="kpi-c"/g) || []).length === 4, 'KPI 카드 4칸');
+ok((html.match(/data-cell="name"/g) || []).length === 5, '리드 목록 5줄');
+ok((html.match(/class="badge tone-/g) || []).length >= 6, '단계 뱃지');
+ok(/data-pipe="points"/.test(html) && /data-pipe="todo"/.test(html) && /data-pipe="draft"/.test(html), '상세 패널(포인트·확인 목록·메일 창)');
+ok(/data-pipe="search"/.test(html), '검색 입력이 있다');
+ok(/class="arch"/.test(html) && (html.match(/class="arch-node"/g) || []).length === 4, '구조 그림 노드 4개(트리거·판정·기록·알림)');
+ok((html.match(/class="chip7"/g) || []).length === 7, '일곱 단계 칩');
+ok(/class="win slack"/.test(html) && text.includes('# sales-alert'), '슬랙 채널 창');
+ok(/class="win doc"/.test(html) && /data-flow="docItems"/.test(html), '문서 미리보기 창');
+ok((html.match(/data-msg="/g) || []).length === 8, '실행마다 다른 슬랙 메시지 카드 4장씩');
+ok((html.match(/class="tool"/g) || []).length === 7, '도구 7장(왜·어떻게·달라진 것)');
+ok(/class="spec"/.test(html) && text.includes('어떻게 짰나'), '도구별 설계 표');
+ok(/class="chart-cols"/.test(html) && (html.match(/class="chart-col[ "]/g) || []).length === 2, '전후 차트 두 벌');
+ok(text.includes('27%') && text.includes('40%'), '전후 전환율이 차트에 있다');
+ok(/@container \(min-width: 660px\)/.test(css) && /container-type: inline-size/.test(css), '창 폭에 따라 상세를 옆에 붙이는 규칙');
+ok(/\.win \{/.test(css) || /\.win\b/.test(css), '창 공통 모양 규칙');
+
 console.log(`\n포트폴리오 페이지: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail ? 1 : 0);
