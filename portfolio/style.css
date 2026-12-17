@@ -344,6 +344,7 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
 .contact h2 { max-width: 26em; }
 .contact .sec-body p { margin-top: 16px; font-size: 15.5px; line-height: 1.8; color: var(--ink-2); max-width: 56ch; }
 .contact .sec-body .cta { margin-top: 26px; }
+.contact .mail { margin-top: 12px; font-size: 13.5px; letter-spacing: 0.01em; color: var(--muted); }
 
 .foot {
   display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between;
@@ -426,7 +427,8 @@ h3 { font-size: 17px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02
   .chip { background: #eee; color: #000; }
   .tl-r { color: #000; border-left-color: #000; }
   .tl-r span { color: #000; }
-  .cta .btn { display: none; }
+  .cta { display: none; }
+  .contact .mail { margin-top: 10px; color: #000; text-decoration: underline; }
   a { color: #000; text-decoration: none; }
   .contact a { text-decoration: underline; }
 }
