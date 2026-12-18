@@ -155,10 +155,17 @@
     });
   }
 
-  /** 클레임 SLA — 요청 + slaHours 남은 시간 */
+  /** 클레임 SLA — 요청 + slaHours 남은 시간. slaDueAt 이 비면 requestedAt + slaHours 로 계산한다(없으면 UNKNOWN) */
   function claimSla(claim, nowMs) {
     var now = num(nowMs, Date.now());
-    var due = Date.parse(claim && claim.slaDueAt);
+    var c = claim || {};
+    var due = Date.parse(c.slaDueAt);
+    if (!isFinite(due)) {
+      var req = Date.parse(c.requestedAt);
+      var sh = num(c.slaHours, 24);
+      if (sh == null || !(sh > 0)) sh = 24;
+      if (isFinite(req)) due = req + sh * 3600000;
+    }
     if (!isFinite(due)) return { level: 'UNKNOWN', hoursLeft: null };
     var h = Math.round(((due - now) / 3600000) * 10) / 10;
     return { level: h < 0 ? 'CRIT' : h <= 12 ? 'WARN' : 'GOOD', hoursLeft: h };
