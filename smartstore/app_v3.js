@@ -276,11 +276,19 @@ function ensureGasClient() {
   return GASCLIENT;
 }
 
-/** 오늘 4줄·5줄에 쓰는 빌드 시점 사실(모니터 일시중지·품절 수) */
+/**
+ * 품절·역마진 SKU 수 — 원장(V3.ledger.skus)에는 마진 칸이 없어서(마진은 빌드 스냅샷 MODEL.skus 에만 있다)
+ * 빌드 스냅샷으로 센다. 스냅샷이 없으면 원장의 품절만이라도 센다(0 으로 지어내지 않는다).
+ */
+function stockRiskCount() {
+  const rows = (MODEL && Array.isArray(MODEL.skus)) ? MODEL.skus
+    : ((V3.ledger && Array.isArray(V3.ledger.skus)) ? V3.ledger.skus : []);
+  return rows.filter((s) => s.soldOut || (num(s.marginPct) != null && num(s.marginPct) < 0)).length;
+}
+
+/** 오늘 4줄·5줄에 쓰는 빌드 시점 사실(모니터 일시중지·품절·역마진 수) */
 function liveContext() {
-  const skus = (V3.ledger && V3.ledger.skus) || [];
-  const risk = skus.filter((s) => s.soldOut || (num(s.marginPct) != null && num(s.marginPct) < 0)).length;
-  return { now: Date.now(), monitor: MODEL.monitor || null, generatedAt: MODEL.generatedAt, stockRisk: risk };
+  return { now: Date.now(), monitor: MODEL.monitor || null, generatedAt: MODEL.generatedAt, stockRisk: stockRiskCount() };
 }
 
 /** 시트 읽기 3종 → 화면 상태. 실패해도 화면을 지우지 않는다(LIVE 에 오류를 남긴다). */
@@ -447,6 +455,7 @@ function prepRows(v) {
   const l = V3.ledger || {};
   const flags = l.flags || {};
   const skus = l.skus || [];
+  const risk = stockRiskCount();
   const seoKnown = skus.filter((s) => s.seoScore != null);
   const seoGood = seoKnown.filter((s) => s.seoScore >= 80).length;
   const seoPct = seoKnown.length ? Core.trunc2((seoGood / seoKnown.length) * 100) : null;
@@ -456,7 +465,7 @@ function prepRows(v) {
   return [
     { label: '개업까지', valueText: v.dDay == null ? '—' : `D-${v.dDay}`, pct: null, level: 'GOOD', note: (V3.settings && V3.settings.openingDate) || '2027-01-02' },
     { label: 'SEO 80점 달성률', valueText: seoPct == null ? '—' : `${seoPct}%`, pct: seoPct, level: seoPct == null ? 'UNKNOWN' : seoPct >= 80 ? 'GOOD' : seoPct >= 60 ? 'WARN' : 'CRIT', note: `${seoGood}/${seoKnown.length}종` },
-    { label: '품절·역마진', valueText: `${flags.soldOutCount || 0}종`, pct: null, level: (flags.soldOutCount || 0) ? 'CRIT' : 'GOOD', note: (flags.soldOutCount || 0) ? '판매 전 점검' : '이상 없음' },
+    { label: '품절·역마진', valueText: `${risk}종`, pct: null, level: risk ? 'CRIT' : 'GOOD', note: risk ? '판매 전 점검' : '이상 없음' },
     { label: '해외 DRAFT 준비율', valueText: draftPct == null ? '—' : `${draftPct}%`, pct: draftPct, level: draftPct == null ? 'UNKNOWN' : draftPct >= 100 ? 'GOOD' : draftPct >= 80 ? 'WARN' : 'CRIT', note: `${draftOk}/${draft.length}종` },
     { label: '채널 사업 물량', valueText: v.gate.locked ? '0건' : '추적', pct: null, level: 'GOOD', note: v.gate.locked ? `당근·번개 · ${v.gate.lockUntil}까지` : '번개 프로상점 원장' },
   ];
@@ -709,7 +718,7 @@ function renderClaims(v) {
   $('#claimList').innerHTML = open.length ? open.map((c) => `
     <div class="item">
       <div class="row1"><span class="nm">${esc(TYPE_LABEL[c.type] || c.type)} · ${esc(FAULT_LABEL[c.fault] || c.fault)}</span>
-        <span class="pill ${c.sla.level === 'CRIT' ? 'crit' : c.sla.level === 'WARN' ? 'warn' : 'good'}">${c.sla.level === 'CRIT' ? `SLA ${Math.abs(c.sla.hoursLeft)}h 초과` : `SLA ${c.sla.hoursLeft}h`}</span></div>
+        <span class="pill ${c.sla.level === 'CRIT' ? 'crit' : c.sla.level === 'WARN' ? 'warn' : c.sla.level === 'GOOD' ? 'good' : 'mute'}">${c.sla.level === 'UNKNOWN' ? 'SLA 미확인' : c.sla.level === 'CRIT' ? `SLA ${Math.abs(c.sla.hoursLeft)}h 초과` : `SLA ${c.sla.hoursLeft}h`}</span></div>
       <div class="meta"><span>${esc(c.productOrderId)}</span><span>${esc(GRADE_LABEL[c.grade] || c.grade)}</span><span>차감 <b>${secret(c.deductKrw, '원')}</b></span><span>${c.action === 'RETRIEVE' || c.refundCapKrw === 0 ? '전액 회수' : `환불상한 <b>${secret(c.refundCapKrw, '원')}</b>`}</span><span>순익 <b class="secretv">${secret(c.netProfitDeltaKrw, '원')}</b></span></div>
       <div class="acts">
         <button class="btn ghost tiny" data-copytext="${esc(MSG[c.messageKey] || '')}">안내문구 복사</button>

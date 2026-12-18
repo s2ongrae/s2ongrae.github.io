@@ -7,9 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>묘한살림 운영 대시보드 v3</title>
 <link rel="icon" href="/icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@v1.3.9/dist/web/static/pretendard.css"><!-- 글꼴 저장소 주소의 @버전 표기라 이메일이 아님: privacy-guard: allow -->
 <style>
 :root{
   --paper:#f7f3ec; --card:#fffdf9; --ink:#211d19; --ink-2:#5d554b; --ink-3:#8d8579;
@@ -248,8 +247,10 @@ body.live-mode .tabs #tabsToggle{display:none}
 .lock .mark{width:52px;height:52px;border-radius:16px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:24px;margin:0 auto 16px}
 .lock h1{font-size:19px;margin:0 0 4px;letter-spacing:-.5px}
 .lock p{font-size:12.5px;color:var(--ink-3);margin:0 0 18px;line-height:1.55}
-.lock input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:15px;text-align:center;letter-spacing:1px;background:var(--card)}
+.lock input:not([type=checkbox]){width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:15px;text-align:center;letter-spacing:1px;background:var(--card)}
+.lock input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
 .lock .row{display:flex;align-items:center;gap:7px;justify-content:center;margin:11px 0 13px;font-size:12px;color:var(--ink-2)}
+.lock .row label{cursor:pointer}
 .lock .err{color:var(--crit);font-size:12px;min-height:17px;margin-top:9px}
 .lock .small{font-size:11px;color:var(--ink-3);margin-top:16px;line-height:1.6}
 .btn.lock-open{width:100%;border-radius:12px;padding:12px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;margin-top:10px}
@@ -265,7 +266,7 @@ body.live-mode .tabs #tabsToggle{display:none}
 .toast.on{opacity:1}
 .masked .secretv{filter:blur(4px)}
 </style>
-<link rel="stylesheet" href="wide.css?v=2026121505">
+<link rel="stylesheet" href="wide.css?v=2026121801">
 </head>
 <body>
 
@@ -507,9 +508,9 @@ body.live-mode .tabs #tabsToggle{display:none}
 <div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheetIn"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="v3_core.js?v=2026121505"></script>
-<script src="v3_upload.js?v=2026121505"></script>
-<script src="gas_client.js?v=2026121505"></script>
-<script src="app_v3.js?v=2026121505"></script>
+<script src="v3_core.js?v=2026121801"></script>
+<script src="v3_upload.js?v=2026121801"></script>
+<script src="gas_client.js?v=2026121801"></script>
+<script src="app_v3.js?v=2026121801"></script>
 </body>
 </html>

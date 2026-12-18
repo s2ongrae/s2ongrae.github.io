@@ -417,6 +417,19 @@
     return 'MSG_RETURN_SIMPLE_DOM';
   }
 
+  /**
+   * 클레임 기한 — GAS `load_claims` 의 `dueAt` 은 Claims.due_at(사람이 적는 칸)에서 오고,
+   * 폴러가 적은 클레임은 이 칸이 빈 값이다(toClaimRow). 그때는 GAS 가 함께 주는
+   * `slaHours`(없으면 24시간)로 `requestedAt + sla` 를 계산한다. 요청 시각조차 없으면 null — 지어내지 않는다.
+   */
+  function slaDueFrom(requestedAt, slaHours) {
+    var t = parseMs(requestedAt);
+    if (!t) return null;
+    var h = num(slaHours, 24);
+    if (h == null || !(h > 0)) h = 24;
+    return new Date(t + h * 3600000).toISOString();
+  }
+
   function mapClaim(row) {
     var c = row || {};
     return {
@@ -433,7 +446,7 @@
       status: up(c.status) || 'OPEN',
       reason: String(c.reason || ''),
       requestedAt: c.requestedAt || null,
-      slaDueAt: c.dueAt || c.slaDueAt || null,
+      slaDueAt: c.dueAt || c.slaDueAt || slaDueFrom(c.requestedAt, c.slaHours),
       slaHours: num(c.slaHours),
     };
   }
@@ -486,6 +499,7 @@
     mapOrder: mapOrder,
     mapOrders: mapOrders,
     mapClaim: mapClaim,
+    slaDueFrom: slaDueFrom,
     dashboardState: dashboardState,
     ageMin: ageMin,
     ageText: ageText,
