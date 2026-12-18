@@ -165,6 +165,11 @@ ok(/\.day-dots\{display:none\}/.test(html)&&/\.cal-agenda\{display:none[;}]/.tes
   ok(/\.cal-day\{min-height:58px/.test(mob),'폰에서는 달력 칸이 낮아져 한 달이 한 화면에 들어옴'); }
 ok(/@media\(hover:none\)\{\.memo-card-actions\{opacity:1\}\}/.test(html),'손가락(호버 없음)에서는 메모 버튼이 늘 보임');
 ok(/#today-str\{display:none\}/.test(html),'폰 헤더에서는 긴 날짜를 숨김');
+{ const mh=(html.match(/@media\(max-width:700px\)\{\.header\{[\s\S]*?@media\(max-width:349px\)/)||[''])[0];
+  ok(/\.app-links \.app-link\{[^}]*height:44px/.test(mh),'폰 헤더 앱 링크 터치 높이 44px');
+  ok(/\.header-right \.app-link\{[^}]*height:44px/.test(mh),'폰 헤더 서버·로그아웃 버튼 터치 높이 44px');
+  ok(/\.acc-chip\{[^}]*min-height:44px/.test(mh),'폰 헤더 로그인 상태 칩 터치 높이 44px');
+  ok(/\.stat\{[^}]*min-height:44px/.test(mh),'폰 헤더 상태등 칩 터치 높이 44px'); }
 A.run('calY=now.getFullYear();calM=now.getMonth();calEvents={};renderCal();');
 
 console.log('O) 제목·브랜드');

@@ -882,6 +882,10 @@ function coreTests() {
     ok(/\.jump\{[^}]*min-height:44px/.test(css), '새 메시지 버튼 44px');
     ok(/\.send\{[^}]*width:44px[^}]*height:44px/.test(css) || /\.send\{[^}]*height:44px/.test(css), '보내기 44px');
     ok(/\.hd-btn::after\{[^}]*inset:-2px/.test(css), '머리말 버튼은 좁게 보여도 타격은 44px');
+    ok(/\.hd-btn\{[^}]*width:44px[^}]*height:44px/.test(css), '머리말 버튼 실제 높이 44px (새로고침·설정·현황·필터)');
+    ok(/\.hd-btn\.fold\{[^}]*min-width:44px/.test(css), '현황·필터 버튼 최소 너비 44px');
+    ok(/\.ppl\{[^}]*min-height:44px/.test(css), '머리말 편대 배지 버튼 높이 44px');
+    ok(/\.lchip\{[^}]*min-height:44px/.test(css), '머리말 로그인 상태 칩 높이 44px');
     ok(/\.rchip\{[^}]*min-height:40px/.test(css) && /\.rchip::after\{[^}]*inset:-2px/.test(css), '방 칩도 타격 44px');
     // 화면 뼈대 · 버전 — 새 기능이 실제 화면에 붙어 있는지
     ok(/<nav class="rooms" id="rooms" role="tablist"/.test(html), '방 전환 칩 줄(#rooms)');
@@ -896,7 +900,7 @@ function coreTests() {
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-14 — 역할군 그룹핑 · 배지 추가하며 css v24
-    ok(/app\.js\?v=27/.test(html) && /app\.css\?v=25/.test(html), '화면 자산 app.js v27 · app.css v25');
+    ok(/app\.js\?v=27/.test(html) && /app\.css\?v=26/.test(html), '화면 자산 app.js v27 · app.css v26');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
