@@ -116,7 +116,7 @@ ok(!/hasYes=Q_DEFS\.some\(q=>disc\[q\.k\]===true\)/.test(babel) || /disc\[q\.k\]
 ok(/calcCutoff\(12\)[^\n`]*추가검사/.test(babel) || /추가검사[^\n`]*calcCutoff\(12\)/.test(babel), '1년 추가검사 질문에 기준 날짜(calcCutoff(12)) 표시');
 ok(/10년/.test(babel) && /중대질병/.test(babel) && /3년/.test(babel) && /2년/.test(babel), '2년/3년/10년 및 5년 중대질병 고지 항목 UI 포함');
 ok(/민감정보/.test(babel) && /type="checkbox"/.test(babel) && /consent/.test(babel), '민감정보(건강정보) 수집·이용 동의 체크박스 존재');
-ok(/민감정보\(건강정보·질병이력\) 수집·이용 및 제3자 전송 동의/.test(babel) && /Formspree/.test(babel), '민감정보 제3자 전송(Formspree) 동의 문구 포함');
+ok(/개인정보 수집·이용 동의/.test(babel) && /민감정보\(건강정보·질병이력\) 처리 동의/.test(babel) && /국외 이전 및 제3자 제공 동의/.test(babel) && /Formspree/.test(babel), '수집·이용 / 민감정보 처리 / 국외 이전·제3자 제공 동의를 별도 체크박스로 분리');
 ok(/detailOk/.test(babel) && /disc\[q\.k\]!==true/.test(babel) && /disc\[q\.k\+"d"\]\.length>0/.test(babel), '"예" 선택 시 질환/부위 1개 이상 선택 필수(hasYes/상세 불일치 방지)');
 ok(/참고용/.test(babel) && /최종 인수/.test(babel), '참고용 사전진단 및 최종 인수 기준 고지 문구 존재');
 ok(/underwritingCriteria/.test(babel) && /disclosureDetails/.test(babel), 'Step3 화면에 보험사별 인수기준 및 고지의무 상세 표시');

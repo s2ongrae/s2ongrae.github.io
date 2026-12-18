@@ -60,4 +60,19 @@ console.log('F) 외부 스크립트 무결성 (CDN 이 바뀌면 실행하지 �
 { const ext = [...html.matchAll(/<script\s[^>]*src="https:[^"]+"[^>]*>/g)].map(m => m[0]);
   ok(ext.length === 3, '외부 스크립트 3개 (React·ReactDOM·Babel)');
   ok(ext.every(t => /integrity="sha(384|512)-[A-Za-z0-9+/=]{60,}"/.test(t) && /crossorigin="anonymous"/.test(t)), '모든 외부 스크립트에 integrity + crossorigin'); }
+console.log('G) 개인정보 고지·동의 분리·검색 색인 차단');
+{
+  const head = (html.match(/<head>([\s\S]*?)<\/head>/) || [, ''])[1];
+  ok(/<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/.test(head), '<head> 에 robots noindex, nofollow 메타 태그가 있음');
+  const ui = (html.match(/<script type="text\/babel">([\s\S]*?)<\/script>/) || [])[1] || '';
+  ok(/보유·이용기간/.test(ui) && /파기/.test(ui), '보유·이용기간과 파기 시점을 안내함');
+  ok(/이전받는 자/.test(ui) && /Formspree,\s*Inc\./.test(ui) && /이전 국가/.test(ui) && /미국/.test(ui), '국외 이전 고지: 이전받는 자(Formspree, Inc.)와 이전 국가(미국)');
+  ok(/이전 시점·방법/.test(ui) && /HTTPS/.test(ui) && /이전 항목·목적/.test(ui), '국외 이전 고지: 이전 시점·방법(제출 시 HTTPS)과 이전 항목·목적');
+  ok(/이전받는 자의 보유·이용기간/.test(ui), '국외 이전 고지: 이전받는 자의 보유·이용기간');
+  ok(/거부 권리·불이익/.test(ui) && /거부하면/.test(ui), '동의 거부 권리와 거부 시 불이익 안내');
+  ok(/type="checkbox"/.test(ui) && /key:"use"/.test(ui) && /key:"health"/.test(ui) && /key:"abroad"/.test(ui), '동의 체크박스 3개로 분리됨(수집·이용 / 민감정보 / 국외 이전·제3자 제공)');
+  ok(/consentUse/.test(ui) && /consentHealth/.test(ui) && /consentAbroad/.test(ui), '세 동의가 각각 별도 상태로 관리됨');
+  ok(/if\(!allConsent\)return/.test(ui) && /disabled=\{loading\|\|!allConsent\}/.test(ui), '세 동의를 모두 해야만 제출 버튼이 열리고 전송됨');
+  ok(/수집이용동의/.test(ui) && /민감정보동의/.test(ui) && /국외이전동의/.test(ui), '전송 데이터에 세 동의 항목이 각각 기록됨');
+}
 console.log(`\n사전진단툴 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);
