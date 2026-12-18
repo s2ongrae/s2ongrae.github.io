@@ -360,6 +360,8 @@ html:not(.has-js) .demo-panel:last-child { border-bottom: 0; }
 .has-js .demo-panel.is-on { display: block; }
 .demo-h { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .demo-sub { margin-top: 4px; font-size: 13px; line-height: 1.65; color: var(--muted); max-width: 66ch; }
+/* 데모 바로 위 가명 안내 한 줄 — 문단에 붙여 두고 데모와는 살짝 띄운다. */
+.demo-note { margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--muted); max-width: 66ch; }
 .demo-btn {
   height: 40px; padding: 0 15px; border-radius: 9px; border: 1px solid var(--line-2);
   background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600;
