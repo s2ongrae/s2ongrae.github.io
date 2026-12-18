@@ -148,7 +148,14 @@ ok(/ArrowRight|ArrowLeft/.test(js), '탭을 방향키로도 옮길 수 있다');
 
 console.log('I) 데모 더미데이터 — 가명·안전한 수치');
 const jsText = js.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-for (const w of ['한빛융합연구원', '노바랩스', '케이비즈파트너스']) ok(jsText.includes(w), `가명 예시: ${w}`);
+for (const w of ['예시융합연구원', '예시대학교 산학협력단', '예시스타트업', '예시정밀', '예시파트너스']) ok(jsText.includes(w), `가명 예시: ${w}`);
+// 실존 기관·회사와 겹치지 않도록 옛 예시 이름은 페이지·스타일·스크립트 어디에도 남기지 않는다(2026-12-18).
+// 이름을 그대로 적으면 이 시험 파일 자체가 grep 에 걸리므로 조각을 이어 붙인다.
+const OLD_NAMES = ['한빛' + '융합연구원', '서해' + '대학교', '노바' + '랩스', '대성' + '정밀', '케이비즈' + '파트너스'];
+for (const src of [['페이지', html], ['스타일', css], ['스크립트', js]]) {
+  for (const w of OLD_NAMES) ok(!src[1].includes(w), `${src[0]}에 옛 기관명 0건: ${w}`);
+}
+ok(text.includes('기관 이름은 모두 지어낸 이름이며 실제와 무관합니다'), '데모 옆에 가명 안내 한 줄이 있다');
 for (const w of BANNED) ok(!jsText.includes(w), `데모에도 금지 표현 없음: ${w}`);
 for (const w of ['보험설계', '보험 설계', '스마트스토어', '묘한살림', '부업', '체크리스트', '노션 AX']) {
   ok(!jsText.includes(w), `데모에도 넣지 않은 것: ${w}`);
