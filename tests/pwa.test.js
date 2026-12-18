@@ -99,4 +99,15 @@ console.log('E) 회의실 앱(/room/)과의 id·scope 충돌 — 두 앱이 같�
     '회의실 SW 등록 scope 는 ./ (= /room/)');
 }
 
+console.log('F) 하위 웹앱 — 스마트스토어·사전진단툴 탭 아이콘 (/icons/icon-192.png)');
+{
+  ok(fs.existsSync(path.join(ROOT, 'icons', 'icon-192.png')), '/icons/icon-192.png 파일이 뿌리에 있음');
+  for (const [label, rel] of [['스마트스토어', 'smartstore/index.html'], ['사전진단툴', 'prediag/index.html']]) {
+    const p = path.join(ROOT, rel);
+    const h = fs.readFileSync(p, 'utf8');
+    const hd = (h.match(/<head>([\s\S]*?)<\/head>/) || [, ''])[1];
+    ok(/<link[^>]+rel="icon"[^>]+href="\/icons\/icon-192\.png"/.test(hd), `${label} <head> 에 /icons/icon-192.png 탭 아이콘 링크`);
+  }
+}
+
 console.log(`\nPWA 홈 화면 아이콘 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);

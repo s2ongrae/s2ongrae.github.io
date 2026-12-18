@@ -802,9 +802,10 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 @media(max-width:700px){.header{padding:8px 12px}.header-row{gap:8px;flex-wrap:nowrap;align-items:center}
   .header-left{gap:6px;min-width:0}.header-right{gap:6px}
   .brand{font-size:8px;letter-spacing:.4px;white-space:nowrap}.app-links{gap:3px;flex-wrap:nowrap}
-  .app-links .app-link span{display:none}.app-links .app-link{padding:0 6px;height:34px;font-size:14px;line-height:1}   /* 폰: 링크가 늘어도 비좁지 않게 아이콘만 */
-  .header-right .app-link{padding:0 9px;height:34px;font-size:14px;min-width:34px;justify-content:center}
+  .app-links .app-link span{display:none}.app-links .app-link{padding:0 6px;height:44px;font-size:14px;line-height:1}   /* 폰: 링크가 늘어도 비좁지 않게 아이콘만 · 터치 높이 44px */
+  .header-right .app-link{padding:0 9px;height:44px;font-size:14px;min-width:34px;justify-content:center}
   .header-right .app-link span{display:none}
+  .acc-chip{min-height:44px}
   #today-str{display:none}   /* 날짜는 달력에 있으니 헤더 한 줄을 비워요 */
   .sync-badge{min-width:0;font-size:10px}
   /* 오더함: 폰에서는 작업 위치가 한 줄, 버튼 둘이 나머지 반씩 */
@@ -823,7 +824,7 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
   /* 상태등은 폰에서 한 줄로 (넘치면 옆으로 밀어서) — 헤더가 화면을 먹지 않게 */
   .statusbar{margin-top:7px;padding-top:7px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .statusbar::-webkit-scrollbar{display:none}
-  .stat{font-size:10.5px;padding:5px 10px 5px 8px;white-space:nowrap;flex:0 0 auto}.stat-note{display:none}}
+  .stat{font-size:10.5px;padding:5px 10px 5px 8px;white-space:nowrap;flex:0 0 auto;min-height:44px}.stat-note{display:none}}
 @media(max-width:349px){.brand{display:none}}
 @media(max-width:600px){.page{padding:14px 12px calc(40px + env(safe-area-inset-bottom))}
   .task-grid{grid-template-columns:minmax(0,1fr)}
