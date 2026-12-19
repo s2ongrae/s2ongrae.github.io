@@ -179,9 +179,10 @@ ok(/class="brand">KIM SEONG<span>RAE<\/span> · PORTAL/.test(html),'헤더 브�
 console.log('P) 헤더 링크');
 { const hdr=(html.match(/<div class="app-links">[\s\S]*?<\/div>/)||[''])[0];
   const hrefs=[...hdr.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
-  ok(JSON.stringify(hrefs)===JSON.stringify(['https://s2ongrae.github.io/gaegyebu','https://s2ongrae.github.io/insurance-manager','https://s2ongrae.github.io/prediag/','https://s2ongrae.github.io/content-hub/','#']),'헤더 링크: 가계부 · 보험관리툴 · 사전진단툴 · 콘텐츠 허브 · 스마트스토어 순서 ('+hrefs.length+'개)');
-  ok((hdr.match(/target="_blank"/g)||[]).length===5&&(hdr.match(/rel="noopener"/g)||[]).length===5,'새 탭 링크는 모두 rel=noopener');
-  ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===5&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
+  ok(JSON.stringify(hrefs)===JSON.stringify(['https://s2ongrae.github.io/insurance-manager','https://s2ongrae.github.io/prediag/','https://s2ongrae.github.io/content-hub/','#']),'헤더 링크: 보험관리툴 · 사전진단툴 · 콘텐츠 허브 · 스마트스토어 순서 ('+hrefs.length+'개)');
+  ok(!/gaegyebu/i.test(hdr)&&html.indexOf('s2ongrae.github.io/gaegyebu')<0,'404 인 가계부(/gaegyebu/) 링크가 헤더·화면에 없다');
+  ok((hdr.match(/target="_blank"/g)||[]).length===4&&(hdr.match(/rel="noopener"/g)||[]).length===4,'새 탭 링크는 모두 rel=noopener');
+  ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===4&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
   ok(/class="app-link off"[^>]*id="store-link"/.test(hdr)&&/onclick="return storeClick\(event\)"/.test(hdr),'스마트스토어는 주소 넣기 전 기본 비활성(안내) — 클릭하면 해설');
   ok(/<div class="statusbar" id="statusbar"><\/div>/.test(html),'헤더 안에 상태등 자리(statusbar)'); }
 
