@@ -11,6 +11,7 @@ fs.copyFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), path.join(BUILD, 'por
 fs.copyFileSync(path.join(ROOT, 'apps-script', 'GisAuth.gs'), path.join(BUILD, 'gis_auth_gs.js'));   // 🔐 구글 로그인 판정 모듈
 const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server', 'drive_reports', 'portal_speed', 'portal_merge', 'portal_integration', 'prediag', 'prediag-underwriting', 'memo-safety', 'pwa', 'room', 'agent_docs', 'board', 'post', 'dates', 'partner_reconcile', 'portfolio'];
 const only = process.argv[2]; let failed = 0;
+if (!order.includes('seo')) order.push('seo');   // 검색 색인·안내 페이지 테스트 — 다른 PR 이 배열 줄을 고쳐도 안 겹치게 따로 더한다
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
   const r = spawnSync(process.execPath, [path.join(__dirname, name + '.test.js')], { env: { ...process.env, TZ: 'Asia/Seoul' }, encoding: 'utf8', timeout: 240000 });
