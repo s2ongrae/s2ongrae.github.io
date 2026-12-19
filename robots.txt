@@ -1,0 +1,13 @@
+# robots.txt — s2ongrae.github.io
+# 원칙: 검색 제외는 noindex 메타로 한다. noindex 를 붙인 페이지(/prediag/, /smartstore/,
+# /board/, /room/, /)는 여기서 Disallow 하지 않는다 — Disallow 하면 크롤러가 noindex 메타를
+# 읽지 못해 오히려 검색 결과에 주소가 남을 수 있다.
+# 개인 화면 차단은 robots.txt 가 아니라 noindex + 서버 접근 제한(로그인)으로 한다.
+
+User-agent: *
+Allow: /
+
+# 비공개로 유지하는 옛 가계부 경로(지금은 404)
+Disallow: /gaegyebu/
+
+Sitemap: https://s2ongrae.github.io/sitemap.xml
