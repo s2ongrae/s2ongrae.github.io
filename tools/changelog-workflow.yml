@@ -1,0 +1,69 @@
+# ⚠️ 이 파일은 「워크플로 초안」입니다 — 동작하려면 `.github/workflows/changelog.yml` 로 옮겨야 합니다.
+#  GitHub App 권한에 `workflows` 가 없어 자동 푸시가 거부됩니다(`refusing to allow a GitHub App to create or
+#  update workflow ... without workflows permission`). 그래서 이 PR 은 파일을 여기(`tools/`)에 두고,
+#  레이 님이 GitHub 화면에서 아래 한 번만 옮기면 그때부터 자동 기록이 돕니다.
+#   · github.com/s2ongrae/s2ongrae.github.io → Add file → Create new file
+#   · 파일 이름: .github/workflows/changelog.yml
+#   · 내용: 이 파일에서 이 머리말(맨 위 # 7줄)만 지우고 그대로 붙여넣기 → Commit to main
+#  (또는 로컬에서 `git mv tools/changelog-workflow.yml .github/workflows/changelog.yml` 후 푸시)
+
+name: changelog
+
+# PR 이 머지되면 CHANGELOG.md 에 한 줄을 남긴다 (2026-12-19).
+#  - 도구: tools/changelog.js (PR 번호·제목·본문 첫 줄 → 한 줄)
+#  - 같은 번호는 두 번 들어가지 않는다(멱등). 커밋은 `docs(changelog): PR #N 자동 기록`.
+#  - 이 워크플로는 기본 브랜치에 있어야 동작한다 — 이 PR 이 머지된 뒤부터 자동으로 돈다.
+#    그 전에 시험하려면 Actions → changelog → Run workflow 에 PR 번호를 넣는다.
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: '기록할 머지된 PR 번호'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: changelog-main
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: main 받기
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: CHANGELOG.md 에 한 줄 넣기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+        run: node tools/changelog.js --pr "$PR_NUMBER" --write
+
+      - name: 커밋·푸시
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+        run: |
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "이미 기록됨 — 커밋하지 않습니다 (#${PR_NUMBER})"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs(changelog): PR #${PR_NUMBER} 자동 기록"
+          git push origin HEAD:main
