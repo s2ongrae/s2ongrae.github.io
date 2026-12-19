@@ -75,4 +75,20 @@ console.log('G) 개인정보 고지·동의 분리·검색 색인 차단');
   ok(/if\(!allConsent\)return/.test(ui) && /disabled=\{loading\|\|!allConsent\}/.test(ui), '세 동의를 모두 해야만 제출 버튼이 열리고 전송됨');
   ok(/수집이용동의/.test(ui) && /민감정보동의/.test(ui) && /국외이전동의/.test(ui), '전송 데이터에 세 동의 항목이 각각 기록됨');
 }
+console.log('H) 접근성 P1 — 모바일 핀치 줌 허용 · 키보드 선택(시맨틱 button)');
+{
+  const head = (html.match(/<head>([\s\S]*?)<\/head>/) || [, ''])[1];
+  const vp = (head.match(/<meta\s+name="viewport"[^>]*>/) || [''])[0];
+  ok(/width=device-width/.test(vp) && /initial-scale=1/.test(vp), 'viewport: width=device-width, initial-scale=1 유지');
+  ok(!/maximum-scale|user-scalable/.test(html), 'maximum-scale·user-scalable 로 핀치 줌을 막지 않음');
+  const ui = (html.match(/<script type="text\/babel">([\s\S]*?)<\/script>/) || [])[1] || '';
+  ok(!/<div[^>]*onClick=/.test(ui), '클릭 가능한 div(onClick) 선택지 없음 — 모두 시맨틱 button');
+  ok((ui.match(/aria-pressed=/g) || []).length >= 8, '선택지 버튼 8종에 aria-pressed 로 선택 상태 노출');
+  ok((ui.match(/type="button"/g) || []).length >= 9, '선택지·펼침 버튼은 type="button"');
+  ok(/role="group" aria-label="성별 선택"/.test(ui) && /aria-pressed=\{gender===g\}/.test(ui), '성별 선택: role=group + aria-pressed 버튼');
+  ok(/role="group" aria-label="통신사 선택"/.test(ui) && /aria-pressed=\{carrier===name2\}/.test(ui), '통신사 선택: role=group + aria-pressed 버튼');
+  ok(/type="button" aria-pressed=\{sel\} onClick=\{\(\)=>setD\(q\.k,opt\.v\)\}/.test(ui), '알릴의무 예/아니오/모르겠음 선택지도 aria-pressed 버튼');
+  ok(/type="button" aria-pressed=\{sel\} onClick=\{\(\)=>toggleD\(q\.k,d\)\}/.test(ui), '질환·부위 복수 선택 칩도 aria-pressed 버튼');
+  ok(/button:focus-visible/.test(html), '키보드 포커스 표시(outline) 스타일 있음');
+}
 console.log(`\n사전진단툴 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);
