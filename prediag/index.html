@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>1:1 보험 사전진단 | 김성래 설계사</title>
 <link rel="icon" href="/icons/icon-192.png">
@@ -14,6 +14,7 @@
 body{background:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;color:#0F172A}
 input,select,textarea{font-family:inherit}
 button{font-family:inherit;cursor:pointer;border:none}
+button:focus-visible,a:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes scaleIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
 @keyframes barFill{from{width:0}to{width:100%}}
@@ -738,12 +739,12 @@ function Step1({form,setForm,onNext}){
 
       <Card>
         <Label>성별</Label>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+        <div role="group" aria-label="성별 선택" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
           {["남성","여성"].map(g=>(
-            <div key={g} onClick={()=>set("gender",g)} style={{padding:"16px",borderRadius:14,border:`2px solid ${gender===g?BLUE:BORDER}`,background:gender===g?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+            <button key={g} type="button" aria-pressed={gender===g} onClick={()=>set("gender",g)} style={{width:"100%",padding:"16px",borderRadius:14,border:`2px solid ${gender===g?BLUE:BORDER}`,background:gender===g?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
               <div style={{fontSize:28,marginBottom:4}}>{g==="남성"?"👨":"👩"}</div>
               <div style={{fontSize:15,fontWeight:700,color:gender===g?BLUE:"#334155"}}>{g}</div>
-            </div>
+            </button>
           ))}
         </div>
       </Card>
@@ -799,13 +800,13 @@ function Step1({form,setForm,onNext}){
         />
         <div style={{marginTop:10}}>
           <div style={{fontSize:12,fontWeight:600,color:MUTED,marginBottom:8}}>통신사</div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}}>
+          <div role="group" aria-label="통신사 선택" style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}}>
             {[["SKT","🔴"],["KT","🟡"],["LG U+","🟣"],["SKT 알뜰폰","📱"],["KT 알뜰폰","📱"],["LG 알뜰폰","📱"]].map(([name2,ic])=>(
-              <div key={name2} onClick={()=>set("carrier",name2)}
-                style={{padding:"9px 4px",borderRadius:10,border:`2px solid ${carrier===name2?BLUE:BORDER}`,background:carrier===name2?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .15s"}}>
+              <button key={name2} type="button" aria-pressed={carrier===name2} onClick={()=>set("carrier",name2)}
+                style={{width:"100%",padding:"9px 4px",borderRadius:10,border:`2px solid ${carrier===name2?BLUE:BORDER}`,background:carrier===name2?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .15s"}}>
                 <div style={{fontSize:14}}>{ic}</div>
                 <div style={{fontSize:11,fontWeight:600,color:carrier===name2?BLUE:"#475569",marginTop:2,lineHeight:1.2}}>{name2}</div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -928,17 +929,17 @@ function Step2({disc,setDisc,onNext,onPrev}){
             <span style={{fontSize:22,flexShrink:0}}>{q.icon}</span>
             <div>
               <span style={{display:"inline-block",padding:"2px 10px",background:AMBERL,color:AMBER,borderRadius:999,fontSize:11,fontWeight:700,marginBottom:6}}>최근 {q.period}</span>
-              <p style={{fontSize:14,fontWeight:500,color:"#1E293B",lineHeight:1.6}}>{q.title()}</p>
+              <p id={`q-${q.k}-title`} style={{fontSize:14,fontWeight:500,color:"#1E293B",lineHeight:1.6}}>{q.title()}</p>
             </div>
           </div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+          <div role="group" aria-labelledby={`q-${q.k}-title`} style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
             {[{v:true,l:"예",ic:"✓",bg:REDL,bc:RED,tc:RED},{v:false,l:"아니오",ic:"✗",bg:GREENL,bc:GREEN,tc:GREEN},{v:"unknown",l:"모르겠음",ic:"❓",bg:AMBERL,bc:AMBER,tc:AMBER}].map(opt=>{
               const sel=disc[q.k]===opt.v;
               return(
-                <div key={String(opt.v)} onClick={()=>setD(q.k,opt.v)} style={{padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+                <button key={String(opt.v)} type="button" aria-pressed={sel} onClick={()=>setD(q.k,opt.v)} style={{width:"100%",padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
                   <div style={{fontSize:18,marginBottom:2}}>{opt.ic}</div>
                   <div style={{fontSize:13,fontWeight:700,color:sel?opt.tc:"#475569"}}>{opt.l}</div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -946,12 +947,12 @@ function Step2({disc,setDisc,onNext,onPrev}){
           {q.k==="q1"&&disc.q1===true&&(
             <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
               <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>이 중 최근 3개월 내 입원·수술 또는 추가검사(재검사) 필요 소견이 있었나요?</div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
+              <div role="group" aria-label="최근 3개월 내 입원·수술·재검사 필요 소견 여부" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
                 {[{v:true,l:"예 (입원/수술/재검사)"},{v:false,l:"아니오 (단순 외래·약복용)"},{v:"unknown",l:"모르겠음"}].map(o=>(
-                  <div key={String(o.v)} onClick={()=>setField("q3m_hosp_surg",o.v)}
-                    style={{padding:"8px 6px",borderRadius:10,border:`1.5px solid ${disc.q3m_hosp_surg===o.v?BLUE:BORDER}`,background:disc.q3m_hosp_surg===o.v?BLUEL:WHITE,fontSize:11,fontWeight:700,color:disc.q3m_hosp_surg===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                  <button key={String(o.v)} type="button" aria-pressed={disc.q3m_hosp_surg===o.v} onClick={()=>setField("q3m_hosp_surg",o.v)}
+                    style={{width:"100%",padding:"8px 6px",borderRadius:10,border:`1.5px solid ${disc.q3m_hosp_surg===o.v?BLUE:BORDER}`,background:disc.q3m_hosp_surg===o.v?BLUEL:WHITE,fontSize:11,fontWeight:700,color:disc.q3m_hosp_surg===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
                     {o.l}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -960,12 +961,12 @@ function Step2({disc,setDisc,onNext,onPrev}){
           {q.k==="q5"&&disc.q5===true&&(
             <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
               <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>가장 최근 입원·수술 시점을 선택해주세요 (3·1·5 / 3·2·5 / 3·3·5 판정용)</div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+              <div role="group" aria-label="가장 최근 입원·수술 시점 (3·1·5 / 3·2·5 / 3·3·5 판정용)" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
                 {[{v:"1y",l:"1년 이내"},{v:"2y",l:"1년 초과 ~ 2년 이내"},{v:"3y",l:"2년 초과 ~ 3년 이내"},{v:"unknown",l:"모르겠음"}].map(o=>(
-                  <div key={o.v} onClick={()=>setField("q5_timing",o.v)}
-                    style={{padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q5_timing===o.v?BLUE:BORDER}`,background:disc.q5_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q5_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                  <button key={o.v} type="button" aria-pressed={disc.q5_timing===o.v} onClick={()=>setField("q5_timing",o.v)}
+                    style={{width:"100%",padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q5_timing===o.v?BLUE:BORDER}`,background:disc.q5_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q5_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
                     {o.l}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -974,12 +975,12 @@ function Step2({disc,setDisc,onNext,onPrev}){
           {q.k==="q6"&&disc.q6===true&&(
             <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
               <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>가장 최근 입원·수술 시점을 선택해주세요 (5·10·10 / 5·7·5 / 5·5·5 판정용)</div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+              <div role="group" aria-label="가장 최근 입원·수술 시점 (5·10·10 / 5·7·5 / 5·5·5 판정용)" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
                 {[{v:"5y",l:"5년 이내"},{v:"7y",l:"5년 초과 ~ 7년 이내"},{v:"10y",l:"7년 초과 ~ 10년 이내"},{v:"unknown",l:"모르겠음"}].map(o=>(
-                  <div key={o.v} onClick={()=>setField("q6_timing",o.v)}
-                    style={{padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q6_timing===o.v?BLUE:BORDER}`,background:disc.q6_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q6_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                  <button key={o.v} type="button" aria-pressed={disc.q6_timing===o.v} onClick={()=>setField("q6_timing",o.v)}
+                    style={{width:"100%",padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q6_timing===o.v?BLUE:BORDER}`,background:disc.q6_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q6_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
                     {o.l}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -988,11 +989,11 @@ function Step2({disc,setDisc,onNext,onPrev}){
           {disc[q.k]===true&&(
             <div className="fade-up" style={{marginTop:12,padding:"14px",background:"#FFF8F8",borderRadius:12,border:`1px dashed #FCA5A5`}}>
               <div style={{fontSize:12,fontWeight:700,color:RED,marginBottom:10}}>⚕️ 해당 질환/부위를 선택해주세요 (복수 선택 가능)</div>
-              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
+              <div role="group" aria-label="해당 질환·부위 선택 (복수 선택 가능)" style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
                 {DISEASES.map(d=>{
                   const sel=(disc[q.k+"d"]||[]).includes(d);
                   return(
-                    <div key={d} onClick={()=>toggleD(q.k,d)} style={{padding:"6px 12px",borderRadius:999,border:`1.5px solid ${sel?RED:"#FCA5A5"}`,background:sel?RED:WHITE,color:sel?WHITE:"#9CA3AF",fontSize:12,fontWeight:500,cursor:"pointer",transition:"all .12s"}}>{d}</div>
+                    <button key={d} type="button" aria-pressed={sel} onClick={()=>toggleD(q.k,d)} style={{padding:"6px 12px",borderRadius:999,border:`1.5px solid ${sel?RED:"#FCA5A5"}`,background:sel?RED:WHITE,color:sel?WHITE:"#9CA3AF",fontSize:12,fontWeight:500,cursor:"pointer",transition:"all .12s"}}>{d}</button>
                   );
                 })}
               </div>
@@ -1028,14 +1029,14 @@ function Step2({disc,setDisc,onNext,onPrev}){
             <p style={{fontSize:14,fontWeight:500,color:"#1E293B",lineHeight:1.6}}>현재 고혈압·당뇨·고지혈증 등 만성질환으로 정기 약물을 복용 중이신가요?</p>
           </div>
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+        <div role="group" aria-label="만성질환 정기 약물 복용 여부" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
           {[{v:true,l:"예",ic:"✓",bg:REDL,bc:RED,tc:RED},{v:false,l:"아니오",ic:"✗",bg:GREENL,bc:GREEN,tc:GREEN},{v:"unknown",l:"모르겠음",ic:"❓",bg:AMBERL,bc:AMBER,tc:AMBER}].map(opt=>{
             const sel=disc.chronic===opt.v;
             return(
-              <div key={String(opt.v)} onClick={()=>setField("chronic",opt.v)} style={{padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+              <button key={String(opt.v)} type="button" aria-pressed={sel} onClick={()=>setField("chronic",opt.v)} style={{width:"100%",padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
                 <div style={{fontSize:18,marginBottom:2}}>{opt.ic}</div>
                 <div style={{fontSize:13,fontWeight:700,color:sel?opt.tc:"#475569"}}>{opt.l}</div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -1122,7 +1123,7 @@ function Step3({form,disc,onNext,onPrev}){
                 <div style={{fontSize:11,color:MUTED,lineHeight:1.5,marginBottom:6}}>{r.summaryText}</div>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
                   <a href={r.insurer.disclosureUrl} target="_blank" rel="noreferrer" style={{fontSize:11,fontWeight:600,color:BLUE,textDecoration:"none"}}>공시실 바로가기 ↗</a>
-                  <button onClick={()=>setOpenId(isOpen?null:r.insurer.id)} style={{fontSize:11,fontWeight:700,color:NAVY,background:"#E2E8F0",padding:"4px 9px",borderRadius:8}}>
+                  <button type="button" aria-expanded={isOpen} onClick={()=>setOpenId(isOpen?null:r.insurer.id)} style={{fontSize:11,fontWeight:700,color:NAVY,background:"#E2E8F0",padding:"4px 9px",borderRadius:8}}>
                     {isOpen?"인수기준·고지의무 접기 ▲":"인수기준·고지의무 보기 ▼"}
                   </button>
                 </div>
