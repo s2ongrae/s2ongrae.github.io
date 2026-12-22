@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>💬 AI 비서 회의실</title>
+<meta name="description" content="AI 비서 편대와 한 방에서 이야기하는 전용 앱 — 포털 회의실과 같은 큐를 씁니다.">
+<meta name="theme-color" content="#111A2C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI 회의실">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css?v=26">
+<!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
+<script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
+<script src="../auth-client.js?v=1"></script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- 머리말 — 방 제목 · 참여자/온라인 배지(누르면 편대 서랍) · 새로고침 · 현황·필터 접기 (2026-11-28 슬림화)
+       둘째 줄(hd-s)이 곧 요약: 작업 중 N · 대기 N · 노트북 · 확인 시각 (+ 걸린 필터) -->
+  <header class="hd">
+    <div class="hd-txt">
+      <div class="hd-t"><span class="ttl" id="ttl">💬 AI 비서 회의실</span>
+        <button class="lchip" id="acc" type="button" hidden></button>
+        <button class="ppl" id="ppl" type="button" aria-haspopup="dialog" aria-controls="drawer"
+          title="편대 · 사용량 · 역할 보기">
+          <i class="dot" aria-hidden="true"></i><span id="ppl-t">👥 편대</span>
+        </button>
+      </div>
+      <div class="hd-s" id="hd-s">연결 확인 중…</div>
+    </div>
+    <button class="hd-btn" id="refresh" type="button" title="새로고침" aria-label="새로고침">⟳</button>
+    <!-- 2026-12-03 — 서버 설정(열쇠 발급 포함)을 서랍 바닥에서만 찾기 어려워 머리에도 둔다 -->
+    <button class="hd-btn" id="hd-set" type="button" title="서버 설정 · 🔑 비서 열쇠 발급" aria-label="서버 설정">⚙️</button>
+    <button class="hd-btn fold" id="fold" type="button" aria-controls="panel" aria-expanded="false"
+      title="현황·필터 펼치기" aria-label="현황·필터 펼치기">
+      <span class="fl" aria-hidden="true">현황·필터</span><span class="fi" id="fold-i" aria-hidden="true">▾</span><span class="fn" id="fold-n" hidden></span>
+    </button>
+  </header>
+
+  <!-- 연결 안내 — 설정 전·키 오류·서버 응답 실패일 때만 -->
+  <div class="strip" id="strip" role="status">
+    <span id="strip-t"></span>
+    <button type="button" id="strip-b">설정</button>
+  </div>
+
+  <!-- 🔔 승인 대기 — 레이 님이 결정할 것이 있으면만 보인다(결정은 포털 승인함에서) -->
+  <a class="apprb" id="apprb" href="../#approval-card" target="_blank" rel="noopener" hidden></a>
+
+  <!-- 📊 3초 스캔 KPI 바 (2026-12-16) — 가동 비서 · 실행 · 대기 · 승인/주의를 한눈에 -->
+  <section class="kpi-bar" id="kpi-bar" aria-label="3초 핵심 현황" hidden></section>
+
+  <!-- 🚨 우선 확인 카드 (2026-12-16) — 승인 대기 · 멈춤/검토 필요 항목을 맨 앞에 노출 -->
+  <section class="prio-strip" id="prio-strip" aria-label="우선 확인 — 승인·멈춤" hidden></section>
+
+  <!-- 🧭 방 전환 (2026-12-03) — '전체 회의실' + 비서 전원. 한 명을 누르면 그 비서와의 1:1 방으로.
+       누르는 즉시 그 방의 말만 보이고, 보내기 대상도 그 비서로 고정된다. renderRooms() 가 그림 -->
+  <nav class="rooms" id="rooms" role="tablist" aria-label="방 전환 — 전체 회의실 또는 비서 한 명과 1:1"></nav>
+
+  <!-- 📋 그 비서가 한 일 · 진행 중인 일 (1:1 방에서만) — 접이식 바. renderDmWork() 가 그림 -->
+  <section class="dmwork" id="dmwork" aria-label="이 비서가 한 일과 진행 중인 일" hidden></section>
+
+  <!-- 🙋 내 것 / 📋 작업·완료 / 👥 비서끼리 탭 (2026-12-13 A-1 · 2026-12-14 작업보드 추가) -->
+  <nav class="mytabs" id="mytabs" role="tablist" aria-label="보기 탭" hidden>
+    <button type="button" role="tab" class="mtb" id="tab-mine" data-tab="mine" aria-selected="true">🙋 내 것</button>
+    <button type="button" role="tab" class="mtb" id="tab-board" data-tab="board" aria-selected="false">📋 작업·완료 <span class="mtb-n" id="tab-board-n" hidden></span></button>
+    <button type="button" role="tab" class="mtb" id="tab-team" data-tab="team" aria-selected="false">👥 비서끼리</button>
+  </nav>
+
+  <!-- 🎯 챙길 것 한 줄 (2026-12-03) — 전체 방에서만: 결정할 것 · 보고 누락 · 진행·대기. renderAttn() 이 그림 -->
+  <div class="attn" id="attn" role="status" aria-label="챙길 것" hidden></div>
+
+  <!-- 현황·필터 판 — 기본은 접힘. 머리말의 ▾(현황·필터)를 누르면 펼쳐지고, 펼친 채로는 max-height 안에서만 스크롤한다(2026-11-28)
+       → 접힌 기본 상태에서 타임라인이 화면 대부분을 쓴다 -->
+  <div class="panel" id="panel">
+    <!-- 🔴 지금 작업 중 — 누가 무슨 일을 하는지(작업 리스트 · 가동 상태). app.js renderLive() 가 그림 -->
+    <section class="live" id="live" aria-label="지금 작업 중" hidden></section>
+
+    <!-- 🔎 히스토리 찾기 — 키워드 + 비서·상태 칩 (2026-11-26). renderFilters() 가 그림 -->
+    <section class="fbar" id="fbar" aria-label="대화 찾기">
+      <input class="srch" id="srch" type="search" placeholder="키워드로 찾기 — 내용·결과·오더 id"
+        aria-label="키워드로 히스토리 찾기">
+      <div class="fchips" id="fchips" role="toolbar" aria-label="비서·상태 필터"></div>
+      <div class="fcnt" id="fcnt"></div>
+      <!-- 🧵 답장으로 이어진 말 모아보기 (2026-12-03) — 누르면 스레드 목록 시트 -->
+      <button class="thb" id="thb" type="button" hidden title="답장으로 이어진 말을 한눈에">🧵 스레드 <b id="thb-n">0</b></button>
+      <!-- 📁 보고자료함 (2026-12-07) — 드라이브 「AI비서실_보고자료」의 최근 보고서 -->
+      <button class="thb" id="rptb" type="button" title="AI비서실 보고자료 — 드라이브에서 열기">📁 보고자료</button>
+    </section>
+  </div>
+
+  <!-- 타임라인 -->
+  <main class="feed" id="feed" aria-live="polite">
+    <div class="empty">
+      <div class="big">💬</div>
+      <h3>불러오는 중…</h3>
+      <p>AI 비서 편대와 한 방에서 이야기해요.</p>
+    </div>
+  </main>
+
+  <button class="jump" id="jump" type="button">새 메시지 ↓</button>
+
+  <!-- 입력바 — 빠른 멘션 칩 · 답장 배너 · 입력창 · 전송 -->
+  <footer class="cmp" id="cmp">
+    <div class="rep" id="rep" hidden>
+      <span class="rep-t"><b>↩ 답장</b> <span id="rep-who"></span> <span class="rep-q" id="rep-txt"></span></span>
+      <button class="rep-go" id="rep-go" type="button" title="원문으로 이동">원문 ↑</button>
+      <button class="rep-x" id="rep-x" type="button" aria-label="답장 취소">✕</button>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="빠른 멘션"></div>
+    <!-- 📎 붙인 파일 미리보기 (2026-11-27) — 보내기 전에 확인·지우기 -->
+    <div class="rfiles" id="rfiles" hidden></div>
+    <input type="file" id="finp" multiple hidden
+      accept="image/*,application/pdf,text/plain,text/csv,text/markdown,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/haansofthwp,application/haansofthwpx,application/x-hwp,application/x-hwpx">
+    <div class="crow">
+      <button class="fbtn" id="fbtn" type="button" title="사진·파일 붙이기" aria-label="사진·파일 붙이기">📎</button>
+      <textarea class="inp" id="inp" rows="1" maxlength="10000"
+        placeholder="하고 싶은 말을 적으세요 (@노트북 …)"
+        aria-label="메시지 입력" enterkeyhint="send"></textarea>
+      <button class="send" id="send" type="button" title="보내기 (Enter)" aria-label="보내기"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20V5M12 5l-6.6 6.6M12 5l6.6 6.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="cfoot">
+      <span class="to" id="to">→ <b>@전체</b></span>
+      <button type="button" class="opt-btn" id="cmp-opt-btn" aria-expanded="false" aria-controls="cmp-opts" title="보낸이·모드 선택 열기/닫기">⚙️ 옵션</button>
+      <span class="n" id="cnt">0/10000</span>
+    </div>
+    <!-- 🎭 보낸이·모드 선택 (2026-12-14 UX 슬림화: 기본 접힘, ⚙️ 옵션 누를 때만 펼침) -->
+    <div class="cmp-opts" id="cmp-opts" hidden>
+      <div class="cfoot" id="cfoot-who">
+        <label class="room-who" style="font-size:11px;color:var(--muted)">보낸이</label>
+        <select class="room-who-sel" id="room-who" title="이 말을 누구 이름으로 보낼지"></select>
+      </div>
+      <div class="cfoot" id="cfoot-mode">
+        <span class="room-mode" id="room-mode">
+          <button type="button" data-m="chat" title="대화 — 비서가 답장해요">💬 대화</button>
+          <button type="button" data-m="ask" title="오더 — 큐에 넣고 결과까지 받아요">📦 오더</button>
+          <button type="button" data-m="edit" title="수정 — 파일을 고치는 오더(승인 필요)">✏️ 수정</button>
+          <button type="button" data-m="report" title="보고 — 끝낸 일의 결과를 남겨요">📝 보고</button>
+          <button type="button" data-m="request" title="요청 — 다른 비서에게 일을 시켜요">🙏 요청</button>
+        </span>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- 편대 서랍 — 전원 · 사용량 % · 역할 -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-t" aria-hidden="true">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="dh">
+    <h2 id="drawer-t">👥 편대 현황</h2>
+    <button class="x" id="drawer-x" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="dsum" id="dsum"></div>
+  <div class="dlist" id="dlist"></div>
+  <div class="dfoot">
+    <div class="ln" id="dfoot"></div>
+    <div class="btns">
+      <button type="button" id="d-refresh">⟳ 새로고침</button>
+      <button type="button" id="d-logout" hidden>🚪 로그아웃</button>
+      <button type="button" class="primary" id="d-settings">⚙️ 서버 설정</button>
+    </div>
+  </div>
+</aside>
+
+<!-- 서버 설정 — 구글 로그인(GIS)이 먼저, 관리자 키는 접힌 토글(폴백). 포털과 같은 localStorage 키를 씁니다 -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+  <div class="bg" id="sheet-bg"></div>
+  <div class="card">
+    <h2 id="sheet-t">⚙️ 서버 연결</h2>
+    <p>구글 계정으로 한 번에 들어와요. 포털과 같은 Apps Script 주소를 씁니다 — 이미 포털에서 넣었다면 <b>자동으로 인식</b>돼요.
+      값은 이 기기에만 저장되고 코드에는 들어 있지 않습니다.</p>
+    <div class="gsi" id="gsi-btn"></div>
+    <div class="msg" id="g-msg"></div>
+    <details class="kfall" id="kfall">
+      <summary>관리자 키로 연결</summary>
+      <label for="s-url">Apps Script 웹 앱 주소</label>
+      <input id="s-url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+        placeholder="https://script.google.com/macros/s/…/exec">
+      <label for="s-key">비밀 키</label>
+      <input id="s-key" type="password" autocomplete="off" spellcheck="false"
+        placeholder="포털 시크릿 키 (32자 이상)">
+      <div class="msg" id="s-msg"></div>
+      <div class="acts"><button type="button" class="ok" id="s-save">연결 테스트 후 저장</button></div>
+    </details>
+    <!-- 🔑 비서 개별 열쇠 발급(2026-12-03) — 관리자 키로 연결된 기기에서만 보인다. 열쇠는 이 화면에 한 번만 나오고 저장하지 않는다 -->
+    <details class="kfall" id="akey" hidden>
+      <summary>🔑 비서 열쇠 발급</summary>
+      <label for="ak-as">비서</label>
+      <select id="ak-as">
+        <!-- <AGENTS_SYNC:ak_as> -->
+        <option value="*">🔑 공용 비서 열쇠 (모든 비서 1개 통합)</option>
+        <option value="pi1">피원 (pi1 · 총괄)</option>
+        <option value="pi2">피투 (pi2 · 부계정)</option>
+        <option value="cue">큐 (cue)</option>
+        <option value="cue2">큐투 (cue2)</option>
+        <option value="vooy">부이 (vooy)</option>
+        <option value="vooy2">뷔투 (vooy2)</option>
+        <option value="keyring">키링 (keyring)</option>
+        <option value="muse">뮤원 (muse)</option>
+        <option value="muse2">뮤투 (muse2)</option>
+        <option value="claude_duet">듀엣 (claude_duet)</option>
+        <option value="gemini_agent">안티 (gemini_agent)</option>
+        <option value="gemini2">제미니 (gemini2)</option>
+        <!-- </AGENTS_SYNC:ak_as> -->
+        <option value="board">📡 현황판 수집기 (board · 집 노트북)</option>
+      </select>
+      <div class="acts">
+        <button type="button" id="ak-mint">열쇠 발급</button>
+        <button type="button" id="ak-pair" title="브라우저만 되는 비서용 — 10분·1회용 6자리">짝짓기 코드</button>
+      </div>
+      <input id="ak-out" type="text" readonly autocomplete="off" spellcheck="false" placeholder="발급하면 여기에 한 번만 보여요">
+      <div class="acts"><button type="button" id="ak-copy" disabled>복사</button></div>
+      <div class="msg" id="ak-msg">그 비서 플랫폼의 비밀 설정에만 넣으세요. 대화창·회의실에 붙여 넣지 마세요.</div>
+    </details>
+    <div class="acts">
+      <button type="button" id="s-cancel">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🔒 권한 화면 — 정지·만료·(비관리자) 체험 안내. 데이터는 지우지 않아요 -->
+<div class="sheet" id="lock" role="dialog" aria-modal="true" aria-labelledby="lock-t">
+  <div class="bg" id="lock-bg"></div>
+  <div class="card lock-card">
+    <div class="lock-ico" id="lock-ico">🔒</div>
+    <h2 id="lock-t">이용 권한 확인</h2>
+    <p class="lock-msg" id="lock-msg"></p>
+    <div class="acts">
+      <button type="button" id="lock-recheck">다시 확인</button>
+      <button type="button" id="lock-key">관리자 키</button>
+      <button type="button" id="lock-out">로그아웃</button>
+    </div>
+  </div>
+</div>
+
+<!-- 💬 스레드 — 원문과 거기 달린 답장·보고만 (2026-11-26) -->
+<div class="sheet" id="thread" role="dialog" aria-modal="true" aria-labelledby="thread-t">
+  <div class="bg" id="thread-bg"></div>
+  <div class="card th-card">
+    <h2 id="thread-t">💬 스레드 <span class="th-n" id="thread-n"></span></h2>
+    <div class="th-list" id="thread-list"></div>
+    <div class="acts"><button type="button" id="thread-x">닫기</button></div>
+  </div>
+</div>
+
+<!-- 🧵 스레드 모아보기 (2026-12-03) — 답장으로 이어진 말만 최근 순으로 한 판에 -->
+<div class="sheet" id="thlist" role="dialog" aria-modal="true" aria-labelledby="thlist-t">
+  <div class="bg" id="thlist-bg"></div>
+  <div class="card th-card">
+    <h2 id="thlist-t">🧵 스레드 모아보기 <span class="th-n" id="thlist-n"></span></h2>
+    <div class="th-list" id="thlist-list"></div>
+    <div class="acts"><button type="button" id="thlist-x">닫기</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 📁 보고자료함 (2026-12-07) — AI 들이 올린 보고서(.md)를 드라이브에서 열어요. app.js renderReports() 가 그림 -->
+<div class="sheet" id="rpt" role="dialog" aria-modal="true" aria-labelledby="rpt-t">
+  <div class="bg" id="rpt-bg"></div>
+  <div class="card th-card">
+    <h2 id="rpt-t">📁 보고자료함</h2>
+    <p class="rpt-note" id="rpt-note">AI 들이 올린 보고자료를 드라이브에서 열어요.</p>
+    <div class="th-list" id="rpt-list"></div>
+    <div class="acts">
+      <button type="button" id="rpt-refresh">⟳ 새로고침</button>
+      <button type="button" id="rpt-x">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📄 상세 드로어/모달 (2026-12-16) — 전체 프롬프트 · 결과 · 원문 JSON/로그 · 실행 제어 -->
+<div class="sheet" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-t">
+  <div class="bg" id="detail-bg"></div>
+  <div class="card detail-card">
+    <div class="det-head">
+      <h2 id="detail-t">📄 상세 보기</h2>
+      <button class="x" id="detail-x" type="button" aria-label="상세 닫기">✕</button>
+    </div>
+    <div class="det-body" id="detail-body"></div>
+    <div class="acts det-acts" id="detail-acts"></div>
+  </div>
+</div>
+
+<script src="app.js?v=27" defer></script>
+</body>
+</html>

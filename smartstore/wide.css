@@ -1,0 +1,60 @@
+/* 묘한살림 운영 대시보드 v3 — PC 와이드 레이아웃
+ * 960px 미만(폰)은 index.html 기본 스타일 그대로. 이 파일은 넓은 화면만 덧붙인다.
+ *  - 880~1179px : 위젯 3열, 카드 2열
+ *  - 1180px 이상: 홈은 판매·주문·도매처 3열, 표는 넓게
+ */
+
+@media (min-width: 880px) {
+  .hdr-in, main { max-width: 1280px; padding-left: 24px; padding-right: 24px; }
+  main { padding-top: 16px; }
+  .widgets { grid-template-columns: repeat(3, 1fr); }
+  .wg .v { font-size: 24px; }
+  .wg .d { white-space: normal; }
+  .grid2 { grid-template-columns: 1fr 1fr; }
+  .kpis { gap: 12px; }
+  .kpi b { font-size: 26px; }
+  .chart { height: 210px; }
+  .sheet { align-items: center; }
+  .sheet-in { max-width: 760px; border-radius: 20px; max-height: 88vh; }
+  .item .nm { font-size: 13.5px; }
+  .pipe .c { font-size: 22px; }
+  /* 계산기 입력은 한 줄이 너무 길어지지 않게 폭을 묶는다 */
+  .card > .field { max-width: 560px; }
+  /* 홈 — 한눈에 줄은 가로로, 그 아래 주문과 도매 할 일은 나란히 */
+  #salesCard { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(320px, 1fr); gap: 28px; align-items: center; }
+  .big-sub { margin-bottom: 0; }
+  .flow { margin-top: 0; }
+  .board { grid-template-columns: 1fr 1fr; }
+  .board > #trendCard, #newOrdersCard[hidden] ~ #supplierCard { grid-column: 1 / -1; }
+  .bars { height: 110px; }
+  .toolbar { max-width: 640px; }
+}
+
+@media (min-width: 1180px) {
+  .widgets { grid-template-columns: repeat(4, 1fr); }
+  .chart { height: 240px; }
+  /* 홈 — 주문 → 도매처 → 날짜별 매출 3열 */
+  .board { grid-template-columns: 1fr 1.2fr 1fr; }
+  .board > #trendCard { grid-column: auto; }
+  section[data-tab="inflow"] .grid2 { grid-template-columns: 1.1fr 1fr; }
+  table.t th, table.t td { padding: 8px; }
+}
+
+/* 폰: 메뉴는 하단 5칸(index.html .bnav) · 위젯 2열 · 주문·상품 표는 카드 */
+@media (max-width: 520px) {
+  .hdr-in, main { padding-left: 12px; padding-right: 12px; }
+  /* 시스템 바는 한 줄로 두고 '갱신 안내'가 탭 줄을 덮지 않게 한다 */
+  .sysbar { flex-wrap: nowrap; overflow: hidden; gap: 6px; }
+  .sysbar #sysText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sysbar .sp { flex: 0 0 auto; }
+  .brand .v { display: none; }
+    .out { gap: 6px; }
+  .out .box b { font-size: 15px; }
+  .field select { width: 54%; }
+  .field input[type=number] { width: 128px; }
+  .copy { font-size: 12.5px; }
+  .sheet { align-items: flex-end; }
+}
+
+/* 표 안의 금액은 자릿수가 흔들리지 않게 */
+table.t td.num, .kpi b, .gauge .pct, .wg .v { font-variant-numeric: tabular-nums; }

@@ -1,0 +1,30 @@
+{
+  "settlement_month": "2026-11",
+  "payout_date": "2026-12-15",
+  "generated_at": "2026-12-15T09:10:00+09:00",
+  "note": "예시 파일입니다. 숫자는 설명을 위한 가짜 값이에요. 정산서에서 옮겨 적는 자리는 programs[].statement, 시트에서 복사한 Rewards_Log 는 --rewards 로 넘기면 됩니다.",
+  "programs": [
+    {
+      "program": "naver_sc",
+      "statement": { "gross_krw": 100000, "tax_krw": 3300, "cancel_krw": 0, "carry_krw": 0, "net_krw": 96700 },
+      "items": [
+        { "id": "NC-2026-11-01", "gross_krw": 60000, "net_krw": 58020, "memo": "릴스 2편 판매 3건" },
+        { "id": "NC-2026-11-02", "gross_krw": 40000, "net_krw": 38680, "memo": "블로그 1편 판매 2건" }
+      ]
+    },
+    {
+      "program": "coupang",
+      "statement": { "gross_krw": 50000, "cancel_krw": 10000, "net_krw": 38350 },
+      "items": [
+        { "id": "CP-2026-11-01", "gross_krw": 30000, "net_krw": 29010, "memo": "유튜브 쇼츠 판매 2건" },
+        { "id": "CP-2026-11-02", "gross_krw": 20000, "cancel_krw": 10000, "net_krw": 9340, "memo": "쇼츠 판매 1건 + 부분 취소" }
+      ]
+    }
+  ],
+  "rewards": [
+    { "id": "R-1", "date": "2026-12-15", "kind": "affiliate", "platform": "네이버 쇼핑커넥트", "label": "11월 정산", "amount": 58020, "unit": "KRW", "status": "done", "dedupe_key": "aff:naver_sc:2026-11:NC-2026-11-01" },
+    { "id": "R-2", "date": "2026-12-15", "kind": "affiliate", "platform": "네이버 쇼핑커넥트", "label": "11월 정산", "amount": 38680, "unit": "KRW", "status": "done", "dedupe_key": "aff:naver_sc:2026-11:NC-2026-11-02" },
+    { "id": "R-3", "date": "2026-12-15", "kind": "affiliate", "platform": "쿠팡 파트너스", "label": "11월 정산(세전으로 잘못 기록된 예시)", "amount": 30000, "unit": "KRW", "status": "done", "dedupe_key": "aff:coupang:2026-11:CP-2026-11-01" },
+    { "id": "R-4", "date": "2026-12-15", "kind": "affiliate", "platform": "쿠팡 파트너스", "label": "11월 정산(세전으로 잘못 기록된 예시)", "amount": 20000, "unit": "KRW", "status": "done", "dedupe_key": "aff:coupang:2026-11:CP-2026-11-02" }
+  ]
+}

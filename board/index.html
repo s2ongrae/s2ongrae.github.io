@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>현황판</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="app.css?v=3">
+</head>
+<body>
+<header class="hd">
+  <a class="back" href="../" aria-label="포털로 돌아가기">←</a>
+  <div class="hd-t"><h1>현황판</h1><p id="stamp" role="status">불러오는 중…</p></div>
+  <button id="refresh" type="button">새로고침</button>
+</header>
+<main id="main"></main>
+<!-- 이 화면에는 값이 없다 — 로그인한 관리자에게만 서버(board_get)가 준다. 공개 저장소라 서버 주소·키를 적지 않는다. -->
+<script src="../auth-client.js?v=1"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>

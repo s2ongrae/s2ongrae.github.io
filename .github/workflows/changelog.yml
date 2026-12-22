@@ -1,0 +1,57 @@
+name: changelog
+
+# PR 이 머지되면 CHANGELOG.md 에 한 줄을 남긴다 (2026-12-19).
+# - 도구: tools/changelog.js (PR 번호·제목·본문 첫 줄 → 한 줄)
+# - 같은 번호는 두 번 들어가지 않는다(멱등). 커밋은 `docs(changelog): PR #N 자동 기록`.
+# - 이 워크플로는 기본 브랜치에 있어야 동작한다 — 이 PR 이 머지된 뒤부터 자동으로 돈다.
+#   그 전에 시험하려면 Actions → changelog → Run workflow 에 PR 번호를 넣는다.
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: '기록할 머지된 PR 번호'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: changelog-main
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: main 받기
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: CHANGELOG.md 에 한 줄 넣기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+        run: node tools/changelog.js --pr "$PR_NUMBER" --write
+      - name: 커밋·푸시
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+        run: |
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "이미 기록됨 — 커밋하지 않습니다 (#${PR_NUMBER})"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs(changelog): PR #${PR_NUMBER} 자동 기록"
+          git push origin HEAD:main

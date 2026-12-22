@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>1:1 보험 사전진단 | 김성래 설계사</title>
+<link rel="icon" href="/icons/icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha512-8Q6Y9XnTbOE+JNvjBQwJ2H8S+UV4uA6hiRykhdtIyDYZ2TprdNmWOUaKdGzOhyr4dCyk287OejbPvwl7lrfqrQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha512-MOCpqoRoisCTwJ8vQQiciZv0qcpROCidek3GTFS6KTk2+y7munJIlKCVkFCYY+p3ErYFXCjmFjnfTTRSC1OHWQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js" integrity="sha512-ND11pbmp3M3Wldj90In1EUlHIt8T7O6FykizQ/yXrFjHtpX+D0SX+/IVeLjqAV91r/Lavq4BpWJIC0nUtw5Kvw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;color:#0F172A}
+input,select,textarea{font-family:inherit}
+button{font-family:inherit;cursor:pointer;border:none}
+button:focus-visible,a:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+@keyframes barFill{from{width:0}to{width:100%}}
+.fade-up{animation:fadeUp .38s ease both}
+.scale-in{animation:scaleIn .3s ease both}
+::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// <PREDIAG_CORE> 화면과 무관한 계산 함수 및 공시실 기반 인수 판정 엔진 (tests/prediag.test.js, tests/prediag-underwriting.test.js 검증)
+function dateStr(d){
+  return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+}
+function addMonthsClamp(d, n){
+  const y=d.getFullYear(), m=d.getMonth()+n;
+  const last=new Date(y, m+1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), last));
+}
+function calcCutoff(months, now){
+  return dateStr(addMonthsClamp(new Date(now||Date.now()), -months));
+}
+function calcYearCutoff(years, now){
+  return dateStr(addMonthsClamp(new Date(now||Date.now()), -12*years));
+}
+function parseBirth(front, back){
+  if(!/^\d{6}$/.test(front||'') || !/^\d/.test(back||'')) return null;
+  const g=+back[0], yy=+front.slice(0,2), mm=+front.slice(2,4), dd=+front.slice(4,6);
+  const century = [1,2,5,6].includes(g) ? 1900 : [3,4,7,8].includes(g) ? 2000 : 1800;
+  const birth=new Date(century+yy, mm-1, dd);
+  if(birth.getFullYear()!==century+yy || birth.getMonth()!==mm-1 || birth.getDate()!==dd) return null;
+  return {birth, gender: g%2===1 ? '남성' : '여성'};
+}
+function insAgeOf(birth, now){
+  now = now ? new Date(now) : new Date();
+  if(!(birth instanceof Date) || isNaN(birth) || birth > now) return null;
+  let age = now.getFullYear()-birth.getFullYear();
+  let last = new Date(now.getFullYear(), birth.getMonth(), birth.getDate());
+  if(now < last){ age--; last = new Date(now.getFullYear()-1, birth.getMonth(), birth.getDate()); }
+  const half = addMonthsClamp(last, 6);
+  return now >= half ? age+1 : age;
+}
+function insAgeFromRrn(front, back, now){
+  const p=parseBirth(front, back);
+  return p ? insAgeOf(p.birth, now) : null;
+}
+
+// 최상위(가장 까다로움) → 최하위(가장 완화됨) 인수 등급 서열
+const UNDERWRITING_TIERS = [
+  "5·10·10",
+  "5·7·5",
+  "5·5·5",
+  "표준체",
+  "3·10·5",
+  "3·5·5",
+  "3·3·5",
+  "3·2·5",
+  "3·1·5",
+  "3·0·5",
+  "초간편"
+];
+
+const TIER_META = {
+  "5·10·10": {
+    label: "5·10·10 건강고지형", badge: "최상위 건강할인",
+    desc: "10년 내 입원·수술 없음 + 5년 중대질병 없음 + 3개월 무",
+    disclosureQuestions: [
+      "3개월 이내 진찰·검사·치료·투약 여부",
+      "1년 이내 추가검사(재검사) 소견 여부",
+      "5년 이내 입원·수술·7일치료·30일투약 및 중대질병 여부",
+      "10년 이내 입원·수술 이력 여부 (건강고지 핵심)"
+    ]
+  },
+  "5·7·5": {
+    label: "5·7·5 건강고지형", badge: "건강할인",
+    desc: "7년 내 입원·수술 없음 + 5년 중대질병 없음 + 3개월 무",
+    disclosureQuestions: [
+      "3개월 이내 진찰·검사·치료·투약 여부",
+      "1년 이내 추가검사(재검사) 소견 여부",
+      "5년 이내 7일치료·30일투약 및 중대질병 여부",
+      "7년 이내 입원·수술 이력 여부"
+    ]
+  },
+  "5·5·5": {
+    label: "5·5·5 건강고지형", badge: "무사고 할인",
+    desc: "5년 내 입원·수술 없음 + 5년 중대질병 없음 + 3개월 무",
+    disclosureQuestions: [
+      "3개월 이내 진찰·검사·치료·투약 여부",
+      "1년 이내 추가검사(재검사) 소견 여부",
+      "5년 이내 입원·수술·7일치료·30일투약 및 중대질병 여부"
+    ]
+  },
+  "표준체": {
+    label: "표준체 (일반고지)", badge: "일반심사",
+    desc: "3개월·1년·5년 표준 고지의무 이상 없음",
+    disclosureQuestions: [
+      "3개월 이내 진찰·검사·치료·투약 여부",
+      "1년 이내 추가검사(재검사) 소견 여부",
+      "5년 이내 입원·수술·7일 이상 치료·30일 이상 투약 여부",
+      "5년 이내 10대 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "3·10·5": {
+    label: "3·10·5 간편심사", badge: "초우량 간편",
+    desc: "만성질환 투약 가능 · 10년 입원·수술 무 + 5년 중대질병 무",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사(재검사) 필요 소견 여부 (단순 투약 제외)",
+      "10년 이내 질병·상해로 인한 입원·수술 여부",
+      "5년 이내 암·뇌졸중·심근경색 등 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "3·5·5": {
+    label: "3·5·5 간편심사", badge: "우량 간편",
+    desc: "만성질환 투약 가능 · 5년 입원·수술 무 + 5년 중대질병 무",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사(재검사) 필요 소견 여부",
+      "5년 이내 질병·상해로 인한 입원·수술 여부",
+      "5년 이내 중대질병(암·뇌·심 등) 진단·입원·수술 여부"
+    ]
+  },
+  "3·3·5": {
+    label: "3·3·5 간편심사", badge: "간편심사",
+    desc: "3년 내 입원·수술 없음 + 5년 중대질병 없음",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사 필요 소견 여부",
+      "3년 이내 질병·상해로 인한 입원·수술 여부",
+      "5년 이내 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "3·2·5": {
+    label: "3·2·5 간편심사", badge: "표준 간편",
+    desc: "2년 내 입원·수술 없음 + 5년 중대질병 없음",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사 필요 소견 여부",
+      "2년 이내 질병·상해로 인한 입원·수술 여부",
+      "5년 이내 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "3·1·5": {
+    label: "3·1·5 간편심사", badge: "완화 간편",
+    desc: "1년 내 입원·수술 없음 + 5년 중대질병 없음",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사 필요 소견 여부",
+      "1년 이내 질병·상해로 인한 입원·수술 여부",
+      "5년 이내 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "3·0·5": {
+    label: "3·0·5 간편심사", badge: "초완화 간편",
+    desc: "3개월 내 입원·수술·추가검사 소견 없음 + 5년 중대질병 없음",
+    disclosureQuestions: [
+      "3개월 이내 입원·수술·추가검사 필요 소견 여부",
+      "5년 이내 중대질병 진단·입원·수술 여부"
+    ]
+  },
+  "초간편": {
+    label: "초간편·무심사형", badge: "유예/심사검토",
+    desc: "최근 입원·수술 또는 5년 내 중대질병 이력 시 검토",
+    disclosureQuestions: [
+      "최근 입원·수술 또는 중대질병 완치 후 경과기간 확인",
+      "초간편/무심사형(면책·감액·할증 조건) 심사 가능 여부 확인"
+    ]
+  }
+};
+
+// 주요 손해·생명보험사 공시실 기반 등급별 상품 카탈로그 + 인수기준/고지의무 상세
+const INSURERS = [
+  {
+    id: "samsungfire", name: "삼성화재", type: "손해보험",
+    disclosureUrl: "https://www.samsungfire.com/vh/page/VH.HPIF0103.do",
+    underwritingCriteria: "10년 건강고지(5·10·10) 무사고 할인폭 우수. 고혈압·당뇨 단순 투약 시 3·10·5/3·5·5 전환 인수 유리하며, 경미한 외래·치과·단순 감기 이력은 고지 제외 또는 부담보 심사로 방어 가능.",
+    disclosureDetails: "표준/건강고지는 3개월(진찰·투약)·1년(재검사)·5년(입원·수술·7일치료·30일투약) + 10년(입원·수술)을 고지하며, 간편형은 3개월 입원/수술/재검사 소견 + N년 입원/수술 + 5년 중대질병(암·뇌졸중·심근경색·간경화·심장판막증)만 고지.",
+    products: [
+      { tier: "5·10·10", name: "삼성화재 마이헬스 파트너 건강고지(5.10.10)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "삼성화재 마이헬스 파트너 건강고지(5.5.5)", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "삼성화재 천만다행/마이헬스 종합보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "삼성화재 새로고침 100세(3.10.5 간편고지)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 입원/수술/재검사 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "삼성화재 유병장수 3.5.5 간편심사보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 입원/수술/재검사 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "삼성화재 유병장수 3.3.5 간편심사보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 입원/수술/재검사 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "삼성화재 유병장수 3.2.5 간편심사보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 입원/수술/재검사 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "삼성화재 유병장수 3.1.5 간편심사보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 입원/수술/재검사 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·0·5",   name: "삼성화재 유병장수 3.0.5 초완화 간편", minAge: 20, maxAge: 85, disclosureSummary: "3개월 입원/수술/재검사 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "삼성화재 초간편·유예형 플랜(심사검토)", minAge: 20, maxAge: 85, disclosureSummary: "최근 이력/중대질병 경과기간별 예외·유예 심사" }
+    ]
+  },
+  {
+    id: "hyundai", name: "현대해상", type: "손해보험",
+    disclosureUrl: "https://www.hi.co.kr/serviceAction.do?menuId=100932",
+    underwritingCriteria: "간편심사(3·10·5~3·1·5) 라인업이 세분화되어 있으며 유병자 뇌·심장 주요치료비 및 수술비 인수 한도가 높은 편. 10년 건강고지는 무사고 기간별 단계적 할인 적용.",
+    disclosureDetails: "건강고지(5·10·10/5·5·5)는 최근 3개월 투약·진찰 이력이 없어야 하며, 간편심사는 고혈압·당뇨 약 복용 중이어도 3개월 내 입원·수술·추가검사 소견이 없으면 통과 가능.",
+    products: [
+      { tier: "5·10·10", name: "현대해상 퍼펙트플러스 건강고지(5.10.10)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "현대해상 퍼펙트플러스 건강고지(5.5.5)", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "현대해상 퍼펙트플러스 종합보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "현대해상 내삶을지키는 3.10.5 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "현대해상 간단한 3.5.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "현대해상 간단한 3.3.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "현대해상 간단한 3.2.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "현대해상 간단한 3.1.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "현대해상 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "중대질병·최근 입원 이력 시 초간편 심사" }
+    ]
+  },
+  {
+    id: "db", name: "DB손해보험", type: "손해보험",
+    disclosureUrl: "https://www.idbins.com/",
+    underwritingCriteria: "5·10·10, 5·7·5, 5·5·5 건강고지 세분화가 잘 되어 있어 6~7년 전 경미한 수술 이력자도 5·7·5/5·5·5로 방어 가능. 간편심사는 3·10·5~3·1·5 전 구간 운영.",
+    disclosureDetails: "건강고지형은 입원·수술 무사고 기간(10년/7년/5년)에 따라 등급이 갈리며, 표준체 거절 시 3개월 내 입원·수술·재검사 소견만 없으면 즉시 3·N·5 간편형으로 전환 심사.",
+    products: [
+      { tier: "5·10·10", name: "DB손보 나에게맞춘 5.10.10 건강고지형", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·7·5",   name: "DB손보 나에게맞춘 5.7.5 건강고지형", minAge: 15, maxAge: 70, disclosureSummary: "7년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "DB손보 나에게맞춘 5.5.5 건강고지형", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "DB손보 참좋은 종합보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "DB손보 나에게맞춘 간편 3.10.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "DB손보 나에게맞춘 간편 3.5.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "DB손보 나에게맞춘 간편 3.3.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "DB손보 나에게맞춘 간편 3.2.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "DB손보 나에게맞춘 간편 3.1.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "DB손보 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "고지 최소화 유예형 심사" }
+    ]
+  },
+  {
+    id: "kb", name: "KB손해보험", type: "손해보험",
+    disclosureUrl: "https://www.kbinsure.co.kr/CG802020103.ec",
+    underwritingCriteria: "KB 5.10.10 플러스 건강보험 등 10년 건강고지 주력. 무사고 시 일반 표준체 대비 보험료 경쟁력이 높으며, 경증 만성질환자는 3.10.5·3.5.5 슬기로운 간편보험으로 높은 한도 인수 가능.",
+    disclosureDetails: "5·10·10은 10년 내 입원·수술(제왕절개·치핵·단순용종 등 상품별 예외 확인 필요)이 없어야 하며, 간편심사는 3개월 내 입원·수술·추가검사 소견 여부를 최우선으로 심사.",
+    products: [
+      { tier: "5·10·10", name: "(무)KB 5.10.10 플러스 건강보험", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "(무)KB 5.5.5 건강고지 종합보험", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "(무)KB 닥터플러스 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "(무)KB 3.10.5 슬기로운 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "(무)KB 3.5.5 슬기로운 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "(무)KB 3.3.5 슬기로운 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "(무)KB 3.2.5 슬기로운 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "(무)KB 3.1.5 슬기로운 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "(무)KB 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "최근 이력자 대상 초간편 심사" }
+    ]
+  },
+  {
+    id: "meritz", name: "메리츠화재", type: "손해보험",
+    disclosureUrl: "https://www.meritzfire.com/disclosure/product-announcement/product-list.do",
+    sourceNote: "공시실 수집데이터 반영",
+    underwritingCriteria: "Only You 통합보험2610 기준 10년건강고지형(5·10·10)부터 355간편고지형, 메리츠 간편31(3·1·5)까지 전 등급 운용. 경증 질환 부담보 승인 폭이 넓은 편이며 세만기·연만기 선택 가능.",
+    disclosureDetails: "10년건강고지형은 최근 10년 입원·수술 무사고가 필수. 355·335·325·315 간편형은 3개월 내 입원·수술·추가검사 소견 및 5년 내 암·뇌·심·간경화 등 중대질병 여부 중심으로 고지.",
+    products: [
+      { tier: "5·10·10", name: "무배당 Only You 통합보험2610(10년건강고지형)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "무배당 Only You 통합보험2610(5년건강고지형)", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "무배당 알파Plus 보장보험2610(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "무배당 Only You 통합보험2610(355간편고지형)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "무배당 메리츠 간편335 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "무배당 메리츠 간편325 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "무배당 메리츠 간편31 건강보험2610", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "무배당 메리츠 초간편 플랜", minAge: 20, maxAge: 85, disclosureSummary: "중대질병·최근 입원 이력 시 초간편 심사" }
+    ]
+  },
+  {
+    id: "hanwhafire", name: "한화손해보험", type: "손해보험",
+    disclosureUrl: "https://carrot.hwgeneralins.com/desktop/disclosure/sale/",
+    underwritingCriteria: "여성 특화 질환(유방·갑상선·부인과) 및 시그니처 건강고지(5·10·10) 인수 조건이 강점. 출산·부인과 경증 이력도 간편 전환 시 유연하게 검토.",
+    disclosureDetails: "건강고지는 10년·5년 입원/수술 무사고 기준을 적용하며, 간편심사(3·10·5~3·1·5)는 3개월 입원·수술·재검사 소견과 5년 중대질병 이력을 중점 확인.",
+    products: [
+      { tier: "5·10·10", name: "한화 시그니처 건강고지(5.10.10)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "5·5·5",   name: "한화 시그니처 건강고지(5.5.5)", minAge: 15, maxAge: 70, disclosureSummary: "5년 내 입원·수술·중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "한화 시그니처 여성/종합 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "한화 3.10.5 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "한화 3.5.5 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "한화 3.2.5 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "한화 3.1.5 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "한화 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "유예·초간편 심사 검토" }
+    ]
+  },
+  {
+    id: "heungkuk", name: "흥국화재", type: "손해보험",
+    disclosureUrl: "https://www.heungkukfire.co.kr/FRW/announce/goodsUseInfo.do",
+    underwritingCriteria: "표준체 및 3·5·5 ~ 3·1·5 간편건강보험 중심 운용. 고령층(최대 85세) 간편심사 가입 연령 폭이 넓어 부모님·유병자 보완 설계에 유리.",
+    disclosureDetails: "표준형은 3개월·1년·5년 표준 고지의무 적용, 간편형은 3개월 내 입원·수술·재검사 소견 무 및 5년 내 중대질병 무 기준으로 1~5년 입원/수술 여부에 따라 등급 결정.",
+    products: [
+      { tier: "표준체",  name: "흥국화재 맘편한 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "흥국화재 간편한 3.5.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "흥국화재 간편한 3.3.5 건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "흥국화재 간편한 3.2.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "흥국화재 간편한 3.1.5 건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "흥국화재 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "고령·중증 이력자 초간편 심사" }
+    ]
+  },
+  {
+    id: "lotte", name: "롯데손해보험", type: "손해보험",
+    disclosureUrl: "https://www.lotteins.co.kr/web/C/D/H/cdh170.jsp",
+    underwritingCriteria: "표준체 및 3·5·5 ~ 3·1·5 간편심사 운용. 암·뇌·심 주요치료비 및 1~5종 수술비 유병자 인수 유연성이 좋은 편.",
+    disclosureDetails: "표준체는 5년 내 7일 치료·30일 투약까지 고지 대상이며, 3·5·5~3·1·5 간편형은 3개월 입원/수술/재검사 소견과 각 기간(5·3·2·1년) 내 입원·수술 여부만 확인.",
+    products: [
+      { tier: "표준체",  name: "롯데 더알찬 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "롯데 3.5.5 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "롯데 3.3.5 간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "롯데 3.2.5 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "롯데 3.1.5 간편건강보험", minAge: 20, maxAge: 85, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "롯데 초간편 유병자 플랜", minAge: 20, maxAge: 85, disclosureSummary: "초간편·유예형 심사" }
+    ]
+  },
+  {
+    id: "samsunglife", name: "삼성생명", type: "생명보험",
+    disclosureUrl: "https://www.samsunglife.com/individual/products/disclosure/management/PDO-MAMAA010100M",
+    underwritingCriteria: "다(多)모은 건강보험 기준 10년 건강고지(5·10·10)부터 표준체, 3·10·5 ~ 3·1·5 간편심사까지 폭넓게 운용. 생명보험 특유의 종신·질병사망 및 암 진단비 결합 설계에 강점.",
+    disclosureDetails: "10년 건강고지는 10년 내 입원·수술 및 5년 중대질병이 없어야 하며, 간편심사는 3개월 내 입원·수술·추가검사 소견이 없으면 고혈압·당뇨 약 복용자도 인수 가능.",
+    products: [
+      { tier: "5·10·10", name: "삼성생명 다(多)모은 건강보험(10년건강고지)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "삼성생명 다(多)모은 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "삼성생명 간편 종합건강보험(3.10.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "삼성생명 간편 종합건강보험(3.5.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "삼성생명 간편 종합건강보험(3.2.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "삼성생명 간편 종합건강보험(3.1.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "삼성생명 초간편·유예형 플랜", minAge: 20, maxAge: 80, disclosureSummary: "최근 이력자 초간편 심사" }
+    ]
+  },
+  {
+    id: "hanwhalife", name: "한화생명", type: "생명보험",
+    disclosureUrl: "https://help.hanwhalife.com/main/disclosure/goods/disclosurenotice/DF_GDDN000_P10000.do?MENU_ID1=DF_GDSP000",
+    underwritingCriteria: "H건강보험(5·10·10 건강고지) 및 시그니처 암/건강보험 주력. 암 주요치료비·여성특화 담보 및 3·5·5 ~ 3·1·5 간편심사 인수 기준이 명확함.",
+    disclosureDetails: "5·10·10은 10년 입원·수술 무사고 기준, 표준체는 5년 내 7일 치료·30일 투약 포함 고지, 간편형은 3개월 소견 무 + 기간별 입원/수술 무 + 5년 중대질병 무 적용.",
+    products: [
+      { tier: "5·10·10", name: "한화생명 H건강보험(5.10.10 건강고지)", minAge: 15, maxAge: 70, disclosureSummary: "10년 내 입원·수술 무 + 5년 중대질병 무 + 3개월 무" },
+      { tier: "표준체",  name: "한화생명 시그니처 암/건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "한화생명 간편가입 H건강보험(3.5.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·3·5",   name: "한화생명 간편가입 H건강보험(3.3.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 3년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "한화생명 간편가입 H건강보험(3.2.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·1·5",   name: "한화생명 간편가입 H건강보험(3.1.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "한화생명 초간편 유병자 플랜", minAge: 20, maxAge: 80, disclosureSummary: "중대질병/최근 이력 유예 심사" }
+    ]
+  },
+  {
+    id: "kyobo", name: "교보생명", type: "생명보험",
+    disclosureUrl: "https://www.kyobo.com/dgt/web/product-official/all-product/search",
+    sourceNote: "공시실 수집데이터 반영",
+    underwritingCriteria: "상품별 가입연령 기준이 상이함(예: 교보간편3밸런스 PLUS 15~66세, 교보간편마이플랜Ⅱ 30~80세, 간편뇌·심장보험 20~69세). 연령에 따라 최적 3·5·5 상품이 자동 분기됨.",
+    disclosureDetails: "표준체는 3개월·1년·5년 일반 고지의무를 적용하며, 간편상품군은 3개월 내 입원·수술·추가검사 소견 여부와 2~5년 입원·수술 및 5년 중대질병(암·뇌졸중·심근경색 등) 여부를 확인.",
+    products: [
+      { tier: "표준체",  name: "교보암·건강보험(무배당 표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "교보간편3밸런스보장보험 PLUS (무배당)", minAge: 15, maxAge: 66, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무 (15~66세)" },
+      { tier: "3·5·5",   name: "교보간편마이플랜건강보험Ⅱ (무배당)", minAge: 30, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무 (30~80세)" },
+      { tier: "3·2·5",   name: "교보간편뇌·심장보험(무배당)", minAge: 20, maxAge: 69, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무 (20~69세)" },
+      { tier: "3·1·5",   name: "교보간편건강보험(3.1.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 1년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "교보 초간편·유예형 플랜", minAge: 20, maxAge: 80, disclosureSummary: "초간편·유예형 심사" }
+    ]
+  },
+  {
+    id: "miraeasset", name: "미래에셋생명", type: "생명보험",
+    disclosureUrl: "https://life.miraeasset.com/micro/disclosure/product/PC-HO-080301-000000.do",
+    sourceNote: "공시실 수집데이터 반영",
+    underwritingCriteria: "M-케어 건강보험 단일 브랜드 내에서 표준형, 3.10.5 간편고지, 355간편고지(고당), 일반간편(3.2.5)으로 정밀 분기. 고혈압·당뇨(고당) 환자의 3·10·5 / 3·5·5 인수에 강점.",
+    disclosureDetails: "M-케어 3.10.5는 10년 내 입원·수술이 없는 만성질환자에게 가장 유리한 등급이며, 10년 내 입원 이력이 있으면 355(고당) 또는 3.2.5 간편고지로 단계별 전환.",
+    products: [
+      { tier: "표준체",  name: "M-케어 건강보험 무배당", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "M-케어 건강보험(3.10.5 간편고지) 무배당", minAge: 20, maxAge: 75, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·5·5",   name: "M-케어 건강보험(355간편고지 고당) 무배당", minAge: 20, maxAge: 75, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "M-케어 건강보험(간편고지) 무배당", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "미래에셋 초간편 유병자 플랜", minAge: 20, maxAge: 80, disclosureSummary: "중대질병/최근 이력 초간편 심사" }
+    ]
+  },
+  {
+    id: "abl", name: "ABL생명", type: "생명보험",
+    disclosureUrl: "https://www.abllife.co.kr/st/pban/prdtPban/whlPrdt/whlPrdt1/whlPrdt14?page=index",
+    sourceNote: "공시실 수집데이터 반영",
+    underwritingCriteria: "(무)우리WON(3.10.5)간편건강보험(30~70세, 해약환급금 미지급형) 등 초우량 간편심사 주력. 무해지 구조로 유병자 보험료 절감 효과가 큼.",
+    disclosureDetails: "3·10·5 상품은 30~70세 가입 가능하며 최근 3개월 입원/수술/재검사 소견 무, 10년 입원/수술 무, 5년 중대질병 무 조건을 적용. 연령 초과 시 3·5·5 또는 3·2·5로 안내.",
+    products: [
+      { tier: "표준체",  name: "(무)ABL 건강보험(표준형)", minAge: 15, maxAge: 75, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·10·5",  name: "(무)우리WON(3.10.5)간편건강보험(해약환급금 미지급형)", minAge: 30, maxAge: 70, disclosureSummary: "3개월 소견 무 · 10년 입원/수술 무 · 5년 중대질병 무 (30~70세)" },
+      { tier: "3·5·5",   name: "(무)우리WON(3.5.5)간편건강보험", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "3·2·5",   name: "(무)ABL 간편건강보험(3.2.5)", minAge: 20, maxAge: 80, disclosureSummary: "3개월 소견 무 · 2년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "(무)ABL 초간편 플랜", minAge: 20, maxAge: 80, disclosureSummary: "초간편·유예형 심사" }
+    ]
+  },
+  {
+    id: "cardif", name: "BNP파리바 카디프생명", type: "생명보험",
+    disclosureUrl: "https://www.cardif.co.kr/disclosure/papag101.do",
+    sourceNote: "공시실 수집데이터 반영",
+    underwritingCriteria: "신용생명·건강보장 중심의 간결한 상품군(20~75세). 표준체 및 3·5·5 간편심사 기준으로 명확하게 인수 여부 판정.",
+    disclosureDetails: "표준형은 3개월·1년·5년 일반 고지, 간편형은 3·5·5(3개월 소견·5년 입원/수술·5년 중대질병) 기준을 엄격히 적용.",
+    products: [
+      { tier: "표준체",  name: "(무)카디프 건강보장보험(표준형)", minAge: 20, maxAge: 70, disclosureSummary: "3개월·1년·5년 표준 고지의무" },
+      { tier: "3·5·5",   name: "(무)카디프 간편건강보험(3.5.5)", minAge: 20, maxAge: 75, disclosureSummary: "3개월 소견 무 · 5년 입원/수술 무 · 5년 중대질병 무" },
+      { tier: "초간편",  name: "(무)카디프 초간편 플랜", minAge: 20, maxAge: 75, disclosureSummary: "최근 이력자 예외 심사" }
+    ]
+  }
+];
+
+function normalizeMedicalHistory(input){
+  const d = input || {};
+  if ("q3m_any" in d || "q10y_hosp_surg" in d) {
+    const q1y = d.q1y_hosp_surg ?? false;
+    const q2y = d.q2y_hosp_surg ?? (q1y === true ? true : false);
+    const q3y = d.q3y_hosp_surg ?? (q2y === true ? true : false);
+    const q5yHosp = d.q5y_hosp_surg ?? (q3y === true ? true : false);
+    const q7y = d.q7y_hosp_surg ?? (q5yHosp === true ? true : false);
+    const q10y = d.q10y_hosp_surg ?? (q7y === true ? true : false);
+    return {
+      q3m_any: d.q3m_any ?? false,
+      q3m_hosp_surg: d.q3m_any === false ? false : (d.q3m_hosp_surg ?? (d.q3m_any === "unknown" ? "unknown" : false)),
+      q1y_reexam: d.q1y_reexam ?? false,
+      q1y_hosp_surg: q1y,
+      q2y_hosp_surg: q2y,
+      q3y_hosp_surg: q3y,
+      q5y_hosp_surg: q5yHosp,
+      q5y_treat_med: (d.q5y_treat_med === true || q5yHosp === true) ? true : (d.q5y_treat_med ?? q5yHosp),
+      q5y_major: d.q5y_major ?? false,
+      q7y_hosp_surg: q7y,
+      q10y_hosp_surg: q10y,
+      chronic: d.chronic ?? false
+    };
+  }
+  const q1 = d.q1 ?? null;
+  const q3m_hosp_surg = q1 === false ? false : q1 === "unknown" ? "unknown" : (d.q3m_hosp_surg ?? "unknown");
+  const q1y_reexam = d.q2 ?? null;
+  const q5 = d.q5 ?? null;
+  let q1y = false, q2y = false, q3y = false;
+  if (q5 === false) { q1y = false; q2y = false; q3y = false; }
+  else if (q5 === "unknown" || q5 === null) { q1y = "unknown"; q2y = "unknown"; q3y = "unknown"; }
+  else if (q5 === true) {
+    if (d.q5_timing === "1y") { q1y = true; q2y = true; q3y = true; }
+    else if (d.q5_timing === "2y") { q1y = false; q2y = true; q3y = true; }
+    else if (d.q5_timing === "3y") { q1y = false; q2y = false; q3y = true; }
+    else { q1y = "unknown"; q2y = "unknown"; q3y = true; }
+  }
+  const q6 = d.q6 ?? null;
+  let q5yHosp = false, q7y = false, q10y = false;
+  if (q3y === true) {
+    q5yHosp = true; q7y = true; q10y = true;
+  } else if (q6 === false) {
+    q5yHosp = false; q7y = false; q10y = false;
+  } else if (q6 === "unknown" || q6 === null) {
+    q5yHosp = q3y === "unknown" ? "unknown" : false;
+    q7y = "unknown"; q10y = "unknown";
+  } else if (q6 === true) {
+    q10y = true;
+    if (d.q6_timing === "10y") { q7y = false; q5yHosp = false; }
+    else if (d.q6_timing === "7y") { q7y = true; q5yHosp = false; }
+    else if (d.q6_timing === "5y") { q7y = true; q5yHosp = true; }
+    else { q7y = "unknown"; q5yHosp = "unknown"; }
+  }
+  const q5y_treat_med = q5yHosp === true ? true : (d.q3 ?? "unknown");
+  return {
+    q3m_any: q1 === null ? "unknown" : q1,
+    q3m_hosp_surg,
+    q1y_reexam: q1y_reexam === null ? "unknown" : q1y_reexam,
+    q1y_hosp_surg: q1y,
+    q2y_hosp_surg: q2y,
+    q3y_hosp_surg: q3y,
+    q5y_hosp_surg: q5yHosp,
+    q5y_treat_med,
+    q5y_major: d.q4 === null ? "unknown" : (d.q4 ?? "unknown"),
+    q7y_hosp_surg: q7y,
+    q10y_hosp_surg: q10y,
+    chronic: d.chronic === null ? "unknown" : (d.chronic ?? false)
+  };
+}
+
+function checkTierEligibility(tier, h){
+  const checks = [];
+  const add = (cond, failMsg, revMsg) => checks.push({ cond, failMsg, revMsg });
+  const any5y = (h.q5y_hosp_surg === true || h.q5y_treat_med === true)
+    ? true
+    : (h.q5y_hosp_surg === "unknown" || h.q5y_treat_med === "unknown" ? "unknown" : false);
+
+  if (tier === "5·10·10") {
+    add(h.q3m_any, `최근 3개월 내 진료·투약 이력으로 ${tier} 제외`, `최근 3개월 내 이력 미확인(${tier} 확인 필요)`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인(${tier} 확인 필요)`);
+    add(any5y, `최근 5년 내 입원·수술·7일치료·30일투약 이력으로 ${tier} 제외`, `최근 5년 내 치료·투약 이력 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+    add(h.q10y_hosp_surg, `최근 10년 내 입원·수술 이력으로 ${tier} 제외`, `최근 10년 내 입원·수술 여부 미확인(${tier} 보류)`);
+    add(h.chronic, `만성질환 투약 이력으로 ${tier} 제외`, `만성질환 투약 여부 미확인`);
+  } else if (tier === "5·7·5") {
+    add(h.q3m_any, `최근 3개월 내 진료·투약 이력으로 ${tier} 제외`, `최근 3개월 내 이력 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(any5y, `최근 5년 내 입원·수술·치료·투약 이력으로 ${tier} 제외`, `최근 5년 내 치료·투약 이력 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+    add(h.q7y_hosp_surg, `최근 7년 내 입원·수술 이력으로 ${tier} 제외`, `최근 7년 내 입원·수술 여부 미확인`);
+    add(h.chronic, `만성질환 투약 이력으로 ${tier} 제외`, `만성질환 투약 여부 미확인`);
+  } else if (tier === "5·5·5") {
+    add(h.q3m_any, `최근 3개월 내 진료·투약 이력으로 ${tier} 제외`, `최근 3개월 내 이력 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(any5y, `최근 5년 내 입원·수술·치료·투약 이력으로 ${tier} 제외`, `최근 5년 내 치료·투약 이력 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+    add(h.chronic, `만성질환 투약 이력으로 ${tier} 제외`, `만성질환 투약 여부 미확인`);
+  } else if (tier === "표준체") {
+    add(h.q3m_any, `최근 3개월 내 진료·투약 이력으로 표준체 제외`, `최근 3개월 내 이력 미확인(표준체 보류)`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 표준체 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(any5y, `최근 5년 내 입원·수술·7일치료·30일투약 이력으로 표준체 제외`, `최근 5년 내 치료·투약 이력 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 표준체 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·10·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q10y_hosp_surg, `최근 10년 내 입원·수술 이력으로 ${tier} 제외`, `최근 10년 내 입원·수술 여부 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·5·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q5y_hosp_surg, `최근 5년 내 입원·수술 이력으로 ${tier} 제외`, `최근 5년 내 입원·수술 여부 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·3·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q3y_hosp_surg, `최근 3년 내 입원·수술 이력으로 ${tier} 제외`, `최근 3년 내 입원·수술 여부 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·2·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q2y_hosp_surg, `최근 2년 내 입원·수술 이력으로 ${tier} 제외`, `최근 2년 내 입원·수술 여부 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·1·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q1y_hosp_surg, `최근 1년 내 입원·수술 이력으로 ${tier} 제외`, `최근 1년 내 입원·수술 여부 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  } else if (tier === "3·0·5") {
+    add(h.q3m_hosp_surg, `최근 3개월 내 입원·수술·재검사 소견으로 ${tier} 제외`, `최근 3개월 내 입원·수술 소견 미확인`);
+    add(h.q1y_reexam, `최근 1년 내 추가검사 소견으로 ${tier} 제외`, `최근 1년 내 추가검사 소견 미확인`);
+    add(h.q5y_major, `최근 5년 내 중대질병 이력으로 ${tier} 제외`, `최근 5년 내 중대질병 여부 미확인`);
+  }
+
+  const failed = checks.filter(c => c.cond === true).map(c => c.failMsg);
+  if (failed.length > 0) return { status: "excluded", reasons: failed };
+  const unknown = checks.filter(c => c.cond === "unknown" || c.cond === null || c.cond === undefined).map(c => c.revMsg);
+  if (unknown.length > 0) return { status: "review", reasons: unknown };
+  return { status: "eligible", reasons: [] };
+}
+
+function evaluateInsurer(insurer, historyInput, age){
+  const h = normalizeMedicalHistory(historyInput);
+  const sorted = [...insurer.products].sort(
+    (a, b) => UNDERWRITING_TIERS.indexOf(a.tier) - UNDERWRITING_TIERS.indexOf(b.tier)
+  );
+  const excludedReasons = [];
+  const reviewTiers = [];
+  let selectedProduct = null;
+
+  for (const prod of sorted) {
+    if (typeof age === "number" && !isNaN(age) && (age < prod.minAge || age > prod.maxAge)) {
+      excludedReasons.push(`${prod.tier}(${prod.name}): 가입 가능 연령(${prod.minAge}~${prod.maxAge}세) 범위 외`);
+      continue;
+    }
+    const res = checkTierEligibility(prod.tier, h);
+    if (res.status === "eligible") {
+      selectedProduct = prod;
+      break;
+    } else if (res.status === "review") {
+      if (!reviewTiers.includes(prod.tier)) reviewTiers.push(prod.tier);
+      excludedReasons.push(...res.reasons);
+    } else {
+      excludedReasons.push(...res.reasons);
+    }
+  }
+
+  const selectedTier = selectedProduct ? selectedProduct.tier : (reviewTiers.length ? "확인 필요" : "초간편");
+  const excludedUnique = [...new Set(excludedReasons)];
+  const summaryText = selectedProduct
+    ? (excludedUnique.length > 0
+        ? `${excludedUnique[0]} → ${selectedTier} 승인 가능`
+        : `${selectedTier} 최상위 등급 승인 가능`)
+    : "미확인 항목 확인 후 심사 등급 확정 필요";
+
+  return {
+    insurer,
+    selectedTier,
+    selectedProduct,
+    excludedReasons: excludedUnique,
+    reviewTiers,
+    needsReview: reviewTiers.length > 0 || !selectedProduct,
+    summaryText
+  };
+}
+
+function evaluateUnderwriting(historyInput, age){
+  const h = normalizeMedicalHistory(historyInput);
+  const results = INSURERS.map(ins => evaluateInsurer(ins, h, age));
+  let bestIdx = Infinity;
+  let needsReview = Object.values(h).some(v => v === "unknown" || v === null || v === undefined);
+  for (const r of results) {
+    if (r.needsReview) needsReview = true;
+    const idx = UNDERWRITING_TIERS.indexOf(r.selectedTier);
+    if (idx !== -1 && idx < bestIdx) bestIdx = idx;
+  }
+  const overallTier = bestIdx < Infinity ? UNDERWRITING_TIERS[bestIdx] : "확인 필요";
+  return {
+    overallTier,
+    overallMeta: TIER_META[overallTier] || null,
+    needsReview,
+    normalizedHistory: h,
+    results,
+    disclaimer: "본 진단 결과는 각 보험사 공시실 상품 구조 및 표준 고지의무 기준에 따른 참고용 사전진단이며, 최종 인수 여부는 청약 시 각 보험사 심사 기준과 제출 서류에 따라 달라질 수 있습니다."
+  };
+}
+// </PREDIAG_CORE>
+</script>
+<script type="text/babel">
+const{useState,useMemo,useEffect,useRef}=React;
+
+const NAVY="#1E3A8A",BLUE="#2563EB",BLUEL="#EFF6FF",
+      GREEN="#059669",GREENL="#ECFDF5",
+      AMBER="#D97706",AMBERL="#FFFBEB",
+      RED="#DC2626",REDL="#FFF1F0",PINK="#BE185D",
+      MUTED="#64748B",BORDER="#E2E8F0",
+      BG="#F8FAFC",WHITE="#FFFFFF";
+
+const SIDO=["서울","경기","인천","부산","대구","대전","광주","울산","세종","강원","충북","충남","전북","전남","경북","경남","제주"];
+const OCCS=["직장인(사무직)","직장인(현장직)","자영업","프리랜서","주부","학생","공무원","의료직","교사","기타(직접입력)"];
+const DISEASES=["고혈압","당뇨","고지혈증","위/식도염","허리/등 통증","피부질환","갑상선","수술 이력","호흡기질환","정신건강","암/뇌/심 중대질병","기타"];
+
+function getRisk(gender,age){
+  if(!gender||!age)return null;
+  const m=gender==="남성";
+  const malePriority=["실손의료비","뇌·심장 주요치료비","고액 암진단비","상해/후유장해"];
+  const femalePriority=["실손의료비","유방/갑상선(유사암) 진단비","여성 특정 수술비","뇌·심장 담보"];
+
+  if(m&&age<30)return{tag:"20대 남성",emoji:"💪",accent:BLUE,priority:malePriority,
+    msg:"20대 남성은 통계적으로 상해 및 활동성 사고 확률이 매우 높습니다. 하지만 가장 저렴한 비용으로 평생 갈 3대 진단비(암·뇌·심)의 중심 기둥을 세울 수 있는 최고의 골든타임입니다.",
+    noRenew:85,renew:15,plan:"월 만 원 미만 가성비 미니 암보험 플랜",layer:"20년납 100세만기 비갱신 3대진단비 + 실손 + 운전자"};
+  if(m&&age<40)return{tag:"30대 남성",emoji:"🏢",accent:NAVY,priority:malePriority,
+    msg:"30대 남성은 직장 스트레스와 생활습관 위험으로 중대질병 위험률이 가파르게 상승합니다. 은퇴 시점의 보험료 부담을 없애기 위해 20년납 100세만기 비갱신형 위주로 기본 뼈대를 리모델링해야 합니다.",
+    noRenew:75,renew:25,plan:"설계사들만 아는 만 원 미만 순환계 질환 주요치료비 플랜",layer:"비갱신 뇌·심 + 20년납 3대진단비 + 갱신형 실손 혼합"};
+  if(m&&age>=40)return{tag:"40대+ 남성",emoji:"⚠️",accent:"#C2410C",priority:malePriority,
+    msg:"40대 이상 남성은 대한민국 3대 질병 발병 통계가 수직 상승하는 구간입니다. 완치 후 경제 활동 공백까지 고려해 진단비 한도를 극대화하고 치료비 중심으로 콤팩트하게 집중 보완해야 합니다.",
+    noRenew:60,renew:40,plan:"고액 심혈관/뇌혈관 특정 치료비 집중 플랜",layer:"간편심사 검토 + 고액 진단비 우선 + 갱신형 실손 유지"};
+  if(!m&&age<30)return{tag:"20대 여성",emoji:"🌸",accent:PINK,priority:femalePriority,
+    msg:"20대 여성은 통계적으로 유방암, 갑상선암(유사암) 등 여성 특화 질환의 발병 시기가 남성보다 훨씬 빠르게 시작됩니다. 한도가 축소되기 전 소액암/유사암 진단비를 가장 저렴하게 선점해 두셔야 합니다.",
+    noRenew:90,renew:10,plan:"월 몇 천 원대 여성 전용 미니 암케어 플랜",layer:"여성암 비갱신 + 소액암 선점 + 실손 + 태아보험 준비"};
+  if(!m&&age<40)return{tag:"30대 여성",emoji:"👶",accent:"#7C3AED",priority:femalePriority,
+    msg:"30대 여성은 결혼 및 출산, 그리고 여성 3대 암 발병률이 정점을 향하는 시기입니다. 자궁근종 등 산부인과 기왕증으로 가입 제한 패널티가 생기기 전 무사고 상태에서 건강 담보를 완성해야 합니다.",
+    noRenew:80,renew:20,plan:"여성 특정 질병 수술비 및 1-5종 수술비 플랜",layer:"여성특화 비갱신 + 출산 전 완성 + 갱신형 실손 혼합"};
+  return{tag:"40대+ 여성",emoji:"🌿",accent:GREEN,priority:femalePriority,
+    msg:"40대 이상 여성은 갱년기 호르몬 변화와 더불어 노후 간병/치매 리스크 노출이 시작됩니다. 여성이 남성보다 노후 요양 기간이 길다는 통계를 반영하여 간병인 지원 체계를 조화롭게 설계해야 합니다.",
+    noRenew:50,renew:50,plan:"노후 대비 간병인 사용 일당 및 치매 보장 플랜",layer:"간병·치매 집중 + 여성암 유지 + 연금형 병행 검토"};
+}
+
+function Bar({label,pct,color,delay=0}){
+  const[w,setW]=useState(0);
+  useEffect(()=>{const t=setTimeout(()=>setW(pct),delay+120);return()=>clearTimeout(t);},[pct,delay]);
+  return(
+    <div style={{marginBottom:14}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+        <span style={{fontSize:13,color:"#334155",fontWeight:500}}>{label}</span>
+        <span style={{fontSize:13,fontWeight:700,color}}>{pct}%</span>
+      </div>
+      <div style={{height:10,background:"#F1F5F9",borderRadius:999,overflow:"hidden"}}>
+        <div style={{height:"100%",width:`${w}%`,background:color,borderRadius:999,transition:"width 1s cubic-bezier(.4,0,.2,1)"}}/>
+      </div>
+    </div>
+  );
+}
+
+function PriorityBadges({items,color}){
+  return(
+    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:4,margin:"12px 0"}}>
+      {items.map((label,i)=>(
+        <React.Fragment key={i}>
+          <span style={{padding:"5px 12px",borderRadius:8,background:color+"18",color,fontSize:12,fontWeight:700,border:`1px solid ${color}33`,whiteSpace:"nowrap"}}>{label}</span>
+          {i<items.length-1&&<span style={{color:"#CBD5E1",fontSize:14,fontWeight:300}}>→</span>}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+function Steps({cur}){
+  const labels=["기본정보","알릴의무","인수·리스크 진단","완료"];
+  return(
+    <div style={{display:"flex",alignItems:"center",padding:"0 8px",marginBottom:24}}>
+      {labels.map((l,i)=>{
+        const n=i+1,done=n<cur,active=n===cur;
+        return(
+          <React.Fragment key={i}>
+            <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4,flexShrink:0}}>
+              <div style={{width:28,height:28,borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,
+                background:done?GREEN:active?BLUE:"#CBD5E1",color:"#fff",
+                boxShadow:active?`0 0 0 4px ${BLUEL}`:done?`0 0 0 4px ${GREENL}`:"none",transition:"all .3s"}}>
+                {done?"✓":n}
+              </div>
+              <div style={{fontSize:10,color:active?BLUE:done?GREEN:MUTED,fontWeight:active||done?600:400,whiteSpace:"nowrap"}}>{l}</div>
+            </div>
+            {i<3&&<div style={{flex:1,height:2,background:done?GREEN:active?"#BFDBFE":"#E2E8F0",margin:"0 3px 14px",transition:"background .3s",minWidth:4}}/>}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+function Card({children,style={}}){return <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"18px 16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)",...style}}>{children}</div>;}
+function Label({children}){return <label style={{display:"block",fontSize:12,fontWeight:700,color:MUTED,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>{children}</label>;}
+function Inp({...p}){return <input {...p} style={{width:"100%",padding:"12px 14px",border:`1.5px solid ${p.value?"#3B82F6":BORDER}`,borderRadius:12,fontSize:15,color:"#0F172A",background:WHITE,transition:"border .15s",outline:"none",...(p.style||{})}}/>;}
+function Btn({children,onClick,disabled,style={}}){return <button onClick={onClick} disabled={disabled} style={{width:"100%",padding:"15px",borderRadius:14,background:disabled?"#94A3B8":`linear-gradient(135deg,${NAVY},${BLUE})`,color:WHITE,fontSize:15,fontWeight:700,border:"none",cursor:disabled?"not-allowed":"pointer",boxShadow:disabled?"none":`0 4px 16px rgba(37,99,235,.3)`,transition:"all .2s",...style}}>{children}</button>;}
+
+// ══════════════════════════════════════════════════════
+// STEP 1
+// ══════════════════════════════════════════════════════
+function Step1({form,setForm,onNext}){
+  const{name,gender,rrnFront,rrnBack,occ,occCustom,occDetail,phone,carrier,sido,addrDetail}=form;
+  const set=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const insAge=useMemo(()=>insAgeFromRrn(rrnFront,rrnBack),[rrnFront,rrnBack]);
+  const parsed=rrnFront.length===6&&rrnBack.length===1?parseBirth(rrnFront,rrnBack):null;
+  const checks = {
+    이름: !!name,
+    성별: !!gender,
+    주민번호: !!parsed,
+    직업: !!(occ && (occ!=="기타(직접입력)" || occCustom?.trim())),
+    핸드폰: phone.replace(/[^0-9]/g,"").length>=10,
+    통신사: !!carrier,
+    거주지역: !!(sido && addrDetail?.trim().length>0),
+  };
+  const canNext = Object.values(checks).every(Boolean);
+
+  return(
+    <div className="fade-up">
+      <div style={{marginBottom:20}}>
+        <h2 style={{fontSize:20,fontWeight:800,color:"#0F172A",marginBottom:6}}>기본 정보 입력</h2>
+        <p style={{fontSize:14,color:MUTED,lineHeight:1.6}}>보험 설계에 필요한 기본 정보를 입력해주세요.<br/>입력하신 정보는 상담·설계 목적으로 담당 설계사에게만 전달됩니다.</p>
+      </div>
+
+      <Card>
+        <Label>이름</Label>
+        <Inp placeholder="실명을 입력해주세요" value={name} onChange={e=>set("name",e.target.value)}/>
+      </Card>
+
+      <Card>
+        <Label>성별</Label>
+        <div role="group" aria-label="성별 선택" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          {["남성","여성"].map(g=>(
+            <button key={g} type="button" aria-pressed={gender===g} onClick={()=>set("gender",g)} style={{width:"100%",padding:"16px",borderRadius:14,border:`2px solid ${gender===g?BLUE:BORDER}`,background:gender===g?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+              <div style={{fontSize:28,marginBottom:4}}>{g==="남성"?"👨":"👩"}</div>
+              <div style={{fontSize:15,fontWeight:700,color:gender===g?BLUE:"#334155"}}>{g}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <Label>주민등록번호</Label>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <Inp placeholder="앞 6자리" value={rrnFront} maxLength={6} inputMode="numeric"
+            style={{flex:1,textAlign:"center",letterSpacing:4,fontSize:17}}
+            onChange={e=>set("rrnFront",e.target.value.replace(/\D/g,""))}/>
+          <span style={{fontSize:20,color:MUTED,flexShrink:0}}>—</span>
+          <div style={{flex:1,position:"relative"}}>
+            <input
+              type="password"
+              placeholder="뒤 첫 1자리"
+              value={rrnBack}
+              maxLength={1}
+              inputMode="numeric"
+              onChange={e=>set("rrnBack",e.target.value.replace(/\D/g,""))}
+              style={{width:"100%",padding:"12px 14px",border:`1.5px solid ${rrnBack?"#3B82F6":BORDER}`,borderRadius:12,fontSize:17,letterSpacing:4,color:"#0F172A",background:WHITE,outline:"none",textAlign:"center"}}/>
+          </div>
+        </div>
+        <p style={{fontSize:12,color:"#94A3B8",marginTop:5}}>※ 앞 6자리와 뒷자리 첫 숫자만 받아요 · 보험나이 계산에 쓰여요 (전체 번호는 가입 신청 때만)</p>
+        {rrnFront.length===6&&rrnBack.length===1&&!parsed&&(
+          <p style={{fontSize:12,color:RED,marginTop:5,fontWeight:600}}>생년월일이 올바르지 않아요. 앞 6자리와 뒷자리 첫 숫자를 확인해 주세요</p>
+        )}
+        {parsed&&gender&&parsed.gender!==gender&&(
+          <p style={{fontSize:12,color:AMBER,marginTop:5,fontWeight:600}}>주민번호로는 {parsed.gender}이에요. 성별 선택을 확인해 주세요</p>
+        )}
+        {insAge!==null&&rrnFront.length===6&&rrnBack.length===1&&(
+          <div className="scale-in" style={{marginTop:10,padding:"12px 14px",background:`linear-gradient(135deg,${BLUEL},#DBEAFE)`,borderRadius:12,border:`1px solid #BFDBFE`}}>
+            <div style={{fontSize:14,fontWeight:700,color:NAVY}}>
+              🎯 {name||"고객"}님의 현재 보험 나이는 <span style={{fontSize:18,color:BLUE}}>{insAge}세</span>입니다
+            </div>
+            <div style={{fontSize:12,color:"#3B82F6",marginTop:3}}>만 나이에서 직전 생일 후 6개월이 지났으면 +1세 (상령일 기준)</div>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <Label>핸드폰 번호</Label>
+        <input
+          type="tel"
+          placeholder="010-0000-0000"
+          value={phone}
+          maxLength={13}
+          onChange={e=>{
+            const d=e.target.value.replace(/[^0-9]/g,'').slice(0,11);
+            const fmt=d.length<=3?d:d.length<=7?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7);
+            set("phone",fmt);
+          }}
+          style={{width:"100%",padding:"12px 14px",border:`1.5px solid ${phone?"#3B82F6":BORDER}`,borderRadius:12,fontSize:15,color:"#0F172A",background:WHITE,outline:"none",fontFamily:"inherit"}}
+        />
+        <div style={{marginTop:10}}>
+          <div style={{fontSize:12,fontWeight:600,color:MUTED,marginBottom:8}}>통신사</div>
+          <div role="group" aria-label="통신사 선택" style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}}>
+            {[["SKT","🔴"],["KT","🟡"],["LG U+","🟣"],["SKT 알뜰폰","📱"],["KT 알뜰폰","📱"],["LG 알뜰폰","📱"]].map(([name2,ic])=>(
+              <button key={name2} type="button" aria-pressed={carrier===name2} onClick={()=>set("carrier",name2)}
+                style={{width:"100%",padding:"9px 4px",borderRadius:10,border:`2px solid ${carrier===name2?BLUE:BORDER}`,background:carrier===name2?BLUEL:WHITE,cursor:"pointer",textAlign:"center",transition:"all .15s"}}>
+                <div style={{fontSize:14}}>{ic}</div>
+                <div style={{fontSize:11,fontWeight:600,color:carrier===name2?BLUE:"#475569",marginTop:2,lineHeight:1.2}}>{name2}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <Label>직업</Label>
+        <select value={occ} onChange={e=>set("occ",e.target.value)}
+          style={{width:"100%",padding:"12px 14px",border:`1.5px solid ${occ?BLUE:BORDER}`,borderRadius:12,fontSize:14,color:occ?"#0F172A":MUTED,background:WHITE,outline:"none",appearance:"auto"}}>
+          <option value="">직업을 선택해주세요</option>
+          {OCCS.map(o=><option key={o} value={o}>{o}</option>)}
+        </select>
+        {occ==="기타(직접입력)"&&(
+          <div style={{marginTop:8}}>
+            <Inp placeholder="직업을 직접 입력해주세요" value={occCustom||""} onChange={e=>set("occCustom",e.target.value)}/>
+          </div>
+        )}
+        <div style={{marginTop:10}}>
+          <div style={{fontSize:12,fontWeight:600,color:MUTED,marginBottom:6}}>상세 업무 내용 <span style={{fontWeight:400}}>(선택)</span></div>
+          <textarea value={occDetail||""} onChange={e=>set("occDetail",e.target.value)}
+            placeholder={"예) 사무직 회사원으로 주로 실내 근무합니다\n예) 배달 라이더로 오토바이 운행 하루 6시간\n예) 건설 현장에서 철근 작업합니다"}
+            rows={3}
+            style={{width:"100%",padding:"11px 14px",border:`1.5px solid ${BORDER}`,borderRadius:12,fontSize:13,color:"#0F172A",background:WHITE,resize:"vertical",outline:"none",lineHeight:1.6,fontFamily:"inherit"}}/>
+          <p style={{fontSize:11,color:"#94A3B8",marginTop:4}}>구체적인 업무 환경을 적어주시면 정확한 상해급수 산출이 가능합니다</p>
+        </div>
+      </Card>
+
+      <Card>
+        <Label>거주지역</Label>
+        <select value={sido||""} onChange={e=>set("sido",e.target.value)}
+          style={{width:"100%",padding:"12px 14px",border:`1.5px solid ${sido?BLUE:BORDER}`,borderRadius:12,fontSize:14,color:sido?"#0F172A":MUTED,background:WHITE,outline:"none",appearance:"auto",marginBottom:8}}>
+          <option value="">시/도 선택</option>
+          {SIDO.map(s=><option key={s} value={s}>{s}</option>)}
+        </select>
+        <Inp placeholder="동, 아파트명, 호수까지 입력해주세요 (예: 서구 둔산동 xx아파트 101동 101호)" value={addrDetail||""}
+          onChange={e=>set("addrDetail",e.target.value)}/>
+      </Card>
+
+      <Btn onClick={onNext} disabled={!canNext}>다음 단계 →</Btn>
+      {!canNext&&(
+        <div style={{marginTop:10,padding:"12px 14px",background:"#FFF8F0",border:"1px solid #FED7AA",borderRadius:12}}>
+          <div style={{fontSize:12,fontWeight:700,color:"#92400E",marginBottom:8}}>아직 입력이 필요한 항목이에요</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+            {Object.entries(checks).map(([label,ok])=>!ok&&(
+              <span key={label} style={{padding:"3px 10px",borderRadius:999,background:"#FEF3C7",color:"#B45309",fontSize:12,fontWeight:600}}>✗ {label}</span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+// STEP 2
+// ══════════════════════════════════════════════════════
+const Q_DEFS=[
+  {k:"q1",period:"3개월",cutoff:()=>calcCutoff(3),icon:"🩺",
+   title:()=>`최근 3개월 이내 (${calcCutoff(3)} 이후) 의사로부터 진찰·검사·치료·약복용 이력이 있으신가요?`},
+  {k:"q2",period:"1년",cutoff:()=>calcCutoff(12),icon:"🔬",
+   title:()=>`최근 1년 이내 (${calcCutoff(12)} 이후) 의사로부터 추가검사(재검사) 소견을 받으신 적이 있으신가요?`},
+  {k:"q3",period:"5년 (일반고지)",cutoff:()=>calcYearCutoff(5),icon:"💊",
+   title:()=>`최근 5년 이내 (${calcYearCutoff(5)} 이후) 입원, 수술, 계속하여 7일 이상 치료, 30일 이상 투약 이력이 있으신가요?`},
+  {k:"q5",period:"1년·2년·3년 (입원·수술)",cutoff:()=>calcYearCutoff(3),icon:"🏥",
+   title:()=>`최근 3년 이내 (${calcYearCutoff(3)} 이후) 입원 또는 수술 이력이 있으신가요? (1년/2년/3년 구분)`},
+  {k:"q4",period:"5년 (중대질병)",cutoff:()=>calcYearCutoff(5),icon:"❤️‍🩹",
+   title:()=>`최근 5년 이내 (${calcYearCutoff(5)} 이후) 암·뇌졸중·심근경색·협심증·간경화 등 중대질병 진단·입원·수술 이력이 있으신가요?`},
+  {k:"q6",period:"10년 (건강고지 5·10·10)",cutoff:()=>calcYearCutoff(10),icon:"🛡️",
+   title:()=>`최근 10년 이내 (${calcYearCutoff(10)} 이후) 입원 또는 수술 이력이 있으신가요? (5·10·10 / 3·10·5 건강고지 판정용)`}
+];
+
+function Step2({disc,setDisc,onNext,onPrev}){
+  const setD=(k,v)=>setDisc(p=>({...p,[k]:v,[k+"d"]:v===true?p[k+"d"]:[],...(v===true?{}:{[k+"memo"]:""})}));
+  const toggleD=(k,v)=>setDisc(p=>{const arr=p[k+"d"]||[];return{...p,[k+"d"]:arr.includes(v)?arr.filter(x=>x!==v):[...arr,v]};});
+  const setMemo=(k,v)=>setDisc(p=>({...p,[k+"memo"]:v}));
+  const setField=(k,v)=>setDisc(p=>({...p,[k]:v}));
+
+  const q1SubOk = disc.q1 !== true || disc.q3m_hosp_surg !== null;
+  const q5SubOk = disc.q5 !== true || !!disc.q5_timing;
+  const q6SubOk = disc.q6 !== true || !!disc.q6_timing;
+  const detailOk = Q_DEFS.every(q=>disc[q.k]!==true || (Array.isArray(disc[q.k+"d"]) && disc[q.k+"d"].length>0));
+  const canNext = Q_DEFS.every(q=>disc[q.k]!==null) && disc.chronic!==null && q1SubOk && q5SubOk && q6SubOk && detailOk;
+  const hasAnyIssue = Q_DEFS.some(q=>disc[q.k]===true||disc[q.k]==="unknown") || disc.chronic===true || disc.chronic==="unknown";
+
+  return(
+    <div className="fade-up">
+      <div style={{marginBottom:16}}>
+        <h2 style={{fontSize:20,fontWeight:800,color:"#0F172A",marginBottom:6}}>계약 전 알릴의무 및 건강고지 확인</h2>
+        <p style={{fontSize:13,color:MUTED,lineHeight:1.6}}>5·10·10 건강할인부터 표준체·간편심사(3·10·5 ~ 3·1·5)까지<br/>정확한 최상위 승인 등급을 판정하기 위한 질문입니다.</p>
+      </div>
+
+      <div style={{background:BLUEL,border:`1px solid #BFDBFE`,borderRadius:16,padding:"16px",marginBottom:16}}>
+        <div style={{display:"flex",gap:10,alignItems:"flex-start",marginBottom:12}}>
+          <span style={{fontSize:22,flexShrink:0}}>💡</span>
+          <div>
+            <div style={{fontSize:15,fontWeight:700,color:NAVY,marginBottom:4}}>진료이력 조회로 더 정밀한 분석을</div>
+            <p style={{fontSize:13,color:"#1E40AF",lineHeight:1.6}}>아래 가이드에 따라 건강보험심사평가원에서 진료이력을 조회한 후 설계사에게 전달해 주시면 더욱 정밀한 인수 심사가 가능합니다.</p>
+          </div>
+        </div>
+        <div style={{background:WHITE,borderRadius:12,padding:"12px 14px",border:`1px solid #BFDBFE`,marginBottom:10}}>
+          <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>📋 조회 방법</div>
+          {[
+            "① hira.or.kr 접속 → '진료정보 열람' 접속",
+            "② 보험종별: 건강보험 선택 → 상병항목 표시 체크, 민감상병 표시 체크, 전체 병의원·약국 체크",
+            "③ 대상기간 5년 설정 → '기본진료정보요약' 옆의 '기본진료내역' 클릭 → '조회' 버튼 클릭",
+            "④ 전체 다운로드 후 설계사에게 전달",
+          ].map((t,i)=>(
+            <div key={i} style={{fontSize:12,color:"#1E40AF",padding:"5px 0",borderBottom:i<3?`1px dashed #BFDBFE`:"none",lineHeight:1.5}}>{t}</div>
+          ))}
+        </div>
+        <a href="https://www.hira.or.kr/main.do" target="_blank" rel="noreferrer"
+          style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"11px",background:BLUE,color:WHITE,borderRadius:12,fontSize:14,fontWeight:600,textDecoration:"none"}}>
+          🔗 건강보험심사평가원 바로가기
+        </a>
+      </div>
+
+      {Q_DEFS.map(q=>(
+        <div key={q.k} style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"18px 16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+          <div style={{display:"flex",gap:10,marginBottom:14}}>
+            <span style={{fontSize:22,flexShrink:0}}>{q.icon}</span>
+            <div>
+              <span style={{display:"inline-block",padding:"2px 10px",background:AMBERL,color:AMBER,borderRadius:999,fontSize:11,fontWeight:700,marginBottom:6}}>최근 {q.period}</span>
+              <p id={`q-${q.k}-title`} style={{fontSize:14,fontWeight:500,color:"#1E293B",lineHeight:1.6}}>{q.title()}</p>
+            </div>
+          </div>
+          <div role="group" aria-labelledby={`q-${q.k}-title`} style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+            {[{v:true,l:"예",ic:"✓",bg:REDL,bc:RED,tc:RED},{v:false,l:"아니오",ic:"✗",bg:GREENL,bc:GREEN,tc:GREEN},{v:"unknown",l:"모르겠음",ic:"❓",bg:AMBERL,bc:AMBER,tc:AMBER}].map(opt=>{
+              const sel=disc[q.k]===opt.v;
+              return(
+                <button key={String(opt.v)} type="button" aria-pressed={sel} onClick={()=>setD(q.k,opt.v)} style={{width:"100%",padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+                  <div style={{fontSize:18,marginBottom:2}}>{opt.ic}</div>
+                  <div style={{fontSize:13,fontWeight:700,color:sel?opt.tc:"#475569"}}>{opt.l}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          {q.k==="q1"&&disc.q1===true&&(
+            <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
+              <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>이 중 최근 3개월 내 입원·수술 또는 추가검사(재검사) 필요 소견이 있었나요?</div>
+              <div role="group" aria-label="최근 3개월 내 입원·수술·재검사 필요 소견 여부" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
+                {[{v:true,l:"예 (입원/수술/재검사)"},{v:false,l:"아니오 (단순 외래·약복용)"},{v:"unknown",l:"모르겠음"}].map(o=>(
+                  <button key={String(o.v)} type="button" aria-pressed={disc.q3m_hosp_surg===o.v} onClick={()=>setField("q3m_hosp_surg",o.v)}
+                    style={{width:"100%",padding:"8px 6px",borderRadius:10,border:`1.5px solid ${disc.q3m_hosp_surg===o.v?BLUE:BORDER}`,background:disc.q3m_hosp_surg===o.v?BLUEL:WHITE,fontSize:11,fontWeight:700,color:disc.q3m_hosp_surg===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {q.k==="q5"&&disc.q5===true&&(
+            <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
+              <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>가장 최근 입원·수술 시점을 선택해주세요 (3·1·5 / 3·2·5 / 3·3·5 판정용)</div>
+              <div role="group" aria-label="가장 최근 입원·수술 시점 (3·1·5 / 3·2·5 / 3·3·5 판정용)" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+                {[{v:"1y",l:"1년 이내"},{v:"2y",l:"1년 초과 ~ 2년 이내"},{v:"3y",l:"2년 초과 ~ 3년 이내"},{v:"unknown",l:"모르겠음"}].map(o=>(
+                  <button key={o.v} type="button" aria-pressed={disc.q5_timing===o.v} onClick={()=>setField("q5_timing",o.v)}
+                    style={{width:"100%",padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q5_timing===o.v?BLUE:BORDER}`,background:disc.q5_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q5_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {q.k==="q6"&&disc.q6===true&&(
+            <div className="fade-up" style={{marginTop:12,padding:"12px",background:"#EFF6FF",borderRadius:12,border:`1px solid #BFDBFE`}}>
+              <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:8}}>가장 최근 입원·수술 시점을 선택해주세요 (5·10·10 / 5·7·5 / 5·5·5 판정용)</div>
+              <div role="group" aria-label="가장 최근 입원·수술 시점 (5·10·10 / 5·7·5 / 5·5·5 판정용)" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+                {[{v:"5y",l:"5년 이내"},{v:"7y",l:"5년 초과 ~ 7년 이내"},{v:"10y",l:"7년 초과 ~ 10년 이내"},{v:"unknown",l:"모르겠음"}].map(o=>(
+                  <button key={o.v} type="button" aria-pressed={disc.q6_timing===o.v} onClick={()=>setField("q6_timing",o.v)}
+                    style={{width:"100%",padding:"9px 8px",borderRadius:10,border:`1.5px solid ${disc.q6_timing===o.v?BLUE:BORDER}`,background:disc.q6_timing===o.v?BLUEL:WHITE,fontSize:12,fontWeight:700,color:disc.q6_timing===o.v?BLUE:"#475569",textAlign:"center",cursor:"pointer"}}>
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {disc[q.k]===true&&(
+            <div className="fade-up" style={{marginTop:12,padding:"14px",background:"#FFF8F8",borderRadius:12,border:`1px dashed #FCA5A5`}}>
+              <div style={{fontSize:12,fontWeight:700,color:RED,marginBottom:10}}>⚕️ 해당 질환/부위를 선택해주세요 (복수 선택 가능)</div>
+              <div role="group" aria-label="해당 질환·부위 선택 (복수 선택 가능)" style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
+                {DISEASES.map(d=>{
+                  const sel=(disc[q.k+"d"]||[]).includes(d);
+                  return(
+                    <button key={d} type="button" aria-pressed={sel} onClick={()=>toggleD(q.k,d)} style={{padding:"6px 12px",borderRadius:999,border:`1.5px solid ${sel?RED:"#FCA5A5"}`,background:sel?RED:WHITE,color:sel?WHITE:"#9CA3AF",fontSize:12,fontWeight:500,cursor:"pointer",transition:"all .12s"}}>{d}</button>
+                  );
+                })}
+              </div>
+              {disc[q.k+"d"]&&disc[q.k+"d"].length>0&&(
+                <div className="scale-in">
+                  <div style={{fontSize:12,fontWeight:700,color:"#7F1D1D",marginBottom:6}}>📝 정확한 이력을 작성해 주세요</div>
+                  <textarea
+                    value={disc[q.k+"memo"]||""}
+                    onChange={e=>setMemo(q.k,e.target.value)}
+                    placeholder={`예) 26년 4월 30일, 오른쪽 손가락 염좌로 물리치료 1회, 완치\n예) 25년 11월, 역류성 식도염으로 약 30일 복용, 현재 완치`}
+                    rows={3}
+                    style={{width:"100%",padding:"10px 12px",border:`1.5px solid #FCA5A5`,borderRadius:10,fontSize:13,color:"#1E293B",background:WHITE,resize:"vertical",outline:"none",lineHeight:1.6}}
+                  />
+                  <p style={{fontSize:11,color:"#9CA3AF",marginTop:4}}>일자 · 부위 및 진단명 · 치료 기간 · 완치 여부를 포함해 주세요</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {disc[q.k]==="unknown"&&(
+            <div className="fade-up" style={{marginTop:10,padding:"12px 14px",background:AMBERL,borderRadius:10,border:`1px solid #FDE68A`}}>
+              <div style={{fontSize:13,color:"#78350F",lineHeight:1.6}}>💬 미확인 항목은 보수적으로 <strong>확인 필요(보류)</strong>로 처리됩니다. 심평원 진료이력을 함께 전달해 주시면 정확한 등급을 확정해 드립니다.</div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"18px 16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+        <div style={{display:"flex",gap:10,marginBottom:14}}>
+          <span style={{fontSize:22,flexShrink:0}}>💉</span>
+          <div>
+            <span style={{display:"inline-block",padding:"2px 10px",background:BLUEL,color:BLUE,borderRadius:999,fontSize:11,fontWeight:700,marginBottom:6}}>만성질환 확인</span>
+            <p style={{fontSize:14,fontWeight:500,color:"#1E293B",lineHeight:1.6}}>현재 고혈압·당뇨·고지혈증 등 만성질환으로 정기 약물을 복용 중이신가요?</p>
+          </div>
+        </div>
+        <div role="group" aria-label="만성질환 정기 약물 복용 여부" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+          {[{v:true,l:"예",ic:"✓",bg:REDL,bc:RED,tc:RED},{v:false,l:"아니오",ic:"✗",bg:GREENL,bc:GREEN,tc:GREEN},{v:"unknown",l:"모르겠음",ic:"❓",bg:AMBERL,bc:AMBER,tc:AMBER}].map(opt=>{
+            const sel=disc.chronic===opt.v;
+            return(
+              <button key={String(opt.v)} type="button" aria-pressed={sel} onClick={()=>setField("chronic",opt.v)} style={{width:"100%",padding:"11px 6px",borderRadius:12,border:`2px solid ${sel?opt.bc:BORDER}`,background:sel?opt.bg:WHITE,cursor:"pointer",textAlign:"center",transition:"all .18s"}}>
+                <div style={{fontSize:18,marginBottom:2}}>{opt.ic}</div>
+                <div style={{fontSize:13,fontWeight:700,color:sel?opt.tc:"#475569"}}>{opt.l}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {hasAnyIssue&&(
+        <div className="scale-in" style={{background:"#FEF3C7",border:`1.5px solid #FDE68A`,borderRadius:14,padding:"14px 16px",marginBottom:12}}>
+          <div style={{fontSize:13,color:"#92400E",lineHeight:1.7}}>
+            ⚠️ 선택하신 이력에 따라 5·10·10 건강고지 또는 표준체 가입 시 제한이 있을 수 있습니다. 다음 단계에서 <strong>보험사별 최상위 승인 가능 등급</strong>을 즉시 확인해 드립니다.
+          </div>
+        </div>
+      )}
+
+      {!detailOk&&(
+        <div style={{marginBottom:12,padding:"12px 14px",background:"#FFF8F0",border:"1px solid #FED7AA",borderRadius:12,fontSize:12,color:"#92400E",lineHeight:1.6}}>
+          ⚠️ '예'를 선택한 항목은 해당 질환/부위를 1개 이상 선택해 주세요. (해당 없으면 '기타'를 선택하고 상세 내용을 적어 주세요.)
+        </div>
+      )}
+      <div style={{display:"flex",gap:10}}>
+        <button onClick={onPrev} style={{flex:1,padding:"14px",borderRadius:14,border:`1.5px solid ${BORDER}`,background:WHITE,color:"#475569",fontSize:14,fontWeight:600}}>← 이전</button>
+        <Btn style={{flex:2}} onClick={onNext} disabled={!canNext}>다음 단계 →</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+// STEP 3
+// ══════════════════════════════════════════════════════
+function Step3({form,disc,onNext,onPrev}){
+  const insAge = useMemo(()=>insAgeFromRrn(form.rrnFront,form.rrnBack),[form.rrnFront,form.rrnBack]);
+  const risk=getRisk(form.gender,insAge);
+  const uw=useMemo(()=>evaluateUnderwriting(disc,insAge),[disc,insAge]);
+  const hasAnyIssue=Q_DEFS.some(q=>disc[q.k]===true||disc[q.k]==="unknown")||disc.chronic===true||disc.chronic==="unknown";
+  const[openId,setOpenId]=useState(null);
+
+  return(
+    <div className="fade-up">
+      <div style={{marginBottom:20}}>
+        <h2 style={{fontSize:20,fontWeight:800,color:"#0F172A",marginBottom:6}}>공시실 기반 인수·리스크 진단</h2>
+        <p style={{fontSize:13,color:MUTED}}>{form.name||"고객"}님 전용 보험사별 최상위 승인 등급 판정 결과입니다</p>
+      </div>
+
+      <div style={{background:uw.overallTier==="5·10·10"?"linear-gradient(135deg,#065F46,#059669)":uw.overallTier==="표준체"||uw.overallTier==="5·7·5"||uw.overallTier==="5·5·5"?`linear-gradient(135deg,${NAVY},${BLUE})`:"linear-gradient(135deg,#B45309,#D97706)",borderRadius:20,padding:"20px 18px",marginBottom:14,color:WHITE}}>
+        <div style={{fontSize:12,opacity:.85,marginBottom:4}}>판정된 최상위 승인 가능 등급</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:8}}>
+          <div style={{fontSize:24,fontWeight:800}}>{uw.overallTier}</div>
+          {uw.overallMeta&&<span style={{padding:"4px 10px",background:"rgba(255,255,255,.22)",borderRadius:999,fontSize:12,fontWeight:700}}>{uw.overallMeta.badge}</span>}
+        </div>
+        {uw.overallMeta&&<p style={{fontSize:13,lineHeight:1.6,opacity:.95}}>{uw.overallMeta.desc}</p>}
+        {uw.overallMeta&&uw.overallMeta.disclosureQuestions&&(
+          <div style={{marginTop:10,padding:"10px 12px",background:"rgba(255,255,255,.14)",borderRadius:12}}>
+            <div style={{fontSize:11,fontWeight:700,marginBottom:4}}>📋 {uw.overallTier} 핵심 고지의무 항목</div>
+            {uw.overallMeta.disclosureQuestions.map((dq,idx)=>(
+              <div key={idx} style={{fontSize:11,lineHeight:1.5,opacity:.95}}>• {dq}</div>
+            ))}
+          </div>
+        )}
+        {uw.needsReview&&<div style={{marginTop:10,padding:"8px 12px",background:"rgba(0,0,0,.18)",borderRadius:10,fontSize:12}}>❓ '모르겠음' 항목이 포함되어 있어 일부 등급은 심평원 이력 확인이 필요합니다.</div>}
+      </div>
+
+      <Card>
+        <div style={{fontSize:14,fontWeight:700,color:"#0F172A",marginBottom:4}}>🏢 보험사별 최상위 승인 상품 · 인수기준 · 고지의무 ({uw.results.length}개사)</div>
+        <div style={{fontSize:12,color:MUTED,marginBottom:12}}>5·10·10 → 5·7·5 → 5·5·5 → 표준체 → 3·10·5 → 3·5·5 → 3·3·5 → 3·2·5 → 3·1·5 → 3·0·5 → 초간편 순으로 평가</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {uw.results.map(r=>{
+            const isOpen=openId===r.insurer.id;
+            return(
+              <div key={r.insurer.id} style={{padding:"12px",borderRadius:12,border:`1px solid ${BORDER}`,background:"#F8FAFC"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:4}}>
+                  <div>
+                    <span style={{fontSize:14,fontWeight:700,color:"#0F172A"}}>{r.insurer.name}</span>
+                    <span style={{fontSize:11,color:MUTED,marginLeft:6}}>{r.insurer.type}</span>
+                    {r.insurer.sourceNote&&<span style={{fontSize:10,color:GREEN,marginLeft:6,fontWeight:600}}>✓ 공시실 수집반영</span>}
+                  </div>
+                  <span style={{padding:"3px 10px",borderRadius:999,fontSize:11,fontWeight:700,background:r.selectedTier==="5·10·10"?GREENL:BLUEL,color:r.selectedTier==="5·10·10"?GREEN:BLUE}}>{r.selectedTier}</span>
+                </div>
+                {r.selectedProduct&&(
+                  <div style={{fontSize:12,fontWeight:600,color:"#334155",marginBottom:3}}>{r.selectedProduct.name} ({r.selectedProduct.minAge}~{r.selectedProduct.maxAge}세)</div>
+                )}
+                {r.selectedProduct&&r.selectedProduct.disclosureSummary&&(
+                  <div style={{fontSize:11,color:"#1E40AF",marginBottom:4}}>고지요건: {r.selectedProduct.disclosureSummary}</div>
+                )}
+                <div style={{fontSize:11,color:MUTED,lineHeight:1.5,marginBottom:6}}>{r.summaryText}</div>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+                  <a href={r.insurer.disclosureUrl} target="_blank" rel="noreferrer" style={{fontSize:11,fontWeight:600,color:BLUE,textDecoration:"none"}}>공시실 바로가기 ↗</a>
+                  <button type="button" aria-expanded={isOpen} onClick={()=>setOpenId(isOpen?null:r.insurer.id)} style={{fontSize:11,fontWeight:700,color:NAVY,background:"#E2E8F0",padding:"4px 9px",borderRadius:8}}>
+                    {isOpen?"인수기준·고지의무 접기 ▲":"인수기준·고지의무 보기 ▼"}
+                  </button>
+                </div>
+                {isOpen&&(
+                  <div style={{marginTop:10,padding:"10px",background:WHITE,borderRadius:10,border:`1px solid ${BORDER}`,fontSize:11,lineHeight:1.6,color:"#334155"}}>
+                    <div style={{marginBottom:6}}><strong>📌 보험사별 인수기준:</strong> {r.insurer.underwritingCriteria}</div>
+                    <div style={{marginBottom:6}}><strong>📝 고지의무 상세:</strong> {r.insurer.disclosureDetails}</div>
+                    {r.excludedReasons.length>0&&(
+                      <div style={{color:"#B45309"}}><strong>⚠️ 상위 등급 제외 사유:</strong> {r.excludedReasons.slice(0,3).join(" / ")}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{marginTop:12,padding:"10px 12px",background:"#F1F5F9",borderRadius:10,fontSize:11,color:MUTED,lineHeight:1.6}}>
+          ℹ️ {uw.disclaimer}
+        </div>
+      </Card>
+
+      {risk?(
+        <>
+          <div style={{background:`linear-gradient(135deg,${NAVY} 0%,#1D4ED8 100%)`,borderRadius:20,padding:"20px 18px",marginBottom:14,color:WHITE}}>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+              <div style={{fontSize:34}}>{risk.emoji}</div>
+              <div>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:4}}>
+                  <span style={{padding:"3px 10px",background:"rgba(255,255,255,.2)",borderRadius:999,fontSize:12,fontWeight:700}}>{risk.tag}</span>
+                  <span style={{padding:"3px 10px",background:BLUE,borderRadius:999,fontSize:12,fontWeight:700}}>보험나이 {insAge}세</span>
+                </div>
+                <div style={{fontSize:12,opacity:.8}}>{form.occ==="기타(직접입력)"?(form.occCustom||"기타"):form.occ}{form.occDetail&&` · ${form.occDetail.slice(0,20)}${form.occDetail.length>20?"…":""}`}</div>
+              </div>
+            </div>
+            <p style={{fontSize:14,lineHeight:1.75,opacity:.95}}>{risk.msg}</p>
+          </div>
+
+          <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+            <div style={{fontSize:14,fontWeight:700,color:"#0F172A",marginBottom:4}}>🎯 보장 가입 우선순위</div>
+            <div style={{fontSize:12,color:MUTED,marginBottom:10}}>통계적 위험도 기반 맞춤 순서</div>
+            <PriorityBadges items={risk.priority} color={risk.accent}/>
+          </div>
+
+          <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"18px 16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+            <div style={{fontSize:14,fontWeight:700,color:"#0F172A",marginBottom:14}}>📊 권장 보험 설계 구성 비율</div>
+            <Bar label="비갱신형 (평생 고정 보험료)" pct={risk.noRenew} color={BLUE} delay={100}/>
+            <Bar label="갱신형 (효율·보완 목적)" pct={risk.renew} color={GREEN} delay={300}/>
+          </div>
+
+          <div style={{border:`2px solid ${risk.accent}`,borderRadius:16,padding:"16px",marginBottom:12,background:risk.accent+"08"}}>
+            <div style={{fontSize:13,fontWeight:700,color:risk.accent,marginBottom:6}}>🔥 설계사 추천 가성비 레이어링</div>
+            <div style={{fontSize:15,fontWeight:700,color:"#0F172A",marginBottom:8}}>{risk.plan}</div>
+            <div style={{padding:"12px",background:WHITE,borderRadius:12,border:`1px solid ${risk.accent}33`}}>
+              <div style={{fontSize:12,color:MUTED,marginBottom:4}}>레이어링 전략</div>
+              <div style={{fontSize:13,color:"#1E293B",fontWeight:500,lineHeight:1.6}}>{risk.layer}</div>
+            </div>
+          </div>
+
+          {hasAnyIssue&&(
+            <div className="scale-in" style={{background:REDL,border:`1.5px solid #FCA5A5`,borderRadius:16,padding:"16px",marginBottom:12}}>
+              <div style={{display:"flex",gap:10}}>
+                <span style={{fontSize:20,flexShrink:0}}>⚠️</span>
+                <div>
+                  <div style={{fontSize:14,fontWeight:700,color:RED,marginBottom:4}}>고지 이력에 따른 심사 전략</div>
+                  <p style={{fontSize:13,color:"#7F1D1D",lineHeight:1.6}}>기재하신 건강 이력 기준으로 위 공시실 등급별 승인 가능 상품을 우선 선정했습니다. 심평원 자료 확인 후 부담보·할증 최소화 플랜을 설계해 드립니다.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+            <div style={{width:48,height:48,borderRadius:24,background:`linear-gradient(135deg,${NAVY},${BLUE})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>👨‍💼</div>
+            <div>
+              <div style={{fontSize:14,fontWeight:700,color:"#0F172A"}}>김성래 보험설계사</div>
+              <div style={{fontSize:12,color:MUTED,marginTop:2}}>보험 전문 컨설턴트 · 1:1 맞춤 설계</div>
+              <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}>
+                {["무료 상담","맞춤 설계","카카오톡 응대"].map(t=>(
+                  <span key={t} style={{padding:"2px 8px",background:BLUEL,color:BLUE,borderRadius:999,fontSize:11,fontWeight:600}}>{t}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      ):(
+        <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:40,textAlign:"center",marginBottom:16}}>
+          <div style={{fontSize:40,marginBottom:10}}>🔍</div>
+          <div style={{fontSize:14,color:MUTED}}>성별과 생년월일을 입력하시면<br/>맞춤 분석이 표시됩니다</div>
+        </div>
+      )}
+
+      <div style={{display:"flex",gap:10}}>
+        <button onClick={onPrev} style={{flex:1,padding:"14px",borderRadius:14,border:`1.5px solid ${BORDER}`,background:WHITE,color:"#475569",fontSize:14,fontWeight:600}}>← 이전</button>
+        <Btn style={{flex:2}} onClick={onNext}>제출 단계로 →</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+// STEP 4
+// ══════════════════════════════════════════════════════
+function Step4({form,disc,onPrev}){
+  const insAge = useMemo(()=>insAgeFromRrn(form.rrnFront,form.rrnBack),[form.rrnFront,form.rrnBack]);
+  const risk = getRisk(form.gender, insAge);
+  const uw = useMemo(()=>evaluateUnderwriting(disc, insAge),[disc, insAge]);
+  const[submitted,setSubmitted]=useState(false);
+  const[loading,setLoading]=useState(false);
+  const[error,setError]=useState("");
+  const[consentUse,setConsentUse]=useState(false);
+  const[consentHealth,setConsentHealth]=useState(false);
+  const[consentAbroad,setConsentAbroad]=useState(false);
+  const allConsent=consentUse&&consentHealth&&consentAbroad;
+  const hasYes=Q_DEFS.some(q=>disc[q.k]===true)||disc.chronic===true;
+  const hasUnknown=Q_DEFS.some(q=>disc[q.k]==="unknown")||disc.chronic==="unknown";
+
+  const FORMSPREE_ID = "mrednkov";
+  // 개인정보 고지 문구(보유·이용기간 1년 등)는 실제 운영 기준이 바뀌면 Step4 안내·동의 문구를 함께 고친다 (tests/prediag.test.js G절)
+
+  const buildDiscText = () => {
+    const lines = Q_DEFS.map(q=>{
+      const ans = disc[q.k]===true?"예":disc[q.k]===false?"아니오":"모르겠음";
+      const diseases = disc[q.k+"d"]?.join(", ")||"";
+      const memo = disc[q.k+"memo"]||"";
+      return `[${q.period}] ${ans}${diseases?` / 부위: ${diseases}`:""}${memo?`\n상세: ${memo}`:""}`;
+    });
+    const chronicAns = disc.chronic===true?"예":disc.chronic===false?"아니오":"모르겠음";
+    lines.push(`[만성질환 투약] ${chronicAns}`);
+    return lines.join("\n");
+  };
+
+  const handleSubmit=async()=>{
+    if(!allConsent)return;
+    setLoading(true); setError("");
+    const payload={
+      이름: form.name,
+      성별: form.gender,
+      주민번호: form.rrnFront&&form.rrnBack?`${form.rrnFront}-${form.rrnBack[0]}******`:"미입력",
+      보험나이: insAge?`${insAge}세`:"미입력",
+      핸드폰: form.phone||"미입력",
+      통신사: form.carrier||"미입력",
+      직업: form.occ==="기타(직접입력)"?(form.occCustom||"기타"):form.occ,
+      업무상세: form.occDetail||"-",
+      거주지역: [form.sido,form.addrDetail].filter(Boolean).join(" ")||"미입력",
+      알릴의무: buildDiscText(),
+      판정등급: `${uw.overallTier}${uw.needsReview?" (확인 필요)":""}`,
+      분석전략: risk?`${risk.tag} — ${risk.plan}`:"미분석",
+      레이어링: risk?.layer||"-",
+      수집이용동의: consentUse?"동의함":"미동의",
+      민감정보동의: consentHealth?"동의함":"미동의",
+      국외이전동의: consentAbroad?"동의함":"미동의",
+      동의시각: new Date().toISOString(),
+    };
+    try {
+      const fd = new FormData();
+      Object.entries(payload).forEach(([k,v])=>fd.append(k, v||"-"));
+      const res = await fetch(`https://formspree.io/f/${FORMSPREE_ID}`,{
+        method:"POST",
+        headers:{"Accept":"application/json"},
+        body:fd,
+      });
+      if(res.ok) setSubmitted(true);
+      else {
+        const data = await res.json().catch(()=>({}));
+        console.warn("Formspree 전송 실패", res.status, data);
+        setError("전송하지 못했어요. 잠시 뒤 다시 눌러 주시고, 계속 안 되면 설계사에게 카카오톡으로 알려 주세요.");
+      }
+    } catch(e) {
+      setError("전송하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+    }
+    finally { setLoading(false); }
+  };
+
+  if(submitted)return(
+    <div className="scale-in" style={{textAlign:"center",padding:"20px 0"}}>
+      <div style={{fontSize:64,marginBottom:16}}>🎉</div>
+      <h2 style={{fontSize:22,fontWeight:800,color:"#0F172A",marginBottom:8}}>전송 완료!</h2>
+      <p style={{fontSize:15,color:MUTED,lineHeight:1.7,marginBottom:20}}>사전 프로필 전송이 완료되었습니다.<br/>설계사가 배정되어 <strong style={{color:BLUE}}>카카오톡으로 정밀 분석<br/>제안서</strong>를 보내드릴 예정입니다.</p>
+      <div style={{background:`linear-gradient(135deg,${NAVY},${BLUE})`,borderRadius:20,padding:"20px",color:WHITE,marginBottom:14,textAlign:"left"}}>
+        <div style={{fontSize:13,opacity:.8,marginBottom:4}}>담당 설계사</div>
+        <div style={{fontSize:17,fontWeight:700}}>김성래 보험설계사</div>
+        <div style={{fontSize:13,opacity:.8,marginTop:2,marginBottom:12}}>보험 전문 컨설턴트</div>
+        <div style={{padding:"12px",background:"rgba(255,255,255,.15)",borderRadius:12,fontSize:13}}>⏱ 영업일 기준 <strong>1일 이내</strong> 카카오톡으로 연락드립니다</div>
+      </div>
+      {risk&&<div style={{background:GREENL,borderRadius:14,padding:"14px",border:`1px solid #A7F3D0`,textAlign:"left"}}>
+        <div style={{fontSize:13,color:"#065F46",lineHeight:1.6}}>✅ <strong>{form.name}님 예상 인수 등급:</strong> {uw.overallTier} · {risk.layer}</div>
+      </div>}
+    </div>
+  );
+
+  return(
+    <div className="fade-up">
+      <div style={{marginBottom:20}}>
+        <h2 style={{fontSize:20,fontWeight:800,color:"#0F172A",marginBottom:6}}>제출 전 최종 확인</h2>
+        <p style={{fontSize:14,color:MUTED}}>아래 내용을 확인 후 전송해주세요</p>
+      </div>
+
+      <div style={{background:WHITE,borderRadius:16,border:`1px solid ${BORDER}`,padding:"18px 16px",marginBottom:12,boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
+        <div style={{fontSize:14,fontWeight:700,color:"#0F172A",marginBottom:14,paddingBottom:12,borderBottom:`1px solid ${BORDER}`}}>📋 입력 정보 요약</div>
+        {[
+          ["이름",form.name],
+          ["성별",form.gender],
+          ["주민번호",form.rrnFront&&form.rrnBack?`${form.rrnFront} - ${form.rrnBack[0]}••••••`:"미입력"],
+          ["보험 나이",insAge?`${insAge}세`:"미입력"],
+          ["핸드폰",form.phone||"미입력"],
+          ["통신사",form.carrier||"미입력"],
+          ["직업",form.occ==="기타(직접입력)"?form.occCustom||"기타":form.occ],
+          ["업무 상세",form.occDetail||"-"],
+          ["거주지",[form.sido,form.addrDetail].filter(Boolean).join(" ")||"미입력"],
+          ["예상 인수 등급",`${uw.overallTier}${uw.needsReview?" (확인 필요)":""}`],
+        ].map(([k,v])=>(
+          <div key={k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:`1px dashed ${BORDER}`}}>
+            <span style={{fontSize:13,color:MUTED}}>{k}</span>
+            <span style={{fontSize:13,fontWeight:600,color:"#0F172A"}}>{v}</span>
+          </div>
+        ))}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0"}}>
+          <span style={{fontSize:13,color:MUTED}}>알릴의무</span>
+          <span style={{fontSize:13,fontWeight:600,color:hasYes?RED:hasUnknown?AMBER:GREEN}}>{hasYes?"유병 이력 있음 ⚠️":hasUnknown?"확인 필요(모르겠음) ❓":"이상 없음 ✓"}</span>
+        </div>
+      </div>
+
+      {risk&&(
+        <div style={{background:BLUEL,border:`1px solid #BFDBFE`,borderRadius:16,padding:"16px",marginBottom:12}}>
+          <div style={{fontSize:12,color:"#1E40AF",fontWeight:600,marginBottom:4}}>🎯 분석된 맞춤 전략</div>
+          <div style={{fontSize:15,fontWeight:700,color:NAVY,marginBottom:4}}>{risk.tag} · {uw.overallTier}</div>
+          <div style={{fontSize:13,color:"#1E40AF"}}>{risk.plan}</div>
+        </div>
+      )}
+
+      <div style={{background:AMBERL,border:`1px solid #FDE68A`,borderRadius:14,padding:"14px",marginBottom:12}}>
+        <div style={{fontSize:12,color:"#92400E",lineHeight:1.6}}>📌 <strong>개인정보 수집·이용 및 국외 이전 안내</strong></div>
+        <div style={{fontSize:12,color:"#78350F",lineHeight:1.65,marginTop:8}}>
+          <div>· <strong>수집·이용 목적:</strong> 보험 사전진단 및 1:1 맞춤 설계 상담 접수·연락</div>
+          <div>· <strong>수집 항목:</strong> 이름, 성별, 주민번호 앞 6자리+뒷자리 첫 1자리(생년월일·성별 확인용), 보험나이, 휴대폰번호, 통신사, 직업·업무상세, 거주지역 / <strong>민감정보(건강정보):</strong> 알릴의무 응답(입원·수술·투약·중대질병 등 건강·질병 이력)</div>
+          <div>· <strong>보유·이용기간:</strong> 수집일로부터 1년. 상담이 끝나거나 동의를 철회하면 지체 없이 파기합니다.</div>
+          <div>· <strong>파기 시점·방법:</strong> 보유기간이 끝나거나 처리 목적을 달성하면 지체 없이 전자 파일을 삭제합니다.</div>
+          <div style={{marginTop:8}}><strong>개인정보 국외 이전 및 제3자 제공</strong></div>
+          <div>· <strong>이전받는 자:</strong> Formspree, Inc. (폼 전송 서비스(Formspree)) → <strong>제공받는 자:</strong> 담당 설계사 김성래</div>
+          <div>· <strong>이전 국가:</strong> 미국</div>
+          <div>· <strong>이전 시점·방법:</strong> 아래에 동의하고 제출 버튼을 눌러 폼을 보낼 때 HTTPS로 전송</div>
+          <div>· <strong>이전 항목·목적:</strong> 위 수집 항목 전체(건강·질병 이력 포함) — 상담 접수 내용을 담당 설계사에게 전달·보관 (그 외 제3자에게는 제공하지 않습니다)</div>
+          <div>· <strong>이전받는 자의 보유·이용기간:</strong> Formspree는 서비스 제공에 필요한 기간 또는 계정 해지 시까지, 담당 설계사는 수집일로부터 1년 보관 후 파기</div>
+          <div>· <strong>거부 권리·불이익:</strong> 동의는 거부할 수 있으며, 거부하면 설계사 상담 접수가 진행되지 않습니다. (화면에서 사전진단 결과만 보는 것은 동의 없이 가능합니다.)</div>
+        </div>
+      </div>
+
+      {[
+        {key:"use",checked:consentUse,set:setConsentUse,label:"[필수] 개인정보 수집·이용 동의",desc:"위 수집 항목(이름·연락처·직업·거주지역 등)을 보험 사전진단 및 맞춤 설계 상담 목적으로 수집·이용하는 것에 동의합니다. 거부하면 상담 접수가 진행되지 않습니다."},
+        {key:"health",checked:consentHealth,set:setConsentHealth,label:"[필수] 민감정보(건강정보·질병이력) 처리 동의",desc:"알릴의무 응답에 포함된 건강·질병 이력을 인수 등급 참고 판정 및 맞춤 설계 상담 목적으로 수집·이용하는 것에 별도로 동의합니다(개인정보 보호법 제23조). 거부하면 사전진단과 상담이 진행되지 않습니다."},
+        {key:"abroad",checked:consentAbroad,set:setConsentAbroad,label:"[필수] 개인정보 국외 이전 및 제3자 제공 동의",desc:"위 수집 항목 전체를 폼 전송 서비스(Formspree, Inc. / 미국)로 HTTPS 전송하고 담당 설계사에게 제공하는 것에 동의합니다. 거부하면 상담 접수가 진행되지 않습니다."},
+      ].map(item=>(
+        <label key={item.key} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"14px",background:WHITE,border:`1.5px solid ${item.checked?BLUE:BORDER}`,borderRadius:14,marginBottom:10,cursor:"pointer"}}>
+          <input type="checkbox" checked={item.checked} onChange={e=>item.set(e.target.checked)} style={{marginTop:3,width:18,height:18,accentColor:BLUE,flexShrink:0}}/>
+          <span style={{fontSize:12,color:"#1E293B",lineHeight:1.6}}>
+            <strong>{item.label}:</strong> {item.desc}
+          </span>
+        </label>
+      ))}
+      <div style={{fontSize:12,color:MUTED,lineHeight:1.6,marginBottom:16}}>※ 참고용 사전진단이며 최종 인수는 각 보험사 심사 기준에 따릅니다.</div>
+
+      <button onClick={handleSubmit} disabled={loading||!allConsent} style={{width:"100%",padding:"18px",borderRadius:16,background:(loading||!allConsent)?"#93C5FD":`linear-gradient(135deg,${NAVY} 0%,${BLUE} 100%)`,color:WHITE,fontSize:16,fontWeight:700,border:"none",cursor:(loading||!allConsent)?"not-allowed":"pointer",boxShadow:(loading||!allConsent)?"none":`0 4px 20px rgba(37,99,235,.4)`,transition:"all .2s",letterSpacing:.3}}>
+        {loading?"전송 중... 잠시만 기다려주세요 ⏳":"📨 설계사에게 보내고 맞춤 제안서 받기"}
+      </button>
+      {error&&<div style={{marginTop:10,padding:"12px",background:"#FEF2F2",borderRadius:10,border:"1px solid #FECACA",fontSize:13,color:"#DC2626",textAlign:"center"}}>{error}</div>}
+      <button onClick={onPrev} style={{width:"100%",padding:"13px",marginTop:10,borderRadius:14,border:`1.5px solid ${BORDER}`,background:WHITE,color:"#475569",fontSize:14,fontWeight:600}}>← 이전으로</button>
+      <div style={{textAlign:"center",marginTop:14,fontSize:12,color:"#94A3B8"}}>🔒 전송 구간 암호화(HTTPS) · 스팸 없음 · 언제든 거절 가능</div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+// ROOT
+// ══════════════════════════════════════════════════════
+function App(){
+  const[step,setStep]=useState(1);
+  const[form,setForm]=useState({name:"",gender:"",rrnFront:"",rrnBack:"",occ:"",occCustom:"",occDetail:"",phone:"",carrier:"",sido:"",addrDetail:""});
+  const[disc,setDisc]=useState({
+    q1:null,q1d:[],q1memo:"",q3m_hosp_surg:null,
+    q2:null,q2d:[],q2memo:"",
+    q3:null,q3d:[],q3memo:"",
+    q4:null,q4d:[],q4memo:"",
+    q5:null,q5d:[],q5memo:"",q5_timing:"",
+    q6:null,q6d:[],q6memo:"",q6_timing:"",
+    chronic:null
+  });
+
+  return(
+    <div style={{maxWidth:480,margin:"0 auto",minHeight:"100vh",background:BG}}>
+      <div style={{background:`linear-gradient(135deg,${NAVY} 0%,#1D4ED8 100%)`,padding:"20px 20px 0",color:WHITE}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
+          <div style={{width:42,height:42,borderRadius:21,background:"rgba(255,255,255,.18)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🏦</div>
+          <div>
+            <div style={{fontSize:15,fontWeight:800,letterSpacing:-.3}}>김성래 설계사 · 1:1 사전진단</div>
+            <div style={{fontSize:12,opacity:.75}}>공시실 기반 최상위 인수 등급 판정</div>
+          </div>
+        </div>
+        <Steps cur={step}/>
+      </div>
+      <div style={{padding:"20px 16px 48px"}}>
+        {step===1&&<Step1 form={form} setForm={setForm} onNext={()=>setStep(2)}/>}
+        {step===2&&<Step2 disc={disc} setDisc={setDisc} form={form} onNext={()=>setStep(3)} onPrev={()=>setStep(1)}/>}
+        {step===3&&<Step3 form={form} disc={disc} onNext={()=>setStep(4)} onPrev={()=>setStep(2)}/>}
+        {step===4&&<Step4 form={form} disc={disc} onPrev={()=>setStep(3)}/>}
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
