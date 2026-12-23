@@ -1,4 +1,4 @@
-/* app_v3.js — 묘한살림 운영 대시보드 v3 (8탭)
+/* app_v3.js — 묘한살림 운영 대시보드 v3 (9탭 — [오픈 준비]는 prep_view.js)
  * 데이터: data.enc.json (AES-GCM · PBKDF2-SHA256) → 복호화 결과는 메모리에만.
  * 계산: v3_core.js 한 벌(노드 테스트와 같은 코드). 업로드: v3_upload.js(이 기기에서만).
  *
@@ -363,6 +363,7 @@ async function refreshLive(force) {
   LIVE_AT = new Date().toISOString();
   LIVE.fetchedAt = LIVE_AT;
   renderAll();
+  if (typeof syncPrep === 'function') syncPrep().catch(() => {});
   return LIVE;
 }
 
@@ -393,6 +394,7 @@ function renderAll() {
   renderStoreCard();
   renderSettle(v);
   renderSettings(v);
+  if (typeof renderPrep === 'function') renderPrep(); // prep_view.js 를 못 읽었어도 나머지 화면은 산다
   const todo = v.supplier.stop.length + v.supplier.buy.length + v.supplier.invoice.length;
   const c = v.claims.filter((x) => x.status === 'OPEN').length;
   [['#tabOrders', todo], ['#bnavOrders', todo], ['#tabClaims', c], ['#bnavClaims', c]].forEach(([sel, n]) => {
@@ -789,6 +791,7 @@ function renderHome(v) {
   $('#newOrdersCard').hidden = !v.known.orders;
   $('#trendCard').hidden = !v.known.orders;
   if (v.known.orders) { renderSales(v); renderNewOrders(v); renderTrend(v); }
+  if (typeof renderTodoCard === 'function') renderTodoCard();
   renderSupplier(v);
   renderCandidates();
 
@@ -1759,12 +1762,13 @@ on('#gasClear', 'click', () => {
 /* ─────────────── 이벤트 ─────────────── */
 /* 하단 메뉴 5칸에 못 들어간 탭 */
 const MORE_TABS = [
+  { go: 'prep', t: '오픈 준비', d: '할 일, 새 상품, 복사할 글, 리뷰' },
   { go: 'claims', t: '클레임·CS', d: '반품·교환 처리 순서, 차감액 계산' },
   { go: 'inflow', t: '유입', d: '방문자·검색어 파일 올려 보기' },
   { go: 'sourcing', t: '추천·소싱', d: '새 상품 후보와 실측 입력' },
   { go: 'settings', t: '설정·시스템', d: '시트 연결, 워커 상태' },
 ];
-const TABS = ['home', 'inflow', 'orders', 'claims', 'products', 'sourcing', 'settle', 'settings'];
+const TABS = ['home', 'prep', 'inflow', 'orders', 'claims', 'products', 'sourcing', 'settle', 'settings'];
 const hashTab = () => { const h = typeof location === 'undefined' ? '' : String(location.hash || '').slice(1); return TABS.includes(h) ? h : null; };
 
 function openMore() {
@@ -1860,6 +1864,7 @@ document.addEventListener('error', (ev) => {
 }, true);
 
 document.addEventListener('click', (ev) => {
+  if (typeof prepClick === 'function' && prepClick(ev)) return;
   const t = ev.target.closest('[data-copytext]');
   if (t) { copyText(t.getAttribute('data-copytext')); return; }
   const c = ev.target.closest('[data-copy]');
