@@ -54,7 +54,7 @@ for (const p of PAGES) {
   ok(/<meta name="description" content="[^"]{40,}"/.test(h), `${p}: 검색 설명 40자 이상`);
   ok(!/noindex/i.test(h), `${p}: 검색에 열려 있다`);
   ok(h.includes(`rel="canonical" href="https://s2ongrae.github.io/portfolio/${p === 'index' ? '' : p + '.html'}"`), `${p}: canonical`);
-  ok(![...h.matchAll(/<script[^>]+src="([^"]+)"/g)].some(m => m[1] !== 'site.js'), `${p}: 외부 스크립트 없음`);
+  ok(![...h.matchAll(/<script[^>]+src="([^"]+)"/g)].some(m => !/^site\.js(\?v=\d+)?$/.test(m[1])), `${p}: 외부 스크립트 없음`);
   ok(!/\son(click|load|error|change|submit)=/.test(h), `${p}: 인라인 이벤트 없음`);
   // 말과 사실
   for (const w of BANNED) ok(!t.includes(w), `${p}: 금지 표현 없음: ${w}`);
@@ -133,9 +133,19 @@ ok(/:focus-visible/.test(css), '키보드 초점이 보인다');
   ok(at > 0 && !/transition|animation|\.mo /.test(css.slice(0, at)), '움직임은 줄이기를 켜지 않은 기기에서만');
   let d = 0, end = at; for (; end < css.length; end++) { if (css[end] === '{') d++; if (css[end] === '}' && --d === 0) break; }
   ok(!/transition|animation|\.mo /.test(css.slice(end)), '움직임 규칙은 한 구간에만 있다');
-  ok(css.slice(at, end).split('\n').slice(1).join('\n').split('}').map(r => r.split('{')[0].trim()).filter(Boolean).every(r => r.split(',').every(x => x.trim().startsWith('.mo '))), '스크립트가 켠 뒤(.mo)에만 숨기고 움직인다');
+  const own = css.slice(at, end).replace(/@keyframes [\w-]+\{(?:[^{}]*\{[^{}]*\})*\}/g, '').replace(/@view-transition\{[^}]*\}/g, '').replace(/::view-transition-group\(\*\)\{[^}]*\}/g, ''); // 동작 이름과 탭 이동 효과는 화면을 숨기지 않는다
+  ok(own.split('\n').slice(1).join('\n').split('}').map(r => r.split('{')[0].trim()).filter(Boolean).every(r => r.split(',').every(x => x.trim().startsWith('.mo '))), '스크립트가 켠 뒤(.mo)에만 숨기고 움직인다');
   ok(/prefers-reduced-motion:reduce/.test(js) && /beforeprint/.test(js), '줄이기 설정과 인쇄를 스크립트도 챙긴다');
   for (const p of PAGES) ok(!/<html[^>]*class=/.test(html[p]), `${p}: 처음부터 숨긴 채로 내보내지 않는다`);
+}
+// 2026-12-23: 첫 화면의 점 그림. 숫자는 경력 탭의 고객 구성과 같아야 한다.
+{
+  const label = (html.index.match(/<canvas role="img" aria-label="([^"]+)"/) || [])[1] || '';
+  ok(['상장사 40곳', '약 930곳', '45곳', '20여 곳', '10여 곳', '5곳'].every(s => label.includes(s)), '점 그림의 내용을 글로도 읽을 수 있다');
+  ok(['40곳', '약 930곳', '45곳', '20여 곳', '10여 곳', '5곳'].every(s => js.includes(`'${s}'`) && strip(html.career).includes(s)), '점 그림과 경력 탭의 고객 수가 같다');
+  ok(/block\(930,/.test(js) && /block\(45,/.test(js) && /N=1010/.test(js), '점 개수가 고객 수와 맞는다');
+  ok(/if\(still\)return;P\.forEach/.test(js), '움직임 줄이기에서는 점 그림도 완성된 모습으로 시작한다');
+  ok((html.index.match(/<button type="button" data-v=/g) || []).length === 3, '점 그림을 세 가지로 나눠 본다');
 }
 console.log('E) 그래프와 공고 화면');
 for (const s of ['1배', '3.4배', '5.3배', '6.5배', '7.5배', '8.4배']) ok(html.index.includes(`>${s}</b>`), `성장 그래프 값: ${s}`);
