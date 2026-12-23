@@ -1,4 +1,4 @@
-/* app_v3.js — 묘한살림 운영 대시보드 v3 (9탭 — [오픈 준비]는 prep_view.js)
+/* app_v3.js — 묘한살림 운영 대시보드 v3 (9탭 — [오픈 준비]는 prep_view.js, [정산]은 money_view.js)
  * 데이터: data.enc.json (AES-GCM · PBKDF2-SHA256) → 복호화 결과는 메모리에만.
  * 계산: v3_core.js 한 벌(노드 테스트와 같은 코드). 업로드: v3_upload.js(이 기기에서만).
  *
@@ -250,6 +250,7 @@ function view() {
   const link = (o) => Core.linkOrder(o, products, { feePct: store.feeRatePct, reservePct: store.returnReservePct });
   const orders = (live ? ((LIVE && LIVE.orders) || []) : demo.orders).map(link);
   const held = (live && LIVE && LIVE.held ? LIVE.held : []).map(link);
+  const truncated = !!(live && LIVE && LIVE.truncated);
   const liveClaims = (live && LIVE && LIVE.claims) ? LIVE.claims : [];
   const claims = (live ? liveClaims : demo.claims).map((c) => Object.assign({}, c, { sla: Core.claimSla(c, now) }));
   const settlements = live ? [] : demo.settlements;
@@ -266,14 +267,14 @@ function view() {
   const resaleDemo = !savedResale.length && DATA_MODE === 'DEMO';
   const resaleRows = resaleDemo ? Core.resaleDemoRows(now) : savedResale;
   return {
-    now, bundle, known, orders, held, claims,
-    sales: Core.salesBoard(orders, now, { truncated: !!(live && LIVE && LIVE.truncated) }),
+    now, bundle, known, orders, held, claims, truncated,
+    returned: (live && LIVE && LIVE.returned ? LIVE.returned : []).map(link),
+    sales: Core.salesBoard(orders, now, { truncated }),
     supplier: Core.supplierBoard({ orders, held, products }), settlements, traffic, products, inquiries, widgets, summary,
     gauges: Core.gauges(annual || 0),
     annualKrw: annual,
     pipeline: Core.pipeline(orders),
     fake: Core.fakeTracking(orders, now),
-    rec: Core.reconcile(settlements),
     channels: (V3.settings && V3.settings.channels) || null,
     gate: Core.resaleGate({ now, openingDate: (V3.settings && V3.settings.openingDate) || '2027-01-02' }),
     resale: Core.resaleSummary(resaleRows, now),
@@ -364,6 +365,7 @@ async function refreshLive(force) {
   LIVE.fetchedAt = LIVE_AT;
   renderAll();
   if (typeof syncPrep === 'function') syncPrep().catch(() => {});
+  if (typeof syncLedger === 'function') syncLedger().catch(() => {});
   return LIVE;
 }
 
@@ -464,7 +466,7 @@ function renderSales(v) {
     </div>
     <div class="flow" role="group" aria-label="주문 진행">
       ${step('supplier', v.supplier.buy.length, '도매 발주', true)}${step('supplier', v.supplier.invoice.length, '송장 받기', true)}${step('IN_TRANSIT', v.pipeline.IN_TRANSIT, '배송중')}${step('CONFIRMED', v.pipeline.CONFIRMED, '구매확정')}
-    </div>`;
+    </div>${typeof moneyLine === 'function' ? moneyLine(v) : ''}`;
 }
 
 /** ④ 날짜별 매출과 많이 팔린 상품 */
@@ -1320,38 +1322,9 @@ function renderSourcing(v) {
 }
 
 /* ─────────────── 정산·세무 ─────────────── */
+/** 남은 돈·쓴 돈·성적표·정산 파일은 money_view.js 가 그린다. 여기는 가끔 보는 것만 */
 function renderSettle(v) {
-  const s = v.summary;
-  const neg = (x) => (num(x) == null ? null : -x || 0); // 모르는 원가를 0 으로 바꾸지 않는다
-  const rows = [
-    ['매출', s.revenueKrw, '#6f4f31'],
-    ['판매수수료', neg(s.feeKrw), '#b0895f'],
-    ['원가', neg(s.costKrw), '#a9701c'],
-    ['반품손실', neg(s.claimLossKrw), '#b2372f'],
-    ['실순익', s.netProfitKrw, '#2f7a4f'],
-  ];
-  const max = Math.max(1, ...rows.map((r) => Math.abs(r[1])));
-  $('#pnlHint').textContent = DATA_MODE === 'DEMO' ? 'DEMO 30건 기준' : !v.known.orders ? '시트 미연결' : s.netProfitKrw == null ? '원가 미수집 — 순익은 시트에서 확인' : '시트 주문 기준';
-  $('#pnl').innerHTML = rows.map(([label, val, color]) => `
-    <div style="display:grid;gap:3px;margin-bottom:8px">
-      <div style="display:flex;font-size:12.5px"><span>${label}</span><span style="margin-left:auto;font-weight:800" class="${label === '실순익' ? 'secretv' : ''}">${secret(val)}</span></div>
-      <div class="track"><i style="width:${Math.min(100, (Math.abs(val) / max) * 100)}%;background:${color}"></i></div>
-    </div>`).join('') + `<p class="note">이익률 ${pct(s.marginPct)} · 객단가 ${secret(s.aovKrw, '원')} · 30일 반품률 ${pct(s.returnRatePct)}${DATA_MODE === 'DEMO' ? ' (DEMO 표본 30건·클레임 6건이라 실제보다 높게 보입니다)' : ''}</p>`;
-
-  const rec = v.rec;
-  $('#settleHint').textContent = rec.rows.length ? `일치 ${rec.matched} · 차이 ${rec.diffs}` : '정산 데이터 없음';
-  $('#settleTable').innerHTML = rec.rows.length ? `
-    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">${Object.keys(rec.byCause).map((c) => `<span class="pill ${rec.byCause[c] ? 'warn' : 'mute'}">${esc(c)} ${rec.byCause[c]}</span>`).join('')}</div>
-    <div class="tbl-wrap"><table class="t">
-      <thead><tr><th>정산일</th><th>주문</th><th class="num">예상</th><th class="num">실제</th><th class="num">차이</th><th>원인</th></tr></thead>
-      <tbody>${rec.rows.map((r) => `<tr>
-        <td>${esc(r.settleDate)}</td><td>${esc(r.orderId)}</td>
-        <td class="num">${secret(r.expectedKrw)}</td><td class="num">${secret(r.actualKrw)}</td>
-        <td class="num">${r.diffKrw === 0 ? '0' : (MASK ? '•••' : `${fmt(r.diffKrw)}`)}</td>
-        <td>${r.matched ? '<span class="pill good">일치</span>' : `<span class="pill warn">${esc(r.diffCause)}</span>`}</td>
-      </tr>`).join('')}</tbody>
-    </table></div>` : `<div class="muted" style="font-size:13px">${STORE_MODE === 'PRE_OPEN_PREP' ? '12월은 확정 정산 0건 — 첫 구매확정 +1영업일 이후 채워집니다.' : '정산 API 연결 후 표시됩니다.'}</div>`;
-
+  if (typeof renderMoney === 'function') renderMoney(v); // 못 읽었어도 나머지 화면은 산다
   $('#taxDetail').innerHTML = v.gauges.map((g) => `
     <div class="gauge ${g.level.toLowerCase()}">
       <div class="g-top"><b>${esc(g.label)}</b><span class="amt">${secret(v.annualKrw)} / ${fmt(g.baseKrw)}</span><span class="pct">${g.pct}%</span></div>
@@ -1763,7 +1736,7 @@ on('#gasClear', 'click', () => {
 /* 하단 메뉴 5칸에 못 들어간 탭 */
 const MORE_TABS = [
   { go: 'prep', t: '오픈 준비', d: '할 일, 새 상품, 복사할 글, 리뷰' },
-  { go: 'claims', t: '클레임·CS', d: '반품·교환 처리 순서, 차감액 계산' },
+  { go: 'claims', t: '클레임·CS', d: '반품·교환 처리 순서, 리뷰 답글 초안' },
   { go: 'inflow', t: '유입', d: '방문자·검색어 파일 올려 보기' },
   { go: 'sourcing', t: '추천·소싱', d: '새 상품 후보와 실측 입력' },
   { go: 'settings', t: '설정·시스템', d: '시트 연결, 워커 상태' },
@@ -1865,6 +1838,7 @@ document.addEventListener('error', (ev) => {
 
 document.addEventListener('click', (ev) => {
   if (typeof prepClick === 'function' && prepClick(ev)) return;
+  if (typeof moneyClick === 'function' && moneyClick(ev)) return;
   const t = ev.target.closest('[data-copytext]');
   if (t) { copyText(t.getAttribute('data-copytext')); return; }
   const c = ev.target.closest('[data-copy]');
@@ -2106,6 +2080,8 @@ on('#cPick', 'change', (e) => {
 on('#resaleAdd', 'click', resaleAddSheet);
 ['rsPrice', 'rsCogs'].forEach((id) => on('#' + id, 'input', resaleCalc));
 ['rsCat', 'rsShip'].forEach((id) => on('#' + id, 'change', resaleCalc));
+
+if (typeof wireMoney === 'function') wireMoney();
 
 /* 일일 마감 */
 on('#dSave', 'click', () => {
