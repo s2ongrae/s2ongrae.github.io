@@ -103,6 +103,8 @@ console.log('E) 🎨 색·인원 — 정본 색마다 화면 CSS 가 있고, 정
     ok(new RegExp('\\.w-' + c + '\\{').test(rcss), 'room/app.css .w-' + c + ' 이 있다');
   });
   ok(!/\d+명/.test(rhtml), 'room/index.html 에 인원 숫자(N명)를 박지 않는다 — 머리말은 app.js 가 ROOM_AGENTS.length 로 채운다');
+  const lit = [['index.html', html], ['room/app.js', read('room/app.js')]].filter(x => /(?:편대|비서) \d+명/.test(x[1])).map(x => x[0]);
+  ok(lit.length === 0, '화면 코드에 "편대·비서 N명" 숫자를 박지 않는다(비서가 들고 나면 틀린다) — ' + lit.join(', '));
   ok(/ROOM_AGENTS\.length \+ '명이 기다리고/.test(read('room/app.js')), '회의실 빈 화면 인원도 ROOM_AGENTS.length 로 센다');
 }
 

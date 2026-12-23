@@ -81,7 +81,11 @@ const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 //              옛 말(source/target=keyring2)은 화면에서 키투로 남아 레이 님 말로 뒤바뀌지 않는다(클라이언트 RETIRED_AGENTS).
 // 2026-12-17 — 🗑️ 키투 제거 뒤처리(2판): 옛 기록이 시트에 3,000줄 있어 브리핑·팀 현황·자동 합류(sources_seen)에
 //              다시 살아나던 것을 AG_RETIRED 로 막았다(화면은 RETIRED_AGENTS·AGENT_RETIRED 로 옛 말만 표시).
-const SERVER_VERSION = '2026-12-22.insurance-removed';
+// 2026-12-23 — 🌉 버드 브리지 뒷마무리 + 듀엣은 총괄도 안 맡는다: ① 버드 말 하나가 2시간 밀리면 제미니가 이미 🔧 로 진행 중인 버드 일까지
+//              통째로 다른 비서에게 넘어가던 것(브리지 반응을 접수로 안 셈) ② 버드 앞 [자동 경고]가 버드에게 가서 브리지 일감으로 되돌아오던 것
+//              → 경고는 제미니에게 ③ 버드 대신할 비서로 제미니가 뽑혀 브리지 표시가 사라지던 것 ④ 앞 비서가 모두 막히면
+//              열쇠도 도구도 없는 듀엣이 '지금 총괄'이 되던 것(agents.json relay:false) — 다음은 안티다.
+const SERVER_VERSION = '2026-12-23.bridge-stall';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2067,6 +2071,8 @@ const QQ_BRIDGE = { bird: 'gemini2' };
 // </AGENTS_SYNC:qq_bridge>
 /** 이 비서 앞 말을 대신 받는 브리지 비서 id — 없으면 ''. */
 function qqBridgeOf_(id) { const k = qqLow_(id); return Object.prototype.hasOwnProperty.call(QQ_BRIDGE, k) ? QQ_BRIDGE[k] : ''; }
+/** 이 반응(by)이 owner 의 전달·접수인가 — 본인이거나, 본인 대신 말을 받는 브리지 비서(버드 → 제미니). */
+function qqActsFor_(by, owner) { const via = qqBridgeOf_(owner); return by === owner || (!!via && by === via); }
 /** 브리지 비서가 다리를 놓을 때 쓰는 요청 문서 표식 — '[버드 요청]' (이 표식이 든 보고자료는 서랍으로 나누지 않고 뿌리에 둔다) */
 function qqBridgeTag_(id) { const a = AG_BUILTINS.filter(function (x) { return x.id === qqLow_(id); })[0]; return a ? '[' + a.name + ' 요청]' : ''; }
 /** source 값 → 시트에 남길 이름. 규칙에 맞으면 그대로, 아니면 portal. */
@@ -5232,7 +5238,7 @@ function queueSweep(body) {
       if (st === 'TIMEOUT_REVIEW') return;
       // ⓒ 알림(notice)이 예전 배포에서 대기로 남은 것 — 전달됨으로
       if (p.notice === true) { plan.push({ row: r, kind: 'broadcast', to: t }); return; }
-      const seen = (rmap[id] || []).some(function (x) { return x.by === t && (x.e === '👀' || x.e === '🔧'); });
+      const seen = (rmap[id] || []).some(function (x) { return qqActsFor_(x.by, t) && (x.e === '👀' || x.e === '🔧'); });
       // ⓓ 접수(👀·🔧)하고 3일 넘게 진행·답장 없음
       if (seen) { if (ageH >= QQ_SWEEP_SEEN_H) plan.push({ row: r, kind: 'seen_stale', to: t }); return; }
       // ⓔ 미접수 72시간 넘은 말 — **보관**(2026-12-13 A-4, 레이 님 지시: 72시간 넘으면 상태를 '보관'으로 바꾸고
@@ -5468,7 +5474,7 @@ function queueBrief(body) {
     return o;
   });
 
-  // 2) 비서 목록 — 정해진 15명 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
+  // 2) 비서 목록 — 정본(agents.json) 순서 + 명부에 더 있는 비서 + 큐에서 말한 비서
   const ids = QQ_BRIEF_ORDER.slice();
   const names = {};
   const add = function (id) {
@@ -5499,8 +5505,7 @@ function queueBrief(body) {
           a.unread++; if (!a.oldest) a.oldest = o;           // 오래된 것부터 돌므로 첫 줄이 가장 오래된 말
           // 안 읽음을 셋으로 가른다 — 아무 반응 없음(미전달) / 가져가기만 함 ✓(전달됨) / 👀·🔧(접수)
           //  🌉 2026-12-17 — 브리지 비서(버드 앞 말은 제미니)의 ✓·👀·🔧 도 그 비서의 전달·접수로 센다.
-          const via = qqBridgeOf_(owner);
-          const mine = (rmap[o.id] || []).filter(function (x) { return x.by === owner || (!!via && x.by === via); });
+          const mine = (rmap[o.id] || []).filter(function (x) { return qqActsFor_(x.by, owner); });
           const acked = mine.some(function (x) { return x.e === '👀' || x.e === '🔧'; });
           // 2026-12-16 — 12시간 넘게 접수(👀·🔧)도 답도 없는 말: 총괄 요약(qqLateDigest_)의 재료
           const ageMin = acked ? -1 : qqAgeMin_(o.r.created_at, nowMs);
@@ -5518,7 +5523,7 @@ function queueBrief(body) {
     // 접수까지 걸린 시간 — 오늘 내 앞으로 온 말에 내가 처음 남긴 반응(✓·👀·🔧·✅·🙅)의 시각 − 받은 시각
     if (o.cday === today && A[o.tgt] && rmap[o.id]) {
       let first = 0;
-      rmap[o.id].forEach(function (x) { if (x.by === o.tgt) { const t = msOf(x.at); if (t && (!first || t < first)) first = t; } });
+      rmap[o.id].forEach(function (x) { if (qqActsFor_(x.by, o.tgt)) { const t = msOf(x.at); if (t && (!first || t < first)) first = t; } });
       const born = msOf(o.r.created_at);
       if (first && born && first >= born) A[o.tgt].lat.push(Math.round((first - born) / 60000));
     }
@@ -5546,7 +5551,7 @@ function queueBrief(body) {
   const agents = ids.map(function (id) {
     const a = A[id];
     const handled = Object.keys(a.handled).length;
-    // 정해진 10명 밖(명부·큐에서 말한 비서)은 '지금 일이 있거나 오늘 움직인' 비서만 보인다.
+    // 정본 명단 밖(명부·큐에서 말한 비서)은 '지금 일이 있거나 오늘 움직인' 비서만 보인다.
     // 예전엔 마지막 말(a.last)만 있어도 넣어서, 11/27·11/29 시험 발신자(audit·zztest)가 브리핑에 계속 남았다(2026-12-03).
     const busy = a.unread || a.replied_open || a.running || handled || a.sent_today || a.failed_today;
     if (!busy && QQ_BRIEF_ORDER.indexOf(id) < 0) return null;
@@ -5618,7 +5623,7 @@ function queueBrief(body) {
     const ageH = (nowMs - (msOf(o.r.created_at) || nowMs)) / 3600000;
     if (ageH < 48 || ageH >= 72) continue;
     const rx = rmap[o.id] || [];
-    if (rx.some(function (x) { return x.by === o.tgt && (x.e === '👀' || x.e === '🔧'); })) continue;
+    if (rx.some(function (x) { return qqActsFor_(x.by, o.tgt) && (x.e === '👀' || x.e === '🔧'); })) continue;
     closing.push({ id: o.id, to: o.tgt, from: o.src, age_h: Math.round(ageH * 10) / 10,
       text: clip(qqBriefText_(o.r), 70) });
   }
@@ -5679,7 +5684,9 @@ function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
 }
 function qqBackupOf_(id, agents) {
   // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 자동 재배분 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
-  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && x.id !== 'bird' && qqIsAiId_(x.id); };
+  //  🌉 2026-12-23 — 브리지 비서(버드 → 제미니)도 뺀다: 제미니 앞으로 바뀌면 bridge 표시가 사라져 네이버 일을 제미니 본인 일로 받는다.
+  const via = qqBridgeOf_(id);
+  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && x.id !== 'bird' && x.id !== via && qqIsAiId_(x.id); };
   const by = {};
   agents.forEach(function (x) { by[x.id] = x; });
   const twin = QQ_TWIN[id];
@@ -5784,9 +5791,11 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 // ═══════════════════════════════════════════════════════════════
 // 🔁 한도 인계 릴레이 (2026-12-03, 레이 님 "각 AI 하루 한도가 끝나면 권한을 다음 사람에게 · 피원→피투→큐→큐투 순서 · 한도 없으면 대답도 안 하니까")
 //
-//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 뮤원 → 뮤투 → 클로드(클로드 듀엣) → 안티(Antigravity) → 제미니(gemini2). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
+//  순서(QQ_RELAY): 피원 → 피투 → 큐 → 큐투 → 부이 → 뷔투 → 키링 → 뮤원 → 뮤투 → 안티(Antigravity) → 제미니(gemini2). 앞에서부터 **한도가 남은** 첫 비서가 '지금 총괄'이다.
 //  2026-12-17 키투(keyring2)는 레이 님 결정으로 명단에서 빠졌다 — 그 자리는 키링이 이어받는다.
 //  2026-12-10 뮤원·뮤투 · 2026-12-14 클로드 듀엣·안티(Antigravity) · 2026-12-16 제미니(gemini2)는 맨 뒤에 붙었다 — 새로 합류한 비서가 한도 인계 순서를 흔들지 않게(기존 차례 그대로).
+//  2026-12-23 듀엣(claude_duet)은 순서에서 뺐다(agents.json relay:false) — 레이 님이 부르기 전엔 일을 안 받고(2-1절) 열쇠도 없는데,
+//    앞 비서가 모두 막히면 '지금 총괄'로 뽑혔고 순서를 보고 듀엣에게 넘긴 말은 duet_gate 가 거절했다.
 //  · 소진 판정: 오늘(04:00 리셋 이후) 보고된 사용량이 QQ_OUT_PCT(3%) 이하이거나 status 가 out·limit. 어제 보고는 무시 → 리셋되면 자동 복귀.
 //    한도가 0이면 그 비서는 말도 못 하므로, 본인 보고가 없어도 동료가 usage_report {id:<그 비서>, pct:0, status:'out'} 로 대신 알릴 수 있다.
 //  · 총괄 권한(queue_reassign·팀 현황)은 '지금 총괄'이 갖는다(피원은 언제나 가능 — 예전 그대로).
@@ -5794,7 +5803,7 @@ function qqTeamDrop_() { try { CacheService.getScriptCache().remove(QQ_TEAM_CACH
 //    웹훅으로 새 비서를 깨우고 Audit_Log 에 by:'auto' 로 남는다. 레이 님·@전체 앞 말과 실행 오더·승인은 건드리지 않는다.
 // ═══════════════════════════════════════════════════════════════
 // <AGENTS_SYNC:qq_relay>
-const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2'];
+const QQ_RELAY = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'gemini_agent', 'gemini2'];
 // </AGENTS_SYNC:qq_relay>
 const QQ_OUT_PCT = 3;                  // 남은 한도 이 % 이하 = 소진
 const QQ_SWEEP_MAX = 5;
@@ -5840,8 +5849,6 @@ function qqRelayNext_(id, team) {
   for (let k = 1; k < QQ_RELAY.length; k++) {
     const nid = QQ_RELAY[((at < 0 ? -1 : at) + k) % QQ_RELAY.length];
     const a = by[nid];
-    // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 릴레이 인계 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
-    if (nid === 'claude_duet') continue;
     if (nid !== id && a && !a.out && !a.stalled) return nid;
   }
   return '';
@@ -5929,9 +5936,11 @@ function qqStallSweep_(rows, snap, rmap) {
       // ① 경고 — 12시간 넘게 쌓인 비서(a.late)는 개별 경고를 멈추고 총괄 요약(qqLateDigest_)으로만 알린다(2026-12-16)
       if (!a.late && nowMs - (rec.w || 0) >= QQ_WARN_GAP_MS) {
         try {
-          queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal', payload: { kind: 'chat', target: a.id, notice: true,
-            prompt: '[자동 경고] @' + (a.name || a.id) + ' 안 처리한 말이 쌓여 있어요 — ' + st.text + '. 접수(👀·🔧)하거나 내 일이 아니면 🙅, 끝났으면 답장·✅ 로 닫아 주세요. ' +
-              '2시간이 넘으면 서버가 이 비서의 미접수 대화를 다른 비서에게 자동으로 넘겨요.' } });
+          //  🌉 2026-12-23 — 버드는 받은편지함이 없다. 버드 앞 말의 경고는 다리를 놓는 비서(제미니)에게 보낸다.
+          const via = qqBridgeOf_(a.id);
+          queueEnqueue({ type: 'claude_prompt', workspace: ws, source: 'portal', payload: { kind: 'chat', target: via || a.id, notice: true,
+            prompt: '[자동 경고] @' + (via ? qqAgentName_(via) + ' ' + (a.name || a.id) + ' 앞 말(브리지)이' : (a.name || a.id) + ' 안 처리한 말이') + ' 쌓여 있어요 — ' + st.text + '. 접수(👀·🔧)하거나 내 일이 아니면 🙅, 끝났으면 답장·✅ 로 닫아 주세요. ' +
+              '2시간이 넘으면 서버가 미접수 대화를 다른 비서에게 자동으로 넘겨요.' } });
           rec.w = nowMs; rec.n++; acts.push({ id: a.id, step: 'warn' });
         } catch (e) { /* 알림 실패는 다음 기회에 */ }
       }
@@ -5951,7 +5960,7 @@ function qqStallSweep_(rows, snap, rmap) {
             if (qqAutoMoved_(r.payload)) continue;
             if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_STALL_MIN * 60000) continue;
             const seen = (rmap && rmap[String(r.id)]) || [];
-            if (seen.some(function (x) { return x.by === a.id && x.e !== QQ_DELIVERED; })) continue;
+            if (seen.some(function (x) { return qqActsFor_(x.by, a.id) && x.e !== QQ_DELIVERED; })) continue;   // 브리지(제미니)가 진행 중인 버드 일은 그대로 둔다
             try { queueReassign({ id: String(r.id), to: to, note: '자동 재배분 — ' + a.id + ' 2시간 넘게 미접수' }, true); moved++; acts.push({ id: String(r.id), step: 'reassign', from: a.id, to: to }); } catch (e) { /* 이미 집힘 */ }
           }
           if (moved) rec.n++;
