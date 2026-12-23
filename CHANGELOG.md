@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-23 · [#1](https://github.com/s2ongrae/s2ongrae.github.io/pull/1) 포트폴리오 디자인과 움직임 개선 — 포트폴리오 다섯 탭의 디자인을 다듬고, 고객사를 점으로 보여 주는 첫 화면과 움직임을 넣었습니다.
 - 2026-12-22 · 옛 #89 chore: 종료한 보험관리툴을 오더함·회의실·브리핑에서 제거 — 종료한 보험관리툴(insurance-manager)을 오더 대상·자동 승인 목록과 화면에서 뺐습니다.
 - 2026-12-22 · 옛 #88 fix(seo): sitemap 에서 /content-hub/ 제거 — 비노출(noindex) 전환 반영 — sitemap.xml 에서 https://s2ongrae.github.io/content-hub/ 한 줄을 빼고, content-hub 가 sitemap 에 없는지 회귀 시험을 추가합니다.
 - 2026-12-22 · 옛 #87 fix(portal): 가계부 헤더 링크를 새 Workers 주소(gaegyebu.s2ongrae.workers.dev)로 복구 — 가계부가 공개 GitHub Pages(https://s2ongrae.github.io/gaegyebu/, 404)에서 비공개 Cloudflare Workers(https://gaegyebu.s2ongrae.work…
