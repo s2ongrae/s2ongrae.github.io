@@ -29,6 +29,11 @@
     if (k.toISOString().slice(0, 10) === n.toISOString().slice(0, 10)) return '오늘 ' + hm;
     return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + '(' + '일월화수목금토'.charAt(k.getUTCDay()) + ') ' + hm;
   }
+  function clockKst(v) {
+    var t = ms(v); if (t === null) return '';
+    var k = new Date(t + 9 * 3600e3);
+    return ('0' + k.getUTCHours()).slice(-2) + ':' + ('0' + k.getUTCMinutes()).slice(-2);
+  }
   function num(n) { return n === null || n === undefined ? '확인 안 됨' : Number(n).toLocaleString('ko-KR'); }
   function tone(used) { return used >= 95 ? 'bad' : used >= 80 ? 'warn' : ''; }
   function isStale(b, now) { var t = ms(b && b.at); return t === null || now - t > Math.max(45, 3 * (b.every_min || 15)) * MIN; }
@@ -84,9 +89,12 @@
         h += '<div class="lim"><div class="lim-t"><span>' + esc(w.label) + '</span><b class="t-na">새 값 기다리는 중</b></div><p class="note">' + esc(when(w.reset_at, now)) + '에 초기화됨</p></div>';
         return;
       }
+      var used = Math.max(0, Math.min(100, Number(w.used) || 0));
+      var rem = Math.round(Math.max(0, 100 - used) * 10) / 10;
       h += '<div class="lim ' + tone(w.used) + '"><div class="lim-t"><span>' + esc(w.label) + '</span><b>' + esc(w.used) + '% 사용</b></div>' +
-        '<div class="bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, Number(w.used) || 0)) + '%"></i></div>' +
-        (w.reset_at ? '<p class="note">' + esc(when(w.reset_at, now)) + ' 초기화</p>' : w.used ? '<p class="note">초기화 시각 확인 안 됨</p>' : '') + '</div>';
+        '<div class="bar" aria-hidden="true"><i style="width:' + used + '%"></i></div>' +
+        '<p class="note">남음 ' + esc(rem) + '%' +
+        (w.reset_at ? ' · ' + esc(when(w.reset_at, now)) + ' 초기화' : w.used ? ' · 초기화 시각 확인 안 됨' : '') + '</p></div>';
     });
     return h + '</div>';
   }
@@ -145,7 +153,8 @@
           '<span class="acts"><button type="button" class="btn" data-act="m-save">저장</button><button type="button" class="lnk" data-act="m-cancel">취소</button></span><p class="t-bad" id="m-msg" role="alert"></p></li>';
       }
       var oldMonth = v && m.month && t !== null && kstMonth(t) !== kstMonth(now), old = !v || t === null || oldMonth || now - t > m.hours * 60 * MIN;
-      return '<li data-m="' + m.id + '"><span>' + esc(m.name) + '<small>' + (v ? esc(ago(v.at, now)) + ' 적음' + (oldMonth ? ' (지난달 값)' : '') + ' · ' : '') + link1 + '</small></span>' +
+      var oldTag = oldMonth ? ' (지난달 값)' : (v && old ? ' (주기 지남 · 다시 확인)' : '');
+      return '<li data-m="' + m.id + '"><span>' + esc(m.name) + '<small>' + (v ? esc(ago(v.at, now)) + ' 적음' + oldTag + ' · ' : '') + link1 + '</small></span>' +
         '<span class="mv"><b class="' + (v ? (old ? 'stale' : '') : 't-na') + '">' + (v ? num(v.value) + esc(m.unit) : '확인 안 됨') + '</b><button type="button" class="lnk" data-act="m-edit" aria-label="' + esc(m.name) + ' 적기">적기</button></span></li>';
     }).join('') + '</ul>';
   }
@@ -202,6 +211,9 @@
         li('쓸 수 있는 키', num(f.keys_healthy) + ' / ' + num(f.keys_enabled)) + '</ul><p class="sub">업체가 알려 준 남은 양</p>' +
         (f.quotas.length ? '<ul>' + f.quotas.map(function (q) {
           var unit = { credits: '크레딧', requests: '요청', tokens: '토큰' }[q.metric] || q.metric;
+          if (q.limit === 0 && q.remaining === 0) {
+            return li(esc(q.platform) + ' ' + esc(unit), '일시 한도 소진', 't-bad', (q.reset_at ? esc(when(q.reset_at, now)) + ' 해제 · ' : '') + esc(ago(q.seen_at, now)) + ' 확인');
+          }
           return li(esc(q.platform) + ' ' + esc(unit), num(q.remaining) + ' / ' + num(q.limit), '', esc(ago(q.seen_at, now)) + ' 확인');
         }).join('') + '</ul>' : '') + '<p class="note">나머지 업체는 남은 양을 알려 주지 않아 확인 안 됨.</p>';
     }
@@ -240,7 +252,7 @@
     root.document.querySelectorAll('#main details[open]').forEach(function (x) { open.push(x.dataset.k); });
     $('main').innerHTML = view(data, now, editId, editM);
     root.document.querySelectorAll('#main details').forEach(function (x) { x.open = open.indexOf(x.dataset.k) >= 0; });
-    $('stamp').textContent = data.board ? '노트북 보고 ' + ago(data.board.at, now) : '노트북 보고 없음';
+    $('stamp').textContent = data.board ? '노트북 보고 ' + (clockKst(data.board.at) ? clockKst(data.board.at) + ' (' + ago(data.board.at, now) + ')' : ago(data.board.at, now)) : '노트북 보고 없음';
   }
   function auth(body) {
     var key = ls('portal_server_key');
