@@ -42,7 +42,7 @@
 ## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md`)
 
 - **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 14명(피원·피투·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다).
-- **비서를 더하거나 역할을 바꾸면 지시문도 같이**: `docs/agents/<id>.md` 의 회의실 명단·인계 순서·"누가 뭘 맡나" 줄과 운영 문서(PROTOCOL·ONBOARDING·PLAYBOOK) 표를 고친다. `tests/agent_docs.test.js` 가 정본과 대조해 빠진 곳을 잡는다.
+- **비서를 더하거나 역할을 바꾸면 지시문도 같이**: 명단·인계 순서·"누가 뭘 맡나" 줄은 `agents.json`(담당은 `duty`, 지시문에 더 자세히 쓸 때만 `guideDuty`)을 고치고 `npm run sync-agents` 를 돌리면 지시문까지 채워진다 — 그 줄은 손으로 고치지 않는다. 손으로 고칠 것은 운영 문서(ONBOARDING·PLAYBOOK) 표와 그 비서 지시문 본문이다. `tests/agent_docs.test.js` 가 정본과 대조해 빠진 곳을 잡는다.
 - **규칙은 세 곳이 같다**: 포털 `index.html` · 서버 `apps-script/Code.gs` · 전용 앱 `room/`. 한 곳만 고치면 화면이 갈라진다(`tests/room.test.js`·`portal_integration` 이 대조).
 - **서버 큐**: 오더·대화는 `Command_Queue` 시트(22칸, 노트북 `CommandQueue.gs` 와 100% 호환). 대화는 `kind:'chat'`+`target`, 승인은 `kind:'approval'`(🔔 승인함), 반응은 `Reactions` 탭. 비서는 개별 `kr-` 열쇠 또는 공용 `ag-` 열쇠, **듀엣(`claude_duet`)은 열쇠 없이 시트로**.
 - **지켜야 할 것**: 노트북은 남의 오더를 집지 않는다 · 확인만 하는 답장 대신 이모지 반응 · 착수 보고는 원글을 닫지 않는다 · 승인 전 실행 금지 · 대화는 자르지 않는다(10,000자) · 시트·주소·열쇠는 코드에 두지 않는다.

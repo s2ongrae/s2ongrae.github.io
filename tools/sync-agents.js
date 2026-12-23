@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// agents.json 단일 정본 -> apps-script/Code.gs · index.html · room/app.js · room/index.html 자동 동기화
+// agents.json 단일 정본 -> apps-script/Code.gs · index.html · room/app.js · room/index.html + 비서 지시문·운영 문서 자동 동기화
 // 사용:
-//   npm run sync-agents          (4개 파일의 AGENTS_SYNC 구간을 agents.json 기준으로 갱신)
+//   npm run sync-agents          (코드 4개의 AGENTS_SYNC 구간과 문서의 명단·인계 순서·담당 줄을 agents.json 기준으로 갱신)
 //   node tools/sync-agents.js --check   (드리프트 검사만, 불일치 시 exit 1)
 'use strict';
 
@@ -187,7 +187,45 @@ const TARGETS = [
   }
 ];
 
+// 4) 문서 — 지시문(docs/agents/*.md)과 운영 문서의 명단·한도 인계 순서·"누가 뭘 맡나" 줄 (2026-12-23)
+//  왜: 비서가 한 명 들고 날 때마다 같은 줄을 문서 12장에서 손으로 고쳐 왔고, 한 장이라도 빠지면 그 비서는 옛 명단으로 일했다
+//  (담당 줄은 두 벌로 갈라져 10장이 12/14 이전 피투 담당을 적고 있었다). 문장 틀은 문서에 두고 값만 여기서 채운다.
+const shortName = a => a.roomName || a.name;
+const roster = byBrief.map(shortName).join('·');
+const relayText = byBrief.filter(a => a.relay).map(a => a.id + ' ' + shortName(a)).join(' → ');
+const guideDuty = a => {
+  const own = (a.guideDuty || a.duty).replace(new RegExp('^' + a.name + '\\([^)]*\\) — '), '');   // '안티(Antigravity) — 설계…' 의 이름 되풀이는 뺀다
+  const via = a.bridge ? agents.find(x => x.id === a.bridge) : null;
+  return shortName(a) + ' ' + own + (via ? '(열쇠 없음 — 말은 ' + shortName(via) + '가 대신 받아 전달)' : '');
+};
+const dutyLine = '누가 뭘 맡나: ' + byBrief.map(guideDuty).join(' / ') + '.';
+const R_ROSTER = [/회의실 \d+명: [^.\n]*\./g, `회의실 ${agents.length}명: ${roster}.`];
+const DOCS = byBrief.filter(a => a.id !== 'notebook').map(a => {
+  const rules = [];
+  if (a.id !== 'claude_duet') rules.push(R_ROSTER);              // 듀엣 지시문은 표로 따로 적는다(회의실 줄이 없다)
+  if (a.relay) rules.push([/순서\(고정\): [^.\n]*\./g, '순서(고정): ' + relayText + '.'], [/누가 뭘 맡나: [^\n]*/g, dutyLine]);
+  return { file: 'docs/agents/' + a.id + '.md', rules: rules };
+}).concat([
+  { file: 'CLAUDE.md', rules: [[/비서 \d+명\([^)]*\)과 `@전체`/g, `비서 ${agents.length}명(${roster})과 \`@전체\``]] },
+  { file: 'docs/AGENT_PROTOCOL.md', rules: [[/\*\*\d+명\*\*\([^)]*\)/g, `**${agents.length}명**(${roster})`], [/순서는 [^.\n]*\. 남은 한도/g, '순서는 ' + relayText + '. 남은 한도']] },
+  { file: 'docs/AI_TEAM_PLAYBOOK.md', rules: [[/^## 5\. 비서 \d+명 권한/gm, `## 5. 비서 ${agents.length}명 권한`]] }
+]);
+
 let drifted = [];
+for (const d of DOCS) {
+  const full = path.join(ROOT, d.file);
+  const orig = fs.readFileSync(full, 'utf8');
+  let next = orig;
+  for (const [re, text] of d.rules) {
+    const n = (next.match(re) || []).length;
+    if (n !== 1) throw new Error(`${d.file}: 자동으로 채울 줄이 ${n}개입니다(1개여야 함) — ${re}`);
+    next = next.replace(re, () => text);
+  }
+  if (next !== orig) {
+    if (CHECK) drifted.push(d.file);
+    else { fs.writeFileSync(full, next, 'utf8'); console.log(`동기화 완료: ${d.file}`); }
+  }
+}
 for (const t of TARGETS) {
   const full = path.join(ROOT, t.file);
   const orig = fs.readFileSync(full, 'utf8');
