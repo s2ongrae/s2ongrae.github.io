@@ -100,7 +100,7 @@ ok(/140회\+, 유료 전환율 약 80%/.test(it) && /입사 후[^.]*140회[^.]*�
 // 2026-12-22 레이 님 요청: 무엇이 얼마나 나아졌는지 첫 화면에서 바로 보이게 한다. 적어 둔 폭은 막대의 전후 값과 맞아야 한다.
 {
   const g = [...html.index.matchAll(/<div class="rs"><p>([^<]+)<strong>([^<]+)<\/strong>/g)].map(m => m[2]);
-  ok(g.length === 6 && (html.index.match(/<b>전에는<\/b>/g) || []).length === 6 && (html.index.match(/<b>바꾼 것<\/b>/g) || []).length === 6, '줄마다 전, 바꾼 것, 나아진 폭이 있다');
+  ok(g.length === 7 && (html.index.match(/<b>전에는<\/b>/g) || []).length === 7 && (html.index.match(/<b>바꾼 것<\/b>/g) || []).length === 7, '줄마다 전, 바꾼 것, 나아진 폭이 있다');
   ok([`+${47 - 27}%p`, `${(404 / 130).toFixed(1)}배`, `${(220 / 123).toFixed(1)}배`, `+${70 - 63}%p`, `${300 / 30}분의 1`].every((v, i) => g[i] === v), '나아진 폭이 전후 값과 맞는다');
 }
 // 2026-12-23 컨설팅 반영: 회사 전체 성과와 본인 성과를 섞지 않는다.
@@ -108,7 +108,10 @@ ok(/140회\+, 유료 전환율 약 80%/.test(it) && /입사 후[^.]*140회[^.]*�
   const h1 = (html.index.match(/<h1>([^<]+)<\/h1>/) || [])[1] || '';
   ok(/1,000곳/.test(h1) && !/배/.test(h1), '첫 제목은 회사 매출 배수가 아니라 본인 성과로 쓴다');
   ok(it.includes('회사 구성원이 함께 만든 성과'), '매출 배수는 회사 전체의 성과라고 밝힌다');
-  ok(it.includes('74%였던 성사율은 63%로') && /74%에서 63%로/.test(strip(html.projects)), '갱신 성사율은 떨어지기 전 값(74%)도 함께 밝힌다');
+  // 2026-12-23 레이 님 확인: 74%는 프로젝트 상세에만 두고, 첫 화면은 63%에서 70%로 오른 것만 보여 준다.
+  ok(!it.includes('74%') && /74%에서 63%로/.test(strip(html.projects)), '갱신 성사율의 예전 값(74%)은 프로젝트 상세에만 적는다');
+  for (const [p, v] of [['index', it], ['projects', strip(html.projects)], ['career', strip(html.career)]]) ok(v.includes('담당자 온보딩') || v.includes('담당자의 온보딩'), `${p}: 팀 온보딩 경험이 있다`);
+  for (const p of PAGES) ok(!/두 분|이직한/.test(strip(html[p])), `${p}: 고객사를 짐작할 수 있는 담당자 이직 내용은 적지 않는다`);
   for (const p of PAGES) ok(!/\d위|가장 많이 성사|성사 금액도 가장/.test(strip(html[p]) + attrs(html[p])), `${p}: 사내 순위를 내세우지 않는다(레이 님 2026-12-23)`);
   ok(/다년 계약은 총액/.test(it) && /다년 계약의 총액/.test(strip(html.projects)), '평균 금액에 다년 계약 총액이 들어갔다고 밝힌다');
   // 레이 님 결정(2026-12-23): 회사와 제품은 넓은 분야로만 적는다.
