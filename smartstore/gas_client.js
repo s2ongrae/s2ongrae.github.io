@@ -183,13 +183,19 @@
       clearCache();
       return r;
     }
+    /** 설정 한 칸 읽기. 아직 적은 적이 없으면 null */
+    async function loadSetting(name) {
+      var r = await send(requestBody('loadSettings', cfg.key));
+      var v = ((r && r.settings) || {})[name];
+      return v === undefined ? null : v;
+    }
     /** 집 PC 에 '지금 찾기'를 맡긴다. 화면은 도매처·네이버를 직접 부르지 않는다(키가 그 PC 에만 있다) */
     async function findCandidates() {
       var r = await send(Object.assign(requestBody('enqueueCommand', cfg.key), { command: 'find_candidates', requested_by: 'web' }));
       clearCache();
       return r;
     }
-    return { configured: configured, call: call, raw: raw, markOrder: markOrder, decideCandidate: decideCandidate, saveSetting: saveSetting, findCandidates: findCandidates, clearCache: clearCache, state: state, config: cfg };
+    return { configured: configured, call: call, raw: raw, markOrder: markOrder, decideCandidate: decideCandidate, saveSetting: saveSetting, loadSetting: loadSetting, findCandidates: findCandidates, clearCache: clearCache, state: state, config: cfg };
   }
 
   /**
