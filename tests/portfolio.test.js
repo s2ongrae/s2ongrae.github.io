@@ -123,6 +123,15 @@ ok(it.indexOf('막힐 때마다') < it.indexOf('툴을 만들었습니다'), '�
 
 console.log('D) 스타일·스크립트');
 for (const bp of ['1000px', '860px', '560px']) ok(css.includes(`max-width:${bp}`), `좁은 화면 규칙: ${bp}`);
+// 2026-12-24 레이 님 요청: 큰 메뉴는 위, 페이지 안의 메뉴는 왼쪽에 두어 구분한다.
+{
+  const at = css.indexOf('@media screen and (min-width:1001px){');
+  let d = 0, end = at; for (; at >= 0 && end < css.length; end++) { if (css[end] === '{') d++; if (css[end] === '}' && --d === 0) break; }
+  const wide = at < 0 ? '' : css.slice(at, end);
+  ok(/main>\.jump\{grid-area:2\/2/.test(wide) && /:is\(\.filter,\.pick\)\{position:sticky/.test(wide), '넓은 화면에서는 페이지 안의 메뉴가 왼쪽에 따라온다');
+  ok(/class="jump"/.test(html.tool) && /class="filter"/.test(html.projects) && /class="pick"/.test(html.career), '왼쪽 메뉴를 쓰는 세 쪽에 메뉴가 있다');
+  ok(/setAttribute\('aria-current','true'\)/.test(js) && /\.jump a\[aria-current\]/.test(css), '지금 보고 있는 기능을 메뉴에 표시한다');
+}
 ok(/scroll-padding-top/.test(css), '바로 가기 때 제목이 가리지 않는다');
 ok(/@media print/.test(css), '인쇄 규칙이 있다');
 ok(/:focus-visible/.test(css), '키보드 초점이 보인다');
