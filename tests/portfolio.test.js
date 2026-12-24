@@ -93,6 +93,7 @@ for (const s of ['비중', '3건 중 1건']) ok(!it.includes(s), `소개에 쓰�
 ok(it.includes('2021년 회사 연 매출을 1로 봤을 때'), '매출 배수의 기준을 밝힌다');
 ok(strip(html.career).includes('CRM에서 제가 담당한 성사 거래'), '성과 집계 기준을 밝힌다');
 ok(strip(html.tool).includes('가상 데이터'), '툴 화면이 가상 데이터라고 밝힌다');
+{ const m = strip((html.tool.match(/id="aim"[\s\S]*?<\/article>/) || [''])[0]); ok(['말투', '가이드', '기존 자료', '승인해야만'].every(w => m.includes(w)), 'AI 메일함: 사용자별 말투·가이드·기존 자료 학습과 발송 승인을 함께 소개한다(레이 님 2026-12-24)'); }
 ok(strip(html.projects).includes('기술 담당 임원'), 'AI 전환 계약에서 남이 맡은 몫을 밝힌다');
 for (const [k, h] of [['소개', html.index], ['프로젝트', html.projects], ['AI 활용', html.ai]]) ok(/1차 PoC/.test(strip(h)) && /구독/.test(strip(h)), `${k}: 제조사 990만 원은 1차 PoC 이고 구독이 포함됐다고 밝힌다`);
 ok(/부스 11회/.test(strip(html.projects)) && /팀의 공동 성과/.test(strip(html.projects)) && /부스 11회/.test(strip(html.career)), '학회·전시회 부스를 싣고, 고객 DB와 계약은 팀 공동 성과라고 밝힌다');
