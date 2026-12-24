@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-24 · [#9](https://github.com/s2ongrae/s2ongrae.github.io/pull/9) 포트폴리오 AI 메일함 소개에 학습 기능 추가 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-24 · [#8](https://github.com/s2ongrae/s2ongrae.github.io/pull/8) 포트폴리오 페이지 안의 메뉴를 왼쪽으로 옮겨 큰 메뉴와 구분 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-24 · [#7](https://github.com/s2ongrae/s2ongrae.github.io/pull/7) fix(현황판·회의실): 사용·남음 병기, 만료 수동값·한도 소진 표시, 회의실 활동 신호 반영 — 현황판 AI 한도에 사용·남음 %를 함께 표시하고, 만료된 수동값·FreeLLMAPI 한도 소진·회의실 활동 신호를 정확하게 맞췄다.
 - 2026-12-23 · [#5](https://github.com/s2ongrae/s2ongrae.github.io/pull/5) 스마트스토어 관리툴 정산 탭에 이번 달 남은 돈과 상품 성적표 추가 — 정산 탭에서 이번 달 남은 돈, 쓴 돈, 상품 성적표를 보고 리뷰 답글 초안을 만들 수 있습니다.
