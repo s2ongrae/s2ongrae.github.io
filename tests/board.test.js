@@ -90,6 +90,7 @@ const V = w.BoardView, NOW = nowMs();
 const good = { sites: { at: at(0), items: [{ id: 'app', name: '설계사 앱', up: true, code: 200, ms: 120 }] }, board: JSON.parse(portalDir.files.find(f => f.name === '포털_현황판.json').content) };
 let h = V.view(good, NOW);
 ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('javascript:') < 0, '밖에서 온 글은 전부 이스케이프');
+ok(/남음 87%/.test(h) && /남음 15%/.test(h), 'AI 한도에 사용 %와 함께 남음 %도 표시');
 ok(/확인 안 됨 — 노트북에 회사 계정/.test(h), '모르는 한도는 확인 안 됨 + 이유');
 let t = V.todo(good, NOW).map(x => x[1]);
 ok(t.length === 1 && /Fable 한도 85% 사용/.test(t[0]), '80% 넘은 한도만 챙길 것에(취소된 검사·꺼 둔 office 는 빼고): ' + t.join(' / '));
@@ -114,10 +115,12 @@ h = V.view(good, NOW, 'plannermate');
 ok(/<textarea data-f="next"[^>]*>초안 일<\/textarea>/.test(h) && (h.match(/<textarea/g) || []).length === 2, '고치기를 누른 카드만 입력칸');
 
 h = V.view(Object.assign({}, good, { manual: { flow_credits: { value: 640, at: at(-60) }, gemini_app_5h: { value: 30, at: at(-400) } } }), NOW);
-ok(/<b class="">640 남음/.test(h) && /<b class="stale">30% 사용/.test(h) && (h.match(/<b class="t-na">확인 안 됨/g) || []).length === 3, '직접 적은 값 — 오래되면 흐리게, 안 적은 것은 확인 안 됨');
+ok(/<b class="">640 남음/.test(h) && /<b class="stale">30% 사용/.test(h) && /\(주기 지남 · 다시 확인\)/.test(h) && (h.match(/<b class="t-na">확인 안 됨/g) || []).length === 3, '직접 적은 값 — 오래되면 흐리게+안내, 안 적은 것은 확인 안 됨');
 h = V.view(Object.assign({}, good, { manual: { gcp_krw: { value: 1000, at: '2026-11-30T14:00:00Z' } } }), Date.parse('2026-11-30T16:00:00Z'));
 ok(/지난달 값/.test(h), '달이 바뀌면 지난달 요금이라고 말한다(한국 시간)');
 
+h = V.view(Object.assign({}, good, { board: Object.assign({}, good.board, { freellm: { state: 'ok', requests_today: 5, success_today: 3, errors_today: 2, keys_enabled: 2, keys_healthy: 1, quotas: [{ platform: 'ainative', metric: 'requests', limit: 0, remaining: 0, reset_at: at(120), seen_at: at(-5) }] } }) }), NOW);
+ok(/일시 한도 소진/.test(h) && /해제/.test(h) && !/0 \/ 0/.test(h), 'FreeLLMAPI 0/0 한도 소진 행은 일시 한도 소진+해제 시각 표시');
 h = V.view(Object.assign({}, good, { board: Object.assign({}, good.board, { users: { state: 'ok', users: { total: 12, newToday: 1, newWeek: 3, loginWeek: 0, active: null }, funnelWeek: { click: 5 }, aiMonth: {} } }) }), NOW);
 ok(/12명/.test(h) && /최근 7일 새 가입/.test(h) && /3명/.test(h) && /이용 중 확인 안 됨/.test(h) && /로그인 0명/.test(h), '사용자 숫자 — 0 은 0, 없는 값은 확인 안 됨');
 
