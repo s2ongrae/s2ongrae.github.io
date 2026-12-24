@@ -13,7 +13,7 @@
 | 포털 첫 화면: 헤더·상태등·폰 CSS·달력·오늘의 브리핑 | `docs/rules/home.md` |
 | `Code.gs`: 액션·권한·일정 API·오더함 호환, 로그인(`GisAuth.gs`·`auth-client.js`), **배포** | `docs/rules/server.md` |
 | 메모 저장·병합·체크포인트 | `docs/rules/memo.md` |
-| 회의실·오더함·비서(`room/`) | `docs/ROOM_DETAILS.md` |
+| 회의실·오더함·비서(`room/`) | `docs/ROOM_DETAILS.md`(목차) → 맞는 `docs/rules/room/*.md` 한 장 |
 | 현황판 `board/` | `docs/rules/board.md` |
 | `Rewards_Log`·`reward_*`·파트너스 정산 대사 | `docs/rules/rewards.md` |
 | 사전진단툴 `prediag/` | `docs/rules/prediag.md` |
@@ -39,7 +39,7 @@
 - 고객이 쓰는 `prediag/` 에는 다른 앱 링크를 넣지 않는다. 포털 뿌리에는 Service Worker 를 넣지 않는다(회의실 `/room/` 것은 별개).
 - 모르는 숫자나 상태는 지어내지 않고 '확인 안 됨'으로 보여준다.
 
-## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md`)
+## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md` 목차에서 고른다)
 
 - **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 14명(피원·피투·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다).
 - **비서를 더하거나 역할을 바꾸면 지시문도 같이**: 명단·인계 순서·"누가 뭘 맡나" 줄은 `agents.json`(담당은 `duty`, 지시문에 더 자세히 쓸 때만 `guideDuty`)을 고치고 `npm run sync-agents` 를 돌리면 지시문까지 채워진다 — 그 줄은 손으로 고치지 않는다. 손으로 고칠 것은 운영 문서(ONBOARDING·PLAYBOOK) 표와 그 비서 지시문 본문이다. `tests/agent_docs.test.js` 가 정본과 대조해 빠진 곳을 잡는다.

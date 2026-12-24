@@ -203,7 +203,7 @@ const R_ROSTER = [/회의실 \d+명: [^.\n]*\./g, `회의실 ${agents.length}명
 const DOCS = byBrief.filter(a => a.id !== 'notebook').map(a => {
   const rules = [];
   if (a.id !== 'claude_duet') rules.push(R_ROSTER);              // 듀엣 지시문은 표로 따로 적는다(회의실 줄이 없다)
-  if (a.relay) rules.push([/순서\(고정\): [^.\n]*\./g, '순서(고정): ' + relayText + '.'], [/누가 뭘 맡나: [^\n]*/g, dutyLine]);
+  if (a.relay) rules.push([/순서\(고정\): [^.\n]*\./g, '순서(고정): ' + relayText + '.'], [/누가 뭘 맡나: [^\r\n]*/g, dutyLine]);
   return { file: 'docs/agents/' + a.id + '.md', rules: rules };
 }).concat([
   { file: 'CLAUDE.md', rules: [[/비서 \d+명\([^)]*\)과 `@전체`/g, `비서 ${agents.length}명(${roster})과 \`@전체\``]] },
