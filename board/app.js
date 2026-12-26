@@ -115,7 +115,7 @@
     return { next: (d.next || []).map(function (t) { return { t: t, done: false }; }), blocked: d.blocked || [], at: '', draft: true };
   }
   function link(url, text) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text) + '</a>' : esc(text); }
-  function projectHtml(p, notes, now, editId) {
+  function projectHtml(p, notes, now, editId, news, addId) {
     var n = noteOf(p, notes), h = '<article class="pj" data-id="' + esc(p.id) + '"><div class="pj-h"><h3>' + esc(p.name) + '</h3>';
     if (editId === p.id) {
       var open = n.next.filter(function (x) { return !x.done; }).map(function (x) { return x.t; });
@@ -124,16 +124,65 @@
         '<p class="t-bad" data-f="msg" role="alert"></p><div class="acts"><button type="button" class="btn" data-act="save">저장</button><button type="button" class="lnk" data-act="cancel">취소</button></div></article>';
     }
     h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
+    var ok = p.state === 'ok', open = n.next.filter(function (x) { return !x.done; });
     if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-warn">' + esc(t) + '</li>'; }).join('') + '</ul>';
-    if (n.next.length || !n.blocked.length) h += '<p class="sub">다음 할 일' + (n.draft && n.next.length ? ' (클로드 초안)' : '') + '</p>';
-    h += n.next.length ? '<ul class="ck">' + n.next.map(function (x, i) {
-      return '<li><label><input type="checkbox" data-act="tick" data-i="' + i + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' + esc(x.t) + '</span></label></li>';
-    }).join('') + '</ul>' : n.blocked.length ? '' : '<p class="note">적어 둔 것이 없어요.</p>';
-    if (p.state !== 'ok') return h + '<p class="sub">진행 중</p>' + na(p) + '</article>';
-    h += '<details data-k="pj-' + esc(p.id) + '"><summary>열린 PR ' + num(p.pr_count) + '개 · 최근 7일 작업 ' + num(p.week) + '건</summary>';
-    h += p.prs && p.prs.length ? '<ul>' + p.prs.slice(0, 3).map(function (x) { return li(link(x.url, '#' + x.n + ' ' + x.title), '', '', esc(ago(x.at, now)) + ' 바뀜'); }).join('') + '</ul>' +
-      (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '') : '<p class="note">열려 있는 PR이 없어요.</p>';
-    return h + '<p class="note">' + (p.last ? '마지막 작업 ' + esc(ago(p.last.at, now)) + ': ' + link(p.last.url, p.last.title) : '') + '</p></details></article>';
+    if (!ok) h += '<p class="sub">하는 중</p>' + na(p);
+    else if (p.prs && p.prs.length) {
+      h += '<p class="sub">하는 중</p><ul>' + p.prs.slice(0, 3).map(function (x) {
+        return li(link(x.url, plain(x.title)), x.draft === true ? '작업 중' : x.draft === false ? '병합 기다림' : '', x.draft === false ? 't-warn' : '', esc(ago(x.at, now)) + ' 바뀜');
+      }).join('') + '</ul>' + (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '');
+    }
+    h += '<p class="sub">다음 할 일' + (n.draft && open.length ? ' (클로드 초안)' : '') + '</p>';
+    h += open.length ? '<ul class="ck">' + n.next.map(function (x, i) { return x.done ? '' : tickHtml(x, i); }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
+    h += doneHtml(p, n, now) + newsHtml(p, (news && news[p.id]) || [], now, addId === p.id);
+    return h + '</article>';
+  }
+  /** 'feat(board): 제목' 의 앞머리는 개발자용이라 뗀다 */
+  function plain(t) { return String(t == null ? '' : t).replace(/^(feat|fix|docs|chore|refactor|test|perf|ci|style|build)(\([^)]*\))?!?:\s*/i, ''); }
+  function tickHtml(x, i) {
+    return '<li><label><input type="checkbox" data-act="tick" data-i="' + i + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' + esc(x.t) + '</span></label></li>';
+  }
+  /** 끝난 일 — 합쳐진 PR 과 체크한 할 일을 최근 것부터. 3개만 바로 보이고 나머지는 접는다. */
+  function doneHtml(p, n, now) {
+    var merged = p.state === 'ok' && p.done ? p.done : null;
+    var rows = (merged || []).map(function (x) { return { at: ms(x.at) || 0, h: li(link(x.url, plain(x.title)), esc(ago(x.at, now)), 't-na') }; });
+    n.next.forEach(function (x, i) {
+      if (x.done) rows.push({ at: ms(x.done_at) || 0, h: tickHtml(x, i).replace('</label>', '</label>' + (x.done_at ? '<span class="t-na">' + esc(ago(x.done_at, now)) + '</span>' : '')) });
+    });
+    rows.sort(function (a, b) { return b.at - a.at; });
+    var h = '<p class="sub">끝난 일' + (merged && p.done_week ? ' · 최근 7일 ' + num(p.done_week) + '건' + (p.done_week >= 100 ? ' 이상' : '') : '') + '</p>';
+    if (rows.length) h += '<ul class="dn">' + rows.slice(0, 3).map(function (r) { return r.h; }).join('') + '</ul>';
+    if (rows.length > 3) h += '<details data-k="dn-' + esc(p.id) + '"><summary>끝난 일 ' + (rows.length - 3) + '개 더 보기</summary><ul class="dn">' + rows.slice(3).map(function (r) { return r.h; }).join('') + '</ul></details>';
+    if (!merged) h += '<p class="t-na">합쳐진 작업은 확인 안 됨</p>';
+    else if (!rows.length) h += '<p class="note">최근 30일에 끝난 일이 없어요.</p>';
+    return h;
+  }
+  var KIND = { done: '끝냄', doing: '하는 중', blocked: '막힘', note: '소식', idea: '아이디어' };
+  function newsLi(x, now, name) {
+    return li((x.url ? link(x.url, x.t) : esc(x.t)), esc(KIND[x.kind] || '소식'), x.kind === 'blocked' ? 't-warn' : x.kind === 'done' ? 't-ok' : 't-na',
+      (name ? esc(name) + ' · ' : '') + esc(x.who || x.by) + ' · ' + esc(ago(x.at, now)));
+  }
+  function newsHtml(p, list, now, adding) {
+    var ideas = list.filter(function (x) { return x.kind === 'idea'; }), news = list.filter(function (x) { return x.kind !== 'idea'; }), h = '';
+    if (ideas.length) h += '<details data-k="id-' + esc(p.id) + '"><summary>아이디어 ' + ideas.length + '개</summary><ul class="idea">' + ideas.map(function (x) {
+      return '<li><span>' + (x.url ? link(x.url, x.t) : esc(x.t)) + '<small>' + esc(x.who || x.by) + ' · ' + esc(ago(x.at, now)) + '</small></span><span class="acts" data-n="' + esc(x.id) + '">' +
+        '<button type="button" class="lnk" data-act="n-next">할 일로</button><button type="button" class="lnk" data-act="n-drop">지우기</button></span></li>';
+    }).join('') + '</ul></details>';
+    if (news.length) h += '<details data-k="nw-' + esc(p.id) + '"><summary>소식 ' + news.length + '개</summary><ul>' + news.map(function (x) { return newsLi(x, now); }).join('') + '</ul></details>';
+    if (!adding) return h + '<button type="button" class="lnk add" data-act="add" aria-label="' + esc(p.name) + ' 소식이나 아이디어 적기">+ 소식·아이디어 적기</button>';
+    return h + '<label>종류<select data-f="kind">' + ['idea', 'note', 'doing', 'done', 'blocked'].map(function (k) { return '<option value="' + k + '">' + KIND[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label>내용 (200자까지)<textarea data-f="text" rows="3" maxlength="200"></textarea></label><p class="t-bad" data-f="msg" role="alert"></p>' +
+      '<div class="acts"><button type="button" class="btn" data-act="add-save">저장</button><button type="button" class="lnk" data-act="add-cancel">취소</button></div>';
+  }
+  /** 최근 7일 소식을 프로젝트 구분 없이 최근 것부터 5개 */
+  function shareHtml(projects, news, now) {
+    var rows = [];
+    projects.forEach(function (p) {
+      ((news && news[p.id]) || []).forEach(function (x) { var t = ms(x.at); if (t !== null && now - t < 7 * 1440 * MIN) rows.push({ at: t, x: x, name: p.name }); });
+    });
+    if (!rows.length) return '';
+    rows.sort(function (a, b) { return b.at - a.at; });
+    return '<section class="wide"><h2>최근 소식</h2><ul>' + rows.slice(0, 5).map(function (r) { return newsLi(r.x, now, r.name); }).join('') + '</ul></section>';
   }
 
   /** 직접 적는 한도 — hours 가 지나면 흐리게. month: 달이 바뀌면 지난달 값이라고 말한다 */
@@ -170,7 +219,7 @@
       li('이번 달 AI 사용', n(a.calls, '번'), '', '실패 ' + n(a.failed, '번') + ' · 어림 비용 ' + n(a.costUsd, '달러')) + '</ul>' + go;
   }
 
-  function view(d, now, editId, editM) {
+  function view(d, now, editId, editM, addId) {
     var b = d.board, st = isStale(b, now) ? ' stale' : '';
     var t = todo(d, now);
     var h = '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
@@ -184,7 +233,7 @@
     var sites = (d.sites && d.sites.items) || [], okAll = sites.length && sites.every(function (s) { return s.up && s.db !== 'down'; });
     h += '<section class="wide"><h2>플래너북</h2><ul>' + li('서버', !sites.length ? '확인 안 됨' : okAll ? '정상' : '문제 있음', !sites.length ? 't-na' : okAll ? 't-ok' : 't-bad', esc(ago(d.sites && d.sites.at, now)) + ' 확인') + '</ul>' +
       '<div class="' + st + '">' + usersHtml(b && b.users) + '</div></section>';
-    if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId); }).join('') + '</div></section>';
+    if (b && b.projects && b.projects.length) h += shareHtml(b.projects, d.news, now) + '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId, d.news, addId); }).join('') + '</div></section>';
 
     h += '<details class="wide more" data-k="more"><summary>자세히 보기</summary><div class="more-b">';
     if (empty.length) h += '<section class="wide"><h2>직접 적을 수 있는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 숫자를 적으면 위 화면에 나와요.</p>' + manualHtml(empty, d.manual, now, editM) + '</section>';
@@ -245,12 +294,12 @@
   if (!root.document || !root.document.getElementById('main')) return;
 
   var $ = function (id) { return root.document.getElementById(id); };
-  var busy = false, data = null, lastAt = 0, editId = '', editM = '';
+  var busy = false, data = null, lastAt = 0, editId = '', editM = '', addId = '';
   function ls(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
   function paint() {
     var now = Date.now(), open = [];
     root.document.querySelectorAll('#main details[open]').forEach(function (x) { open.push(x.dataset.k); });
-    $('main').innerHTML = view(data, now, editId, editM);
+    $('main').innerHTML = view(data, now, editId, editM, addId);
     root.document.querySelectorAll('#main details').forEach(function (x) { x.open = open.indexOf(x.dataset.k) >= 0; });
     $('stamp').textContent = data.board ? '노트북 보고 ' + (clockKst(data.board.at) ? clockKst(data.board.at) + ' (' + ago(data.board.at, now) + ')' : ago(data.board.at, now)) : '노트북 보고 없음';
   }
@@ -271,13 +320,27 @@
   }
   /** 다른 카드를 고치는 중이면 적던 글을 지키고 다시 그린다 */
   function paintKeep() {
-    var keep = {}, box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
+    var keep = {}, FIELDS = '.pj textarea, .pj select', idOf = function (t) { return t.closest('.pj').dataset.id + '/' + t.dataset.f; };
     var mi = editM && root.document.querySelector('[data-m="' + editM + '"] input'), mv = mi ? mi.value : null;
-    if (box) box.querySelectorAll('textarea').forEach(function (t) { keep[t.dataset.f] = t.value; });
+    root.document.querySelectorAll(FIELDS).forEach(function (t) { keep[idOf(t)] = t.value; });
     paint();
     mi = mv !== null && editM && root.document.querySelector('[data-m="' + editM + '"] input'); if (mi) mi.value = mv;
-    box = editId && root.document.querySelector('.pj[data-id="' + editId + '"]');
-    if (box) box.querySelectorAll('textarea').forEach(function (t) { if (t.dataset.f in keep) t.value = keep[t.dataset.f]; });
+    root.document.querySelectorAll(FIELDS).forEach(function (t) { if (idOf(t) in keep) t.value = keep[idOf(t)]; });
+  }
+  /** 소식·아이디어 보내기 — 답으로 온 목록으로 그 카드만 바꾼다 */
+  function newsCall(p, body, fail, after) {
+    if (busy) { fail('잠시 뒤 다시 눌러 주세요.'); return; }
+    busy = true;
+    root.GisClient.post(root.GisClient.url(), auth(Object.assign({ project: p.id }, body))).then(function (r) {
+      if (!r.ok) {
+        fail(r.code === 'conflict' || r.code === 'full' ? r.error : errKind(r) === 'auth' ? MSG.auth : errKind(r) === 'old' ? MSG.old : '저장하지 못했어요. 다시 해 주세요.');
+        return;
+      }
+      data.news = data.news || {}; data.news[p.id] = r.news;
+      if (r.note) { data.notes = data.notes || {}; data.notes[p.id] = r.note; }
+      if (after) after();
+      paintKeep();
+    }).catch(function () { fail('서버에 연결하지 못해 저장하지 않았어요.'); }).then(function () { busy = false; });
   }
   function lines(v) { return String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
   function manualAct(el, id) {
@@ -308,18 +371,34 @@
     if (!card || !data) return;
     var p = data.board.projects.filter(function (x) { return x.id === card.dataset.id; })[0], act = el.dataset.act;
     if (!p) return;
-    var n = noteOf(p, data.notes);
-    if (act === 'edit') {
+    var n = noteOf(p, data.notes), stampMsg = function (m) { $('stamp').textContent = m; };
+    if (act === 'add') {
+      if (addId && addId !== p.id) {
+        var other = root.document.querySelector('.pj[data-id="' + addId + '"] [data-f="text"]');
+        if (other && other.value.trim() && !root.confirm('적던 내용을 버릴까요?')) return;
+      }
+      addId = p.id; paintKeep();
+      var tx = root.document.querySelector('.pj[data-id="' + p.id + '"] [data-f="text"]'); if (tx) tx.focus();
+    } else if (act === 'add-cancel') { addId = ''; paintKeep(); }
+    else if (act === 'add-save') {
+      var f = function (k) { return card.querySelector('[data-f="' + k + '"]'); }, text = f('text').value.trim();
+      if (!text) { f('msg').textContent = '내용을 적어 주세요.'; return; }
+      newsCall(p, { action: 'board_share', kind: f('kind').value, text: text }, function (m) { f('msg').textContent = m; }, function () { addId = ''; });
+    } else if (act === 'n-next' || act === 'n-drop') {
+      if (act === 'n-drop' && !root.confirm('이 아이디어를 지울까요?')) return;
+      if (act === 'n-next' && editId === p.id) { stampMsg('고치던 할 일을 먼저 저장해 주세요.'); return; }
+      newsCall(p, { action: 'board_news_act', id: el.closest('[data-n]').dataset.n, to: act === 'n-next' ? 'next' : 'drop' }, stampMsg);
+    } else if (act === 'edit') {
       if (editId && editId !== p.id && !root.confirm('고치던 내용을 버릴까요?')) return;
       editId = p.id; paintKeep();
       var ta = root.document.querySelector('.pj[data-id="' + p.id + '"] textarea'); if (ta) ta.focus();
     } else if (act === 'cancel') { editId = ''; paintKeep(); }
     else if (act === 'save') {
       var get = function (f) { return card.querySelector('[data-f="' + f + '"]'); };
-      saveNote(p, lines(get('next').value).map(function (t) { return { t: t, done: false }; }), lines(get('blocked').value), function (m) { get('msg').textContent = m; });
+      saveNote(p, lines(get('next').value).map(function (t) { return { t: t, done: false }; }).concat(n.next.filter(function (x) { return x.done; })), lines(get('blocked').value), function (m) { get('msg').textContent = m; });
     } else if (act === 'tick') {
       var i = Number(el.dataset.i);
-      saveNote(p, n.next.map(function (x, k) { return { t: x.t, done: k === i ? el.checked : !!x.done }; }), n.blocked, function (m) { el.checked = !el.checked; $('stamp').textContent = m; });
+      saveNote(p, n.next.map(function (x, k) { return { t: x.t, done: k === i ? el.checked : !!x.done }; }), n.blocked, function (m) { el.checked = !el.checked; stampMsg(m); });
     }
   });
   function load(force) {
