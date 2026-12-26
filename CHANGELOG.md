@@ -11,6 +11,9 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-26 · [#11](https://github.com/s2ongrae/s2ongrae.github.io/pull/11) feat(portal): 비서실 stalled_guard.py·weekly_loop.py 실물 반입과 연동 시험·문서 — 비서실 구조 개선 ②③ 실물 스크립트 2종(stalledguard.py·weeklyloop.py)을 tools/ai-office/에 반입하고, 실물 CLI 계약을 고정하는 시험과 사용 문서를 더했습니다.
+- 2026-12-24 · [#9](https://github.com/s2ongrae/s2ongrae.github.io/pull/9) 포트폴리오 AI 메일함 소개에 학습 기능 추가 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
+- 2026-12-24 · [#8](https://github.com/s2ongrae/s2ongrae.github.io/pull/8) 포트폴리오 페이지 안의 메뉴를 왼쪽으로 옮겨 큰 메뉴와 구분 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-24 · [#7](https://github.com/s2ongrae/s2ongrae.github.io/pull/7) fix(현황판·회의실): 사용·남음 병기, 만료 수동값·한도 소진 표시, 회의실 활동 신호 반영 — 현황판 AI 한도에 사용·남음 %를 함께 표시하고, 만료된 수동값·FreeLLMAPI 한도 소진·회의실 활동 신호를 정확하게 맞췄다.
 - 2026-12-23 · [#5](https://github.com/s2ongrae/s2ongrae.github.io/pull/5) 스마트스토어 관리툴 정산 탭에 이번 달 남은 돈과 상품 성적표 추가 — 정산 탭에서 이번 달 남은 돈, 쓴 돈, 상품 성적표를 보고 리뷰 답글 초안을 만들 수 있습니다.
 - 2026-12-23 · [#4](https://github.com/s2ongrae/s2ongrae.github.io/pull/4) 스마트스토어 관리툴에 오픈 준비 탭과 지금 할 일 추가 — 스마트스토어 관리툴에 [오픈 준비] 탭과 홈 [지금 할 일]을 넣었다. 화면 파일만 바뀌고, 준비 자료는 암호문을 갱신한 뒤에 보인다.
