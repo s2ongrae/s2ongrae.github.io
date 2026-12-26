@@ -1719,7 +1719,7 @@ function roomDetailModel(it, items){
     const attnN = k.approval + k.stalled;
     box.hidden = false;
     box.innerHTML =
-      '<button type="button" class="kpi-tile ag" data-kpi="agents" title="편대 15명 가동 현황 보기">' +
+      '<button type="button" class="kpi-tile ag" data-kpi="agents" title="편대 ' + ROOM_AGENTS.length + '명 가동 현황 보기">' +
         '<span class="kpi-l">가동 비서</span>' +
         '<strong class="kpi-v">' + k.agentsActive + '<small>/' + k.agentsTotal + '</small></strong>' +
         '<span class="kpi-s">유휴 ' + k.agentsIdle + '</span>' +

@@ -3444,7 +3444,7 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
   post({ action: 'usage_set', key: KS, items: [{ id: 'pi1', pct: 80, at: iso(F + 1000) }, { id: 'pi2', pct: 60, at: iso(F + 1000) }] });
   let ib = post({ action: 'queue_inbox', key: KS, as: 'cue' });
   ok(ib.relay && ib.relay.order.slice(0, 4).join() === 'pi1,pi2,cue,cue2', '순서는 피원→피투→큐→큐투→…');
-  ok(ib.relay.order.slice(-5).join() === 'muse,muse2,claude_duet,gemini_agent,gemini2', '순서 맨 뒤는 뮤원→뮤투→클로드→안티→제미니(새 비서가 기존 차례를 흔들지 않는다)');
+  ok(ib.relay.order.slice(-4).join() === 'muse,muse2,gemini_agent,gemini2' && ib.relay.order.indexOf('claude_duet') < 0, '순서 맨 뒤는 뮤원→뮤투→안티→제미니, 듀엣은 없다(새 비서가 기존 차례를 흔들지 않는다)');
   ok(ib.relay.order.indexOf('bird') < 0, '버드는 드라이브 15분 브리지라 한도 인계(relay) 순서에서 빠진다');
   ok(ib.relay.lead === 'pi1' && ib.relay.out.length === 0, '한도가 남아 있으면 총괄은 피원');
   ok(ib.relay.next === 'cue2', '큐 다음 차례는 큐투');
@@ -4345,6 +4345,38 @@ console.log('44) 🌉 버드 브리지 — @버드 말은 제미니(gemini2) 받
   ok(rep.ok === true && rep.closed && rep.closed.id === q.item.id, '제미니 답장(reply_to · done) → 버드 앞 원글이 닫힌다(대리 닫기)');
   ib = post({ action: 'queue_inbox', key: KG });
   ok(!(ib.items || []).some(x => x.id === q.item.id) && ib.bridge_rule === undefined, '닫힌 뒤엔 제미니 받은편지함에서 빠지고 규칙도 안 붙는다');
+}
+
+console.log('46) 🌉 버드 브리지 뒷마무리 — 진행 중인 버드 일은 안 넘어감 · 경고는 제미니에게 · 듀엣은 총괄이 안 됨 (2026-12-23)');
+{
+  const S = mk(), K = S.KEY, post = S.post, now = S.run('Date.now()');
+  const iso = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 19) + '+09:00';
+  const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  const row = (id, min, prompt) => { const r = HEAD.map(() => ''); r[0] = id; r[1] = iso(now - min * 60000); r[2] = 'portal'; r[3] = 'claude_prompt'; r[4] = 'gaegyebu';
+    r[5] = JSON.stringify({ kind: 'chat', target: 'bird', prompt: prompt }); r[6] = 'PENDING'; r[7] = 0; return r; };
+  S.addSheet('SHEETidBridge2', { 'Command_Queue': [HEAD.slice(0), row('Q-b-old', 80 * 60, '@버드 오래 걸리는 조사'), row('Q-b-work', 200, '@버드 최저가 조회'), row('Q-b-miss', 190, '@버드 예약 시간 조회')],
+    'Reactions': [['at', 'order_id', 'agent', 'emoji'], [iso(now - 79 * 3600000), 'Q-b-old', 'gemini2', '🔧'], [iso(now - 150 * 60000), 'Q-b-work', 'gemini2', '🔧']] });
+  S.props.QUEUE_SHEET_ID = 'SHEETidBridge2';
+  const KG = post({ action: 'agent_key_mint', key: K, as: 'gemini2' }).token, KC = post({ action: 'agent_key_mint', key: K, as: 'cue' }).token;
+  const pay = id => JSON.parse(S.books.SHEETidBridge2.Command_Queue.filter(r => r[0] === id)[0][5]);
+  post({ action: 'queue_inbox', key: KC });                              // 누가 받은편지함을 열면 멈춤 관리가 돈다
+  // ① 버드 말 하나가 2시간 넘게 방치 → 그 말만 넘어가고, 제미니가 🔧 로 진행 중인 버드 일은 그대로
+  ok(pay('Q-b-miss').target !== 'bird' && pay('Q-b-miss').target !== 'gemini2', '2시간 넘게 아무도 안 가져간 버드 말은 다른 비서에게(브리지 제미니 본인 일로 바꾸지 않는다) — ' + pay('Q-b-miss').target);
+  ok(pay('Q-b-work').target === 'bird' && pay('Q-b-old').target === 'bird', '제미니가 🔧 로 진행 중인 버드 말은 재배분하지 않는다');
+  // ② 경고 알림은 받은편지함이 없는 버드가 아니라 제미니에게 — 브리지 일감으로 되돌아오지 않는다
+  const warn = S.books.SHEETidBridge2.Command_Queue.slice(1).map(r => JSON.parse(r[5])).filter(p => /^\[자동 경고\]/.test(p.prompt));
+  ok(warn.length === 1 && warn[0].target === 'gemini2' && /@제미니 버드 앞 말/.test(warn[0].prompt), '[자동 경고]는 제미니 앞으로 "버드 앞 말(브리지)"');
+  const ib = post({ action: 'queue_inbox', key: KG });
+  ok(!(ib.items || []).some(x => x.bridge && /자동 경고/.test(x.summary)), '경고가 버드 요청(bridge)으로 뜨지 않는다 — [버드 요청] 문서를 잘못 만들지 않게');
+  ok((ib.items || []).filter(x => x.bridge === 'bird').length === 2, '진행 중인 버드 일 2건은 계속 bridge 로 보인다');
+  // ③ 3일 넘은 진행 중 말은 '미접수 보관'이 아니라 '접수하고 멈춤'으로 센다
+  const sw = post({ action: 'queue_sweep', key: K });
+  ok((sw.items || []).some(x => x.id === 'Q-b-old' && x.kind === 'seen_stale') && sw.archive === 0, '묵은 정리도 제미니의 🔧 를 버드 접수로 본다');
+  // ④ 대신할 비서·지금 총괄 — 일감이 가장 적어도 브리지는 후보가 아니고, 앞이 다 막혀도 듀엣이 총괄이 되지 않는다
+  ok(S.run("qqBackupOf_('bird', [{ id: 'bird', stalled: {}, load: 1 }, { id: 'gemini2', load: 0 }, { id: 'vooy', load: 3 }])") === 'vooy', '버드의 대신할 비서에서 제미니를 뺀다');
+  ok(S.run("qqBackupOf_('cue', [{ id: 'cue', stalled: {}, load: 1 }, { id: 'gemini2', load: 0 }, { id: 'vooy', load: 3 }])") === 'gemini2', '다른 비서 몫에는 제미니가 그대로 후보다');
+  ok(S.run('QQ_RELAY.indexOf("claude_duet")') === -1, '한도 인계 순서에 듀엣이 없다(부르기 전엔 일을 안 받는다)');
+  ok(S.run("qqRelayLead_(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','muse','muse2'].map(function (id) { return { id: id, out: true }; }).concat([{ id: 'claude_duet' }, { id: 'gemini_agent' }, { id: 'gemini2' }]))") === 'gemini_agent', '앞 비서가 모두 소진이면 지금 총괄은 안티(듀엣 아님)');
 }
 
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
