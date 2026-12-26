@@ -615,6 +615,24 @@ function roomSignalLive(sig, now){
   const m = roomSignalMin(sig, now);
   return m !== null && m <= ROOM_USE_ALIVE_MIN;
 }
+/** 기기 신호(sigs)에 회의실 최근 활동(act)·노트북 하트비트(hb)를 더 최신인 쪽으로 합친다(원본 불변) */
+function roomMergeActivitySignals(sigs, act, hb, now){
+  const t = roomNum(now) === null ? Date.now() : roomNum(now);
+  const out = Object.assign({}, sigs && typeof sigs === 'object' ? sigs : {});
+  const take = (id, min, state) => {
+    if(!id || typeof min !== 'number' || !isFinite(min) || min < 0) return;
+    const cur = roomSignalMin(out[id], t);
+    if(cur === null || min < cur){
+      out[id] = {at: new Date(t - min * 60000).toISOString(), state: state || 'active'};
+    }
+  };
+  if(act && typeof act === 'object'){
+    Object.keys(act).forEach(id => take(id, roomNum(act[id]), 'active'));
+  }
+  const h = hb && hb.heartbeat;
+  if(h && h.state && h.state !== 'unknown') take('notebook', roomNum(h.min), String(h.state));
+  return out;
+}
 /** 카드 하나의 상태 — 이번 주기 숫자 → 가동 신호 → 미확인 순으로 본다 */
 function roomStateOf(id, x, sig, now){
   if(roomUseFresh(id, x, now)) return roomUseState(x.pct);
@@ -2463,15 +2481,16 @@ function roomDetailModel(it, items){
     return (u && roomNum(u.pct) !== null) ? u : null;
   }
   function signalOf(id){ return (S.sigs && S.sigs[id]) || null; }
-  function summaryPills(){
+  function summaryPills(sigs){
     const ids = ROOM_AGENTS.filter(a => a.quota !== false).map(a => a.id);
-    const c = roomUseSummary(ids, S.usage, S.sigs, Date.now());
+    const c = roomUseSummary(ids, S.usage, sigs || S.sigs, Date.now());
     return ['danger', 'soon', 'ok', 'na', 'unknown'].map(k =>
       '<span class="pill ' + k + '"><i></i>' + ROOM_USE_TXT[k] + ' <b>' + c[k] + '</b></span>').join('');
   }
-  function agentRow(a, act){
+  function agentRow(a, act, sigs){
     // 사용량 칸이 없는 비서(노트북 = 실행 엔진)는 % 대신 활동만 — 숫자를 안 내는 계정과 섞지 않게
-    const v = a.quota === false ? null : roomUseView(a.id, usageOf(a.id), signalOf(a.id), Date.now());
+    const sig = sigs ? (sigs[a.id] || null) : signalOf(a.id);
+    const v = a.quota === false ? null : roomUseView(a.id, usageOf(a.id), sig, Date.now());
     const hb = S.hb && S.hb.heartbeat;
     const min = (a.id === 'notebook' && hb) ? roomNum(hb.min) : act[a.id];
     let when = '기록 없음', cls = '';
@@ -2517,14 +2536,16 @@ function roomDetailModel(it, items){
       rows.map(d => agentRow({id: d.id, name: d.name, icon: d.icon, duty: '남은 %'}, {})).join('');
   }
   function renderDrawer(){
-    const act = roomLastActivity(S.items, Date.now());
-    $('dsum').innerHTML = summaryPills();
+    const now = Date.now();
+    const act = roomLastActivity(S.items, now);
+    const mergedSigs = roomMergeActivitySignals(S.sigs, act, S.hb, now);
+    $('dsum').innerHTML = summaryPills(mergedSigs);
     const groups = roomGroupedAgents(ROOM_AGENTS, ROOM_TRACKS);
     $('dlist').innerHTML = groups.map(g =>
       '<section class="dg" aria-label="' + esc(g.track.name) + '">' +
       '<div class="dg-h"><span class="dg-t">' + esc(g.track.icon + ' ' + g.track.name) + ' <b>' + g.agents.length + '</b></span>' +
       (g.track.desc ? '<span class="dg-d">' + esc(g.track.desc) + '</span>' : '') + '</div>' +
-      g.agents.map(a => agentRow(a, act)).join('') + '</section>'
+      g.agents.map(a => agentRow(a, act, mergedSigs)).join('') + '</section>'
     ).join('') + enginesHtml();
     const hb = S.hb && S.hb.heartbeat;
     const c = S.sum || {};

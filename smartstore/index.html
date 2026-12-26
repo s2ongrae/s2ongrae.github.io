@@ -258,6 +258,8 @@ body.live-mode .tabs #tabsToggle{display:none}
 .home-h{display:flex;align-items:center;gap:8px;min-height:44px}
 .home-h h2{font-size:17px;font-weight:800;margin:0;letter-spacing:-.4px}
 .home-h .hint{margin-left:auto;font-size:12.5px;color:var(--ink-3)}
+.home-h .btn{flex:0 0 auto;white-space:nowrap}
+@media (max-width:480px){.home-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px}.home-h .hint{grid-row:2;margin-left:0}.home-h .btn{grid-row:1/3;grid-column:2}}
 #connectCta:empty{display:none}
 .board{display:grid;gap:12px;align-items:start}
 #supplierCard{scroll-margin-top:96px}
@@ -398,7 +400,9 @@ body.sheet-open{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="wide.css?v=2026122203">
+<link rel="stylesheet" href="wide.css?v=2026122302">
+<link rel="stylesheet" href="prep.css?v=2026122302">
+<link rel="stylesheet" href="money.css?v=2026122302">
 </head>
 <body class="locked">
 
@@ -431,6 +435,7 @@ body.sheet-open{overflow:hidden}
     <div class="sysbar" id="sysBar"><span class="dot"></span><span id="sysText">데이터 확인 중…</span><button class="sp" id="refreshInfo">갱신 안내</button></div>
     <nav class="tabs" id="tabs" aria-label="메뉴">
       <button type="button" data-go="home">홈</button>
+      <button type="button" data-go="prep">오픈 준비</button>
       <button type="button" data-go="orders">주문<span class="n" id="tabOrders" hidden></span></button>
       <button type="button" data-go="products">상품·SEO</button>
       <button type="button" data-go="settle">정산·세무</button>
@@ -448,6 +453,7 @@ body.sheet-open{overflow:hidden}
   <section data-tab="home">
     <div class="home-h"><h2 id="todayTitle">오늘</h2><span class="hint" id="todayHint"></span><button class="btn ghost tiny" id="todayRefresh" type="button">새로고침</button></div>
     <div id="connectCta"></div>
+    <div class="card" id="todoCard" hidden></div>
     <div class="card" id="salesCard" hidden></div>
     <div class="board">
       <div class="card" id="newOrdersCard" hidden></div>
@@ -456,8 +462,16 @@ body.sheet-open{overflow:hidden}
     </div>
     <div class="card" id="candidateCard" hidden></div>
     <div class="widgets" id="widgets" hidden></div>
-    <div class="card" id="prepCard" hidden><div class="card-t"><h2>오픈 준비도</h2><span class="hint">개업 준비 5항목</span></div><div id="prepGauges"></div></div>
+    <details class="card sys" id="prepCard" hidden><summary><span>오픈 준비도</span><span class="hint">숫자 5가지</span></summary><div id="prepGauges"></div></details>
     <details class="card sys"><summary><span>시스템 상태</span><span class="pill" id="sysWorst"></span></summary><div id="sysLines" class="sys-lines"></div><p class="note" id="todayFoot"></p></details>
+  </section>
+
+  <!-- 오픈 준비 -->
+  <section data-tab="prep" hidden>
+    <div class="card" id="prepNone" hidden><div class="empty">아직 준비 자료가 없습니다.<br>집 노트북에서 <code>tools\refresh.cmd</code> 를 더블클릭하면 채워집니다.</div></div>
+    <div class="chips" id="prepSeg" role="group" aria-label="오픈 준비 나눠 보기" hidden></div>
+    <div id="prepBody"></div>
+    <p class="note" id="prepSync" role="status" style="margin:0"></p>
   </section>
 
   <!-- 유입 -->
@@ -526,6 +540,13 @@ body.sheet-open{overflow:hidden}
       <div style="margin-top:9px" id="clMsgWrap"></div>
       <p class="note">왕복 반품비는 국내 일반 6,000원 · 대형 10,000원, 해외는 실비 15,000~30,000원 범위에서 계산합니다. 기발주 건 취소는 도매 취소완료 확인 전 승인 금지입니다.</p>
     </div>
+    <div class="card" id="replyCard">
+      <div class="card-t"><h2>리뷰 답글 초안</h2><span class="hint">올리는 것은 판매자센터에서 직접</span></div>
+      <div class="chips" id="rpStars" role="group" aria-label="별점"></div>
+      <label class="sr" for="rpText">받은 리뷰</label>
+      <textarea class="tx" id="rpText" rows="3" placeholder="받은 리뷰를 붙여 넣으면 답글 초안이 나옵니다"></textarea>
+      <div id="rpOut"></div>
+    </div>
     <div class="card"><div class="card-t"><h2>미답변 문의</h2><span class="hint">24h 응답률</span></div><div id="inquiryList"></div></div>
   </section>
 
@@ -570,12 +591,39 @@ body.sheet-open{overflow:hidden}
 
   <!-- 정산·세무 -->
   <section data-tab="settle" hidden>
-    <div class="card"><div class="card-t"><h2>월 손익 (PnL)</h2><span class="hint" id="pnlHint"></span></div><div id="pnl"></div></div>
-    <div class="card"><div class="card-t"><h2>개인판매자 45건 상한</h2><span class="hint">구매확정 50건 기준</span></div><div id="gauge45"></div></div>
-    <div class="card"><div class="card-t"><h2>정산 대사</h2><span class="hint" id="settleHint">우리 계산 vs 실제 정산</span></div><div id="settleTable"></div></div>
-    <div class="card"><div class="card-t"><h2>세무 게이지 상세</h2><span class="hint">1,653만 / 2,101만 / 1억 400만</span></div><div id="taxDetail"></div></div>
-    <div class="card">
-      <div class="card-t"><h2>채널 정리 · 번개 정산</h2><span class="hint" id="resaleHint">사입·잔여재고 · 2027-01-02 이후</span></div>
+    <div class="mo-cols">
+      <div>
+        <div class="card" id="moneyCard"></div>
+        <div class="card" id="scoreCard"></div>
+      </div>
+      <div>
+        <div class="card" id="ledgerCard">
+          <div class="card-t"><h2>쓴 돈 적기</h2><span class="hint" id="lgHint"></span></div>
+          <div class="chips" id="lgKinds" role="group" aria-label="무엇에 썼나"></div>
+          <div class="lg-f">
+            <label>금액<input id="lgAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="예) 3,500" enterkeyhint="done"></label>
+            <label>날짜<input id="lgDate" type="date"></label>
+            <label class="w">어느 상품에 썼나<select id="lgSku"></select></label>
+            <label class="w">메모 (손님 이름이나 전화번호는 적지 마세요)<input id="lgMemo" type="text" maxlength="40" autocomplete="off" placeholder="예) 박스 20장"></label>
+          </div>
+          <button class="btn primary block" id="lgAdd" type="button">적기</button>
+          <p class="lg-e" id="lgErr" role="alert"></p>
+          <div id="lgList"></div>
+          <p class="note" id="lgSync"></p>
+        </div>
+        <div class="card" id="settleFileCard">
+          <div class="card-t"><h2>정산 파일 맞춰 보기</h2><span class="hint" id="sfHint"></span></div>
+          <p class="note" style="margin:0 0 10px">판매자센터의 정산 내역에서 주문별(건별) 파일을 받아 올리면, 우리 계산과 다른 주문만 보여 줍니다. 이 기기에서만 읽고 구매자 이름은 남기지 않습니다.</p>
+          <label class="sf-f">파일 고르기<input type="file" id="sfFile" accept=".xlsx,.csv,.tsv,.txt"></label>
+          <details><summary>파일이 안 열리면 표를 붙여 넣기</summary><label class="sr" for="sfPaste">정산 표</label><textarea class="tx" id="sfPaste" rows="3" placeholder="제목 줄까지 함께 복사해서 붙여 넣으세요"></textarea><button class="btn ghost" id="sfParse" type="button">표 읽기</button></details>
+          <div id="sfResult"></div>
+        </div>
+      </div>
+    </div>
+    <details class="card fold"><summary><h2>세금과 건강보험료 기준</h2><span class="hint">연 순익</span></summary><div id="taxDetail"></div></details>
+    <details class="card fold"><summary><h2>개인판매자 45건 상한</h2><span class="hint">구매확정 50건 기준</span></summary><div id="gauge45"></div></details>
+    <details class="card fold">
+      <summary><h2>채널 정리 · 번개 정산</h2><span class="hint" id="resaleHint">사입·잔여재고 · 2027-01-02 이후</span></summary>
       <div id="resaleGuard"></div>
       <div class="kpis kpis-4" id="resaleKpis" style="margin-top:10px"></div>
       <div id="resaleList" style="margin-top:6px"></div>
@@ -599,15 +647,16 @@ body.sheet-open{overflow:hidden}
         <p class="note">같은 가격을 스토어에서 팔면 <b id="rsStore">—</b> — 번개가 <b id="rsGap">—</b> 불리합니다(수수료 4.95%·배송비 내재 3,000 기준). 객단가 15,000원 미만은 번개로 정리하지 않고 스토어 묶음으로 흡수합니다.</p>
       </details>
       <p class="note"><b>당근 70도는 개인 전용</b>입니다. 사업 재고·사입품은 올리지 않으며, 그래서 원장에 당근 게시 상태값을 두지 않았습니다(정본: <code>docs/CHANNEL_RESALE_POLICY.md</code>).</p>
-    </div>
-    <div class="card"><div class="card-t"><h2>일일 마감</h2><span class="hint" id="closeHint">저장하면 이 기기에만 남습니다</span></div>
+    </details>
+    <details class="card fold"><summary><h2>일일 마감</h2><span class="hint" id="closeHint">이 기기에만 남습니다</span></summary>
+      <p class="note" style="margin:0 0 6px">시트가 연결돼 있으면 적지 않아도 됩니다. 연결이 끊긴 날에만 쓰세요.</p>
       <div class="field"><label for="dDate">날짜</label><input id="dDate" type="date" style="width:150px"></div>
       <div class="field"><label for="dOrders">결제 건수</label><input id="dOrders" type="number" min="0" inputmode="numeric" placeholder="0"></div>
       <div class="field"><label for="dSales">매출(원)</label><input id="dSales" type="number" min="0" inputmode="numeric" placeholder="0"></div>
       <div class="field"><label for="dReturns">반품 건수</label><input id="dReturns" type="number" min="0" inputmode="numeric" placeholder="0"></div>
       <button class="btn primary tiny" id="dSave" style="margin-top:9px">저장</button>
       <div id="closeEntries" style="margin-top:9px"></div>
-    </div>
+    </details>
   </section>
 
   <!-- 설정·시스템 -->
@@ -650,9 +699,13 @@ body.sheet-open{overflow:hidden}
 <div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheetBox" role="dialog" aria-modal="true" aria-label="상세" tabindex="-1"><button class="sheet-x" id="sheetX" type="button" aria-label="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="sheetIn"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="v3_core.js?v=2026122203"></script>
-<script src="v3_upload.js?v=2026122203"></script>
-<script src="gas_client.js?v=2026122203"></script>
-<script src="app_v3.js?v=2026122203"></script>
+<script src="v3_core.js?v=2026122302"></script>
+<script src="v3_upload.js?v=2026122302"></script>
+<script src="gas_client.js?v=2026122302"></script>
+<script src="prep_core.js?v=2026122302"></script>
+<script src="prep_view.js?v=2026122302"></script>
+<script src="money_core.js?v=2026122302"></script>
+<script src="money_view.js?v=2026122302"></script>
+<script src="app_v3.js?v=2026122302"></script>
 </body>
 </html>

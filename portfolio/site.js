@@ -41,6 +41,11 @@ addEventListener('hashchange',open);open();
 // 읽은 만큼 메뉴 아래 선이 찬다
 const bar=document.querySelector('.top'),prog=()=>bar.style.setProperty('--s',Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));
 addEventListener('scroll',prog,{passive:true});addEventListener('resize',prog);prog();
+// 페이지 안의 메뉴: 지금 보고 있는 기능을 표시하고, 메뉴가 넘치면 그 항목이 보이게 옮긴다
+const J=[...document.querySelectorAll('.jump a')].map(a=>[a,document.getElementById(a.hash.slice(1))]);let cur;
+const here=()=>{const end=scrollY+innerHeight>=document.documentElement.scrollHeight-2,n=J.filter(([,t])=>end||t.getBoundingClientRect().top<=innerHeight*.35).pop()||J[0];if(!n||n[0]===cur)return;if(cur)cur.removeAttribute('aria-current');cur=n[0];cur.setAttribute('aria-current','true');
+for(const b of [cur.parentElement,cur.closest('.jump')]){const o=b.getBoundingClientRect(),i=cur.getBoundingClientRect();b.scrollLeft+=i.left-o.left-(o.width-i.width)/2;b.scrollTop+=i.top-o.top-(o.height-i.height)/2}};
+if(J.length){addEventListener('scroll',here,{passive:true});addEventListener('resize',here);here()}
 // 첫 화면: 점 하나가 고객사 한 곳. 버튼을 누르면 상장사, 고객 유형으로 다시 모인다
 document.querySelectorAll('.dotf').forEach(f=>{const c=f.querySelector('canvas'),g=c.getContext('2d'),B=f.querySelectorAll('.seg button'),cap=f.querySelector('p'),F='Pretendard,"Malgun Gothic",sans-serif',N=1010;
 let sd=7;const ord=Array.from({length:N},(_,i)=>i);for(let i=N-1;i>0;i--){sd=sd*16807%2147483647;const j=sd%(i+1);[ord[i],ord[j]]=[ord[j],ord[i]]}

@@ -93,6 +93,7 @@ for (const s of ['비중', '3건 중 1건']) ok(!it.includes(s), `소개에 쓰�
 ok(it.includes('2021년 회사 연 매출을 1로 봤을 때'), '매출 배수의 기준을 밝힌다');
 ok(strip(html.career).includes('CRM에서 제가 담당한 성사 거래'), '성과 집계 기준을 밝힌다');
 ok(strip(html.tool).includes('가상 데이터'), '툴 화면이 가상 데이터라고 밝힌다');
+{ const m = strip((html.tool.match(/id="aim"[\s\S]*?<\/article>/) || [''])[0]); ok(['말투', '가이드', '기존 자료', '승인해야만'].every(w => m.includes(w)), 'AI 메일함: 사용자별 말투·가이드·기존 자료 학습과 발송 승인을 함께 소개한다(레이 님 2026-12-24)'); }
 ok(strip(html.projects).includes('기술 담당 임원'), 'AI 전환 계약에서 남이 맡은 몫을 밝힌다');
 for (const [k, h] of [['소개', html.index], ['프로젝트', html.projects], ['AI 활용', html.ai]]) ok(/1차 PoC/.test(strip(h)) && /구독/.test(strip(h)), `${k}: 제조사 990만 원은 1차 PoC 이고 구독이 포함됐다고 밝힌다`);
 ok(/부스 11회/.test(strip(html.projects)) && /팀의 공동 성과/.test(strip(html.projects)) && /부스 11회/.test(strip(html.career)), '학회·전시회 부스를 싣고, 고객 DB와 계약은 팀 공동 성과라고 밝힌다');
@@ -123,6 +124,15 @@ ok(it.indexOf('막힐 때마다') < it.indexOf('툴을 만들었습니다'), '�
 
 console.log('D) 스타일·스크립트');
 for (const bp of ['1000px', '860px', '560px']) ok(css.includes(`max-width:${bp}`), `좁은 화면 규칙: ${bp}`);
+// 2026-12-24 레이 님 요청: 큰 메뉴는 위, 페이지 안의 메뉴는 왼쪽에 두어 구분한다.
+{
+  const at = css.indexOf('@media screen and (min-width:1001px){');
+  let d = 0, end = at; for (; at >= 0 && end < css.length; end++) { if (css[end] === '{') d++; if (css[end] === '}' && --d === 0) break; }
+  const wide = at < 0 ? '' : css.slice(at, end);
+  ok(/main>\.jump\{grid-area:2\/2/.test(wide) && /:is\(\.filter,\.pick\)\{position:sticky/.test(wide), '넓은 화면에서는 페이지 안의 메뉴가 왼쪽에 따라온다');
+  ok(/class="jump"/.test(html.tool) && /class="filter"/.test(html.projects) && /class="pick"/.test(html.career), '왼쪽 메뉴를 쓰는 세 쪽에 메뉴가 있다');
+  ok(/setAttribute\('aria-current','true'\)/.test(js) && /\.jump a\[aria-current\]/.test(css), '지금 보고 있는 기능을 메뉴에 표시한다');
+}
 ok(/scroll-padding-top/.test(css), '바로 가기 때 제목이 가리지 않는다');
 ok(/@media print/.test(css), '인쇄 규칙이 있다');
 ok(/:focus-visible/.test(css), '키보드 초점이 보인다');

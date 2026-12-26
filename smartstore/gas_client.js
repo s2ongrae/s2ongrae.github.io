@@ -183,13 +183,28 @@
       clearCache();
       return r;
     }
+    /** 설정 전부. 여러 화면이 동시에 물으면 한 번만 묻는다 */
+    var settingsAsk = null;
+    function loadSettings() {
+      if (!settingsAsk) {
+        var done = function () { settingsAsk = null; };
+        settingsAsk = send(requestBody('loadSettings', cfg.key)).then(function (r) { return (r && r.settings) || {}; });
+        settingsAsk.then(done, done);
+      }
+      return settingsAsk;
+    }
+    /** 설정 한 칸 읽기. 아직 적은 적이 없으면 null */
+    async function loadSetting(name) {
+      var v = (await loadSettings())[name];
+      return v === undefined ? null : v;
+    }
     /** 집 PC 에 '지금 찾기'를 맡긴다. 화면은 도매처·네이버를 직접 부르지 않는다(키가 그 PC 에만 있다) */
     async function findCandidates() {
       var r = await send(Object.assign(requestBody('enqueueCommand', cfg.key), { command: 'find_candidates', requested_by: 'web' }));
       clearCache();
       return r;
     }
-    return { configured: configured, call: call, raw: raw, markOrder: markOrder, decideCandidate: decideCandidate, saveSetting: saveSetting, findCandidates: findCandidates, clearCache: clearCache, state: state, config: cfg };
+    return { configured: configured, call: call, raw: raw, markOrder: markOrder, decideCandidate: decideCandidate, saveSetting: saveSetting, loadSetting: loadSetting, loadSettings: loadSettings, findCandidates: findCandidates, clearCache: clearCache, state: state, config: cfg };
   }
 
   /**
@@ -513,6 +528,7 @@
       summary: healthSummary(health, { now: now, monitor: ctx.monitor, generatedAt: ctx.generatedAt }),
       orders: liveOrders,
       held: held,
+      returned: (snap.orders || []).filter(function (o) { return up(o.status) === 'RETURNED'; }).map(mapOrder), // 상품별 반품 수를 세는 데만 쓴다
       truncated: !!(snap.orders && snap.orders.length >= ORDER_LIMIT),
       claims: snap.claims ? snap.claims.map(mapClaim) : null,
       candidates: mapCandidates(snap.candidates),

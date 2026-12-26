@@ -143,7 +143,7 @@ function coreTests() {
     'roomNeedsWorker', 'roomIsPlainReply', 'roomShowReply', 'roomMsgText', 'roomStatus', 'roomWhen', 'roomDay',
     'roomAgo', 'roomUseState', 'roomMd', 'roomLinks', 'roomWsPick', 'roomWsName', 'roomJosa', 'roomLastActivity', 'roomOnlineCount', 'esc',
     'ROOM_USE_TXT', 'ROOM_USE_ALIVE_MIN', 'roomResetOf', 'roomCycleStart', 'roomUseFresh', 'roomResetAt', 'roomResetText',
-    'roomSignalOf', 'roomSignalsFrom', 'roomSignalMin', 'roomSignalLive', 'roomStateOf', 'roomUseView', 'roomUseSummary',
+    'roomSignalOf', 'roomSignalsFrom', 'roomSignalMin', 'roomSignalLive', 'roomMergeActivitySignals', 'roomStateOf', 'roomUseView', 'roomUseSummary',
     'ROOM_LIVE_ST', 'ROOM_LIVE_CLS', 'ROOM_LIVE_RANK', 'ROOM_ACT_TXT', 'ROOM_ACT_WAIT_MIN',
     'roomLiveOwner', 'roomLiveItems', 'roomLiveSince', 'roomLiveWhat', 'roomDur', 'roomAgentAct', 'roomActCounts',
     'ROOM_MARKS', 'roomMarkInfo', 'roomMark', 'roomMentionHtml', 'roomCollabHit',
@@ -1044,6 +1044,20 @@ function coreTests() {
     const badOnclick = portalHtml.match(/onclick="[^"]*(?:\$\{esc\(|'\s*\+\s*esc\()/g) || [];
     ok(badOnclick.length === 0, 'index.html onclick 내 JS 문자열 이스케이프 취약점 0건 (발견: ' + badOnclick.length + '건)');
     ok(/window\.open\([^)]*noopener,noreferrer/.test(portalHtml), 'index.html window.open 에 noopener,noreferrer 지정');
+  }
+
+  console.log('V-2) 📊 회의실 최근 활동을 편대 사용량 가동 신호에 반영 (2026-12-23)');
+  {
+    const now = Date.parse('2026-12-23T20:00:00+09:00');
+    const oldSig = { pi1: { at: new Date(now - 72 * 3600e3).toISOString(), state: 'idle' } };
+    const merged = C.roomMergeActivitySignals(oldSig, { pi1: 50, pi2: 85, cue: 2000 }, { heartbeat: { state: 'ok', min: 2 } }, now);
+    ok(C.roomStateOf('pi1', null, merged.pi1, now) === 'na', '50분 전 활동이 있는 피원은 미확인이 아니라 비공개(가동 중)');
+    ok(C.roomStateOf('pi2', null, merged.pi2, now) === 'na', '85분 전 활동이 있는 피투도 비공개(가동 중)');
+    ok(C.roomStateOf('cue', null, merged.cue, now) === 'unknown', '24시간 넘은 활동(2000분 전)은 여전히 미확인');
+    ok(C.roomStateOf('notebook', null, merged.notebook, now) === 'na', '노트북 하트비트도 가동 신호로 병합');
+    const sum = C.roomUseSummary(['pi1', 'pi2', 'cue'], {}, merged, now);
+    ok(sum.na === 2 && sum.unknown === 1, '요약 알약이 비공개 2 · 미확인 1로 집계');
+    ok(Date.parse(oldSig.pi1.at) === now - 72 * 3600e3, '원본 sigs 객체는 변경하지 않는다');
   }
 
   console.log('O) 비밀값 하드코딩 없음 (공개 저장소)');
