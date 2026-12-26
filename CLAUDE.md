@@ -50,7 +50,7 @@
 
 ## 배포
 
-- 앱: `main` 에 push 하면 끝.
+- 앱: 작업 브랜치에 푸시 → 드래프트 PR → `npm test`·CI 통과 → 드래프트 해제 → **사용자가 정하면 병합**. `main` 에 병합되면 GitHub Pages 가 배포한다. `main` 에 직접 푸시하지 않는다.
 - 서버(GAS): `SERVER_VERSION` 을 올리고 기존 배포 id 를 갱신한다(URL 유지). 회사 PC 기본 clasp 는 회사 계정이라 **`--user personal`** 을 꼭 붙인다. 명령 순서는 `AGENTS.md`, 첫 배포 권한은 `docs/rules/server.md`.
 
 ## 어느 PC에서 열어도 (2026-11-19)
@@ -58,14 +58,14 @@
 - **시작 전에 `git pull --ff-only` 한 번.** 회사 PC와 집 노트북이 같은 `main` 을 쓴다. force·merge 로 밀지 말고, 갈라지면 멈추고 알린다.
 - **구글 드라이브·OneDrive 폴더 안의 `.git` 은 만지지 않는다.** 회사 PC 코드는 `C:\dev`, 집 노트북은 기존 로컬 폴더. 드라이브는 문서·산출물 보관 전용이고 `.env`·키 파일은 드라이브 밖(`%USERPROFILE%\.freellmapi.key`)에 둔다.
 - 두 기기가 같은 파일을 동시에 고치지 않는다: 코드 작업은 한 곳(집 노트북 워커 또는 회사 PC)에서만 돌리고, 커밋하면 `pcbeat hook` 이 포털 관제에 알린다.
-- 게이트: 워커는 `main` 에 올리기 전에 시험·문법과 **최근 30분 원격 터치**를 확인한다(겹치거나 시험을 못 돌렸으면 `auto-review/<order_id>` 로 보류).
+- 게이트: 노트북 워커는 포털 `main` 에 직접 올리지 않는다. 자동 편집은 항상 `auto-review/<order_id>` 브랜치에 보류하고 사람이 검토한다(`hub-agent` 의 `postgate.js`).
 
 ## 에이전트 동시 작업 규칙 (피클·집 노트북·회사 PC 공통, 2026-11-19)
 
 - **시작**: `git pull --ff-only` → 같은 기기에서 `agent-lock lock <레포> "작업명"` → `pcbeat start "작업명" <프로젝트>`. ff 불가·잠금 충돌이면 **멈추고 보고**한다(임의 merge·force 금지).
-- **같은 레포를 병렬로** 해야 하면 `agent-lock wt <레포> <작업이름>`(로컬 워크트리·브랜치 `agent/<기기>/<작업>`), 끝나면 테스트 후 `agent-lock wtdone`.
-- **끝**: 테스트 → 한 가지씩 커밋 → 즉시 `git push` → `agent-lock unlock <레포>` → `pcbeat done`.
-- **금지**: `push --force`·`reset --hard`·충돌 파일 통째 덮어쓰기·남의 `agent/…`·`auto/…` 브랜치 수정·`status/agent.json` 직접 수정(피클 전용). 키·주소·고객 정보는 어디에도 넣지 않는다.
+- **같은 레포를 병렬로** 해야 하면 `agent-lock wt <레포> <작업이름>`(로컬 워크트리·브랜치 `agent/<기기>/<작업>`), 끝나면 테스트 후 PR 로 올린다(`agent-lock wtdone` 은 `main` 에 바로 합치므로 쓰지 않는다).
+- **끝**: 테스트 → 한 가지씩 커밋 → 즉시 작업 브랜치를 `git push` 하고 PR 갱신 → `agent-lock unlock <레포>` → `pcbeat done`.
+- **금지**: `main` 직접 푸시·`push --force`·`reset --hard`·충돌 파일 통째 덮어쓰기·남의 `agent/…`·`auto/…` 브랜치 수정·`status/agent.json` 직접 수정(피클 전용). 키·주소·고객 정보는 어디에도 넣지 않는다.
 - 전체 규칙·한계·설치: `s2ongrae.github.io` 의 `docs/AGENT_COORDINATION.md`, 도구 `tools/agent-lock.ps1`.
 
 ## ECC 스킬 (2026-11-19)
