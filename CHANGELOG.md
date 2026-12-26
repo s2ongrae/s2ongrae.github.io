@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-26 · [#11](https://github.com/s2ongrae/s2ongrae.github.io/pull/11) feat(portal): 비서실 stalled_guard.py·weekly_loop.py 실물 반입과 연동 시험·문서 — 비서실 구조 개선 ②③ 실물 스크립트 2종(stalledguard.py·weeklyloop.py)을 tools/ai-office/에 반입하고, 실물 CLI 계약을 고정하는 시험과 사용 문서를 더했습니다.
 - 2026-12-24 · [#9](https://github.com/s2ongrae/s2ongrae.github.io/pull/9) 포트폴리오 AI 메일함 소개에 학습 기능 추가 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-24 · [#8](https://github.com/s2ongrae/s2ongrae.github.io/pull/8) 포트폴리오 페이지 안의 메뉴를 왼쪽으로 옮겨 큰 메뉴와 구분 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-24 · [#7](https://github.com/s2ongrae/s2ongrae.github.io/pull/7) fix(현황판·회의실): 사용·남음 병기, 만료 수동값·한도 소진 표시, 회의실 활동 신호 반영 — 현황판 AI 한도에 사용·남음 %를 함께 표시하고, 만료된 수동값·FreeLLMAPI 한도 소진·회의실 활동 신호를 정확하게 맞췄다.
