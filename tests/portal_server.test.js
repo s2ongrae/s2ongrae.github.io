@@ -284,7 +284,7 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   q = post({action: 'queue_list', key: K3});
   ok(q.ok === true && q.items.length === 0 && q.count === 0, '빈 큐는 빈 목록');
   ok(Array.isArray(q.workspaces) && q.workspaces.indexOf('gaegyebu') >= 0 && q.workspaces.indexOf('content-hub') >= 0, '고를 수 있는 작업 위치 목록을 준다');
-  ok(JSON.stringify(q.types) === JSON.stringify(['git_pull','toss_sync','claude_prompt','content_render']), '접수 가능한 오더는 git_pull · toss_sync · claude_prompt · content_render(영상 렌더, 항상 승인)');
+  ok(JSON.stringify(q.types) === JSON.stringify(['git_pull','toss_sync','claude_prompt','content_render','content_draft']), '접수 가능한 오더는 git_pull · toss_sync · claude_prompt · content_render(항상 승인) · content_draft(AI 초안)');
   ok(q.approval_ttl_min === 15, '승인 기한 15분');
   ok(!JSON.stringify(q).includes(SHEET) && !JSON.stringify(q).includes('SHEETid'), '목록 응답에 시트 ID 가 없다');
 
@@ -356,6 +356,17 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   ok(badRender({inputs: ['a.mp4', 'A.MP4']}).code === 'bad_request' && badRender({inputs: Array(9).fill(0).map((_, i) => 'f' + i + '.mp4')}).code === 'bad_request', 'inputs: 중복·9개 거절');
   ok(badRender({profile: 'x'}).code === 'bad_request' && badRender({crop_x: 2}).code === 'bad_request', 'profile·crop_x 범위');
   ok(post({action: 'queue_enqueue', key: K3, type: 'content_render', workspace: 'nope-ws', payload: rp}).code === 'workspace', '모르는 작업 위치는 거절');
+
+  // ⑤-2a AI 초안(content_draft) — 2026-12-27: 허브가 보내는데 이 표에 없어 전부 거절되던 문제
+  const dp = {content_id: 'CH-20261227-ab12', brand: 'daejeon_youth', format: 'blog', concept: {kind: 'review', tone: 'plain', hint: ''},
+    memo_sha256: 'a'.repeat(64), ask: {titles: 3, bridge: true, captions: true, outro: true}, media: [{name: 'a.jpg', role: '외관', memo: '줄 선 모습'}],
+    mode: 'rewrite', blocks: [{id: 'U01', origin: 'USER', text: '첫 문단\n둘째 줄', sha256: 'b'.repeat(64)}], facts: {place_name: '시험가게'}};
+  const dr = post({action: 'queue_enqueue', key: K3, type: 'content_draft', workspace: 'content-hub', payload: dp});
+  ok(dr.ok === true && dr.item.status === 'PENDING' && dr.item.risk_level === 'LOW', 'AI 초안은 승인 없이 바로 대기열에 들어간다(LOW)', dr);
+  ok(JSON.stringify(JSON.parse(String(col(qrows().find(x => x[0] === dr.item.id), 'payload')))) === JSON.stringify(dp), '허브가 만든 초안 payload 가 한 글자도 안 바뀌고 저장된다(사진 메모·원문 포함)');
+  ok(/AI 초안 → CH-20261227-ab12 · 블로그 새로 쓰기/.test(JSON.stringify(dr.item)) && !JSON.stringify(dr.item).includes('첫 문단'), '목록에는 카드 번호만 보이고 원문은 안 나간다', dr.item);
+  const badDraft = patch => post({action: 'queue_enqueue', key: K3, type: 'content_draft', payload: Object.assign({}, dp, patch)}).code === 'bad_request';
+  ok(badDraft({content_id: '../x'}) && badDraft({brand: 'x'}) && badDraft({format: 'x'}) && badDraft({mode: 'x'}) && badDraft({memo_sha256: ''}) && badDraft({blocks: 'x'}) && badDraft({cwd: 'C:/'}), '초안 오더: 이상한 값·모르는 칸은 거절');
 
   // ⑤-2b 컷(잘라낼 구간) — 2026-11-20: 큐가 payload 를 고정 키로 다시 만들어서 cuts 가 조용히 사라지던 문제
   const one = {content_id: 'C-002', brand: 'ppiyak_kimmary', inputs: ['a.mp4'], profile: 'captions'};
@@ -2697,6 +2708,7 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
 
   // ③ 실행 오더는 사람 몫
   ok(chat(TK, { type: 'content_render' }).code === 'scope', '영상 렌더 오더 거절');
+  ok(chat(TK, { type: 'content_draft' }).code === 'scope', 'AI 초안 오더도 비서 열쇠로는 거절');
   ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
     payload: { prompt: '코드 고쳐줘', mode: 'edit' } }).code === 'scope', '실행(edit) 오더 거절');
   ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',

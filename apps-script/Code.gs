@@ -85,7 +85,7 @@ const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 //              통째로 다른 비서에게 넘어가던 것(브리지 반응을 접수로 안 셈) ② 버드 앞 [자동 경고]가 버드에게 가서 브리지 일감으로 되돌아오던 것
 //              → 경고는 제미니에게 ③ 버드 대신할 비서로 제미니가 뽑혀 브리지 표시가 사라지던 것 ④ 앞 비서가 모두 막히면
 //              열쇠도 도구도 없는 듀엣이 '지금 총괄'이 되던 것(agents.json relay:false) — 다음은 안티다.
-const SERVER_VERSION = '2026-12-23.bridge-stall';
+const SERVER_VERSION = '2026-12-27.content-draft';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2010,7 +2010,10 @@ const QQ_TYPES = {
   toss_sync:     { label: '토스 동기화', needsWorkspace: false, idempotent: false },
   claude_prompt: { label: '클로드 지시', needsWorkspace: true,  idempotent: false },
   // 2026-11-20 — 콘텐츠 허브 제작 스텝퍼의 영상 렌더. 항상 승인 필요(HIGH). hub-agent CQ_TYPES·lib/render.js 와 같은 규칙.
-  content_render: { label: '영상 렌더', needsWorkspace: false, idempotent: true }
+  content_render: { label: '영상 렌더', needsWorkspace: false, idempotent: true },
+  // 2026-12-27 — 콘텐츠 허브의 AI 초안. 노트북·CommandQueue 는 11-21 부터 받았는데 이 표에만 없어서
+  //  허브가 보낸 초안 오더가 전부 여기서 거절됐다. 카드에만 쓰고 파일은 안 고쳐 승인 없이 실행한다(LOW).
+  content_draft:  { label: 'AI 초안', needsWorkspace: false, idempotent: true }
 };
 const QQ_PROP_WS = 'QUEUE_WORKSPACES';            // (선택) 허용 워크스페이스 덮어쓰기
 // AI 엔진 — 노트북 lib/engines.js 의 ENGINE_IDS 와 같아야 한다.
@@ -2707,6 +2710,8 @@ function qqSummary_(type, p) {
     s = body +
       (String(p.mode || '').toLowerCase() === 'edit' ? ' (파일 수정)' : '') +
       (eng && eng !== 'auto' ? ' · 엔진 ' + eng : '');
+  } else if (type === 'content_draft') {
+    s = 'AI 초안 → ' + String(p.content_id || '(카드 없음)') + ' · ' + (p.format === 'video' ? '영상 대본' : (p.mode === 'rewrite' ? '블로그 새로 쓰기' : '블로그'));
   } else if (type === 'git_push') s = '깃 푸시 → ' + String(p.branch || '(브랜치 없음)');
   else if (type === 'smartstore_api_relay') s = '스마트스토어 API ' + String(p.op || '');
   else s = Object.keys(p).length ? Object.keys(p).join(', ') : '(내용 없음)';
@@ -2813,6 +2818,7 @@ function qqCheckWorkspace_(name) {
 /** 워커가 읽는 payload 모양으로 만든다(JSON 문자열). git_pull·toss_sync 는 빈 객체. */
 function qqPayloadOf_(type, p, queueId, srcHint) {
   if (type === 'content_render') return qqRenderPayloadOf_(p);
+  if (type === 'content_draft') return qqDraftPayloadOf_(p);
   if (type !== 'claude_prompt') return '{}';
   const raw = isObj(p) ? String(p.prompt == null ? '' : p.prompt) : String(p == null ? '' : p);
   const chatKind = isObj(p) && String(p.kind || '').toLowerCase() === 'chat' && String(p.mode || '').toLowerCase() !== 'edit';
@@ -2926,6 +2932,31 @@ function qqPayloadOf_(type, p, queueId, srcHint) {
     out.reply_to = replyTo;
   }
   return JSON.stringify(out);
+}
+/**
+ * AI 초안(content_draft) payload — 허브 gas/Orders.gs hubDraftPayload_ 가 만든 모양을 그대로 통과시킨다(2026-12-27).
+ *  · 여기서는 모양·크기만 본다. 문단 해시 대조는 허브(보내기 전)와 노트북 lib/draft.js validate() 가 한다.
+ *  · 모르는 칸은 버리지 않고 거절한다 — 조용히 버리면 허브가 새 칸을 더했을 때 아무도 모르게 사라진다.
+ */
+const QQ_DRAFT_KEYS = ['content_id', 'brand', 'format', 'concept', 'memo_sha256', 'ask', 'media', 'mode',
+  'compliance', 'length_sec', 'payload_source', 'blocks', 'facts'];
+function qqDraftPayloadOf_(p) {
+  const o = isObj(p) ? p : {};
+  Object.keys(o).forEach(function (k) {
+    if (QQ_DRAFT_KEYS.indexOf(k) < 0) throw qqErr_('bad_request', '초안 오더에 모르는 칸이 있어요: ' + clip(k, 40));
+  });
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(String(o.content_id == null ? '' : o.content_id))) throw qqErr_('bad_request', 'content_id 는 영숫자·_·- 만, 40자 이내여야 해요.');
+  if (QQ_RENDER_BRANDS.indexOf(o.brand) < 0) throw qqErr_('bad_request', '트랙(brand)이 올바르지 않아요.');
+  if (['blog', 'video'].indexOf(o.format) < 0) throw qqErr_('bad_request', 'format 은 blog·video 중 하나예요.');
+  if (o.mode !== undefined && ['preserve', 'rewrite'].indexOf(o.mode) < 0) throw qqErr_('bad_request', 'mode 는 preserve·rewrite 중 하나예요.');
+  if (!/^[0-9a-f]{64}$/.test(String(o.memo_sha256 || ''))) throw qqErr_('bad_request', '원문 해시(memo_sha256)가 필요해요.');
+  ['concept', 'ask', 'compliance', 'facts'].forEach(function (k) {
+    if (o[k] !== undefined && !isObj(o[k])) throw qqErr_('bad_request', k + ' 모양이 올바르지 않아요.');
+  });
+  if (o.media !== undefined && (!Array.isArray(o.media) || o.media.length > 25)) throw qqErr_('bad_request', '사진은 25장까지예요.');
+  if (o.blocks !== undefined && (!Array.isArray(o.blocks) || o.blocks.length > 60)) throw qqErr_('bad_request', '원문은 60문단까지예요.');
+  if (o.payload_source !== undefined && ['inline', 'drive'].indexOf(o.payload_source) < 0) throw qqErr_('bad_request', 'payload_source 가 올바르지 않아요.');
+  return JSON.stringify(o);
 }
 /**
  * 영상 렌더(content_render) payload 검증 — 노트북 lib/render.js validate() 와 같은 규칙.
