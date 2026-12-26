@@ -87,7 +87,12 @@ console.log('D) 🌉 브리지 — 열쇠 없는 비서의 다리는 정본 brid
     ok(theirs.indexOf('items[].bridge') >= 0 && theirs.indexOf(tag) >= 0 && theirs.indexOf('reply_to') >= 0, a.bridge + '.md — 브리지 절차(items[].bridge · ' + tag + ' 문서 · reply_to 로 닫기)가 있다');
     ok(!!via && via.keyDropdown === true, a.id + ' 의 브리지(' + a.bridge + ')는 열쇠가 있는 비서다');
   });
-  const stale = ['docs/AGENT_ONBOARDING.md', 'docs/AGENT_PROTOCOL.md', 'docs/AI_TEAM_PLAYBOOK.md', 'docs/ROOM_DETAILS.md']
+  ok(!/\[\^\\n\]\*\/g/.test(read('tools/sync-agents.js')), 'sync-agents.js 의 줄 바꾸기 규칙은 윈도우 줄 끝(\\r)을 지우지 않는다 — 지우면 윈도우에서 --check 가 늘 실패한다');
+  const roomDocs = require('fs').readdirSync(require('path').join(__dirname, '..', 'docs', 'rules', 'room')).map(f => 'docs/rules/room/' + f);
+  const toc = read('docs/ROOM_DETAILS.md'), linked = [...new Set(toc.match(/docs\/rules\/room\/[\w-]+\.md/g) || [])];
+  ok(roomDocs.length > 0 && JSON.stringify(linked.slice().sort()) === JSON.stringify(roomDocs.slice().sort()), 'ROOM_DETAILS.md 목차와 docs/rules/room/ 문서가 서로 빠짐없이 맞는다');
+  ok(Buffer.byteLength(toc) < 5000, 'ROOM_DETAILS.md 는 목차만 둔다(상세는 주제별 문서에)');
+  const stale = ['docs/AGENT_ONBOARDING.md', 'docs/AGENT_PROTOCOL.md', 'docs/AI_TEAM_PLAYBOOK.md', 'docs/ROOM_DETAILS.md'].concat(roomDocs)
     .concat(agents.filter(a => a.id !== 'notebook').map(a => 'docs/agents/' + a.id + '.md'))
     .filter(f => /gemini2\x60? 또는 \x60?notebook/.test(read(f)));
   ok(stale.length === 0, '브리지를 "gemini2 또는 notebook" 둘로 적은 문서가 없다(서버 길은 정본 한 명) — ' + stale.join(', '));
@@ -103,6 +108,8 @@ console.log('E) 🎨 색·인원 — 정본 색마다 화면 CSS 가 있고, 정
     ok(new RegExp('\\.w-' + c + '\\{').test(rcss), 'room/app.css .w-' + c + ' 이 있다');
   });
   ok(!/\d+명/.test(rhtml), 'room/index.html 에 인원 숫자(N명)를 박지 않는다 — 머리말은 app.js 가 ROOM_AGENTS.length 로 채운다');
+  const lit = [['index.html', html], ['room/app.js', read('room/app.js')]].filter(x => /(?:편대|비서) \d+명/.test(x[1])).map(x => x[0]);
+  ok(lit.length === 0, '화면 코드에 "편대·비서 N명" 숫자를 박지 않는다(비서가 들고 나면 틀린다) — ' + lit.join(', '));
   ok(/ROOM_AGENTS\.length \+ '명이 기다리고/.test(read('room/app.js')), '회의실 빈 화면 인원도 ROOM_AGENTS.length 로 센다');
 }
 
