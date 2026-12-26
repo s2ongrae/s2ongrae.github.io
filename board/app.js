@@ -124,7 +124,7 @@
         '<p class="t-bad" data-f="msg" role="alert"></p><div class="acts"><button type="button" class="btn" data-act="save">저장</button><button type="button" class="lnk" data-act="cancel">취소</button></div></article>';
     }
     h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
-    var ok = p.state === 'ok', open = n.next.filter(function (x) { return !x.done; });
+    var ok = p.state === 'ok', left = n.next.filter(function (x) { return !x.done; });
     if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-warn">' + esc(t) + '</li>'; }).join('') + '</ul>';
     if (!ok) h += '<p class="sub">하는 중</p>' + na(p);
     else if (p.prs && p.prs.length) {
@@ -132,8 +132,8 @@
         return li(link(x.url, plain(x.title)), x.draft === true ? '작업 중' : x.draft === false ? '병합 기다림' : '', x.draft === false ? 't-warn' : '', esc(ago(x.at, now)) + ' 바뀜');
       }).join('') + '</ul>' + (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '');
     }
-    h += '<p class="sub">다음 할 일' + (n.draft && open.length ? ' (클로드 초안)' : '') + '</p>';
-    h += open.length ? '<ul class="ck">' + n.next.map(function (x, i) { return x.done ? '' : tickHtml(x, i); }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
+    h += '<p class="sub">다음 할 일' + (n.draft && left.length ? ' (클로드 초안)' : '') + '</p>';
+    h += left.length ? '<ul class="ck">' + n.next.map(function (x, i) { return x.done ? '' : tickHtml(x, i); }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
     h += doneHtml(p, n, now) + newsHtml(p, (news && news[p.id]) || [], now, addId === p.id);
     return h + '</article>';
   }
