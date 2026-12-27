@@ -54,7 +54,7 @@ const GET_WRITE_ACTIONS = ['queue_enqueue', 'queue_react', 'queue_done', 'queue_
 const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 // 2026-11-26 — 지금 깔린 배포가 어느 코드인지 화면·비서가 알 수 있게. 배포할 때마다 올린다(날짜-순번).
 //  "재배포가 필요해요"가 많은데 배포 여부를 확인할 길이 없었다 — ping 이 이 값을 돌려준다.
-// 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류.
+// 2026-12-14 — 총책 Claude(#39) · 클로드 듀엣(#38) · 관리자 외 체험 폐지(auth-notrial) · 제미니(Antigravity, gemini_agent) 합류(→ 2026-12-16 표시명 안티).
 // 2026-12-14 — 클로드 듀엣을 열쇠 없이(시트 읽기 + 보낼 함) 쓰도록 보낼 함을 고쳤다(-duet-sheet).
 // 2026-12-14 — agents.json 단일 정본 자동 동기화 + 비서 공용 열쇠 1개(ag-, as로 id 지정) 추가.
 // 2026-12-14 지휘 구조 확정(레이 님 19:10) — 역할 칩(@총괄보조·@조사·@비교문서·@생활·@홍보) + 자동 배정,
