@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>피원 워치</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#fff}
+body{font:16px/1.35 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+main{max-width:460px;margin:0 auto;padding:28px 22px 34px}
+.blk+.blk{margin-top:16px}
+.clock{text-align:center}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #2c3444;border-radius:999px;font-size:15px;font-weight:700;color:#b8f36e}
+.badge.off{color:#8b95a7;border-color:#2a2f3a}
+.badge i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+.badge.off i{background:#6b7280;box-shadow:none}
+.time{font-size:46px;font-weight:800;line-height:1.05;margin:2px 0 0;font-variant-numeric:tabular-nums}
+.sub{font-size:15px;color:#9aa4b5;margin:2px 0 0}
+h2{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:700;color:#9aa4b5;margin:0 0 8px;letter-spacing:.3px}
+h2 small{font-size:13px;font-weight:500;color:#7d8797}
+.tabs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.tabs a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:14px;background:#10141c;color:#fff;text-decoration:none;font-size:17px;font-weight:700}
+.tabs a:active{background:#1b2230}
+.tabs i{flex:0 0 11px;width:11px;height:11px;border-radius:50%;background:#4b5563}
+.tabs i.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.tabs i.ext{background:transparent;border:2px solid #6b7280}
+.tag{margin-left:auto;font-size:13px;font-weight:500;color:#8b95a7}
+.sum{background:#0c0f16;border:1px solid #1d2330;border-radius:18px;padding:14px 16px 16px}
+.headline{font-size:20px;font-weight:800;line-height:1.3;margin:0 0 8px}
+.items{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.items li{display:flex;justify-content:space-between;gap:10px;font-size:16px}
+.items span{color:#8b95a7}
+.items b{font-weight:700;text-align:right}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:28px;background:#b8f36e;color:#0a0d06;font-family:inherit;font-size:18px;font-weight:800;cursor:pointer}
+.btn:active{opacity:.8}
+.btn[disabled]{opacity:.55}
+.quick{display:flex;flex-direction:column;gap:8px}
+.quick a{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:28px;background:#1a2233;color:#fff;text-decoration:none;font-size:18px;font-weight:800}
+.quick a:active{background:#263149}
+</style>
+</head>
+<body>
+<main>
+  <header class="blk clock">
+    <div class="badge" id="net" aria-live="polite"><i></i><span id="net-t">온라인</span></div>
+    <p class="time" id="time">--:--</p>
+    <p class="sub" id="date">KST</p>
+  </header>
+
+  <section class="blk" aria-labelledby="h-st">
+    <h2 id="h-st">상태 <small>탭 눌러 열기</small></h2>
+    <ul class="tabs">
+      <li><a href="/"><i data-k="portal"></i>포털<span class="tag" data-s="portal">…</span></a></li>
+      <li><a href="/room/"><i data-k="room"></i>비서실<span class="tag" data-s="room">…</span></a></li>
+      <li><a href="/smartstore/"><i data-k="store"></i>스토어<span class="tag" data-s="store">…</span></a></li>
+      <li><a href="/content-hub/"><i data-k="content"></i>콘텐츠<span class="tag" data-s="content">…</span></a></li>
+      <li><a href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer"><i class="ext"></i>가계부<span class="tag">외부 ↗</span></a></li>
+    </ul>
+  </section>
+
+  <section class="blk sum" aria-labelledby="h-sum">
+    <h2 id="h-sum">오늘 <small id="stamp">불러오는 중</small></h2>
+    <p class="headline" id="headline">…</p>
+    <ul class="items" id="items"></ul>
+    <button class="btn" id="reload" type="button">새로고침</button>
+  </section>
+
+  <nav class="blk quick" aria-label="빠른 이동">
+    <a href="/">포털 열기</a>
+    <a href="/room/">비서실 열기</a>
+    <a href="/board/">레이 보드</a>
+  </nav>
+</main>
+<noscript>자바스크립트를 켜 주세요.</noscript>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id);}
+var DAY=['일','월','화','수','목','금','토'];
+var PING=[['portal','/'],['room','/room/'],['store','/smartstore/'],['content','/content-hub/']];
+function pad(n){return n<10?'0'+n:''+n;}
+function kst(){return new Date(Date.now()+32400000);}
+function tick(){
+  var d=kst();
+  $('time').textContent=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes());
+  $('date').textContent=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+DAY[d.getUTCDay()]+') · KST';
+}
+function net(){
+  var on=navigator.onLine!==false,b=$('net');
+  b.className='badge'+(on?'':' off');
+  $('net-t').textContent=on?'온라인':'오프라인';
+}
+function mark(k,ok,txt){
+  document.querySelector('i[data-k="'+k+'"]').className=ok?'on':'';
+  document.querySelector('[data-s="'+k+'"]').textContent=txt;
+}
+function timer(ms){
+  if(typeof AbortController!=='function')return{signal:undefined,stop:function(){}};
+  var c=new AbortController(),t=setTimeout(function(){c.abort();},ms);
+  return{signal:c.signal,stop:function(){clearTimeout(t);}};
+}
+function ping(k,url){
+  var w=timer(4500);
+  return fetch(url,{method:'HEAD',cache:'no-store',signal:w.signal})
+    .then(function(r){w.stop();mark(k,r.ok,r.ok?'정상':'확인 안 됨');})
+    .catch(function(){w.stop();mark(k,false,'확인 안 됨');});
+}
+function fmt(iso){
+  var d=new Date(iso);
+  if(isNaN(d.getTime()))return '';
+  var k=new Date(d.getTime()+32400000);
+  return pad(k.getUTCHours())+':'+pad(k.getUTCMinutes());
+}
+function summary(){
+  var w=timer(5000);
+  return fetch('status.json?_='+Date.now(),{cache:'no-store',signal:w.signal})
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(j){
+      w.stop();
+      $('headline').textContent=(typeof j.headline==='string'&&j.headline.trim())?j.headline.slice(0,60):'요약 없음';
+      var ul=$('items');ul.textContent='';
+      var list=Array.isArray(j.items)?j.items.slice(0,3):[];
+      list.forEach(function(it){
+        if(!it)return;
+        var l=String(it.label==null?'':it.label).slice(0,14),v=String(it.value==null?'':it.value).slice(0,26);
+        if(!l||!v)return;
+        var li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('b');
+        s.textContent=l;b.textContent=v;li.appendChild(s);li.appendChild(b);ul.appendChild(li);
+      });
+      var t=fmt(j.updated_at);
+      $('stamp').textContent=t?'기준 '+t:'기준 시각 없음';
+    })
+    .catch(function(){
+      w.stop();
+      $('headline').textContent='확인 안 됨';
+      $('items').textContent='';
+      $('stamp').textContent='불러오기 실패';
+    });
+}
+var busy=false;
+function refresh(){
+  if(busy)return;busy=true;
+  var btn=$('reload');
+  btn.disabled=true;btn.textContent='확인 중…';
+  tick();net();
+  PING.forEach(function(p){mark(p[0],false,'…');});
+  var jobs=PING.map(function(p){return ping(p[0],p[1]);});
+  jobs.push(summary());
+  Promise.all(jobs).then(function(){
+    busy=false;btn.disabled=false;btn.textContent='새로고침';
+  });
+}
+$('reload').addEventListener('click',refresh);
+addEventListener('online',function(){net();refresh();});
+addEventListener('offline',net);
+tick();net();refresh();
+setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>

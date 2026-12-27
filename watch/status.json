@@ -1,0 +1,10 @@
+{
+  "schema": "portal.watch.status/v1",
+  "updated_at": "2026-12-27T23:55:00+09:00",
+  "headline": "대기 2 · 오늘 1 · 콘텐츠 3",
+  "items": [
+    { "label": "비서실", "value": "대기 오더 2건" },
+    { "label": "콘텐츠", "value": "대기 3건" },
+    { "label": "다음 일정", "value": "아침 브리핑 09:00" }
+  ]
+}
