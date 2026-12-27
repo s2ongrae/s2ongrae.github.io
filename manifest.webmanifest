@@ -26,6 +26,15 @@
     }
   ],
   "shortcuts": [
-    { "name": "현황판", "short_name": "현황판", "url": "./board/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "포털", "short_name": "포털", "description": "캘린더·할 일·메모 포털", "url": "./",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "비서실", "short_name": "비서실", "description": "AI 비서 회의실", "url": "./room/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "콘텐츠", "short_name": "콘텐츠", "description": "콘텐츠 허브", "url": "./content-hub/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "스토어", "short_name": "스토어", "description": "묘한살림 스토어", "url": "./smartstore/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "가계부", "short_name": "가계부", "description": "가계부 — 외부 앱(데이터·인증 분리)", "url": "https://gaegyebu.s2ongrae.workers.dev/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
