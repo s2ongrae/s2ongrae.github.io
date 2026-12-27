@@ -10,73 +10,113 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;background:#000;color:#fff}
-body{font:16px/1.35 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
-main{max-width:460px;margin:0 auto;padding:28px 22px 34px}
-.blk+.blk{margin-top:16px}
-.clock{text-align:center}
-.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #2c3444;border-radius:999px;font-size:15px;font-weight:700;color:#b8f36e}
-.badge.off{color:#8b95a7;border-color:#2a2f3a}
-.badge i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
-.badge.off i{background:#6b7280;box-shadow:none}
-.time{font-size:46px;font-weight:800;line-height:1.05;margin:2px 0 0;font-variant-numeric:tabular-nums}
-.sub{font-size:15px;color:#9aa4b5;margin:2px 0 0}
-h2{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:700;color:#9aa4b5;margin:0 0 8px;letter-spacing:.3px}
-h2 small{font-size:13px;font-weight:500;color:#7d8797}
-.tabs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.tabs a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:14px;background:#10141c;color:#fff;text-decoration:none;font-size:17px;font-weight:700}
-.tabs a:active{background:#1b2230}
-.tabs i{flex:0 0 11px;width:11px;height:11px;border-radius:50%;background:#4b5563}
-.tabs i.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
-.tabs i.ext{background:transparent;border:2px solid #6b7280}
-.tag{margin-left:auto;font-size:13px;font-weight:500;color:#8b95a7}
-.sum{background:#0c0f16;border:1px solid #1d2330;border-radius:18px;padding:14px 16px 16px}
-.headline{font-size:20px;font-weight:800;line-height:1.3;margin:0 0 8px}
-.items{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
-.items li{display:flex;justify-content:space-between;gap:10px;font-size:16px}
-.items span{color:#8b95a7}
-.items b{font-weight:700;text-align:right}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:28px;background:#b8f36e;color:#0a0d06;font-family:inherit;font-size:18px;font-weight:800;cursor:pointer}
-.btn:active{opacity:.8}
-.btn[disabled]{opacity:.55}
-.quick{display:flex;flex-direction:column;gap:8px}
-.quick a{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:28px;background:#1a2233;color:#fff;text-decoration:none;font-size:18px;font-weight:800}
-.quick a:active{background:#263149}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#000;color:#fff;overflow:hidden}
+body{font:15px/1.3 'SamsungOne','Roboto','Noto Sans KR','Noto Sans CJK KR','Liberation Sans',system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif}
+.pager{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;scroll-behavior:smooth;overscroll-behavior:contain;scrollbar-width:none}
+.pager::-webkit-scrollbar{display:none}
+.page{position:relative;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;overflow:hidden;padding:20px 24px;scroll-snap-align:start;scroll-snap-stop:always}
+.top{display:flex;align-items:center;justify-content:center;gap:7px;min-height:16px;font-size:12px;font-weight:600;color:#8B95A7;letter-spacing:.2px}
+.net{display:inline-flex;align-items:center;gap:4px}
+.net i{width:6px;height:6px;border-radius:50%;background:#22C55E;box-shadow:0 0 7px rgba(34,197,94,.85)}
+.net.off i{background:#6B7280;box-shadow:none}
+.net.off{color:#6B7280}
+.clock{display:flex;align-items:center;justify-content:center;gap:6px;height:50px;margin-top:6px}
+#time{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:#FFFFFF}
+.pi{width:24px;height:24px;flex:0 0 24px;align-self:flex-start;margin-top:1px;filter:drop-shadow(0 0 6px rgba(34,197,94,.5))}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:342px;margin-top:24px}
+@media(min-height:400px){.clock{margin-top:16px}.grid{margin-top:28px}.kpi{margin-top:62px}}
+@media(min-height:440px){.clock{margin-top:26px}.grid{margin-top:34px}.kpi{margin-top:78px}}
+.tile{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:72px;border-radius:22px;background:#181C22;color:#F3F5F8;text-decoration:none;font-size:15px;font-weight:700;letter-spacing:-.1px;transition:background .12s,transform .08s}
+.tile:active{background:#222832;transform:scale(.95)}
+.tile svg{width:20px;height:20px;flex:0 0 20px}
+.t1 svg{color:#7DD3FC}.t2 svg{color:#FDA4AF}.t3 svg{color:#FDE68A}.t4 svg{color:#C4B5FD}
+.dot{position:absolute;top:11px;right:11px;width:8px;height:8px;border-radius:50%;background:#6B7280}
+.dot.on{background:#22C55E;box-shadow:0 0 8px rgba(34,197,94,.85)}
+.dot.wait{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dots{display:flex;gap:6px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#333A46}
+.dots i.on{background:#E5E7EB}
+.p1 .dots{margin-top:auto;padding-top:10px}
+.p2 .dots{margin-top:12px}
+.top2{display:flex;align-items:baseline;justify-content:center;gap:6px;min-height:16px}
+.top2 b{font-size:15px;font-weight:700;color:#E5E7EB}
+.top2 small{font-size:11px;font-weight:500;color:#8B95A7}
+.kpi{display:flex;gap:8px;width:100%;max-width:318px;margin-top:48px}
+.k{flex:1;min-height:80px;border-radius:18px;background:#181C22;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.k span{font-size:11px;font-weight:600;color:#8B95A7}
+.k b{font-size:26px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:#FFFFFF}
+.chip{width:100%;max-width:300px;margin:12px 0 0;padding:10px 14px;border-radius:16px;background:#181C22;color:#B6C0CE;font-size:12.5px;font-weight:500;line-height:1.4;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.act{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:88px;height:46px;padding:0 12px;border-radius:23px;background:#181C22;color:#EDF0F4;text-decoration:none;font-size:13px;font-weight:700;transition:background .12s,transform .08s}
+.pill:active{background:#222832;transform:scale(.95)}
+.pill svg{width:12px;height:12px;color:#A9B2C0}
+.refresh{width:60px;height:60px;flex:0 0 60px;padding:0;border:0;border-radius:50%;background:#181C22;color:#22C55E;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s,transform .08s}
+.refresh:active{background:#222832;transform:scale(.95)}
+.refresh svg{width:26px;height:26px}
+.refresh.spin svg{animation:spin .8s linear infinite}
+.refresh[disabled]{opacity:.6}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<main>
-  <header class="blk clock">
-    <div class="badge" id="net" aria-live="polite"><i></i><span id="net-t">온라인</span></div>
-    <p class="time" id="time">--:--</p>
-    <p class="sub" id="date">KST</p>
-  </header>
-
-  <section class="blk" aria-labelledby="h-st">
-    <h2 id="h-st">상태 <small>탭 눌러 열기</small></h2>
-    <ul class="tabs">
-      <li><a href="/"><i data-k="portal"></i>포털<span class="tag" data-s="portal">…</span></a></li>
-      <li><a href="/room/"><i data-k="room"></i>비서실<span class="tag" data-s="room">…</span></a></li>
-      <li><a href="/smartstore/"><i data-k="store"></i>스토어<span class="tag" data-s="store">…</span></a></li>
-      <li><a href="/content-hub/"><i data-k="content"></i>콘텐츠<span class="tag" data-s="content">…</span></a></li>
-      <li><a href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer"><i class="ext"></i>가계부<span class="tag">외부 ↗</span></a></li>
-    </ul>
+<div class="pager" id="pager">
+  <section class="page p1" aria-label="메인 대시보드">
+    <div class="top">
+      <span id="date">--.-- --</span>
+      <span class="net" id="net" aria-live="polite"><i></i><span id="net-t">온라인</span></span>
+    </div>
+    <div class="clock">
+      <span id="time">--:--</span>
+      <svg class="pi" viewBox="0 0 24 24" role="img" aria-label="피원">
+        <circle cx="12" cy="12" r="12" fill="#22C55E"/>
+        <path d="M7.2 7h9.6v4.4H7.2v5h9.6" fill="none" stroke="#062E18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <nav class="grid" aria-label="바로가기">
+      <a class="tile t1" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-5.5h4V21"/></svg>
+        <span>포털</span><i class="dot" data-k="portal"></i><span class="sr" data-s="portal">…</span>
+      </a>
+      <a class="tile t2" href="/room/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 21l1.9-5.3A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>
+        <span>비서실</span><i class="dot" data-k="room"></i><span class="sr" data-s="room">…</span>
+      </a>
+      <a class="tile t3" href="/smartstore/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+        <span>스토어</span><i class="dot" data-k="store"></i><span class="sr" data-s="store">…</span>
+      </a>
+      <a class="tile t4" href="/content-hub/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9z"/></svg>
+        <span>콘텐츠</span><i class="dot" data-k="content"></i><span class="sr" data-s="content">…</span>
+      </a>
+    </nav>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i></i></div>
   </section>
 
-  <section class="blk sum" aria-labelledby="h-sum">
-    <h2 id="h-sum">오늘 <small id="stamp">불러오는 중</small></h2>
-    <p class="headline" id="headline">…</p>
-    <ul class="items" id="items"></ul>
-    <button class="btn" id="reload" type="button">새로고침</button>
+  <section class="page p2" aria-label="오늘 요약">
+    <div class="top2"><b>오늘 요약</b><small id="stamp">불러오는 중</small></div>
+    <div class="kpi" aria-label="핵심 숫자">
+      <div class="k"><span>대기</span><b id="k-wait">–</b></div>
+      <div class="k"><span>오늘</span><b id="k-today">–</b></div>
+      <div class="k"><span>콘텐츠</span><b id="k-content">–</b></div>
+    </div>
+    <p class="chip" id="headline">…</p>
+    <div class="act">
+      <a class="pill" href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer">
+        <span>가계부</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <button class="refresh" id="reload" type="button" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5V9h-5.5"/></svg>
+      </button>
+      <a class="pill" href="/board/"><span>레이 보드</span></a>
+    </div>
+    <div class="dots" aria-hidden="true"><i></i><i class="on"></i></div>
   </section>
-
-  <nav class="blk quick" aria-label="빠른 이동">
-    <a href="/">포털 열기</a>
-    <a href="/room/">비서실 열기</a>
-    <a href="/board/">레이 보드</a>
-  </nav>
-</main>
+</div>
 <noscript>자바스크립트를 켜 주세요.</noscript>
 <script>
 (function(){
@@ -84,21 +124,24 @@ h2 small{font-size:13px;font-weight:500;color:#7d8797}
 function $(id){return document.getElementById(id);}
 var DAY=['일','월','화','수','목','금','토'];
 var PING=[['portal','/'],['room','/room/'],['store','/smartstore/'],['content','/content-hub/']];
+var KPI=[['k-wait','대기'],['k-today','오늘'],['k-content','콘텐츠']];
 function pad(n){return n<10?'0'+n:''+n;}
 function kst(){return new Date(Date.now()+32400000);}
 function tick(){
   var d=kst();
   $('time').textContent=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes());
-  $('date').textContent=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+DAY[d.getUTCDay()]+') · KST';
+  $('date').textContent=(d.getUTCMonth()+1)+'.'+pad(d.getUTCDate())+' '+DAY[d.getUTCDay()];
 }
 function net(){
-  var on=navigator.onLine!==false,b=$('net');
-  b.className='badge'+(on?'':' off');
+  var on=navigator.onLine!==false;
+  $('net').className='net'+(on?'':' off');
   $('net-t').textContent=on?'온라인':'오프라인';
 }
-function mark(k,ok,txt){
-  document.querySelector('i[data-k="'+k+'"]').className=ok?'on':'';
-  document.querySelector('[data-s="'+k+'"]').textContent=txt;
+function mark(k,state){
+  var d=document.querySelector('.dot[data-k="'+k+'"]');
+  if(d)d.className='dot'+(state===true?' on':state===null?' wait':'');
+  var s=document.querySelector('[data-s="'+k+'"]');
+  if(s)s.textContent=state===true?'정상':state===false?'확인 안 됨':'…';
 }
 function timer(ms){
   if(typeof AbortController!=='function')return{signal:undefined,stop:function(){}};
@@ -108,14 +151,33 @@ function timer(ms){
 function ping(k,url){
   var w=timer(4500);
   return fetch(url,{method:'HEAD',cache:'no-store',signal:w.signal})
-    .then(function(r){w.stop();mark(k,r.ok,r.ok?'정상':'확인 안 됨');})
-    .catch(function(){w.stop();mark(k,false,'확인 안 됨');});
+    .then(function(r){w.stop();mark(k,r.ok);})
+    .catch(function(){w.stop();mark(k,false);});
 }
 function fmt(iso){
   var d=new Date(iso);
   if(isNaN(d.getTime()))return '';
   var k=new Date(d.getTime()+32400000);
   return pad(k.getUTCHours())+':'+pad(k.getUTCMinutes());
+}
+function num(text,key){
+  var m=String(text||'').match(new RegExp(key+'[^0-9]{0,6}(\\d+)'));
+  return m?m[1]:null;
+}
+function firstNum(s){var m=String(s||'').match(/(\d+)/);return m?m[1]:null;}
+function kpis(j){
+  var head=typeof j.headline==='string'?j.headline:'';
+  var items=Array.isArray(j.items)?j.items:[];
+  KPI.forEach(function(p){
+    var v=num(head,p[1]);
+    if(v===null)items.forEach(function(it){
+      if(v!==null||!it)return;
+      var lab=String(it.label==null?'':it.label),val=String(it.value==null?'':it.value);
+      if(lab===p[1])v=firstNum(val);
+      else if(val.indexOf(p[1])>=0)v=num(val,p[1]);
+    });
+    $(p[0]).textContent=v===null?'–':v;
+  });
 }
 function summary(){
   var w=timer(5000);
@@ -124,22 +186,14 @@ function summary(){
     .then(function(j){
       w.stop();
       $('headline').textContent=(typeof j.headline==='string'&&j.headline.trim())?j.headline.slice(0,60):'요약 없음';
-      var ul=$('items');ul.textContent='';
-      var list=Array.isArray(j.items)?j.items.slice(0,3):[];
-      list.forEach(function(it){
-        if(!it)return;
-        var l=String(it.label==null?'':it.label).slice(0,14),v=String(it.value==null?'':it.value).slice(0,26);
-        if(!l||!v)return;
-        var li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('b');
-        s.textContent=l;b.textContent=v;li.appendChild(s);li.appendChild(b);ul.appendChild(li);
-      });
+      kpis(j);
       var t=fmt(j.updated_at);
-      $('stamp').textContent=t?'기준 '+t:'기준 시각 없음';
+      $('stamp').textContent=t?'기준 '+t:'기준 없음';
     })
     .catch(function(){
       w.stop();
       $('headline').textContent='확인 안 됨';
-      $('items').textContent='';
+      KPI.forEach(function(p){$(p[0]).textContent='–';});
       $('stamp').textContent='불러오기 실패';
     });
 }
@@ -147,13 +201,14 @@ var busy=false;
 function refresh(){
   if(busy)return;busy=true;
   var btn=$('reload');
-  btn.disabled=true;btn.textContent='확인 중…';
+  btn.disabled=true;btn.className='refresh spin';
   tick();net();
-  PING.forEach(function(p){mark(p[0],false,'…');});
+  PING.forEach(function(p){mark(p[0],null);});
+  KPI.forEach(function(p){$(p[0]).textContent='…';});
   var jobs=PING.map(function(p){return ping(p[0],p[1]);});
   jobs.push(summary());
   Promise.all(jobs).then(function(){
-    busy=false;btn.disabled=false;btn.textContent='새로고침';
+    busy=false;btn.disabled=false;btn.className='refresh';
   });
 }
 $('reload').addEventListener('click',refresh);
