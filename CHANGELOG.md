@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-27 · [#23](https://github.com/s2ongrae/s2ongrae.github.io/pull/23) docs(편대): 안티(gemini_agent)·제미니(gemini2) 키↔표시명 매핑표 추가·거꾸로 적힌 문구 정리 — geminiagent(안티)·gemini2(제미니) 키↔표시명 매핑표를 규칙 문서에 넣고 거꾸로 적힌 문구·테스트 설명을 바로잡음 (키·라우팅 값은 그대로)
 - 2026-12-27 · [#22](https://github.com/s2ongrae/s2ongrae.github.io/pull/22) fix(shell): 셸을 모든 폭에서 상단 고정 49px 밴드로 통일 — 고정 헤더·입력바·하단 메뉴 겹침 수정 — 5탭 셸을 모든 폭에서 상단 고정 49px 밴드로 통일 — 페이지 고정 헤더·입력바·하단 메뉴 겹침 수정
 - 2026-12-27 · [#21](https://github.com/s2ongrae/s2ongrae.github.io/pull/21) feat(shell): 포털·비서실·스토어에 통합 5탭 셸 연결, docs/ 공개 차단(_config.yml) — 포털·비서실·스토어에 통합 5탭 셸 2줄 연결 + config.yml 로 docs/ 공개 서빙 차단
 - 2026-12-27 · [#18](https://github.com/s2ongrae/s2ongrae.github.io/pull/18) feat(shell): 통합 5탭 셸 프로토타입·PWA 5단축어·정적 셸 SW·위젯 스냅샷 스키마 (#1gcy) — 통합 5탭 셸 프로토타입(shell/ · CSS+JS 3,903B)과 루트 PWA 5단축어 · 정적 셸 전용 Service Worker · 위젯 요약 스냅샷 스키마를 추가합니다(포털 오더 Q-20261227-201…
