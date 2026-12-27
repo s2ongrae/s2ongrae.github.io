@@ -60,6 +60,9 @@
     return { groups: rows, due, total: flat.length, done: flat.filter((x) => x.on).length, next: rows.find((g) => g.state === 'LATER') || null };
   }
 
+  /** 클로드에게 그대로 붙여 넣는 부탁 */
+  const askText = (it) => `스마트스토어 할 일 "${it.title}"을 docs/REOPEN_RUNBOOK.md 에 적힌 대로 해 줘. 스토어에 쓰는 일은 하기 전에 먼저 물어보고, 끝나면 결과를 쉬운 말로 알려 줘.`;
+
   function reopenView(rows, marks, opts) {
     const o = opts || {};
     const all = list(rows).map((r) => { const left = r.steps.filter((s) => !isOn(marks, s.id)).length; return Object.assign({}, r, { left }); });
@@ -113,5 +116,5 @@
     return { wave, total: wave.reduce((a, w) => a + w.n, 0), adReady: wave.filter((w) => w.stage !== 'COLLECT').length };
   }
 
-  return { ANSWER_MAX, valueOf, isOn, setMark, parseMarks, mergeMarks, sameMarks, todoView, reopenView, itemsView, itemView, marketAge, answersText, answerCount, specText, reviewView };
+  return { ANSWER_MAX, valueOf, isOn, setMark, parseMarks, mergeMarks, sameMarks, todoView, askText, reopenView, itemsView, itemView, marketAge, answersText, answerCount, specText, reviewView };
 }));

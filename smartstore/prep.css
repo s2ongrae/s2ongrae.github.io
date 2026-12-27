@@ -77,3 +77,14 @@ details.grp>summary::before,details.rp>summary::before{content:none}
   #todoCard>.prep-go{grid-column:2;grid-row:2/6;grid-template-columns:1fr;margin-top:0}
 }
 @media (min-width:1180px){.nis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* 홈 — 할 일 하나를 크게, 나머지는 접는다 */
+#todoCard .track{margin:2px 0 6px}
+.now .ck-b{font-size:18px;line-height:1.4}
+.now .ck p{font-size:15px}
+.rest>summary,.cmd>summary,#homeMore>summary{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.cmd{margin-left:32px}
+.cmd>summary{font-size:13px;font-weight:400}
+.cmd code{margin:4px 0 6px}
+#homeMore>summary{padding:0 4px}
+.hm{display:grid;gap:12px}
