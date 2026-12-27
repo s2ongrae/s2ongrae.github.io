@@ -19,6 +19,7 @@
 | 사전진단툴 `prediag/` | `docs/rules/prediag.md` |
 | 매니페스트·아이콘·앱 설치 | `docs/rules/pwa.md` |
 | 통합 5탭 셸·PWA 단축어·위젯 스냅샷(`shell/`·`sw.js`) | `docs/rules/shell.md` |
+| 갤럭시 워치 대시보드(`watch/`) | `docs/rules/watch.md` |
 | 어사이드 버튼(집 노트북 자동화) | `docs/rules/aside.md` |
 | 가짜 서버·시험 추가 | `docs/rules/testing.md` |
 
