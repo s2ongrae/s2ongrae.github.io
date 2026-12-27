@@ -64,6 +64,81 @@ const nf = portalDir.files.find(f => f.name === '포털_현황판_할일.json'),
 nf.content = '{깨짐'; ok(post({ action: 'board_note', key: K, id: 'shop', base: '', next: [], blocked: [] }).ok !== true && nf.content === '{깨짐', '할 일 파일을 못 읽으면 빈 값으로 덮어쓰지 않는다'); nf.content = keepNote;
 r = post({ action: 'board_get', key: K });
 
+console.log('B5) 끝난 일·소식·아이디어');
+{
+  const b5 = board();
+  Object.assign(b5.projects[0], { done: [{ n: 7, title: 'feat(x): 합친 일', url: 'https://github.com/o/r/pull/7', at: at(-100), secret: 'NOPE' }], done_week: 1 });
+  b5.projects[0].prs = [{ n: 1, title: 'a', url: 'https://github.com/o/r/pull/1', at: at(-9), draft: true }, { n: 2, title: 'b', url: '', at: at(-9), draft: false }, { n: 3, title: 'c', url: '', at: at(-9) }];
+  post({ action: 'board_push', key: nk, board: b5 });
+  let g = post({ action: 'board_get', key: K });
+  const p0 = g.board.projects[0];
+  ok(p0.done.length === 1 && p0.done[0].n === 7 && p0.done_week === 1 && !/NOPE/.test(JSON.stringify(g)), '합쳐진 PR 을 저장한다(아는 칸만)');
+  ok(p0.prs.map(x => x.draft).join() === 'true,false,' && p0.prs[2].draft === null, '작업 중·병합 기다림을 구분하고, 모르면 null');
+
+  // 끝낸 시각
+  let n1 = post({ action: 'board_note', key: K, id: 'plannermate', base: g.notes.plannermate.at, next: [{ t: '끝낸 일', done: true }, { t: '남은 일' }], blocked: [] }).note;
+  ok(n1.next[0].t === '남은 일' && n1.next[1].done_at, '남은 일이 앞, 끝난 일에는 끝낸 시각');
+  S.tick(5000);
+  const n2 = post({ action: 'board_note', key: K, id: 'plannermate', base: n1.at, next: n1.next.concat([{ t: '새 일' }]), blocked: [] }).note;
+  ok(n2.next.find(x => x.done).done_at === n1.next[1].done_at, '다시 저장해도 끝낸 시각은 그대로');
+  S.tick(5000);
+  const many = post({ action: 'board_note', key: K, id: 'plannermate', base: n2.at, next: n2.next.filter(x => x.done).concat(Array.from({ length: 30 }, (_, i) => ({ t: '일' + i }))), blocked: [] }).note;
+  ok(many.next.filter(x => !x.done).length === 30 && many.next.filter(x => x.done).length === 1, '끝난 일이 남은 일 자리를 밀어내지 않는다');
+
+  // 비서 소식
+  ok(post({ action: 'board_share', key: nk, project: 'shop', text: 'x' }).code === 'scope' && post({ action: 'board_share', project: 'shop', text: 'x' }).error === 'unauthorized', '수집기 열쇠·열쇠 없이는 소식을 못 남긴다');
+  let s1 = post({ action: 'board_share', key: other, source: 'portal', project: '플래너북 상세', kind: 'done', text: ' 후기\n정리 010-1234-5678 ', url: 'javascript:1' });
+  ok(s1.ok && s1.project === 'plannermate' && s1.item.by === 'keyring' && s1.item.who === '키링', '비서가 이름으로 프로젝트를 짚고, 작성자는 열쇠가 정한다');
+  ok(s1.item.t === '후기 정리 [REDACTED]' && !s1.item.url, '전화번호는 가리고 이상한 링크는 버린다');
+  ok(post({ action: 'board_share', key: other, project: 'plannermate', kind: 'done', text: '후기 정리 010-1234-5678' }).duplicate === true, '같은 글은 두 번 쌓지 않는다');
+  ok(['없는것', '__proto__', '', undefined].every(x => post({ action: 'board_share', key: other, project: x, text: 'a' }).code === 'bad_request') && post({ action: 'board_share', key: other, project: 'shop', kind: 'constructor', text: 'a' }).code === 'bad_request', '모르는 프로젝트·종류는 거절');
+  ok(post({ action: 'board_news_act', key: other, project: 'shop', id: 'x', to: 'drop' }).code === 'scope' && post({ action: 'board_note', key: other, id: 'shop', next: [], blocked: [] }).code === 'scope' && post({ action: 'board_get', key: other }).code === 'scope', '비서는 할 일 고치기·지우기·현황판 전체 읽기는 못 한다');
+  ok(['board_projects', 'board_share', 'board_news_act'].every(a => T.SESSION_SCOPE[a] === 'owner'), '로그인 세션은 관리자만');
+
+  // 아이디어 → 할 일
+  const idea = post({ action: 'board_share', key: K, project: 'plannermate', kind: 'idea', text: '<b>새 기획' });
+  ok(idea.ok && idea.item.by === 'portal' && idea.item.who === '레이 님', '사람이 적으면 레이 님 이름으로');
+  ok(post({ action: 'board_news_act', key: K, project: 'plannermate', id: idea.item.id, to: 'next' }).code === 'full' && post({ action: 'board_get', key: K }).news.plannermate.some(x => x.id === idea.item.id), '할 일이 차면 옮기지 않고 아이디어를 남긴다');
+  S.tick(5000);
+  post({ action: 'board_note', key: K, id: 'plannermate', base: many.at, next: [{ t: '남은 일' }], blocked: ['막힘'] });
+  let mv = post({ action: 'board_news_act', key: K, project: 'plannermate', id: idea.item.id, to: 'next' });
+  ok(mv.ok && mv.note.next.map(x => x.t).join() === '남은 일,<b>새 기획' && mv.note.blocked[0] === '막힘' && !mv.news.some(x => x.id === idea.item.id), '아이디어를 할 일로 옮기고 나머지는 그대로');
+  ok(post({ action: 'board_news_act', key: K, project: 'plannermate', id: idea.item.id, to: 'next' }).code === 'conflict', '두 번 누르면 한 번만 옮긴다');
+
+  // 소식이 많아도 아이디어는 남는다
+  const keepIdea = post({ action: 'board_share', key: K, project: 'shop', kind: 'idea', text: '남길 아이디어' }).item.id;
+  for (let i = 0; i < 45; i++) post({ action: 'board_share', key: K, project: 'shop', kind: 'note', text: '소식 ' + i });
+  g = post({ action: 'board_get', key: K });
+  ok(g.news.shop.filter(x => x.kind === 'note').length === 40 && g.news.shop[0].t === '소식 44' && g.news.shop.some(x => x.id === keepIdea), '소식은 최근 40줄, 아이디어는 저절로 지우지 않는다');
+
+  // 사람이 고친 적 없는 프로젝트는 초안에서 이어 간다
+  const nf2 = portalDir.files.find(f => f.name === '포털_현황판_할일.json'), keep2 = nf2.content;
+  nf2.content = '{}';
+  const id3 = post({ action: 'board_share', key: K, project: 'plannermate', kind: 'idea', text: '초안 뒤에' }).item.id;
+  mv = post({ action: 'board_news_act', key: K, project: 'plannermate', id: id3, to: 'next' });
+  ok(mv.note.next[0].t === '초안 일' && mv.note.next.some(x => x.t === '초안 뒤에'), '초안만 있던 프로젝트로 옮겨도 초안이 사라지지 않는다');
+  nf2.content = keep2;
+
+  // 비서가 읽는 현황
+  const bp = post({ action: 'board_projects', key: other });
+  ok(bp.ok && bp.projects[0].merged[0].n === 7 && bp.projects[0].news.length === 1 && bp.projects[1].merged === undefined && !/Claude Max|disk_free|"users"/.test(JSON.stringify(bp)), '비서는 프로젝트 현황만 읽는다(한도·사용자·노트북 제외)');
+  ok(post({ action: 'board_projects', key: nk }).code === 'scope', '수집기 열쇠로는 못 읽는다');
+
+  // 보고자료 → 소식 자동
+  S.addFolder(S.run('REPORT_FOLDER_DEFAULT'), 'AI비서실_보고자료');
+  let rp = post({ action: 'report_upload', key: other, title: '플래너북 후기 조사', content: '내용' });
+  g = post({ action: 'board_get', key: K });
+  ok(rp.ok && rp.board_project === 'plannermate' && /^보고서: .*플래너북 후기 조사/.test(g.news.plannermate[0].t) && g.news.plannermate[0].by === 'keyring', '보고자료를 올리면 그 프로젝트 소식에 남는다');
+  rp = post({ action: 'report_upload', key: other, title: '점심 추천', content: '내용' });
+  ok(rp.ok && !rp.board_project, '어느 프로젝트인지 모르면 짐작하지 않는다');
+  const wf = portalDir.files.find(f => f.name === '포털_현황판_소식.json'), keepN = wf.content;
+  wf.content = '{깨짐';
+  ok(post({ action: 'report_upload', key: other, title: '플래너북 둘째', content: '내용' }).ok === true && post({ action: 'board_share', key: K, project: 'shop', text: 'a' }).ok !== true && wf.content === '{깨짐', '소식 파일이 깨져도 보고서는 올라가고, 파일을 덮지 않는다');
+  wf.content = keepN;
+  post({ action: 'board_push', key: nk, board: board() });
+}
+r = post({ action: 'board_get', key: K });
+
 console.log('B3) 직접 적는 한도');
 ok(post({ action: 'board_manual', key: nk, id: 'flow_credits', value: 1 }).code === 'scope' && T.SESSION_SCOPE.board_manual === 'owner', '직접 적기는 사람만');
 ok(post({ action: 'board_manual', key: K, id: 'flow_credits', value: 640 }).manual.flow_credits.value === 640 && post({ action: 'board_get', key: K }).manual.flow_credits.value === 640, '적은 숫자와 시각을 저장한다');
@@ -111,6 +186,24 @@ ok(V.errKind({ code: 'trial_limited' }) === 'auth' && V.errKind({ error: '알 �
 
 h = V.view(Object.assign({}, good, { notes: { shop: { next: [{ t: '<i>고친 일', done: true }], blocked: [], at: 'x' } } }), NOW);
 ok(/초안 일/.test(h) && /클로드 초안/.test(h) && /&lt;i&gt;고친 일/.test(h) && !/막힌 일/.test(h) && h.indexOf('<b>x') < 0, '고친 할 일이 초안보다 먼저, 글은 이스케이프');
+{
+  const g5 = JSON.parse(JSON.stringify(good)), P0 = g5.board.projects[0];
+  ok(/합쳐진 작업은 확인 안 됨/.test(V.view(good, NOW)), '예전 수집기가 보낸 값이면 끝난 작업은 확인 안 됨');
+  P0.done = []; P0.prs = [];
+  ok(/최근 30일에 끝난 일이 없어요/.test(V.view(g5, NOW)), '끝난 일이 정말 없으면 없다고 한다');
+  P0.done = [1, 2, 3].map(i => ({ n: i, title: 'feat(x): 합친 <u>일' + i, url: 'https://github.com/o/r/pull/' + i, at: at(-60 * i) })); P0.done_week = 3;
+  P0.prs = [{ n: 9, title: 'docs: 쓰는 글', url: '', at: at(-1), draft: true }, { n: 8, title: '다 된 일', url: '', at: at(-1), draft: false }]; P0.pr_count = 2;
+  g5.notes = { plannermate: { next: [{ t: '남은 일', done: false }, { t: '체크한 일', done: true, done_at: at(-1) }], blocked: [], at: 'x' } };
+  g5.news = { plannermate: [{ id: 'a1', kind: 'blocked', t: '<i>소식', by: 'pi1', who: '피원', at: at(-5) }, { id: 'a2', kind: 'idea', t: '새 생각', by: 'portal', who: '레이 님', at: at(-20000) }] };
+  const h5 = V.view(g5, NOW), card = h5.split('data-id="plannermate"')[1].split('</article>')[0];
+  const doneTop = card.split('끝난 일 · 최근 7일 3건')[1].split('<details')[0];
+  ok(/체크한 일/.test(doneTop) && /합친 &lt;u&gt;일1/.test(doneTop) && !/일3/.test(doneTop) && /끝난 일 1개 더 보기/.test(card), '끝난 일은 최근 3개만 바로, 나머지는 접는다');
+  ok(card.split('다음 할 일')[1].split('끝난 일')[0].indexOf('체크한 일') < 0, '체크한 일은 할 일에서 끝난 일로 옮겨 보인다');
+  ok(/작업 중/.test(card) && /병합 기다림/.test(card) && !/feat\(x\)|docs:/.test(card), '하는 중 구분 · 개발자용 앞머리는 뗀다');
+  ok(/최근 소식/.test(h5) && /&lt;i&gt;소식/.test(h5) && h5.split('<h2>최근 소식')[1].split('</section>')[0].indexOf('새 생각') < 0, '최근 소식에는 7일 안의 것만, 이스케이프');
+  ok(/data-n="a2"/.test(card) && /할 일로/.test(card), '아이디어를 할 일로 옮기는 단추');
+  ok(/data-act="add-save"/.test(V.view(g5, NOW, '', '', 'plannermate')) && !/data-act="add-save"/.test(h5), '적기를 누른 카드만 입력칸');
+}
 h = V.view(good, NOW, 'plannermate');
 ok(/<textarea data-f="next"[^>]*>초안 일<\/textarea>/.test(h) && (h.match(/<textarea/g) || []).length === 2, '고치기를 누른 카드만 입력칸');
 
