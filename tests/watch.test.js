@@ -1,7 +1,8 @@
-// 갤럭시 워치 전용 대시보드(/watch/) 시험 — 2026-12-27
-//  · 초경량(8KB 이하)·외부 요청 0·noindex·원형 안전 여백·큰 터치(52px+)
-//  · 5탭 상태 핑(같은 origin 4곳 HEAD, 가계부는 외부 링크만 — fetch 금지)
-//  · watch/status.json 비민감 스키마(updated_at·headline·items ≤3)
+// 갤럭시 워치 전용 대시보드(/watch/) 시험 — 2026-12-27 · 2026-12-28 v2 타일 리디자인
+//  · 초경량(15KB 이하)·외부 요청 0·noindex·원형 안전 여백(padding:20px 24px)·큰 터치(72px 타일)
+//  · scroll-snap 2페이지(메인 타일 그리드 / 오늘 요약·빠른 실행)·AMOLED #000·카드 #181C22·에메랄드 #22C55E
+//  · 같은 origin 4탭 상태 핑(HEAD, 가계부는 외부 링크만 — fetch 금지)
+//  · watch/status.json 비민감 스키마(updated_at·headline·items ≤3) + KPI 파싱(대기/오늘/콘텐츠)
 //  · watch/manifest.webmanifest(피원 워치 · /watch/ · standalone · #000000)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -11,13 +12,13 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ❌', m); } };
 const headOf = (html) => (html.match(/<head>([\s\S]*?)<\/head>/i) || [, ''])[1];
 
-console.log('A) 파일·예산 — 초경량 한 장, 외부 CDN·폰트 0');
+console.log('A) 파일·예산 — 초경량 한 장, 외부 CDN·폰트 0 (15KB 이하)');
 let html = '', css = '', js = '';
 {
   for (const f of ['watch/index.html', 'watch/status.json', 'watch/manifest.webmanifest', 'docs/rules/watch.md']) ok(exists(f), `${f} 있음`);
   html = exists('watch/index.html') ? read('watch/index.html') : '';
   const bytes = Buffer.byteLength(html);
-  ok(bytes > 0 && bytes <= 8192, `watch/index.html ${bytes}B (8KB 이하)`);
+  ok(bytes > 0 && bytes <= 15360, `watch/index.html ${bytes}B (15KB 이하)`);
   const head = headOf(html);
   ok(/<html\s+lang="ko">/.test(html), 'lang="ko"');
   ok(/<meta[^>]+name="robots"[^>]+content="noindex, nofollow"/.test(head), 'robots noindex, nofollow');
@@ -40,46 +41,77 @@ let html = '', css = '', js = '';
   ok(syntaxOk, '인라인 스크립트 문법이 맞다');
 }
 
-console.log('B) Wear OS 원형 화면 — AMOLED 검정·안전 여백·큰 글씨·큰 터치');
+console.log('B) Wear OS 원형 v2 — scroll-snap 2페이지·AMOLED·안전 여백·큰 타일·시계·인디케이터');
 {
   ok(/background:#000/.test(css) && /color:#fff/.test(css), 'AMOLED 배경 #000 · 흰 글씨');
-  ok(/padding:28px 22px/.test(css), '원형 베젤 안전 여백 padding:28px 22px');
-  const sizes = [...css.matchAll(/font-size:\s*(\d+)px/g)].map(m => Number(m[1]));
-  ok(sizes.length > 0 && sizes.filter(s => s >= 15).length >= 6, '큰 글씨(15~22px+) 여러 곳');
-  ok(/min-height:56px/.test(css) && /border-radius:28px/.test(css), '큰 필 버튼(높이 56px ≥ 52px)');
-  ok(/\.tabs a\{[^}]*min-height:44px/.test(css), '5탭 줄 터치 높이 44px');
-  ok(/id="time"/.test(html) && /id="net"/.test(html) && /id="date"/.test(html), '시계·온라인 배지·날짜 자리');
+  ok(/padding:20px 24px/.test(css), '원형 베젤 안전 여백 padding:20px 24px');
+  ok(/scroll-snap-type:y mandatory/.test(css), '세로 scroll-snap-type:y mandatory');
+  ok(/scroll-snap-align:start/.test(css) && /scroll-snap-stop:always/.test(css), '페이지 스냅 정지');
+  ok(/height:100dvh/.test(css), '페이지 높이 100dvh(원형 화면 한 장)');
+  ok((html.match(/<section class="page /g) || []).length === 2, '2페이지(메인 대시보드 + 오늘 요약)');
+  ok(/background:#181C22/.test(css), '카드 서피스 #181C22');
+  ok(/#222832/.test(css), 'hover/active 서피스 #222832');
+  ok(/:active\{[^}]*transform:scale\(\.95\)/.test(css), ':active transform:scale(.95)');
+  ok(/grid-template-columns:repeat\(2,1fr\)/.test(css), '2×2 타일 그리드');
+  ok(/\.tile\{[^}]*min-height:72px/.test(css) && /\.tile\{[^}]*border-radius:22px/.test(css), '타일 터치 높이 72px · border-radius 22px');
+  ok(/\.tile svg\{width:20px;height:20px/.test(css), '타일 아이콘 20px');
+  ok(/#22C55E/.test(css) && /#6B7280/.test(css), '상태 도트 에메랄드 #22C55E / 회색 #6B7280');
+  ok(/#time\{[^}]*font-size:46px/.test(css) && /font-variant-numeric:tabular-nums/.test(css), '시계 46px bold · tabular-nums');
+  const sizes = [...css.matchAll(/font-size:\s*([\d.]+)px/g)].map(m => Number(m[1]));
+  ok(sizes.length > 0 && sizes.filter(s => s >= 15).length >= 4, '큰 글씨(15px+) 여러 곳');
+  ok(/class="pi"/.test(html) && /aria-label="피원"/.test(html) && /<circle[^>]+fill="#22C55E"/.test(html), '초록 ㄹ 미니 배지 inline SVG');
+  ok(/<path d="M7\.2 7h9\.6v4\.4H7\.2v5h9\.6"/.test(html), 'ㄹ 글자 path');
+  ok(/id="time"/.test(html) && /id="net"/.test(html) && /id="date"/.test(html) && /id="net-t"/.test(html), '시계·온라인 배지·날짜 자리');
   ok(/32400000/.test(js), 'KST = UTC+9 고정 계산');
   ok(/setInterval\(tick,1000\)/.test(js), '시계 1초 갱신');
   ok(/navigator\.onLine/.test(js) && /'online'/.test(js) && /'offline'/.test(js), '온라인/오프라인 점');
+  const p1 = (html.match(/<section class="page p1"[\s\S]*?<\/section>/) || [''])[0];
+  const p2 = (html.match(/<section class="page p2"[\s\S]*?<\/section>/) || [''])[0];
+  ok(/<div class="dots"[^>]*><i class="on"><\/i><i><\/i><\/div>/.test(p1), '1페이지 인디케이터 ● ○');
+  ok(/<div class="dots"[^>]*><i><\/i><i class="on"><\/i><\/div>/.test(p2), '2페이지 인디케이터 ○ ●');
+  ok(/@media\(min-height:400px\)/.test(css) && /@media\(min-height:440px\)/.test(css), '416/450px 대응 세로 여백 보정');
 }
 
-console.log('C) 5탭 상태 핑 — 같은 origin 4곳 HEAD, 가계부는 외부 링크만');
+console.log('C) 4탭 타일 — 같은 origin 4곳 HEAD 핑, 가계부는 외부 링크만');
 {
   ok(/var PING=\[\['portal','\/'\],\['room','\/room\/'\],\['store','\/smartstore\/'\],\['content','\/content-hub\/'\]\]/.test(js), 'PING 목록 = 포털·비서실·스토어·콘텐츠');
   ok(/method:'HEAD'/.test(js) && /cache:'no-store'/.test(js), 'HEAD + no-store 핑');
   ok(/AbortController/.test(js) && /abort\(\)/.test(js), '핑 타임아웃(AbortController)');
-  for (const [href, label] of [['/', '포털'], ['/room/', '비서실'], ['/smartstore/', '스토어'], ['/content-hub/', '콘텐츠']]) {
-    ok(new RegExp(`<a href="${href.replace(/\//g, '\\/')}"><i data-k="`).test(html), `${label} 탭 링크 ${href} + 상태 점`);
+  for (const [cls, href, label, k] of [
+    ['t1', '/', '포털', 'portal'],
+    ['t2', '/room/', '비서실', 'room'],
+    ['t3', '/smartstore/', '스토어', 'store'],
+    ['t4', '/content-hub/', '콘텐츠', 'content'],
+  ]) {
+    const a = html.match(new RegExp(`<a class="tile ${cls}" href="${href.replace(/\//g, '\\/')}">[\\s\\S]*?<\\/a>`));
+    ok(!!a && a[0].includes(`<span>${label}</span>`), `${label} 타일 링크 ${href}`);
+    ok(!!a && new RegExp(`<i class="dot" data-k="${k}"></i>`).test(a[0]) && new RegExp(`data-s="${k}"`).test(a[0]), `${label} 타일 상태 도트 + 읽기용 텍스트`);
+    ok(!!a && /<svg viewBox="0 0 24 24"/.test(a[0]), `${label} 타일 inline SVG 아이콘`);
   }
   ok(!/workers\.dev/.test(js), '가계부(외부 origin)는 스크립트에서 fetch 하지 않는다(CORS 오류 방지)');
-  const ext = html.match(/<a href="https:\/\/gaegyebu\.s2ongrae\.workers\.dev\/"[^>]*>/);
+  const ext = html.match(/<a[^>]*href="https:\/\/gaegyebu\.s2ongrae\.workers\.dev\/?"[^>]*>/);
   ok(!!ext && /target="_blank"/.test(ext[0]) && /rel="noopener noreferrer"/.test(ext[0]), '가계부 링크: 새 탭 + noopener noreferrer');
-  ok(/외부 ↗/.test(html), '가계부는 외부 표시');
+  ok(/가계부/.test(html), '가계부 라벨');
 }
 
-console.log('D) 오늘 요약 — watch/status.json, 새로고침, 확인 안 됨 처리');
+console.log('D) 오늘 요약 — KPI 3칸·요약 칩·원형 새로고침·확인 안 됨 처리');
 {
   ok(/fetch\('status\.json\?_='/.test(js) && /cache:'no-store'/.test(js), 'status.json 을 no-store 로 읽는다');
-  ok(/class="btn" id="reload"/.test(html) && /새로고침/.test(html), '새로고침 큰 버튼');
+  ok(/var KPI=\[\['k-wait','대기'\],\['k-today','오늘'\],\['k-content','콘텐츠'\]\]/.test(js), 'KPI 3칸 = 대기·오늘·콘텐츠');
+  for (const id of ['k-wait', 'k-today', 'k-content']) ok(new RegExp(`id="${id}">–<`).test(html), `KPI ${id} 초기값 –`);
+  ok(/new RegExp\(key\+'\[\^0-9\]\{0,6\}\(\\\\d\+\)'\)/.test(js), 'headline 숫자 파싱(대기/오늘/콘텐츠)');
+  ok(/Array\.isArray\(j\.items\)/.test(js), 'items 보조 파싱(최대 3개 스키마)');
+  ok(/id="reload"/.test(html) && /aria-label="새로고침"/.test(html) && /class="refresh"/.test(html), '원형 새로고침 버튼(id=reload · aria-label)');
+  ok(/\.refresh\{[^}]*width:60px;height:60px/.test(css) && /border-radius:50%/.test(css), '새로고침 버튼 60px 원형');
+  ok(/\.refresh\.spin svg\{animation:spin/.test(css) && /@keyframes spin/.test(css), '회전 SVG 애니메이션');
   ok(/확인 안 됨/.test(js) && /불러오기 실패/.test(js), '실패 시 지어내지 않고 "확인 안 됨"');
-  ok(/slice\(0,3\)/.test(js), 'items 최대 3개만 표시');
-  ok(/textContent=l/.test(js) && /textContent=v/.test(js), '요약 값은 textContent 로만 넣는다');
-  ok(/id="headline"/.test(html) && /id="items"/.test(html) && /id="stamp"/.test(html), 'headline·items·stamp 자리');
+  ok(/v===null\?'–':v/.test(js) && /\$\(p\[0\]\)\.textContent='–'/.test(js), 'KPI 실패 시 –');
+  ok(/textContent=l/.test(js) === false && /\$\(p\[0\]\)\.textContent=/.test(js), '요약 값은 textContent 로만 넣는다');
+  ok(/id="headline"/.test(html) && /id="stamp"/.test(html), 'headline 요약 칩·stamp 자리');
   ok(/addEventListener\('click',refresh\)/.test(js), '새로고침 버튼 → refresh()');
-  for (const [href, label] of [['/', '포털 열기'], ['/room/', '비서실 열기'], ['/board/', '레이 보드']]) {
-    ok(new RegExp(`<a href="${href.replace(/\//g, '\\/')}">${label}</a>`).test(html), `빠른 버튼 ${label} → ${href}`);
-  }
+  const board = html.match(/<a class="pill" href="\/board\/"><span>레이 보드<\/span><\/a>/);
+  ok(!!board, '빠른 버튼 레이 보드 → /board/');
+  ok(/\.pill\{[^}]*height:46px[^}]*border-radius:23px/.test(css), '가로 pill 46px 터치 높이');
 }
 
 console.log('E) watch/status.json — 비민감 스키마');
@@ -137,6 +169,7 @@ console.log('G) 문서 — 규칙·결정 기록');
   ok(/5탭|상태/.test(doc) && /가계부/.test(doc) && /CORS/.test(doc), '5탭 상태·가계부 CORS 처리 설명');
   ok(/status\.json/.test(doc) && /민감정보/.test(doc), 'status.json 스키마·민감정보 경계');
   ok(/삼성 인터넷/.test(doc), '갤럭시 워치에서 쓰는 법');
+  ok(/scroll-snap/.test(doc) && /2×2/.test(doc) && /KPI/.test(doc), 'v2 타일 리디자인 기록');
   ok(/watch\//.test(read('CLAUDE.md')), 'CLAUDE.md 문서 표에 watch/ 연결');
 }
 
