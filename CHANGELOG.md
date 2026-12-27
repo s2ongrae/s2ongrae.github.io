@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-27 · [#17](https://github.com/s2ongrae/s2ongrae.github.io/pull/17) fix(changelog): HTML 주석·'한 줄 요약:' 라벨을 요약에서 건너뛴다 — 피투(pi2) 서브에이전트 · 포털 오더 Q-20261227-172723-flct
 - 2026-12-27 · [#13](https://github.com/s2ongrae/s2ongrae.github.io/pull/13) fix(오더함): 콘텐츠 허브 AI 초안(content_draft)을 받는다 — Claude Code (노트북)
 - 2026-12-27 · [#12](https://github.com/s2ongrae/s2ongrae.github.io/pull/12) 현황판: 프로젝트별 끝난 일·하는 중 정리, 비서 소식과 아이디어 칸 추가 — 현황판 프로젝트 카드에서 하는 중·다음 할 일·끝난 일을 나눠 보고, 비서와 소식·아이디어를 한 줄씩 나눌 수 있다.
 - 2026-12-26 · [#2](https://github.com/s2ongrae/s2ongrae.github.io/pull/2) 작업 안내를 main 직접 푸시에서 PR 병합 방식으로 변경 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
