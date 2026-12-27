@@ -48,7 +48,7 @@
 - **회의실 규칙은 세 곳이 같아야 한다(2026-11-26 개정)**: 포털 회의실(`index.html`) · 서버(`apps-script/Code.gs`) · 전용 앱(`room/`). 예전에는 "room/ 안에서만 고친다"였지만, 완료 보고·스레드·히스토리 필터처럼 **규칙이 걸린 기능**은 세 곳을 같이 고친다 — 한쪽만 고치면 두 화면이 다른 말을 한다(`tests/room.test.js` N-2)절과 `portal_integration` AF·AG)절이 잡는다. 전용 앱만의 화면·스타일(매니페스트·SW·아이콘 등)은 지금처럼 `room/` 안에서 끝낸다.
 - 회의실 상단 `#fbar`(검색 `#srch` + `#fchips` + `#fcnt`)로 비서·상태(보고누락 포함)·키워드를 한 번에 거른다. 말풍선 `data-rep`(↩ 답장 → `#rep` 배너, `payload.reply_to`) · `data-th`(💬 스레드 → `#thread` 시트) · `data-go`(원문으로 이동). 인라인 `onclick` 은 쓰지 않는다(테스트).
 - 같은 큐·같은 키를 쓴다: `queue_list`(limit ≤ 20) · `usage_get` · `queue_status` · 전송은 `queue_enqueue`(`type:'claude_prompt'`, `payload.kind:'chat'`, `payload.target`). 인증은 포털과 같은 localStorage `portal_server_url`·`portal_server_key` 라서 포털에 넣은 기기면 자동 인식된다. **주소·키는 코드에 넣지 않는다.**
-- 편대 14명(피원·피투·노트북·큐·큐투·부이·뷔투·키링·뮤원·뮤투·클로드·안티·제미니·버드)과 `@전체` 멘션 칩은 `app.js` 의 `ROOM_AGENTS`·`ROOM_CHIPS` 한 곳에서만 고친다.
+- 편대 14명(피원·피투·노트북·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·버드)과 `@전체` 멘션 칩은 `app.js` 의 `ROOM_AGENTS`·`ROOM_CHIPS` 한 곳에서만 고친다.
 - 앱 안에서 승인·오더 실행은 하지 않는다(대화 전용). 승인은 포털 회의실에서.
 - `sw.js` 는 **네트워크 우선**이라 예전 화면이 남지 않는다(캐시는 오프라인 껍데기용, `room-` 접두사만 지운다).
 - 테스트: `node tests/room.test.js` (매니페스트·아이콘·SW·문법·`<ROOM_CORE>` 순수 로직 150건). `npm test` 에 포함돼 있다.

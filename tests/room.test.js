@@ -942,11 +942,11 @@ function coreTests() {
   {
     ok(Array.isArray(C.ROOM_TRACKS) && C.ROOM_TRACKS.length === 5, '역할군 5개 정의(총괄·개발·SNS·리서치·생활)');
     const groups = C.roomGroupedAgents(C.ROOM_AGENTS, C.ROOM_TRACKS);
-    ok(groups.length === 5, '모든 15명이 5개 역할군에 누락 없이 배치');
+    ok(groups.length === 5, '모든 14명이 5개 역할군에 누락 없이 배치');
     const total = groups.reduce((s, g) => s + g.agents.length, 0);
-    ok(total === C.ROOM_AGENTS.length, '그룹 합계 === 전체 편대 수(15명)');
+    ok(total === C.ROOM_AGENTS.length, '그룹 합계 === 전체 편대 수(14명)');
     const dev = groups.find(g => g.track.id === 'dev');
-    ok(dev && dev.agents.some(a => a.id === 'claude_duet') && dev.agents.some(a => a.id === 'gemini_agent') && dev.agents.some(a => a.id === 'notebook'), '개발·설계·QA 역할군에 클로드·안티·노트북 포함');
+    ok(dev && dev.agents.some(a => a.id === 'claude_duet') && dev.agents.some(a => a.id === 'gemini_agent') && dev.agents.some(a => a.id === 'notebook'), '개발·설계·QA 역할군에 듀엣·안티·노트북 포함');
     const res = groups.find(g => g.track.id === 'research');
     ok(res && res.agents.some(a => a.id === 'gemini2'), '일정·리서치 역할군에 제미니(gemini2) 포함');
     const loc = groups.find(g => g.track.id === 'local');

@@ -1565,7 +1565,7 @@ console.log('AC) 🎨 비서 마크 — 계열로 묶고 호기로 가른다 (20
   const P = makeDevice(S);
   const mark = id => P.run(`agentMark('${id}')`);
   const IDS = ['pi1', 'pi2', 'notebook', 'cue', 'cue2', 'vooy', 'vooy2', 'keyring', 'muse', 'muse2', 'claude_duet', 'gemini_agent', 'gemini2', 'bird'];
-  // ① 15명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
+  // ① 14명이 서로 다른 마크(색 클래스 + 글리프) — 같은 그림이 둘 있으면 실패
   const sigs = IDS.map(id => mark(id).replace(/ title="[^"]*"/g, ''));
   ok(new Set(sigs).size === 14, '편대 14명의 마크가 모두 다르다');
   // ② 계열 = 색, 호기 = 채움(1) vs 테두리(2)
@@ -1853,7 +1853,7 @@ console.log('AG) ✅ 완료 보고 — 배지·필터·보고 요청 (2026-11-26
   ok(DC.run("ordReportState({id:'Q-s', type:'claude_prompt', status:'DONE', reply_to:'Q-p', result:''})") === '', '답장 자체는 보고 판정 대상이 아니다');
 }
 
-console.log('AH) 📋 오늘 브리핑 — 비서 10명 한 판 · 예전 배포 어림 · 줄 누르면 그 비서 말만 (2026-11-26)');
+console.log('AH) 📋 오늘 브리핑 — 비서 14명 한 판 · 예전 배포 어림 · 줄 누르면 그 비서 말만 (2026-11-26)');
 {
   const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by',
     'finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at',
