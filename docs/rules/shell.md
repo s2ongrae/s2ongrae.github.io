@@ -9,7 +9,8 @@
 
 ## 5탭 (초경량 공통 셸)
 - 파일: `shell/shell.css` **1,442B** + `shell/shell.js` **2,461B** = **3,903B**(gzip 2,093B). **독립 파일이라 넣지 않은 페이지는 영향 0**(포털 `index.html`·`room/`·`smartstore/`·`prediag/` 는 이번 PR 에서 한 글자도 안 바꿨다).
-- 페이지에 두 줄만 넣으면 하단(720px 이상은 상단) 고정 탭이 붙는다: `<link rel="stylesheet" href="/shell/shell.css">` + `<script src="/shell/shell.js" defer></script>`.
+- 페이지에 두 줄만 넣으면 **모든 폭에서 상단 고정 49px 밴드**가 붙는다(2026-12-27 2차 보정): `<link rel="stylesheet" href="/shell/shell.css">` + `<script src="/shell/shell.js" defer></script>`.
+- **겹침 방지 계약(상단 밴드)**: `body.has-pnav{padding-top:49px}` 로 본문을 내리고, 페이지 자체 고정 헤더 `.header`(포털)·`.hdr`(스마트스토어)·`.appbar`(콘텐츠허브) 는 `top:49px`, 전체높이 앱 `.app`(회의실)은 `height:calc(100dvh - 49px)` 로 내린다. _초기 프로토타입의 모바일 하단 고정 탭은 회의실 입력바·스마트스토어 하단 메뉴·콘텐츠허브 하단 탭을 덮어서(2026-12-27 실측) 폐지._
 - 프로토타입 화면: `/shell/` (`shell/index.html`, noindex) — 5탭과 분리 링크를 직접 눌러 보는 셸 페이지. 여기서만 `/sw.js` 를 등록한다.
 
 | 탭 | 링크 | 비고 |
@@ -44,6 +45,6 @@
 
 ## 다음에 할 일(결정 필요)
 - ~~포털 `index.html`·`room/`·`smartstore/` 에 셸 두 줄을 실제로 넣어 배포할지~~ → **완료**(2026-12-27, 페이지마다 `?v=20261227` 포함 2줄 + 주석 1줄). `content-hub` 도 완료.
-- 페이지 자체 고정 메뉴·헤더와의 겹침 검토: `room/` 은 하단 입력바(`.cmp`), `smartstore/` 는 폰 하단 메뉴(`.bnav`), 포털·스토어는 상단 고정 헤더(`.header`·`.hdr`, `position:sticky;top:0`)가 있다 — 셸 `.pnav`(고정, z-index 90)와 겹칠 수 있어 실제 화면 실측 후 페이지별 CSS 보정이 필요한지 결정한다.
+- ~~페이지 자체 고정 메뉴·헤더와의 겹침 검토~~ → **보정 완료**(2026-12-27 2차): 셸을 모든 폭에서 상단 49px 고정 밴드로 통일하고 `shell.css` 에서 `.header`·`.hdr`·`.appbar` 의 `top:49px`, `.app` 높이 `calc(100dvh - 49px)` 를 잡았다. 페이지 4곳은 `?v=20261227b` 로 캐시만 올림(페이지 로직 무수정). 남은 검토: 셸 z-index 90 이 회의실 `.sheet`(z 50)·스마트스토어 `.sheet`(z 40) 같은 자체 모달 위에 떠 보이는지.
 - 루트 SW 를 계속 둘지(오프라인 껍데기 범위를 `/shell/` 밖으로 넓힐지).
 - 공개 스토어(네이버 스마트스토어) 주소가 열리면 `스토어` 탭·shortcut 의 `./smartstore/` 를 실제 스토어로 바꿀지(지금은 운영 대시보드 링크).
