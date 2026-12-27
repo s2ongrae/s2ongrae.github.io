@@ -26,7 +26,7 @@
 |---|---|
 | ✅ 1차 PR #18 | 설계 스펙(이 문서) · 순수 인증 모듈 `apps-script/GisAuth.gs` · GAS 액션 6개 · 단위·연동 시험 239건 |
 | ✅ 2차 PR (이 문서 v2) | 화면 연결(`auth-client.js` · 포털 · `/room/`) · **세션으로 데이터 문 열기**(`SESSION_SCOPE`) · 권한 화면·관리자 승인 패널 · 시험 110건 추가 |
-| ⛔ 아직 아님 | 사용자별 데이터 분리(3단계 · 보험관리툴 `insurance-pro`) · 세션 개별 폐기 |
+| ⛔ 아직 아님 | 사용자별 데이터 분리(3단계 · 옛 구상 `insurance-pro`, 미적용) · 세션 개별 폐기 |
 | 🔁 그대로 | 64자 키 로그인, 비서 발신 키(`kr-`), 큐·메모·일정·승인함 동작, 공개 저장소에 값 없음 |
 
 ---
@@ -209,9 +209,9 @@ active ──기간 만료──▶ expired ──연장 승인──▶ active
 - 상한: 사용자 500명 · 파일 4MB. 넘으면 `too_many_users` / `too_large` 로 **조용히 거절하지 않고 알린다**.
 - 파일이 깨졌으면(JSON 아님) **덮어쓰지 않고 멈춘다**(`store_error`). 빈 명단으로 갈아치우면 승인·체험 기록이 사라진다.
 
-### 5-2. 보험관리툴(`insurance-pro`) — 같은 모듈, 시트 저장
+### 5-2. 보험관리툴(`insurance-pro`, 옛 구상·미적용) — 같은 모듈, 시트 저장
 
-`insurance-pro` 는 시트를 이미 쓴다. 드라이브 JSON 대신 **시트 `AuthUsers`** 에 같은 필드를 둔다(모듈은 그대로 재사용).
+*(옛 구상·미적용)* `insurance-pro` 는 시트를 이미 쓴다. 드라이브 JSON 대신 **시트 `AuthUsers`** 에 같은 필드를 둔다(모듈은 그대로 재사용).
 
 | 열 | 이름 | 예 | 비고 |
 |---|---|---|---|
@@ -230,7 +230,7 @@ active ──기간 만료──▶ expired ──연장 승인──▶ active
 | M | `updated_at` / `N` `updated_by` | ISO / `portal` | |
 
 - 시트를 쓰더라도 **판정은 `GisAuth`** — 시트에는 원재료만 두고 계산은 모듈이 한다(포털과 답이 갈리지 않게).
-- `insurance-pro` 는 저장 어댑터(`readUsers/writeUser`)만 바꿔 끼운다. `GisAuth.gs` 파일을 그 프로젝트에도 복사한다(같은 파일, 같은 시험).
+- *(옛 구상·미적용)* `insurance-pro` 는 저장 어댑터(`readUsers/writeUser`)만 바꿔 끼운다. `GisAuth.gs` 파일을 그 프로젝트에도 복사한다(같은 파일, 같은 시험).
 
 ---
 
@@ -471,7 +471,7 @@ node tests/gis_ui.test.js       # 화면 도우미·배선 68건
 
 ## 13. 화면 연결 — 구현된 방식 (2026-12-01)
 
-포털(`index.html`)·`/room/`·앞으로의 `insurance-pro` 모두 **같은 4단계**다. 실제 코드는 `auth-client.js` 한 곳에 있다.
+포털(`index.html`)·`/room/`·*(옛 구상·미적용)* `insurance-pro` 모두 **같은 4단계**다. 실제 코드는 `auth-client.js` 한 곳에 있다.
 
 ```html
 <!-- 1) 스크립트 — GIS 클라이언트와 공용 도우미(auth-client.js). 값은 없다 -->
