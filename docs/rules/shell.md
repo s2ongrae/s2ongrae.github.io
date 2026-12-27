@@ -1,6 +1,6 @@
 # 통합 5탭 셸 · PWA · 위젯 스냅샷 (2026-12-27)
 
-> 2026-12-27 레이 님 직접 지시(포털 오더 `1gcy` + `tx6x` + `svdh`)로 만든 **프로토타입**이다. Draft PR 이고 병합·배포 전이다.
+> 2026-12-27 레이 님 직접 지시(포털 오더 `1gcy` + `tx6x` + `svdh`)로 만든 **통합 5탭 셸**이다. 본체(shell/·sw.js·manifest shortcuts)는 PR #18 로 병합·배포했고, 같은 날 레이 님 지시("다 진행하고 검토하고 데이터도 잘 남아있나 보고해")로 포털 `index.html` · `room/index.html` · `smartstore/index.html` 에 셸 두 줄을 붙였고 `content-hub`(다른 저장소)는 절대 URL(`https://s2ongrae.github.io/shell/shell.css?v=20261227`)로 붙였다. 루트 `_config.yml` 로 `docs/`·`tests/`·`tools/` 공개 서빙을 막았다(라이브 `docs/rules/pwa.md` 404 확인).
 
 ## 읽기 전용 실측 (2026-12-27, `origin/main` `8f72c6d` 기준 · 라이브 확인)
 - **크기**: 루트 `index.html` **416,465B** 한 파일(인라인 CSS·JS 3스크립트, 외부는 Pretendard CDN·구글 로그인 클라이언트·`auth-client.js` 12.5KB), `room/app.js` 207,883B · `room/app.css` 68,401B · `smartstore/index.html` 53,532B · `prediag/index.html` 110,412B — 저장소 정적 파일 합계 약 3.40MB(HTML·JS·CSS 최대 6개가 대부분).
@@ -43,6 +43,7 @@
 - 실제 홈 화면 위젯은 안드로이드 네이티브(또는 추후 PWA 위젯 API) 몫이다 — 이 스키마는 위젯이 읽을 공개 스냅샷의 모양만 정한다.
 
 ## 다음에 할 일(결정 필요)
-- 포털 `index.html`·`room/`·`smartstore/` 에 셸 두 줄을 실제로 넣어 배포할지(넣으면 페이지마다 +3.9KB, `defer`), `content-hub`(다른 저장소)에도 같은 두 줄을 넣을지.
+- ~~포털 `index.html`·`room/`·`smartstore/` 에 셸 두 줄을 실제로 넣어 배포할지~~ → **완료**(2026-12-27, 페이지마다 `?v=20261227` 포함 2줄 + 주석 1줄). `content-hub` 도 완료.
+- 페이지 자체 고정 메뉴·헤더와의 겹침 검토: `room/` 은 하단 입력바(`.cmp`), `smartstore/` 는 폰 하단 메뉴(`.bnav`), 포털·스토어는 상단 고정 헤더(`.header`·`.hdr`, `position:sticky;top:0`)가 있다 — 셸 `.pnav`(고정, z-index 90)와 겹칠 수 있어 실제 화면 실측 후 페이지별 CSS 보정이 필요한지 결정한다.
 - 루트 SW 를 계속 둘지(오프라인 껍데기 범위를 `/shell/` 밖으로 넓힐지).
 - 공개 스토어(네이버 스마트스토어) 주소가 열리면 `스토어` 탭·shortcut 의 `./smartstore/` 를 실제 스토어로 바꿀지(지금은 운영 대시보드 링크).
