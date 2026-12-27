@@ -24,6 +24,7 @@ const NOINDEX_PAGES = [
   ['/prediag/', 'prediag/index.html'],
   ['/smartstore/', 'smartstore/index.html'],
   ['/board/', 'board/index.html'],
+  ['/shell/', 'shell/index.html'],   // 2026-12-27 통합 5탭 셸 프로토타입(내부 화면 링크 모음)
 ];
 // 공개 페이지만 sitemap 에 넣는다
 const PUBLIC_PAGES = [

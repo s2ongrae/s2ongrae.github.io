@@ -1,0 +1,12 @@
+/* 통합 5탭 셸 — 초경량 공통 네비게이션 (2026-12-27, 프로토타입)
+   · 독립 파일: 기존 페이지가 이 파일을 넣기 전까지 전혀 영향 없다(지연 0).
+   · 모바일은 하단 고정 탭, 720px 이상은 상단 고정 탭. body.has-pnav 가 여백을 잡는다. */
+.pnav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;background:#fff;border-top:1px solid #dde3f0;padding-bottom:env(safe-area-inset-bottom);font:600 11px/1 'Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif}
+.pnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;color:#64748b;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pnav a b{font-size:18px;line-height:1;font-weight:400}
+.pnav a[aria-current=page]{color:#2563eb}
+.pnav a:active{background:#eef3ff}
+.pnav a.ext::after{content:"\2197";font-size:9px;margin-left:1px;vertical-align:top;opacity:.7}
+body.has-pnav{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+@media(min-width:720px){.pnav{top:0;bottom:auto;justify-content:center;border-top:0;border-bottom:1px solid #dde3f0}.pnav a{flex:0 0 120px;flex-direction:row;gap:6px;min-height:48px}body.has-pnav{padding-bottom:0;padding-top:49px}}
+@media(prefers-color-scheme:dark){.pnav{background:#111a2c;border-color:#25324a}.pnav a{color:#a8b3c8}.pnav a[aria-current=page]{color:#b8f36e}.pnav a:active{background:#1b2740}}

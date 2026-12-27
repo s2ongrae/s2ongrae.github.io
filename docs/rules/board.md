@@ -4,7 +4,7 @@
 
 ## 📡 현황판 `/board/` (2026-12-15, 사용자 "AI 한도·플래너북 서버를 한곳에서, 폰에서도")
 
-- 화면 `board/`(index.html·app.js·app.css), 들어가는 곳은 포털 상태줄 맨 앞 `📡 현황판` · 폰 앱 아이콘 길게 누르기(manifest `shortcuts`). 별도 앱(manifest)으로 만들지 않는다 — 포털 scope 안이라 설치가 막힌다.
+- 화면 `board/`(index.html·app.js·app.css), 들어가는 곳은 포털 상태줄 맨 앞 `📡 현황판` · ~~폰 앱 아이콘 길게 누르기(manifest `shortcuts`)~~ → 2026-12-27 부터 `shortcuts` 는 통합 5탭(포털·비서실·콘텐츠·스토어·가계부)으로 바뀌어 현황판은 포털 상단 링크로만 들어간다(`docs/rules/shell.md`). 별도 앱(manifest)으로 만들지 않는다 — 포털 scope 안이라 설치가 막힌다.
 - 흐름: 집 노트북 `hub-agent/notebook-agent/lib/status_board.js` 가 15분마다 `board_push` → 드라이브 `포털_현황판.json`(비공개) → 화면이 `board_get`(관리자만). **플래너북 접속·DB(`/api/health`)는 서버가 직접** 본다(화면을 열 때, 5분 캐시 · ⟳ 는 1분).
 - 열쇠 `board`(회의실 ⚙️ → 🔑 → 📡 현황판 수집기): `ping`·`board_push` 만. 비서 공통 목록(`AGENT_ALLOWED`)도 안 열린다.
 - 숫자를 만들지 않는다: 모르면 `state:'unknown'` → '확인 안 됨', 초기화가 지난 한도는 옛 %를 지우고 '새 값 기다리는 중', 보고가 45분 넘게 끊기면 흐리게 + '보고가 멈췄어요'만 말한다.

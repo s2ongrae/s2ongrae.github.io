@@ -18,6 +18,7 @@
 | `Rewards_Log`·`reward_*`·파트너스 정산 대사 | `docs/rules/rewards.md` |
 | 사전진단툴 `prediag/` | `docs/rules/prediag.md` |
 | 매니페스트·아이콘·앱 설치 | `docs/rules/pwa.md` |
+| 통합 5탭 셸·PWA 단축어·위젯 스냅샷(`shell/`·`sw.js`) | `docs/rules/shell.md` |
 | 어사이드 버튼(집 노트북 자동화) | `docs/rules/aside.md` |
 | 가짜 서버·시험 추가 | `docs/rules/testing.md` |
 
@@ -36,7 +37,7 @@
 - `// <MEMO_CORE>`·`// <PREDIAG_CORE>` 구간 표시는 테스트가 떼어 쓰므로 그대로 둔다.
 - 서버 호출은 `serverCall()` 하나로. 세션으로 여는 액션은 `SESSION_SCOPE` 표에 있는 것만이고, 개인 데이터는 관리자 역할만 본다.
 - 오더함은 `hub-agent` 의 `CommandQueue.gs` 와 100% 호환이어야 한다. 바꾸면 양쪽을 같이 고친다.
-- 고객이 쓰는 `prediag/` 에는 다른 앱 링크를 넣지 않는다. 포털 뿌리에는 Service Worker 를 넣지 않는다(회의실 `/room/` 것은 별개).
+- 고객이 쓰는 `prediag/` 에는 다른 앱 링크를 넣지 않는다. 포털 뿌리 Service Worker(`sw.js`)는 **정적 셸만 캐싱**한다(데이터 API·가계부 인증·`/room/`·다른 origin 금지, 등록은 `/shell/` 페이지에서만 — `docs/rules/shell.md`). 회의실 `/room/` SW 는 별개.
 - 모르는 숫자나 상태는 지어내지 않고 '확인 안 됨'으로 보여준다.
 
 ## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md` 목차에서 고른다)

@@ -1,5 +1,6 @@
 // 홈 화면 앱 아이콘(PWA): 홈 화면에 추가했을 때 앱처럼 열리게 하는 매니페스트·아이콘·head 태그
-// - 아이콘 PNG 는 실제 크기(192·512)까지 본다. Service Worker 는 일부러 넣지 않는다(캐시 꼬임 방지).
+// - 아이콘 PNG 는 실제 크기(192·512)까지 본다. 2026-12-27 부터 뿌리 sw.js 는 '정적 셸만 캐싱'으로 제한해 둔다
+//   (데이터 API·가계부 인증·/room/ 금지, 포털 index.html 에서는 등록하지 않음 — 셸 페이지에서만).
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -33,6 +34,16 @@ let manifest = null;
     ok(/^#[0-9A-Fa-f]{6}$/.test(manifest.background_color), 'background_color 는 #RRGGBB');
     ok(/^#[0-9A-Fa-f]{6}$/.test(manifest.theme_color), 'theme_color 는 #RRGGBB');
     ok(manifest.lang === 'ko', 'lang = ko');
+    // 2026-12-27 통합 5탭 셸 — 홈 화면 아이콘을 길게 누르면 5탭 바로가기(가계부만 외부 origin)
+    const sc = Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [];
+    ok(sc.length === 5, 'shortcuts 5개 — 포털·비서실·콘텐츠·스토어·가계부');
+    const byName = {}; for (const s of sc) byName[s && s.name] = s;
+    for (const [name, url] of [['포털', './'], ['비서실', './room/'], ['콘텐츠', './content-hub/'], ['스토어', './smartstore/'], ['가계부', 'https://gaegyebu.s2ongrae.workers.dev/']]) {
+      ok(byName[name] && byName[name].url === url, `shortcut ${name} → ${url}`);
+    }
+    for (const s of sc) {
+      ok(s && Array.isArray(s.icons) && s.icons.length > 0 && s.icons.every(i => fs.existsSync(path.join(ROOT, i.src))), `shortcut ${s && s.name} 아이콘 파일이 실제로 있음`);
+    }
   }
 }
 
@@ -70,10 +81,34 @@ console.log('C) index.html head — 매니페스트·아이콘·테마 태그');
   ok(/<meta[^>]+name="viewport"[^>]+width=device-width/.test(head), 'viewport 는 그대로');
 }
 
-console.log('D) Service Worker 는 넣지 않는다 (캐시가 꼬여 예전 화면이 남는 것 방지)');
+console.log('D) 뿌리 Service Worker — 정적 셸만 캐싱(2026-12-27 · 데이터 API·가계부 인증·/room/ 금지)');
 {
-  ok(!/serviceWorker/.test(html), 'index.html 에 serviceWorker 등록 없음');
-  ok(!fs.existsSync(path.join(ROOT, 'sw.js')) && !fs.existsSync(path.join(ROOT, 'service-worker.js')), 'sw.js 파일 없음');
+  ok(!/serviceWorker/.test(html), '포털 index.html 에 serviceWorker 등록 없음(등록은 셸 페이지에서만 — 포털 지연 0)');
+  const swPath = path.join(ROOT, 'sw.js');
+  ok(fs.existsSync(swPath), '뿌리 sw.js (정적 셸 전용 SW)가 있다');
+  ok(!fs.existsSync(path.join(ROOT, 'service-worker.js')), 'service-worker.js 중복 파일 없음');
+  const sw = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : '';
+  const swCode = sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[ \t])\/\/[^\n]*/g, '$1');   // 주석은 빼고 코드만 본다
+  ok(/SHELL_VER\s*=\s*'pwa-shell-v\d+'/.test(sw), '버전 붙은 캐시 이름(pwa-shell-vN) — 배포 때 올려 예전 화면 방지');
+  ok(!/\/room\//.test(swCode) && !/gaegyebu|script\.google|workers\.dev|accounts\.google/i.test(swCode), 'SW 코드에 /room/·가계부·Apps Script·구글 로그인 주소가 없다(캐싱·가로채기 대상 아님)');
+  ok(/if \(req\.method !== 'GET'\) return;/.test(sw), 'GET 이 아닌 요청(POST 등)은 통과');
+  ok(/req\.headers\.has\('authorization'\)/.test(sw), 'Authorization 헤더가 붙은 요청은 캐시하지 않음');
+  ok(/url\.origin !== self\.location\.origin/.test(sw), '다른 origin(가계부·Apps Script·CDN)은 손대지 않음');
+  ok(/if \(!SHELL_SET\.has\(url\.pathname\)\) return;/.test(sw), '허용 목록(정적 셸) 밖 경로는 respondWith 하지 않음 — 브라우저 기본 네트워크 그대로');
+  ok(/cache: 'no-store'/.test(sw), '네트워크 우선(no-store) — 캐시가 예전 화면을 붙잡지 않음');
+  const allow = (sw.match(/SHELL_ASSETS\s*=\s*\[([\s\S]*?)\]/) || [, ''])[1];
+  const listed = [...allow.matchAll(/'([^']+)'/g)].map(m => m[1]);
+  ok(listed.length > 0 && listed.every(u => /^\/(shell\/|manifest\.webmanifest$|icons\/)/.test(u)), '허용 목록은 /shell/·manifest·icons 정적 셸만');
+  ok(!listed.some(u => /(room|content-hub|smartstore|prediag|board|status|gaegyebu)/.test(u)), '데이터·업무 화면 경로(/room/·content-hub·smartstore 등)는 허용 목록에 없다');
+  for (const u of listed) {
+    const rel = u.endsWith('/') ? u.slice(1) + 'index.html' : u.slice(1);
+    ok(fs.existsSync(path.join(ROOT, rel)), `캐시하는 정적 셸 파일이 실제로 있음: ${u}`);
+  }
+  const shellPage = fs.readFileSync(path.join(ROOT, 'shell', 'index.html'), 'utf8');
+  ok(/navigator\.serviceWorker\.register\('\/sw\.js'\)/.test(shellPage), '셸 페이지(/shell/)에서만 /sw.js 등록');
+  for (const rel of ['index.html', 'room/index.html', 'smartstore/index.html', 'board/index.html', 'prediag/index.html']) {
+    ok(!/serviceWorker/.test(fs.readFileSync(path.join(ROOT, rel), 'utf8')), `${rel} 은 뿌리 /sw.js 를 등록하지 않는다`);
+  }
 }
 
 console.log('E) 회의실 앱(/room/)과의 id·scope 충돌 — 두 앱이 같은 앱으로 취급되지 않는지');
@@ -94,7 +129,9 @@ console.log('E) 회의실 앱(/room/)과의 id·scope 충돌 — 두 앱이 같�
   }
   const roomSw = fs.existsSync(path.join(ROOT, 'room', 'sw.js')) ? fs.readFileSync(path.join(ROOT, 'room', 'sw.js'), 'utf8') : '';
   ok(/\/room\//.test(roomSw) && /scopePath/.test(roomSw), '회의실 SW 는 자기 scope(/room/) 밖 요청을 건드리지 않는다');
-  ok(!fs.existsSync(path.join(ROOT, 'sw.js')), '뿌리에 SW 가 없다 — /room/ 요청을 가로챌 것이 없음');
+  const rootSw = fs.existsSync(path.join(ROOT, 'sw.js')) ? fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[ \t])\/\/[^\n]*/g, '$1') : '';
+  ok(!!rootSw && !/\/room\//.test(rootSw) && !/SHELL_SET\.has[^\n]*room/.test(rootSw), '뿌리 SW 는 /room/ 을 건드리지 않는다 — 회의실 SW(scope /room/)가 그대로 맡는다');
+  ok(room.id === '/room/' && room.scope === '/room/' && manifest.id === '/' && manifest.scope === './', '두 매니페스트 id·scope 는 그대로(충돌 없음 — 중첩 scope 는 문서화된 브라우저 한계)');
   ok(/navigator\.serviceWorker\.register\('sw\.js', \{scope: '\.\/'\}\)/.test(fs.readFileSync(path.join(ROOT, 'room', 'app.js'), 'utf8')),
     '회의실 SW 등록 scope 는 ./ (= /room/)');
 }

@@ -1,0 +1,21 @@
+{
+  "schema": "portal.widget.status-summary/v1",
+  "example": true,
+  "generated_at": "2026-12-27T20:30:00+09:00",
+  "privacy": "public-summary: 개인정보·금액·계좌·인증정보 0건",
+  "source": "https://s2ongrae.github.io/",
+  "tabs": [
+    { "id": "portal", "label": "포털", "state": "ok", "badge": 0 },
+    { "id": "room", "label": "비서실", "state": "busy", "badge": 2 },
+    { "id": "content", "label": "콘텐츠", "state": "ok", "badge": 3 },
+    { "id": "store", "label": "스토어", "state": "prep", "badge": 0 },
+    { "id": "gaegyebu", "label": "가계부", "state": "external", "badge": null }
+  ],
+  "counts": {
+    "open_orders": 2,
+    "due_today": 1,
+    "content_queued": 3
+  },
+  "updated_text": "오후 8시 30분",
+  "notice": ""
+}

@@ -13,6 +13,7 @@ const order = ['gis_auth', 'gis_server', 'gis_session', 'gis_ui', 'portal_server
 const only = process.argv[2]; let failed = 0;
 if (!order.includes('seo')) order.push('seo');   // 검색 색인·안내 페이지 테스트 — 다른 PR 이 배열 줄을 고쳐도 안 겹치게 따로 더한다
 if (!order.includes('ai_office_tools')) order.push('ai_office_tools');   // 비서실 도구(stalled_guard.py·weekly_loop.py) 시험 — 같은 이유로 배열 줄 밖에서 더한다
+if (!order.includes('shell_ui')) order.push('shell_ui');   // 통합 5탭 셸 프로토타입 시험 — 같은 이유로 배열 줄 밖에서 더한다
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
   const r = spawnSync(process.execPath, [path.join(__dirname, name + '.test.js')], { env: { ...process.env, TZ: 'Asia/Seoul' }, encoding: 'utf8', timeout: 240000 });

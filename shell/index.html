@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<title>통합 5탭 셸 — 프로토타입</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/shell/shell.css">
+<style>
+body{margin:0;padding:16px 16px 84px;font:15px/1.55 Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;background:#f0f4ff;color:#0f172a}
+h1{margin:0 0 4px;font-size:19px}
+p{margin:0 0 14px;color:#475569;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 18px;padding:0;list-style:none}
+.grid a{display:block;padding:14px 12px;background:#fff;border:1px solid #dde3f0;border-radius:14px;color:inherit;text-decoration:none}
+.grid b{display:block;font-size:16px}
+.grid small{color:#64748b}
+.sep{padding:12px;background:#fff;border:1px dashed #c8d1e8;border-radius:14px;margin-bottom:14px}
+.sep a{display:inline-block;margin:4px 10px 4px 0;color:#2563eb;font-weight:600}
+pre{margin:0;padding:12px;background:#0f172a;color:#e2e8f0;border-radius:12px;font-size:12px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>통합 5탭 셸 <small style="font-size:12px;color:#64748b">프로토타입</small></h1>
+<p>포털·비서실·콘텐츠·스토어는 같은 사이트 안에서, 가계부는 외부 앱(진입점만 통일 · 데이터·인증 분리)으로 연다. 아래 5탭은 하단(넓은 화면은 상단)에 고정된다.</p>
+<ul class="grid">
+  <li><a href="/"><b>🏠 포털</b><small>캘린더·할 일·메모</small></a></li>
+  <li><a href="/room/"><b>💬 비서실</b><small>AI 비서 회의실</small></a></li>
+  <li><a href="/content-hub/"><b>🎬 콘텐츠</b><small>콘텐츠 허브</small></a></li>
+  <li><a href="/smartstore/"><b>🛍️ 스토어</b><small>묘한살림 운영</small></a></li>
+  <li><a href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer"><b>📒 가계부 ↗</b><small>외부 앱 · 데이터·인증 분리</small></a></li>
+</ul>
+<div class="sep">
+  <strong>보안 분리 링크</strong> — 공개 Pages 에 데이터·인증 코드를 두지 않고 다른 origin 으로만 연결한다.<br>
+  <a href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer">가계부 (Cloudflare Workers) ↗</a>
+  <a href="https://admin.plannerbook.kr/" target="_blank" rel="noopener noreferrer">판매자 어드민 (admin.plannerbook.kr) ↗</a>
+</div>
+<p style="margin-bottom:6px">기존 페이지에 셸을 붙이는 두 줄:</p>
+<pre>&lt;link rel="stylesheet" href="/shell/shell.css"&gt;
+&lt;script src="/shell/shell.js" defer&gt;&lt;/script&gt;</pre>
+<script src="/shell/shell.js" defer></script>
+<script>
+/* Service Worker 등록은 이 셸 페이지에서만 한다 — 포털 index.html 은 건드리지 않는다(지연 0).
+   /sw.js 는 scope / 이고 정적 셸 파일만 캐싱한다(데이터 API·가계부 인증·/room/ 은 손대지 않음). */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>

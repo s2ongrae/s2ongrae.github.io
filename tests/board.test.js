@@ -234,7 +234,9 @@ console.log('E) 배선');
 const html = fs.readFileSync(path.join(ROOT, 'board', 'index.html'), 'utf8');
 ok(/auth-client\.js/.test(html) && !/script\.google\.com/.test(html), '서버 주소를 적지 않고 공용 로그인 도우미를 쓴다');
 ok(/href="board\/"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), '포털 상단에 현황판 링크');
-ok(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8')).shortcuts[0].url === './board/', '폰 앱 아이콘을 길게 누르면 현황판');
+// 2026-12-27: 홈 화면 아이콘 길게 누르기(manifest shortcuts)는 통합 5탭(포털·비서실·콘텐츠·스토어·가계부)으로 바뀌었다 — 현황판은 포털 상단 링크로 남는다(docs/rules/shell.md).
+const mf = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+ok(Array.isArray(mf.shortcuts) && mf.shortcuts.length === 5 && mf.shortcuts.every(s => s && s.url), '폰 앱 아이콘 길게 누르기 = 통합 5탭(현황판은 포털 상단 링크로)');
 ok(/<option value="board">/.test(fs.readFileSync(path.join(ROOT, 'room', 'index.html'), 'utf8')), '회의실 열쇠 발급에 노트북 수집기');
 
 console.log(`\n현황판 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);
