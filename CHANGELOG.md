@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-27 · [#12](https://github.com/s2ongrae/s2ongrae.github.io/pull/12) 현황판: 프로젝트별 끝난 일·하는 중 정리, 비서 소식과 아이디어 칸 추가 — 현황판 프로젝트 카드에서 하는 중·다음 할 일·끝난 일을 나눠 보고, 비서와 소식·아이디어를 한 줄씩 나눌 수 있다.
 - 2026-12-26 · [#2](https://github.com/s2ongrae/s2ongrae.github.io/pull/2) 작업 안내를 main 직접 푸시에서 PR 병합 방식으로 변경 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
 - 2026-12-26 · [#6](https://github.com/s2ongrae/s2ongrae.github.io/pull/6) 비서실: 버드 일 재배분 버그와 듀엣 총괄 버그 수정, 지시문 자동 동기화 — 비서실에서 진행 중인 버드 일이 다른 비서에게 넘어가던 것과 듀엣이 총괄로 뽑히던 것을 고치고, 명단·담당 줄이 지시문까지 자동으로 맞춰지게 했다.
 - 2026-12-26 · [#11](https://github.com/s2ongrae/s2ongrae.github.io/pull/11) feat(portal): 비서실 stalled_guard.py·weekly_loop.py 실물 반입과 연동 시험·문서 — 비서실 구조 개선 ②③ 실물 스크립트 2종(stalledguard.py·weeklyloop.py)을 tools/ai-office/에 반입하고, 실물 CLI 계약을 고정하는 시험과 사용 문서를 더했습니다.
