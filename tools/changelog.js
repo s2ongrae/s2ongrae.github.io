@@ -28,9 +28,12 @@ function oneLine(text, max = SUMMARY_MAX) {
   return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
 }
 
-// PR 본문에서 요약 한 줄을 고른다. 체크리스트·헤딩·이미지·서식만 있는 줄은 건너뛴다.
+// PR 본문에서 요약 한 줄을 고른다. HTML 주석·체크리스트·헤딩·이미지·서식만 있는 줄은 건너뛴다.
 function firstSummaryLine(body) {
-  const lines = String(body || '').split('\n');
+  const text = String(body || '')
+    .replace(/<!--[\s\S]*?-->/g, '') // 한 줄·여러 줄 HTML 주석 제거
+    .replace(/<!--[\s\S]*$/g, '');    // 닫히지 않은 주석은 끝까지 버린다
+  const lines = text.split('\n');
   for (const raw of lines) {
     const bullet = raw.trim();
     if (/^[-*>]\s*\[[ xX]\]/.test(bullet)) continue; // 체크리스트 항목은 요약이 아니다
@@ -39,6 +42,7 @@ function firstSummaryLine(body) {
     const s = bullet
       .replace(/^[-*>]\s+/, '')
       .replace(/[*_`#]/g, '')
+      .replace(/^한\s*줄\s*요약\s*:\s*/, '')          // '한 줄 요약:' 라벨은 떼어낸다
       .trim();
     if (!s) continue;
     if (s.startsWith('![') || s.startsWith('Resolves') || s.startsWith('Closes')) continue;
