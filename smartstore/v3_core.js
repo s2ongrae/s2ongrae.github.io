@@ -310,7 +310,7 @@
    */
   var RESALE = {
     LOCK_UNTIL: '2026-12-31',        // 사입·재판매 0건 유지(청년창업 세액감면)
-    OPENING_DATE: '2027-01-02',      // 간이과세 개업 · 번개 프로상점 전환
+    OPENING_DATE: '2027-01-02',      // 일반과세 개업 · 번개 프로상점 전환(1/4 신고 뒤)
     CAT_RATES: { DIGITAL: 0.06, FASHION: 0.08, ETC: 0.10 },
     BUYER_SHIP_FEE_RATE: 0.035,      // 구매자가 별도 결제한 배송비의 3.5%
     MIN_LIST_PRICE_KRW: 15000,       // 이 아래는 번개 정리 부적합(스토어 묶음으로)

@@ -147,7 +147,7 @@ const prepToolbar = (key, placeholder, chips) => `<div class="toolbar"><label cl
 function reopenSeg(p) {
   const v = Prep.reopenView(p.reopen, prepMarks());
   return `<div class="card"><div class="card-t"><h2>다시 여는 상품</h2><span class="hint">${v.total}종 중 ${v.done}종 끝</span></div>
-    <p class="note" style="margin:0 0 10px">판매자센터에서 상품을 하나 열고, 여기 적힌 대로 고친 뒤 체크하세요. 1월 1일에 하고, 판매중으로 바꾸는 것은 1월 2일입니다.</p>
+    <p class="note" style="margin:0 0 10px">판매자센터에서 상품을 하나 열고, 여기 적힌 대로 고친 뒤 체크하세요. 1월 1일에 하고, 판매중으로 바꾸는 것은 통신판매업 신고(1월 4일) 뒤입니다.</p>
     ${prepToolbar('reopen', '상품명 · 상품번호', [['LEFT', `남은 것 ${v.total - v.done}`], ['ALL', `전체 ${v.total}`]])}<div id="prepList"></div></div>`;
 }
 

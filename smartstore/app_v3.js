@@ -6,7 +6,7 @@
  *  - 12월(매출 0원)에는 storeMode=PRE_OPEN_PREP 로 홈을 '오픈 준비도'로 바꾼다.
  *    dataMode 기본값은 LIVE(2026-11-22 변경) — 실데이터가 없으면 0건 그대로 보여 준다.
  *    DEMO 는 합성 픽스처로 그래프·경보를 검증하는 스위치이고 [설정·시스템]에서 직접 켠다(상단 주황 배지).
- *  - 쓰기는 이 화면에서 스토어로 나가지 않는다(2027-01-02 이전 WRITE_ENABLED=false).
+ *  - 쓰기는 이 화면에서 스토어로 나가지 않는다(2027-01-04 통신판매업 신고 전 WRITE_ENABLED=false).
  *    버튼은 '무엇을 할지 안내 + 읽히는 글 복사'까지만 한다. 승인처럼 보이는데 아무 일도 안 하는 버튼은 두지 않는다.
  *  - 모르는 값은 0 이 아니라 '—'. 시트 미연결을 '이상 없음'으로 보이지 않는다(2026-12-22).
  */
@@ -856,7 +856,7 @@ function render45(v) {
     <div class="gauge ${cls}">
       <div class="g-top"><b>결제완료 누적</b><span class="amt">상한 45건 · 35 유입중단 / 42 판매중지 / 44 긴급</span><span class="pct">${count}건</span></div>
       <div class="track ${cls}"><i style="width:${Math.min(100, (count / 45) * 100)}%"></i></div>
-      <div class="g-note">${suspended >= 45 ? '스토어 45종 전부 판매중지 — 재오픈(2027-01-02) 전까지 이 카운터는 쓸 일이 없습니다.' : label}</div>
+      <div class="g-note">${suspended >= 45 ? '스토어 45종 전부 판매중지 — 재오픈(2027-01-04) 전까지 이 카운터는 쓸 일이 없습니다.' : label}</div>
     </div>
     <div style="display:${suspended >= 45 || (STORE_MODE === 'PRE_OPEN_PREP' && !count) ? 'none' : 'flex'};align-items:center;gap:8px;margin-top:9px">
       <button class="btn ghost tiny" data-g45="-1" aria-label="한 건 빼기">−</button>
@@ -1566,10 +1566,10 @@ function renderSettings(v) {
     <div class="item"><div class="meta"><span>화면 데이터</span><span><b>${MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—'}</b> 빌드</span></div><div class="meta"><span>도매의신 스냅샷</span><span>${MODEL.snapshotAt ? new Date(MODEL.snapshotAt).toLocaleString('ko-KR') : '—'} (${MODEL.freshness || '—'})</span></div></div>
     <div class="item"><div class="meta"><span>시트 Orders</span><span>${LIVE && LIVE.health && LIVE.health.counts ? `<b>${fmt(LIVE.health.counts.orders)}</b>행` : '<b>미확인</b>'}</span></div><div class="meta"><span>공인IP</span><span>${LIVE && LIVE.health && LIVE.health.agentIp ? `<b>${esc(LIVE.health.agentIp)}</b> · heartbeat ${esc(GasClient.ageText(LIVE.health.heartbeatAgeMin))}` : '<b>미확인</b>'}</span></div></div>
     <div class="item"><div class="meta"><span>최근 24h 오류</span><span>${LIVE && LIVE.health && LIVE.health.alerts24h ? `<b>${LIVE.health.alerts24h.total}</b>건${LIVE.health.alerts24h.byCode && LIVE.health.alerts24h.byCode.length ? ' (' + esc(LIVE.health.alerts24h.byCode[0].code) + ')' : ''}` : '<b>미확인</b>'}</span></div><div class="meta"><span>도매예치금</span><span><b>미확인</b> — 결제 방식 확인 전</span></div></div>
-    <div class="item"><div class="meta"><span>쓰기</span><span>${LIVE && LIVE.health ? (LIVE.health.writeAllowed ? '허용' : '잠금(WRITE_ENABLED=' + (LIVE.health.writeEnabled ? 'TRUE' : 'FALSE') + ', 개업 ' + esc(LIVE.health.openingDate) + ')') : '잠금(2027-01-02 이전)'}</span></div></div>`;
+    <div class="item"><div class="meta"><span>쓰기</span><span>${LIVE && LIVE.health ? (LIVE.health.writeAllowed ? '허용' : '잠금(WRITE_ENABLED=' + (LIVE.health.writeEnabled ? 'TRUE' : 'FALSE') + ', 개업 ' + esc(LIVE.health.openingDate) + ')') : '잠금(2027-01-04 신고 전)'}</span></div></div>`;
   $('#writePanel').innerHTML = `
-    <div class="banner prep"><span>🔒</span><div><b>WRITE_ENABLED = false</b> — 2027-01-02 이전에는 어떤 경로로도 스토어로 쓰지 않습니다. 예외는 [발주 완료로 기록] 하나이고, 스토어가 아니라 우리 시트의 상태 칸만 바꿉니다.</div></div>
-    <div class="banner prep" style="margin-top:8px"><span>🥕</span><div><b>채널도 같은 날짜까지 0건</b> — 당근 70도는 개인 전용, 번개는 프로상점 전환(1/6~1/7) 전입니다. 사입·재판매 목적 매입·판매가 2026년에 1건이라도 있으면 세액감면 시계가 앞당겨집니다.</div></div>
+    <div class="banner prep"><span>🔒</span><div><b>WRITE_ENABLED = false</b> — 2027-01-04 통신판매업 신고 전에는 어떤 경로로도 스토어로 쓰지 않습니다. 예외는 [발주 완료로 기록] 하나이고, 스토어가 아니라 우리 시트의 상태 칸만 바꿉니다.</div></div>
+    <div class="banner prep" style="margin-top:8px"><span>🥕</span><div><b>채널도 같은 날짜까지 0건</b> — 당근 70도는 개인 전용, 번개는 통신판매업 신고(1/4) 뒤 프로상점 전환 전입니다. 사입·재판매 목적 매입·판매가 2026년에 1건이라도 있으면 세액감면 시계가 앞당겨집니다.</div></div>
     <p class="note">안전장치: 1회 30건 상한 · 호출 간격 1,200ms 직렬 · 무변경 호출 차단 · 변경 후 재조회 대조 · 감사 로그(Audit).</p>`;
 }
 
