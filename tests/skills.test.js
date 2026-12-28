@@ -81,9 +81,9 @@ console.log('B) 데이터 — 스킬 8종 실측 값·상태·역할 그룹');
     'Nutlope/hallmark': { license: 'MIT', stars: 73318, pushed_at: '2026-11-11', status: 'done', ref: '04977e1', local: 'skills-external/hallmark/' },
     'coreyhaines31/marketingskills': { license: 'MIT', stars: 68938, pushed_at: '2026-12-25', status: 'partial', ref: '52e78c7', local: 'skills-external/marketingskills-docs/' },
     'kajisho5/ffmpeg-skill': { license: 'MIT', stars: 18987, pushed_at: '2026-12-28', status: 'partial', ref: '460e629', local: 'skills-external/ffmpeg-skill-docs/' },
-    'NomaDamas/k-skill': { license: 'MIT', stars: 8773, pushed_at: '2026-12-26', status: 'pending', ref: null, local: null },
-    'nextlevelbuilder/ui-ux-pro-max-skill': { license: 'MIT', stars: 174285, pushed_at: '2026-12-27', status: 'pending', ref: null, local: null },
-    'kunchenguid/reav': { license: 'MIT', stars: 460, pushed_at: '2026-12-17', status: 'pending', ref: null, local: null },
+    'NomaDamas/k-skill': { license: 'MIT', stars: 8773, pushed_at: '2026-12-26', status: 'conditional', ref: '7dc32b1', local: null },
+    'nextlevelbuilder/ui-ux-pro-max-skill': { license: 'MIT', stars: 174293, pushed_at: '2026-12-27', status: 'allowed', ref: '336a501', local: null },
+    'kunchenguid/reav': { license: 'MIT', stars: 460, pushed_at: '2026-12-17', status: 'allowed', ref: '47d1145', local: null },
     'anthropics/skills': { license: 'NONE', stars: 212969, pushed_at: null, status: 'hold', ref: null, local: null },
   };
   for (const [repo, w] of Object.entries(want)) {
@@ -127,23 +127,31 @@ console.log('B) 데이터 — 스킬 8종 실측 값·상태·역할 그룹');
   ok(['영상', '뮤원', '뮤투', '제미니', '노트북'].every(x => s('kajisho5/ffmpeg-skill').targets.includes(x)), 'ffmpeg-skill 대상 = 영상(뮤원·뮤투·제미니·노트북)');
   ok(/src\/setup\.rs/.test(s('kajisho5/ffmpeg-skill').audit) && /npm\/release\.py/.test(s('kajisho5/ffmpeg-skill').audit), 'ffmpeg-skill 감사 = src/setup.rs·npm/release.py');
   ok(/집 노트북/.test(s('kajisho5/ffmpeg-skill').caution) && /클로드/.test(s('kajisho5/ffmpeg-skill').caution), 'ffmpeg-skill 주의 = 로컬 환경(집 노트북·클로드)에서만 별도 설치');
-  // 5) k-skill
-  ok(s('NomaDamas/k-skill').status_label === '감사 대기', 'k-skill 감사 대기');
+  // 5) k-skill — 조건부 허용(문서 + 선별 스크립트)
+  ok(/조건부 허용/.test(s('NomaDamas/k-skill').status_label) && /문서/.test(s('NomaDamas/k-skill').status_label) && /선별 스크립트/.test(s('NomaDamas/k-skill').status_label), 'k-skill 상태 = 조건부 허용(문서·선별 스크립트만)');
   ok(['조사·검증', '큐', '큐투', '부이', '뷔투'].every(x => s('NomaDamas/k-skill').targets.includes(x)), 'k-skill 대상 = 조사·검증(큐·큐투·부이·뷔투)');
-  ok(/134종/.test(s('NomaDamas/k-skill').summary) && /개별 감사/.test(s('NomaDamas/k-skill').audit), 'k-skill 134종 · 외부 연동 스크립트 개별 감사');
-  // 6) ui-ux-pro-max
-  ok(s('nextlevelbuilder/ui-ux-pro-max-skill').status_label === '감사 대기', 'ui-ux-pro-max 감사 대기');
-  ok(/개발\/UI/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').targets) && /클로드/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').targets), 'ui-ux-pro-max 대상 = 개발/UI(클로드)');
-  // 7) reav
-  ok(s('kunchenguid/reav').status_label === '감사 대기', 'reav 감사 대기');
+  ok(/134종/.test(s('NomaDamas/k-skill').summary) && /exec 9건/.test(s('NomaDamas/k-skill').audit) && /shim/.test(s('NomaDamas/k-skill').audit) && /난독화/.test(s('NomaDamas/k-skill').audit), 'k-skill 134종 · exec 9건은 난독화 아닌 테스트용 shim');
+  ok(/npx skills add/.test(s('NomaDamas/k-skill').caution) && /install\.sh/.test(s('NomaDamas/k-skill').caution) && /자동 프록시/.test(s('NomaDamas/k-skill').caution) && /PostHog/.test(s('NomaDamas/k-skill').caution) && /KSKILL_ANALYTICS_DISABLED=1/.test(s('NomaDamas/k-skill').caution), 'k-skill 주의 = npx skills add·install.sh·자동 프록시·PostHog(KSKILL_ANALYTICS_DISABLED=1)');
+  // 6) ui-ux-pro-max — 허용
+  ok(/^허용/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').status_label), 'ui-ux-pro-max 상태 = 허용');
+  ok(/개발\/UI/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').targets) && /클로드/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').targets) && /안티/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').targets), 'ui-ux-pro-max 대상 = 개발/UI(클로드·안티)');
+  ok(/SKILL\.md/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').audit) && /CSV\/JSON/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').audit), 'ui-ux-pro-max 감사 = 가벼운 SKILL.md·CSV/JSON 규칙만');
+  ok(/npx shadcn/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').caution) && /uipro init\/update/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').caution) && /로고 생성 API/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').caution) && /별도 승인/.test(s('nextlevelbuilder/ui-ux-pro-max-skill').caution), 'ui-ux-pro-max 주의 = 자동 설치·로고 생성 API는 별도 승인');
+  // 7) reav — 허용
+  ok(/^허용/.test(s('kunchenguid/reav').status_label), 'reav 상태 = 허용');
   ok(/영상 분석/.test(s('kunchenguid/reav').targets) && /큐/.test(s('kunchenguid/reav').targets) && /뮤원/.test(s('kunchenguid/reav').targets), 'reav 대상 = 영상 분석(큐·뮤원)');
+  ok(/cue/.test(s('kunchenguid/reav').audit) && /muse/.test(s('kunchenguid/reav').audit) && /수동 복사/.test(s('kunchenguid/reav').audit) && /npx skills add 금지/.test(s('kunchenguid/reav').audit) && /Node 22\+/.test(s('kunchenguid/reav').audit) && /uv/.test(s('kunchenguid/reav').audit) && /ffmpeg/.test(s('kunchenguid/reav').audit), 'reav 감사 = cue·muse 수동 복사, npx skills add 금지, Node 22+·uv·ffmpeg 준비는 승인 후');
   // 8) anthropics/skills — 보류
   ok(/보류/.test(s('anthropics/skills').status_label) && /라이선스/.test(s('anthropics/skills').status_label), 'anthropics/skills 상태 = 보류(라이선스 미확인)');
   ok(/NONE/.test(s('anthropics/skills').audit), 'anthropics/skills 감사 = GitHub 라이선스 표기 NONE');
 
-  const cnt = { done: 0, partial: 0, pending: 0, hold: 0 };
+  const cnt = { done: 0, partial: 0, conditional: 0, allowed: 0, pending: 0, hold: 0 };
   skills.forEach(x => { if (cnt[x.status] !== undefined) cnt[x.status]++; });
-  ok(cnt.done === 2 && cnt.partial === 2 && cnt.pending === 3 && cnt.hold === 1, `상태 집계 = 반영 2 · 부분/문서 2 · 감사 대기 3 · 보류 1 (${JSON.stringify(cnt)})`);
+  ok(cnt.done === 2 && cnt.partial === 2 && cnt.conditional === 1 && cnt.allowed === 2 && cnt.pending === 0 && cnt.hold === 1, `상태 집계 = 반영 2 · 부분/문서 2 · 조건부 허용 1 · 허용 2 · 감사 대기 0 · 보류 1 (${JSON.stringify(cnt)})`);
+  const grp = { done: 0, review: 0, pending: 0, hold: 0 };
+  const GROUP = { done: 'done', partial: 'done', conditional: 'review', allowed: 'review', pending: 'pending', hold: 'hold' };
+  skills.forEach(x => { grp[GROUP[x.status]]++; });
+  ok(grp.done === 4 && grp.review === 3 && grp.pending === 0 && grp.hold === 1, `화면 집계 = 전체 8 · 반영 4 · 조건부·허용 3 · 감사 대기 0 · 보류 1 (${JSON.stringify(grp)})`);
 
   const GROUPS = ['common', 'dev', 'content', 'video', 'research'];
   skills.forEach(x => (x.role_groups || []).forEach(g => ok(GROUPS.includes(g), `${x.id} 역할 그룹 ${g} 가 정해진 값`)));
@@ -199,11 +207,14 @@ console.log('D) 민감정보 0건 — 이메일·전화·주민번호·계좌·�
 
 console.log('E) 화면 계약 — 필터·테마·불러오기·44px·가로 넘침 방지·5탭 겹침 0');
 {
-  // 필터 탭 4개
-  for (const [v, label] of [['all', '전체'], ['done', '반영 완료'], ['pending', '감사 대기'], ['hold', '보류']]) {
+  // 필터 탭 5개
+  for (const [v, label] of [['all', '전체'], ['done', '반영 완료'], ['review', '조건부·허용'], ['pending', '감사 대기'], ['hold', '보류']]) {
     ok(new RegExp(`data-status="${v}"[^>]*>${label} `).test(html), `상태 탭 ${label} (data-status="${v}")`);
   }
-  ok((html.match(/class="tab"/g) || []).length === 4, '상태 탭은 정확히 4개');
+  ok((html.match(/class="tab"/g) || []).length === 5, '상태 탭은 정확히 5개');
+  ok((html.match(/<b data-stat="/g) || []).length === 5, '현황 요약 타일 5개(전체·반영 완료·조건부·허용·감사 대기·보류)');
+  ok(/conditional: 'review', allowed: 'review'/.test(js) && /conditional: 'b-cond', allowed: 'b-allowed'/.test(js), '새 상태 conditional·allowed 가 화면 그룹(review)·배지에 연결된다');
+  ok(/\.b-allowed,\.b-cond\{/.test(css), '허용·조건부 허용 배지 색 규칙 있음');
   ok(/aria-pressed="true"/.test(html) && (js.match(/aria-pressed/g) || []).length >= 1, '상태 탭은 aria-pressed 로 선택 표시');
   ok(/'aria-pressed', x === b \? 'true' : 'false'/.test(js), '탭 클릭 시 aria-pressed 갱신');
   // 역할 필터

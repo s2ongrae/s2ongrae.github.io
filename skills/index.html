@@ -54,7 +54,7 @@ main>*{min-width:0}
 .intro{font-size:13.5px;line-height:1.6;color:var(--sub);overflow-wrap:anywhere}
 .intro b{color:var(--text)}
 .overview{display:grid;gap:6px;min-width:0}
-.stats{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stats{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
 .stats li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;display:grid;gap:2px;min-width:0;text-align:center}
 .stats span{font-size:12px;color:var(--sub);font-weight:700;white-space:nowrap}
 .stats b{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums}
@@ -87,6 +87,7 @@ select{min-height:44px;max-width:100%;padding:0 12px;border:1px solid var(--line
 .badge{flex:0 0 auto;display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
 .b-done{background:var(--ok-bg);color:var(--ok)}
 .b-partial{background:var(--blue-bg);color:var(--blue)}
+.b-allowed,.b-cond{background:var(--blue-bg);color:var(--blue)}
 .b-pending{background:var(--warn-bg);color:var(--warn)}
 .b-hold{background:var(--bad-bg);color:var(--bad)}
 .sum{font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}
@@ -144,10 +145,11 @@ code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
     <ul class="stats" aria-label="스킬 현황 요약">
       <li><span>전체</span><b data-stat="all">–</b></li>
       <li><span>반영 완료</span><b data-stat="done">–</b></li>
+      <li><span>조건부·허용</span><b data-stat="review">–</b></li>
       <li><span>감사 대기</span><b data-stat="pending">–</b></li>
       <li><span>보류</span><b data-stat="hold">–</b></li>
     </ul>
-    <p class="legend">‘반영 완료’에는 부분 반영·문서만 반영도 함께 들어갑니다. 정확한 상태는 각 카드의 배지에서 확인하세요.</p>
+    <p class="legend">‘반영 완료’에는 부분 반영·문서만 반영이, ‘조건부·허용’에는 조건부 허용·허용이 함께 들어갑니다. 정확한 상태는 각 카드의 배지에서 확인하세요.</p>
   </div>
 
   <section class="adv" id="adv" aria-label="보안 주의보" hidden></section>
@@ -156,6 +158,7 @@ code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
     <div class="tabs" id="tabs" role="group" aria-label="상태 필터">
       <button class="tab" type="button" data-status="all" aria-pressed="true">전체 <span class="n" data-n="all">–</span></button>
       <button class="tab" type="button" data-status="done" aria-pressed="false">반영 완료 <span class="n" data-n="done">–</span></button>
+      <button class="tab" type="button" data-status="review" aria-pressed="false">조건부·허용 <span class="n" data-n="review">–</span></button>
       <button class="tab" type="button" data-status="pending" aria-pressed="false">감사 대기 <span class="n" data-n="pending">–</span></button>
       <button class="tab" type="button" data-status="hold" aria-pressed="false">보류 <span class="n" data-n="hold">–</span></button>
     </div>
@@ -207,8 +210,8 @@ code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
   var THEME_ORDER = ['auto', 'light', 'dark'];
   var THEME_TEXT = { auto: '🌗 자동', light: '☀️ 라이트', dark: '🌙 다크' };
   var THEME_ARIA = { auto: '자동 (기기 설정)', light: '라이트', dark: '다크' };
-  var STATUS_GROUP = { done: 'done', partial: 'done', pending: 'pending', hold: 'hold' };
-  var STATUS_BADGE = { done: 'b-done', partial: 'b-partial', pending: 'b-pending', hold: 'b-hold' };
+  var STATUS_GROUP = { done: 'done', partial: 'done', conditional: 'review', allowed: 'review', pending: 'pending', hold: 'hold' };
+  var STATUS_BADGE = { done: 'b-done', partial: 'b-partial', conditional: 'b-cond', allowed: 'b-allowed', pending: 'b-pending', hold: 'b-hold' };
   var state = { data: null, status: 'all', role: 'all' };
 
   /* ── 화면 테마: 자동 → 라이트 → 다크 순환, 고른 값만 localStorage 에 둔다 ── */
@@ -275,12 +278,12 @@ code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 
   /* ── 데이터 그리기 ── */
   function renderStats(skills) {
-    var c = { all: skills.length, done: 0, pending: 0, hold: 0 };
+    var c = { all: skills.length, done: 0, review: 0, pending: 0, hold: 0 };
     skills.forEach(function (s) {
       var g = STATUS_GROUP[s.status];
       if (g && c[g] !== undefined) c[g]++;
     });
-    ['all', 'done', 'pending', 'hold'].forEach(function (k) {
+    ['all', 'done', 'review', 'pending', 'hold'].forEach(function (k) {
       var tile = document.querySelector('[data-stat="' + k + '"]');
       if (tile) tile.textContent = String(c[k]);
       var n = document.querySelector('[data-n="' + k + '"]');
@@ -419,7 +422,7 @@ code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
     var stamp = document.getElementById('stamp');
     if (stamp) stamp.textContent = '목록을 불러오지 못했어요';
     if (err) err.hidden = false;
-    ['all', 'done', 'pending', 'hold'].forEach(function (k) {
+    ['all', 'done', 'review', 'pending', 'hold'].forEach(function (k) {
       var tile = document.querySelector('[data-stat="' + k + '"]');
       if (tile) tile.textContent = '–';
       var n = document.querySelector('[data-n="' + k + '"]');
