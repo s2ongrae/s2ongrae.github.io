@@ -23,17 +23,6 @@
 <script src="/shell/shell.js?v=20261227b" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#F0F4FF;--surface:#fff;--border:#DDE3F0;--border2:#C8D1E8;
-  --blue:#3B7BF6;--blue-l:#EEF3FF;--blue-d:#2563EB;
-  --green:#059669;--green-l:#ECFDF5;
-  --red:#DC2626;--red-l:#FEF2F2;
-  --gold:#D97706;--gold-l:#FFFBEB;
-  --purple:#7C3AED;--purple-l:#F5F3FF;
-  --text:#0F172A;--text2:#334155;--muted:#64748B;--hint:#94A3B8;
-  --shadow:0 1px 4px rgba(15,23,42,.08),0 4px 16px rgba(15,23,42,.06);
-  --shadow-md:0 4px 16px rgba(15,23,42,.14),0 8px 32px rgba(15,23,42,.08);
-}
 body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
 
 /* ── 헤더 ── */
@@ -43,12 +32,10 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .header-left{display:flex;align-items:center;gap:20px;min-width:0}
 .header-right{display:flex;align-items:center;gap:14px;margin-left:auto}
 .brand{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)}
-.brand span{color:var(--blue)}
 .app-links{display:flex;gap:8px;flex-wrap:wrap}
 .app-link{display:flex;align-items:center;gap:6px;padding:6px 13px;background:var(--bg);
   border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--text2);
   font-size:12px;font-weight:600;transition:all .15s}
-.app-link:hover{border-color:var(--blue);background:var(--blue-l);color:var(--blue-d)}
 .app-link.off{opacity:.6;border-style:dashed}   /* 주소를 아직 안 넣은 링크 */
 .sync-badge{font-size:11px;color:var(--muted);min-width:80px;text-align:right}
 
@@ -58,7 +45,6 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .stat{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);
   border-radius:999px;padding:3px 11px 3px 9px;font-size:11px;font-weight:600;color:var(--muted);
   font-family:inherit;cursor:pointer;transition:border-color .15s,background .15s}
-.stat:hover{border-color:var(--border2);background:#fff}
 .stat .dot{width:8px;height:8px;border-radius:50%;background:var(--hint);flex-shrink:0}
 .stat .v{color:var(--text);font-weight:700}
 .stat.ok .dot{background:var(--green);box-shadow:0 0 0 3px var(--green-l)}
@@ -71,15 +57,12 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .page{max-width:1300px;margin:0 auto;padding:20px 20px 60px;display:flex;flex-direction:column;gap:16px}
 
 /* 할일 (상단 전체) */
-.tasks-section{background:var(--surface);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
 .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .section-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
 .badge{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
-.badge-blue{background:var(--blue-l);color:var(--blue-d)}
 .task-tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
 .task-tab{background:var(--bg);border:1px solid var(--border);border-radius:7px;
   padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
-.task-tab.on{background:var(--blue-l);border-color:var(--blue);color:var(--blue-d);font-weight:600}
 .task-input-row{display:flex;gap:8px;margin-bottom:12px}
 .task-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;
   padding:8px 13px;font-size:13px;color:var(--text);font-family:inherit;outline:none;transition:border-color .15s}
@@ -87,11 +70,9 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .task-input::placeholder{color:var(--hint)}
 .add-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;
   padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
-.add-btn:hover{background:var(--blue-d)}
 .task-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .task-item{display:flex;align-items:flex-start;gap:9px;padding:10px 13px;
   background:var(--bg);border:1px solid var(--border);border-radius:10px;transition:border-color .1s}
-.task-item:hover{border-color:var(--border2)}
 .task-item.done-item{opacity:.55}
 .task-cb{width:17px;height:17px;border-radius:5px;border:2px solid var(--border2);
   background:#fff;cursor:pointer;flex-shrink:0;appearance:none;margin-top:2px;
@@ -111,25 +92,19 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .mid-row{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 
 /* ── 캘린더 ── */
-.cal-card{background:var(--surface);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
 .cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.cal-title-txt{font-size:18px;font-weight:800}
 .cal-navs{display:flex;gap:6px;align-items:center}
 .cal-nav{background:var(--bg);border:1px solid var(--border);color:var(--text);
   border-radius:7px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit;transition:all .15s}
 .cal-nav:hover{background:var(--blue-l);border-color:var(--blue);color:var(--blue-d)}
 .cal-today{background:var(--blue);color:#fff;border:none;border-radius:7px;
   padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
-.cal-today:hover{background:var(--blue-d)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border-radius:10px;overflow:hidden}
 .cal-dow{background:var(--bg);text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:9px 4px;letter-spacing:.4px}
 .cal-dow.sun{color:var(--red)} .cal-dow.sat{color:var(--blue)}
 .cal-day{background:var(--surface);min-height:100px;padding:7px 6px;cursor:pointer;min-width:0;
   transition:background .1s;display:flex;flex-direction:column;gap:2px}
-.cal-day:hover{background:#F5F8FF}
-.cal-day.other{background:#FAFBFE}
 .cal-day.other .dn{color:var(--hint)}
-.cal-day.today{background:var(--blue-l)}
 .cal-day.today .dn{background:var(--blue);color:#fff;width:24px;height:24px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-weight:700}
 .cal-day.sun .dn{color:var(--red)} .cal-day.sat .dn{color:var(--blue)}
@@ -172,10 +147,8 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 .memo-add-btn{width:100%;background:var(--bg);border:2px dashed var(--border2);color:var(--muted);
   border-radius:10px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;
   transition:all .15s;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px}
-.memo-add-btn:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-l)}
 .memo-list{display:flex;flex-direction:column;gap:10px}
 .memo-card{border-radius:12px;padding:14px;cursor:pointer;transition:box-shadow .15s;position:relative;border:1px solid transparent}
-.memo-card:hover{box-shadow:var(--shadow-md)}
 .memo-card.pinned::before{content:'📌';position:absolute;top:10px;right:10px;font-size:13px}
 .mc-yellow{background:#FFFDE7;border-color:#FFF176}
 .mc-blue{background:#E3F2FD;border-color:#90CAF9}
@@ -819,13 +792,6 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
   .ord-list{max-height:none}
   .ord-refresh{width:34px;height:34px}
   /* 관제: 폰은 기기 카드를 2x2 로, 이력은 스크롤 없이 */
-  .use-grid{grid-template-columns:1fr 1fr}
-  .use-pct{font-size:17px}
-  .room-feed{max-height:none}
-  .chat-bubble{max-width:92%}
-  .room-body{padding:12px}
-  .room-head{padding:11px 12px}
-  .room-inp-row .ord-inp{font-size:13px}
   /* 상태등은 폰에서 한 줄로 (넘치면 옆으로 밀어서) — 헤더가 화면을 먹지 않게 */
   .statusbar{margin-top:7px;padding-top:7px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .statusbar::-webkit-scrollbar{display:none}
@@ -917,53 +883,22 @@ body{font-family:'Pretendard',-apple-system,sans-serif;background:var(--bg);colo
 
 /* ── 포털 시각 정리: 더 또렷한 위계와 부드러운 표면 (동작·데이터 로직은 변경하지 않음) ── */
 :root{
-  --bg:#F4F6FB;--surface:#FFFFFF;--border:#E3E8F1;--border2:#CAD3E2;
-  --blue:#4F6BFF;--blue-l:#EEF2FF;--blue-d:#3656D6;
-  --green:#078A68;--green-l:#EAF8F2;
-  --red:#C93B45;--red-l:#FFF0F1;
-  --gold:#B66A08;--gold-l:#FFF7E8;
-  --purple:#7046C8;--purple-l:#F4F0FF;
-  --text:#182235;--text2:#46536A;--muted:#68758B;--hint:#8995A8;
-  --shadow:0 2px 8px rgba(22,34,56,.045),0 12px 30px rgba(22,34,56,.045);
-  --shadow-md:0 8px 24px rgba(22,34,56,.12),0 18px 44px rgba(22,34,56,.08);
+  --red:#C93B45;--red-l:#FFF0F1;--gold:#B66A08;--gold-l:#FFF7E8;--purple:#7046C8;--purple-l:#F4F0FF;
 }
 html{scroll-behavior:smooth;scroll-padding-top:96px}
-body{
-  background:radial-gradient(ellipse at 12% 0%,rgba(92,124,255,.075),transparent 34rem),
-    radial-gradient(ellipse at 94% 19%,rgba(44,173,146,.045),transparent 30rem),var(--bg);
-  color:var(--text);line-height:1.5;letter-spacing:-.005em
-}
 .header{
   background:rgba(255,255,255,.93);border-bottom-color:rgba(211,219,232,.9);
   box-shadow:0 5px 22px rgba(24,34,53,.035);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
 }
-.brand{color:#5C6980}
-.brand span{color:var(--blue-d)}
 .app-link{
   background:#F7F8FC;border-color:#E6EAF2;color:#46536A;
   transition:background .18s,border-color .18s,color .18s,transform .18s,box-shadow .18s
 }
 .app-link:hover{box-shadow:0 4px 12px rgba(54,86,214,.11);transform:translateY(-1px)}
 .app-link:active{transform:translateY(0)}
-.statusbar{border-top:1px solid #E8ECF3}
-.stat{background:#F8F9FC;border-color:#E7EBF2}
 .stat.ok .dot,.stat.warn .dot,.stat.bad .dot{box-shadow:0 0 0 3px rgba(255,255,255,.9)}
 .page{max-width:1360px;gap:18px;padding-top:24px}
-.tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){
-  border:1px solid rgba(220,226,237,.9);border-radius:18px;
-  box-shadow:var(--shadow);transition:box-shadow .2s,border-color .2s
-}
-.tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){padding:22px}
-.tasks-section:hover,.cal-card:hover,.memo-panel:hover,.order-card:not(.room-card):hover{
-  border-color:#D7DFEF;box-shadow:0 4px 12px rgba(22,34,56,.05),0 16px 36px rgba(22,34,56,.06)
-}
-.section-head{margin-bottom:16px}
-.section-title{font-size:15.5px;letter-spacing:-.015em;color:#202B40}
-.badge-blue{background:#EEF2FF;color:#3656D6}
-.task-tabs{gap:7px}
-.task-tab{border-radius:9px;padding:6px 13px;background:#F7F8FC;border-color:#E8ECF3}
-.task-tab.on{background:#EEF2FF;border-color:#BFCBFF;color:#3656D6}
 .task-input,.ord-inp,.ord-ws,.ord-who,.use-inp,.ff input,.ff textarea,.ff select{
   transition:border-color .16s,box-shadow .16s,background .16s
 }
@@ -972,38 +907,21 @@ body{
 }
 .add-btn,.mbtn-ok,.ord-ok,.use-ok{box-shadow:0 5px 12px rgba(54,86,214,.16);transition:transform .15s,box-shadow .15s,background .15s}
 .add-btn:hover,.mbtn-ok:hover,.ord-ok:hover,.use-ok:hover{transform:translateY(-1px);box-shadow:0 8px 16px rgba(54,86,214,.2)}
-.cal-card{background:rgba(255,255,255,.96)}
-.cal-title-txt{font-size:19px;letter-spacing:-.025em}
-.cal-grid{gap:2px;background:#E9EDF5;border-radius:12px}
 .cal-dow{background:#F6F8FC;color:#647188;padding-top:10px;padding-bottom:10px}
 .cal-day{background:#fff;transition:background .15s,box-shadow .15s}
 .cal-day:hover{background:#F6F8FF;box-shadow:inset 0 0 0 1px #D8E0FF}
-.cal-day.today{background:#F1F4FF}
-.cal-day.today .dn{box-shadow:0 3px 8px rgba(54,86,214,.22)}
-.memo-panel{background:rgba(255,255,255,.96)}
 .memo-add-btn{background:#F8F9FC;border-color:#CFD7E6}
 .memo-card{box-shadow:0 2px 6px rgba(22,34,56,.035);transition:transform .16s,box-shadow .16s,border-color .16s}
 .memo-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(22,34,56,.09)}
-.memo-card-title{font-size:13.5px}
-.memo-card-body{font-size:12.5px;line-height:1.65}
-.room-card.order-card{box-shadow:0 4px 12px rgba(22,34,56,.045),0 24px 54px -38px rgba(22,34,56,.42)}
 .room-card.order-card:hover{border-color:#D7DEF0}
-.room-feed{background-color:#F7F8FC;background-image:radial-gradient(rgba(91,124,250,.12) 1px,transparent 1px)}
-.room-compose{box-shadow:0 4px 14px rgba(22,34,56,.035)}
 .room-inp-row .ord-inp{line-height:1.55}
-:is(button,a,input,textarea,select,summary,[tabindex]):focus-visible{
-  outline:3px solid rgba(79,107,255,.82);outline-offset:3px
-}
 @media(hover:hover){
   .task-item:hover{background:#F8F9FD}
   .ord-btn:hover,.chat-a:hover,.use-act:hover{transform:translateY(-1px)}
 }
 @media(max-width:700px){
   .page{gap:14px;padding-top:14px}
-  .tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){padding:16px}
   .section-head{margin-bottom:13px}
-  .room-card.order-card{border-radius:17px}
-  .tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){border-radius:16px}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -1038,33 +956,6 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .stat.off{color:#99A5BB}
 .stat-note{color:#9DAAC0}
 .page{max-width:1440px;gap:22px;padding:30px 28px 72px}
-.portal-hero{position:relative;isolation:isolate;overflow:hidden;min-height:252px;display:flex;align-items:center;
-  justify-content:space-between;gap:28px;padding:38px 52px;border:1px solid rgba(255,255,255,.08);border-radius:28px;
-  color:#fff;background:linear-gradient(112deg,#18223A 0%,#202D4C 56%,#34437A 100%);
-  box-shadow:0 22px 48px rgba(24,37,64,.2)}
-.portal-hero::before{content:'';position:absolute;z-index:-1;left:0;top:0;bottom:0;width:6px;background:#B8F36E}
-.portal-hero::after{content:'';position:absolute;z-index:-1;width:430px;height:430px;right:15%;top:-265px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.07);box-shadow:0 0 0 38px rgba(255,255,255,.025),0 0 0 78px rgba(255,255,255,.02)}
-.hero-copy{position:relative;z-index:2;max-width:650px}
-.hero-kicker{display:flex;align-items:center;gap:9px;margin-bottom:16px;color:#C9D3E7;font-size:10px;font-weight:800;letter-spacing:.2em}
-.hero-kicker i{width:8px;height:8px;border-radius:50%;background:#B8F36E;box-shadow:0 0 0 5px rgba(184,243,110,.13)}
-.portal-hero h1{font-size:clamp(34px,4vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.055em}
-.portal-hero h1 span{color:#C5F488}
-.portal-hero p{margin-top:15px;color:#C3CDE0;font-size:14px;line-height:1.8}
-.hero-art{position:relative;flex:0 0 300px;height:175px;display:grid;place-items:center}
-.hero-orbit{position:absolute;width:168px;height:168px;border:1px solid rgba(214,230,255,.18);border-radius:50%;transform:rotate(-24deg) scaleX(1.35)}
-.hero-orbit::before,.hero-orbit::after{content:'';position:absolute;border:1px solid rgba(214,230,255,.12);border-radius:50%;inset:17px -18px;transform:rotate(52deg)}
-.hero-orbit::after{inset:34px -35px;transform:rotate(-34deg)}
-.hero-card-back{position:absolute;right:26px;top:18px;width:184px;height:126px;padding:17px 18px;border:1px solid rgba(255,255,255,.22);
-  border-radius:18px;background:linear-gradient(140deg,rgba(130,151,219,.42),rgba(80,99,161,.25));transform:rotate(9deg);backdrop-filter:blur(5px)}
-.hero-card-back span,.hero-card-front span{display:block;font-size:8px;font-weight:800;letter-spacing:.18em;color:#D4DDEF}
-.hero-card-back b{display:block;margin-top:39px;font-size:11px;color:#E6EBF6;letter-spacing:.03em}
-.hero-card-front{position:absolute;left:26px;bottom:13px;width:194px;height:133px;padding:17px 19px;border:1px solid rgba(255,255,255,.34);
-  border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.07));
-  box-shadow:0 14px 32px rgba(7,13,27,.22);transform:rotate(-7deg);backdrop-filter:blur(12px)}
-.hero-card-front strong{display:block;margin-top:12px;color:#fff;font-size:38px;line-height:1;font-weight:800;letter-spacing:.08em}
-.hero-card-front i{display:block;margin-top:13px;color:#B8F36E;font-size:8px;font-style:normal;letter-spacing:.28em}
-.hero-spark{position:absolute;right:27px;bottom:13px;color:#C5F488;font-size:25px;text-shadow:0 0 20px rgba(197,244,136,.7)}
 .tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){
   padding:25px;border:1px solid #E1E6EF;border-radius:22px;background:#fff;
   box-shadow:var(--shadow);transition:transform .18s,border-color .18s,box-shadow .18s
@@ -1140,11 +1031,6 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   .header{background:#151E34}
   .brand{font-size:8px;letter-spacing:.35px}
   .page{gap:15px;padding:17px 13px calc(44px + env(safe-area-inset-bottom))}
-  .portal-hero{min-height:218px;padding:29px 24px;border-radius:22px}
-  .portal-hero h1{font-size:35px}
-  .portal-hero p{font-size:12.5px;margin-top:12px}
-  .hero-art{flex-basis:210px;transform:scale(.82);transform-origin:center right;margin-left:-35px}
-  .hero-break{display:none}
   .tasks-section,.cal-card,.memo-panel,.order-card:not(.room-card){padding:18px;border-radius:18px}
   .tasks-section{padding-top:16px}
   .section-title{font-size:16px}
@@ -1156,13 +1042,9 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   .room-card.order-card{border-radius:19px}
   .room-head{padding:15px 15px 13px}
   .room-body{padding:13px}
-  .hero-art{display:none}
 }
 @media(max-width:380px){
   .brand{display:none}
-  .portal-hero{padding:26px 19px;min-height:205px}
-  .portal-hero h1{font-size:31px}
-  .portal-hero p{font-size:11.5px}
   .page{padding-left:10px;padding-right:10px}
 }
 
@@ -1376,6 +1258,25 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   .hub-act.pri:hover{background:#fff;border-color:#fff;color:#0b1220}
   .hub-arrow{color:#8799b1}
 }
+
+/* ── 📉 포털 2차 다이어트 (2026-12-28) — 비서 현황·인라인 회의실 기본 접힘 · /room/ 바로가기 · 모바일 입력줄 넘침 수정 ── */
+.task-input{min-width:0}   /* 390px에서 .task-input 기본 최소폭(286px) 때문에 .add-btn 이 화면 밖으로 나가던 것 */
+.brief-fold{margin-top:2px}
+.brief-fold>summary,.room-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;min-height:44px;font-weight:700}
+.brief-fold>summary::-webkit-details-marker,.room-fold>summary::-webkit-details-marker{display:none}
+.brief-fold>summary{padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:#F7F8FB;font-size:12.5px;color:var(--text2)}
+.brief-fold-c,.room-fold-c{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+.fc-close{display:none}
+.brief-fold[open] .fc-open,.room-fold[open] .fc-open{display:none}
+.brief-fold[open] .fc-close,.room-fold[open] .fc-close{display:inline}
+.brief-fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.brief-fold[open] .brief-list{margin-top:10px}
+.brief-fold .brief-note{margin-top:10px}
+.room-fold>summary{padding:12px 18px;border-top:1px solid var(--rl,#E1E6EF);background:#F7F8FB;font-size:13px;color:#26334D}
+.room-fold[open]>summary{border-bottom:1px solid var(--rl,#E1E6EF)}
+.room-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 11px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#EAF0FB;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+.room-app-link:hover{background:rgba(184,243,110,.16);border-color:#B8F36E;color:#D6FFA0}
+@media(max-width:700px){.room-app-link{min-height:40px}.room-fold>summary{padding:10px 14px}}
 </style>
 </head>
 <body>
@@ -1494,22 +1395,12 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       </div>
     </div>
     <div class="brief-sum" id="brief-sum"></div>
-    <div class="brief-list" id="brief-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 오늘 한 일과 밀린 일이 여기 보여요</div></div>
-    <div class="brief-note" id="brief-note"></div>
-  </section>
-
-  <section class="portal-hero" aria-label="레이의 업무 허브">
-    <div class="hero-copy">
-      <div class="hero-kicker"><i></i> PERSONAL WORKSPACE</div>
-      <h1>일하는 흐름을,<br><span>한곳에 모으다.</span></h1>
-      <p>오늘의 할 일부터 일정, 메모, 비서 작업까지<br class="hero-break"> 한눈에 확인하고 바로 이어가세요.</p>
-    </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="hero-orbit"></div>
-      <div class="hero-card-back"><span>YOUR SPACE</span><b>정리 · 실행 · 완료</b></div>
-      <div class="hero-card-front"><span>SEONGRAE'S</span><strong>HUB</strong><i>● ● ●</i></div>
-      <div class="hero-spark">✦</div>
-    </div>
+    <!-- 📉 2차 다이어트(2026-12-28): 비서 현황 목록은 기본 접힘. 요약 알약·배지는 위에서 늘 보인다 -->
+    <details class="brief-fold" id="brief-fold">
+      <summary><span class="brief-fold-t">🤖 비서 전원 오늘 한 일 · 밀린 일</span><span class="brief-fold-c" aria-hidden="true"><span class="fc-open">펼치기 ▾</span><span class="fc-close">접기 ▴</span></span></summary>
+      <div class="brief-list" id="brief-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 오늘 한 일과 밀린 일이 여기 보여요</div></div>
+      <div class="brief-note" id="brief-note"></div>
+    </details>
   </section>
 
   <!-- ① 할 일 (상단 전체) -->
@@ -1571,8 +1462,12 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
         <span class="ord-hint" id="ord-state"></span>
         <button class="ord-refresh" onclick="monRefresh(true)" title="기기·사용량·오더를 한 번에 새로고침" aria-label="전체 새로고침">🔄</button>
         <button class="ord-refresh" onclick="loadOrders()" title="오더 목록 새로고침" aria-label="새로고침">⟳</button>
+        <a class="room-app-link" href="/room/" title="전용 비서실 앱에서 크게 열기 — 같은 큐를 카톡처럼">전용 회의실 ↗</a>
       </div>
     </div>
+    <!-- 📉 2차 다이어트(2026-12-28): 인라인 회의실은 기본 접힘 — 같은 큐를 /room/ 전용 앱에서도 연다 -->
+    <details class="room-fold" id="room-fold">
+      <summary><span class="room-fold-t">💬 대화 · 지금 작업 중 · 오더 입력 펼치기</span><span class="room-fold-c" aria-hidden="true"><span class="fc-open">펼치기 ▾</span><span class="fc-close">접기 ▴</span></span></summary>
     <div class="room-body">
 
     <!-- 🔴 지금 작업 중 — 누가 무슨 일을 하는지(작업 리스트 · 가동 상태). renderLive() 가 그린다 -->
@@ -1711,6 +1606,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       </div>
     </div>
     </div>
+    </details>
   </div>
 </div>
 
@@ -2673,14 +2569,6 @@ const ORD_PRESETS = [
 /* ── 📊 비서 사용량 (2026-11-25) — 남은 % 를 직접 넣어 기록한다(토큰 0원) ── */
 // 피클 크레딧은 매일 04:00 리셋(메모리 기준). 회사 PC 는 주간 한도라 월요일 09:00 으로 센다.
 const USE_KEY = 'portal_use_v1';
-const USE_DEFS = [
-  {id: 'pi1',       name: '피원',                 icon: '🤖', group: '일일', reset: 'daily04', sub: '본계정 비서 (pi1)'},
-  {id: 'pi2',       name: '피투',                 icon: '🤖', group: '일일', reset: 'daily04', sub: '부계정 비서 (pi2)'},
-  {id: 'claude',    name: '집 노트북 · Claude',    icon: '⚡', group: '일일', reset: 'daily04', sub: '1순위 엔진'},
-  {id: 'agy',       name: '집 노트북 · 제미나이',   icon: '✨', group: '일일', reset: 'daily04', sub: '폴백 엔진'},
-  {id: 'freellmapi',name: '집 노트북 · FreeLLMAPI',icon: '🆓', group: '일일', reset: 'daily04', sub: '무료 게이트웨이'},
-  {id: 'pc',        name: '회사 PC · Claude Code', icon: '💻', group: '주간', reset: 'weekly',  sub: '주간 한도'}
-];
 const USE_STATE_TXT = {danger: '위험', soon: '임박', ok: '정상', na: '비공개', unknown: '미확인'};
 let USE_DATA = {}, USE_AT = '', USE_EDIT = '', USE_SRV = null;
 
@@ -5104,7 +4992,6 @@ const ORD_FILE_MIME = {
   'application/haansofthwpx': 'hwpx', 'application/x-hwpx': 'hwpx', 'application/vnd.hancom.hwp': 'hwp'
 };
 let ORD_PEND = [];                             // 아직 안 보낸 첨부 [{name,size,mime,dataUrl}]
-let ORD_FILE_BUSY = false;
 const ORD_FILE_CACHE = {};                     // 파일 id → data URL
 const ORD_FILE_NAME = {};                      // 파일 id → 이름 (버튼이 이름을 **코드**로 품지 않게 — 이름은 남이 정할 수 있다)
 /** 사람이 읽는 크기 — 240KB · 1.2MB */
@@ -5512,7 +5399,6 @@ const MON_STALE_BAD = 60 * 60000;       // 1시간을 넘기면 '멈춘 것 같�
 const AGENT_JSON = './status/agent.json';   // 피원(pi1)이 작업 시작·종료 때 덮어쓰는 공개 상태 파일(개인정보 없음)
 const AGENT_JSON_PI2 = './status/pi2.json'; // 피투(pi2)가 같은 모양으로 남기는 파일(없으면 조용히 넘어감)
 const AGENT_TTL = 60 * 1000;
-const AGENT_STALE_MIN = 30;             // 30분 넘게 갱신이 없으면 '응답 없음'
 let QSTAT_DATA = null, ORD_SUM = null;
 let AGENT_DATA = null, AGENT_BUSY = false;
 
@@ -5686,12 +5572,6 @@ function ordStaleBadge(it){
   return `<div class="ord-stale${s.lv === 'bad' ? ' bad' : ''}" title="${esc(s.why)}">⚠ ${esc(monDur(ordElapsedMs(it)))}째 ${esc(s.t)} — 노트북 로그 확인</div>`;
 }
 
-/* ── GitHub(공개 저장소) — 커밋·CI 를 브라우저에서 직접 읽어요 ── */
-/** https 페이지에서만 — http 페이지·파일로 열면 브라우저가 섞인 요청을 막아요 */
-/** 커밋 5분 · CI 15분 캐시. force 면 둘 다 새로 읽어요. */
-/** 공개 저장소 전체에서 가장 최근 커밋 하나 */
-/** agent/* 브랜치를 머지한 커밋 = 노트북·에이전트가 올린 것 */
-
 /* ── 🤖 피클(총괄 AI) 상태 — status/agent.json · 서버 agent_status ── */
 function agentCanFetch(){
   try { return typeof fetch === 'function' && typeof location !== 'undefined' && /^https?:$/.test(location.protocol); }
@@ -5762,28 +5642,8 @@ async function agentLoad(force){
   } finally { AGENT_BUSY = false; }
   return AGENT_DATA;
 }
-/** 피클이 남긴 작업들 — 진행 중인 것과 최근 끝난 것을 시간순 이벤트로 */
-
-/* ── 프로젝트(묶음) — 오더 작업 위치·GitHub 저장소·피클 작업을 같은 이름으로 묶어요 ── */
-/** 오더 하나가 어느 프로젝트인가 — 토스 동기화는 가계부, 그 외는 작업 위치 */
-/** 프로젝트별 진행·예정·승인 대기·오늘 끝남 */
-
-/* ── 기기 카드 3개 ── */
-/** 비서(피원·피투) 카드 — status/agent.json · status/pi2.json · 서버 기기 비트를 한 모양으로 그린다 */
-/** 🤖 피원 (pi1) — 본계정 비서가 남기는 status/agent.json */
-/** 🤖 피투 (pi2) — 부계정 비서. status/pi2.json 또는 서버 agent_beat target=pi2 */
-/** 📋 오더 큐 — 대기·승인·실행·오늘 완료 + 발신별 건수 */
-/** 🏠 집 노트북 카드 — 어느 상태든 끝에 오더 요약과 오더함 이동 링크를 붙인다 */
-/** 회사 PC 표식 설정 안내 — 공개 저장소 검사에 걸리지 않게 주소를 조각으로 만든다 */
-/** 💻 회사 PC — PC 가 보낸 실시간 비트(agent_beat target=pc)가 있으면 그걸 먼저, 없으면 공개 저장소 커밋 */
-/** PC 비트가 없을 때 무엇을 하면 보이는지 — 서버가 예전 배포인지도 구분 */
-/** PC 가 보낸 비트 하나로 카드를 그린다 — 작업 중·쉬는 중·미확인(무신호) */
-
-/* ── 통합 이력 (노트북 오더 + 회사 PC 커밋) ── */
-/** 관제 화면 다시 그리기 — 값이 그대로면 건드리지 않아요(깜빡임 방지) */
-/** 관제 ⟳ — 오더·상태등·GitHub 를 한 번에 새로 읽어요(캐시 무시) */
+/** 회의실 머리말 🔄 — 상태등·사용량·비서 신호·오더·브리핑·승인함을 한 번에 다시 읽는다(관제 카드는 2026-11-27 제거) */
 async function monRefresh(){
-  // 회의실 머리말 🔄 — 상태등·사용량·비서 신호·오더·브리핑·승인함을 한 번에 다시 읽는다(관제 카드는 2026-11-27 제거)
   const jobs = [refreshQueueStatus(true), useServerGet(), agentLoad(true)];
   if(serverConfigured()){ jobs.push(loadOrders()); jobs.push(briefLoad(true)); jobs.push(apprLoad(true)); }
   try { await Promise.all(jobs); } catch(e) {}
