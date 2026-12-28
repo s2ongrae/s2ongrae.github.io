@@ -219,7 +219,6 @@ on('#lockForm', 'submit', async (ev) => {
     if ($('#remember').checked) writeLS(LS.pass, pass);
     $('#pass').value = '';
     showApp();
-    toast('열었습니다');
   } catch (e) {
     $('#lockErr').textContent = '암호가 맞지 않습니다.';
   } finally {
@@ -299,7 +298,7 @@ function productsNow() {
 
 function modeBadges() {
   const b = [];
-  if (STORE_MODE === 'PRE_OPEN_PREP') b.push('<span class="badge prep">준비모드</span>');
+  if (STORE_MODE === 'PRE_OPEN_PREP') b.push('<span class="badge prep">오픈 준비 중</span>');
   else b.push('<span class="badge live">실운영</span>');
   // 'LIVE' 초록 배지는 없앴다 — 시트가 끊겨 있어도 초록이라 연결된 것처럼 보였다. 연결 상태는 아래 줄이 말한다.
   if (DATA_MODE === 'DEMO') b.push('<span class="badge demo">예시</span>');
@@ -417,8 +416,8 @@ function renderSys(v) {
     const at = MODEL.generatedAt ? new Date(MODEL.generatedAt) : null;
     const stamp = at ? at.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
     const cfg = gasConfig();
-    text = (cfg.reason === 'bad_url' || cfg.reason === 'bad_key' ? '시트 연결 설정 오류(' + cfg.reason + ')' : '시트 미연결')
-      + ' — 화면은 ' + stamp + ' 빌드 스냅샷';
+    text = (cfg.reason === 'bad_url' || cfg.reason === 'bad_key' ? '시트 주소나 키가 잘못됐습니다' : '장부 시트가 이 기기에 연결되지 않았습니다')
+      + ' · 상품 정보는 ' + stamp + ' 기준';
     level = 'WARN';
   }
   bar.className = `sysbar${level === 'WARN' ? ' warn' : level === 'CRIT' ? ' crit' : level === 'PAUSED' ? ' paused' : ''}`;
@@ -815,6 +814,9 @@ function renderHome(v) {
   const errs = (LIVE && LIVE.errors) || [];
   $('#todayFoot').textContent = [LIVE_AT ? '시트는 5분마다 다시 읽습니다(5분 캐시)' : '', errs.length ? `일부 조회 실패: ${errs.map((e) => e.action + '(' + (e.code || e.message) + ')').join(', ')}` : ''].filter(Boolean).join(' · ');
 
+  // 문을 열기 전에는 할 일만 보이게 접어 둔다. 사람이 펼치면 다시 그려도 그대로다
+  const more = $('#homeMore');
+  if (more && !more.dataset.set) { more.open = !waiting; more.dataset.set = '1'; }
   $('#prepCard').hidden = !(STORE_MODE === 'PRE_OPEN_PREP' && waiting);
   $('#prepGauges').innerHTML = prepRows(v).map((g) => `
     <div class="gauge ${g.level.toLowerCase()}">
@@ -1577,7 +1579,7 @@ async function refreshNow(force) {
   if (btn) { btn.disabled = true; btn.textContent = '읽는 중…'; }
   try {
     const r = await refreshLive(force !== false);
-    toast(r ? '시트에서 읽었습니다' : '시트 미연결 — 설정·시스템에서 연결하세요');
+    toast(r ? '시트에서 읽었습니다' : '시트가 연결되지 않았습니다. 설정에서 연결하세요');
     return r;
   } catch (e) {
     toast('조회 실패 — ' + String((e && e.message) || e).slice(0, 50));
@@ -1735,11 +1737,11 @@ on('#gasClear', 'click', () => {
 /* ─────────────── 이벤트 ─────────────── */
 /* 하단 메뉴 5칸에 못 들어간 탭 */
 const MORE_TABS = [
-  { go: 'prep', t: '오픈 준비', d: '할 일, 새 상품, 복사할 글, 리뷰' },
-  { go: 'claims', t: '클레임·CS', d: '반품·교환 처리 순서, 리뷰 답글 초안' },
-  { go: 'inflow', t: '유입', d: '방문자·검색어 파일 올려 보기' },
-  { go: 'sourcing', t: '추천·소싱', d: '새 상품 후보와 실측 입력' },
-  { go: 'settings', t: '설정·시스템', d: '시트 연결, 워커 상태' },
+  { go: 'settle', t: '정산', d: '남은 돈, 쓴 돈, 상품 성적표' },
+  { go: 'claims', t: '반품·문의', d: '반품·교환 처리 순서, 리뷰 답글 초안' },
+  { go: 'inflow', t: '방문자', d: '방문자·검색어 파일 올려 보기' },
+  { go: 'sourcing', t: '상품 찾기', d: '새 상품 후보와 실측 입력' },
+  { go: 'settings', t: '설정', d: '시트 연결, 주문 수집 상태' },
 ];
 const TABS = ['home', 'prep', 'inflow', 'orders', 'claims', 'products', 'sourcing', 'settle', 'settings'];
 const hashTab = () => { const h = typeof location === 'undefined' ? '' : String(location.hash || '').slice(1); return TABS.includes(h) ? h : null; };
@@ -1823,11 +1825,10 @@ on('#maskBtn', 'click', () => {
 });
 
 on('#refreshInfo', 'click', () => {
-  openSheet(`<h3>데이터 갱신 안내</h3>
+  openSheet(`<h3>새로 고치는 법</h3>
     <p><b>주문·클레임</b>은 시트에서 바로 읽습니다(<b>5분 캐시</b>, 마지막 조회 ${esc(LIVE_AT ? new Date(LIVE_AT).toLocaleString('ko-KR') : '—')}). 새로 읽으려면 홈의 <b>새로고침</b>을 누르세요.</p>
-    <p><b>상품·마진·품절</b>은 화면 빌드 <b>${esc(MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—')}</b> 기준입니다. 도매의신 숫자는 하루 두 번(09:00·18:00) 감시한 스냅샷이고, <b>${esc(String((MODEL.thresholds && MODEL.thresholds.staleWarnHours) || 16))}시간</b>이 지나면 흐려집니다.</p>
-    <p>DEMO 모드의 주문·클레임·정산·유입은 <b>합성 데이터</b>입니다(설정·시스템의 개발자용 스위치).</p>
-    <p>갱신: 피클에게 <code>묘한살림 대시보드 갱신</code>이라고 하면 새 스냅샷으로 다시 만들어 이 페이지에 올립니다.</p>`);
+    <p><b>상품·마진·품절</b>은 화면을 마지막으로 만든 <b>${esc(MODEL.generatedAt ? new Date(MODEL.generatedAt).toLocaleString('ko-KR') : '—')}</b> 기준입니다. 도매의신 숫자는 하루 두 번(09:00·18:00) 본 값이고, <b>${esc(String((MODEL.thresholds && MODEL.thresholds.staleWarnHours) || 16))}시간</b>이 지나면 흐려집니다.</p>
+        <p>새로 만들려면 집 노트북에서 <b>묘한살림 관리</b>를 열고 <b>7번</b>을 누릅니다.</p>`);
 });
 
 // 도매처가 사진을 내리면 깨진 그림 대신 '사진 없음'
