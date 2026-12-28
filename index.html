@@ -1193,7 +1193,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .usr-btn{font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;color:var(--text2);white-space:nowrap}
 .usr-btn:hover{border-color:var(--blue);color:var(--blue-d)}
 
-/* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 첫 화면 맨 위, 프로젝트 5개를 바로 연다 ── */
+/* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 첫 화면 맨 위, 프로젝트 6개(사업·비서·콘텐츠·스토어·가계부·GCP)를 바로 연다 ── */
 .hub{display:flex;flex-direction:column;gap:14px;min-width:0}
 .hub-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .hub-title{font-size:17px;font-weight:800;letter-spacing:-.025em;color:#202B43}
@@ -1219,6 +1219,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .hub-meta{list-style:none;display:flex;flex-wrap:wrap;gap:5px;padding:0;margin:0}
 .hub-meta li{display:flex;align-items:center;gap:5px;font-size:12px;color:#3B4A63;background:#F4F6FA;
   border:1px solid #E6EAF2;border-radius:999px;padding:3px 9px 3px 4px;white-space:nowrap}
+.hub-checks li{padding:3px 9px}
 .hub-when{font-weight:800;font-size:11px;color:#1A2540;background:#B8F36E;border-radius:999px;padding:1px 6px}
 .hub-path{margin-top:auto;font-size:11px;color:#8A96AB;overflow-wrap:anywhere}
 .hub-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
@@ -1230,15 +1231,15 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .hub-act.pri:hover{background:#2D3D62;border-color:#2D3D62;color:#fff}
 .hub-act[hidden]{display:none}
 .hub-field{--hub-c:#1A2540}.hub-room{--hub-c:#3656D8}.hub-content{--hub-c:#FF7A1A}
-.hub-store{--hub-c:#6F4F31}.hub-ledger{--hub-c:#1F4FA8}
+.hub-store{--hub-c:#6F4F31}.hub-ledger{--hub-c:#1F4FA8}.hub-gcp{--hub-c:#1A73E8}
 @media(max-width:900px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .hub-card{min-height:0;padding:16px 13px 14px;border-radius:18px}
-  .hub-field{grid-column:1/-1}.hub-sub{display:none}
+  .hub-field{grid-column:1/-1}.hub-gcp{grid-column:1/-1}.hub-sub{display:none}
   .hub-top{flex-wrap:wrap;row-gap:5px}
   .hub-badge{font-size:10px;padding:3px 7px}.hub-act{padding:0 12px;font-size:12px}
   .hub-meta li{font-size:11px}.hub-path{font-size:10.5px}}
-@media(max-width:340px){.hub-grid{grid-template-columns:minmax(0,1fr)}.hub-field{grid-column:auto}}
+@media(max-width:340px){.hub-grid{grid-template-columns:minmax(0,1fr)}.hub-field{grid-column:auto}.hub-gcp{grid-column:auto}}
 @media(prefers-color-scheme:dark){
   .hub{background:#0b1220;border:1px solid #253349;border-radius:24px;padding:18px}
   .hub-title{color:#e9eff9}.hub-sub{color:#a3b3c9}
@@ -1304,11 +1305,11 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 
 <div class="page">
 
-  <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부를 첫 화면 맨 위에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
+  <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부·GCP를 첫 화면 맨 위에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
   <section class="hub" id="project-hub" aria-label="통합 프로젝트 허브">
     <div class="hub-head">
       <div class="hub-title">🏗️ 통합 프로젝트 허브</div>
-      <div class="hub-sub">사업 · 비서 · 콘텐츠 · 스토어 · 가계부 한눈에</div>
+      <div class="hub-sub">사업 · 비서 · 콘텐츠 · 스토어 · 가계부 · GCP 한눈에</div>
     </div>
     <div class="hub-grid">
       <article class="hub-card hub-field" aria-label="레이필드 플래너북">
@@ -1355,6 +1356,24 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
         <p class="hub-desc">새 탭에서 열기 · 금융 데이터는 외부 앱에서</p>
         <span class="hub-path">gaegyebu.s2ongrae.workers.dev</span>
       </a>
+
+      <!-- ☁️ GCP · 클라우드 (2026-12-28) — Billing API 실연동 전이라 실측 사용량·비용 숫자는 넣지 않는다. 프로젝트명은 저장소·문서에 있는 plannerbook-prod만 확인 대상으로 적고, 나머지는 콘솔 링크로 직접 본다 -->
+      <article class="hub-card hub-gcp" aria-label="GCP · 클라우드 사용량과 비용 점검">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">☁️</span><span class="hub-badge" title="GCP Billing API 미연동 — 사용량·비용은 아래 콘솔 링크에서 확인">실시간 미연결 · 콘솔 확인</span></div>
+        <h3 class="hub-name">GCP · 클라우드</h3>
+        <p class="hub-desc">확인 대상 <b>plannerbook-prod</b> · 실시간 사용량 <b>미연결</b></p>
+        <ul class="hub-meta hub-checks">
+          <li>월 비용</li>
+          <li>예산 알림</li>
+          <li>Cloud Run · Cloud SQL</li>
+          <li>무료 한도</li>
+        </ul>
+        <div class="hub-acts">
+          <a class="hub-act pri" href="https://console.cloud.google.com/billing?project=plannerbook-prod" target="_blank" rel="noopener noreferrer" title="플래너북 운영 프로젝트 결제 보고서 열기">결제·사용량 ↗</a>
+          <a class="hub-act" href="https://console.cloud.google.com/run?project=plannerbook-prod" target="_blank" rel="noopener noreferrer" title="Cloud Run 서비스 목록 열기">Cloud Run ↗</a>
+          <a class="hub-act" href="https://console.cloud.google.com/billing/budgets?project=plannerbook-prod" target="_blank" rel="noopener noreferrer" title="예산 및 알림 설정 열기">예산 알림 ↗</a>
+        </div>
+      </article>
     </div>
   </section>
 
