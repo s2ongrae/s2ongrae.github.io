@@ -670,7 +670,7 @@
     if (supply == null && p && val(p.supplyPrice) != null) supply = val(p.supplyPrice) * qty + (val(p.shipFee) || 0);
     var profit = val(o.profitKrw);
     if (profit == null && supply != null && amount > 0) {
-      profit = Math.round(amount - supply - amount * num(c.feePct, ORDER_COST.feePct) / 100 - amount * num(c.reservePct, ORDER_COST.reservePct) / 100);
+      profit = Math.round((amount - supply - amount * num(c.feePct, ORDER_COST.feePct) / 100) * 10 / 11 - amount * num(c.reservePct, ORDER_COST.reservePct) / 100);
     }
     return Object.assign({}, o, {
       src: p ? { sku: p.sku, name: p.name, track: p.track || null, url: p.domesinUrl || null, storeUrl: p.storeUrl || null, soldOut: !!p.soldOut, optionSoldOut: optionSoldOut(o.option, p) } : null,
@@ -758,7 +758,7 @@
     var p = val(price);
     if (val(c.supplyPrice) == null || val(c.deliveryFee) == null) return { level: 'UNKNOWN', profitKrw: null, marginPct: null, text: '배송비를 몰라 계산하지 않았습니다. 도매매에서 확인하세요.' };
     if (!(p > 0)) return { level: 'UNKNOWN', profitKrw: null, marginPct: null, text: '' };
-    var profit = Math.round(p - c.supplyPrice - c.deliveryFee - p * num(k.feePct, ORDER_COST.feePct) / 100 - p * num(k.reservePct, ORDER_COST.reservePct) / 100);
+    var profit = Math.round((p - c.supplyPrice - c.deliveryFee - p * num(k.feePct, ORDER_COST.feePct) / 100) * 10 / 11 - p * num(k.reservePct, ORDER_COST.reservePct) / 100);
     var margin = Math.round((profit / p) * 1000) / 10;
     if (profit < 0) return { level: 'CRIT', profitKrw: profit, marginPct: margin, text: '팔수록 손해라 넘기는 게 맞습니다.' };
     if (margin < 15) return { level: 'WARN', profitKrw: profit, marginPct: margin, text: '기준 15%가 안 되니 넘기는 편이 낫습니다.' };

@@ -513,9 +513,9 @@ function calc() {
     $('#oVerdict').textContent = '판매가와 공급가를 넣으면 판정이 나옵니다.';
     return;
   }
-  const profit = Math.round(sale - supply - ship - sale * (feePct / 100) - sale * (resPct / 100));
+  const profit = Math.round((sale - supply - ship - sale * (feePct / 100)) * 10 / 11 - sale * (resPct / 100)); // 일반과세 부가세
   const margin = Math.round((profit / sale) * 1000) / 10;
-  const divisor = 1 - feePct / 100 - resPct / 100 - 0.15;
+  const divisor = 1 - feePct / 100 - 1.1 * (resPct / 100 + 0.15);
   const breakeven = divisor > 0 ? Math.ceil((supply + ship) / divisor) : null;
   const roundTrip = ret ? ret * 2 : null;
   const units = roundTrip && profit > 0 ? Math.round((roundTrip / profit) * 10) / 10 : null;
