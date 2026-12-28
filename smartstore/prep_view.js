@@ -20,6 +20,7 @@ let PREP_OPEN = null;     // 펼쳐 둔 '다시 여는 상품'
 let PREP_SHEET = null;    // 창에 띄운 새 상품
 let PREP_PAGES = null;    // 푼 상세 초안
 let PREP_SYNC = 'LOCAL';  // LOCAL(이 기기만) · SAVING · SAVED · FAILED
+let TODO_REST = false;     // 홈에서 이어서 할 일을 펼쳐 두었나
 let prepTimer = null;
 let prepBusy = false;
 let prepAgain = false;
@@ -84,10 +85,10 @@ function renderPrepSync() {
 function todoRow(it, brief) {
   const acts = [
     it.go ? `<button class="btn ghost tiny" type="button" data-prep="${esc(it.go)}">${{ reopen: '상품 목록 열기', items: '새 상품 열기', copy: '복사할 글 열기', review: '리뷰 금액 보기' }[it.go] || '열기'}</button>` : '',
-    ...it.cmds.map((c) => copyBtn(c, '명령 복사')),
+    it.cmds.length ? copyBtn(Prep.askText(it), '듀엣에게 맡길 말 복사') : '',
   ].join('');
   return `<div class="ck${it.on ? ' on' : ''}">${checkBtn(it.id, it.on, `<b>${esc(it.title)}</b>${it.place ? ` <em>${PREP_PLACES[it.place]}</em>` : ''}`)}
-    ${it.on || brief ? '' : `<p>${esc(it.say)}</p>${it.cmds.map((c) => `<code>${esc(c)}</code>`).join('')}${acts ? `<div class="ck-a">${acts}</div>` : ''}`}</div>`;
+    ${it.on || brief ? '' : `<p>${esc(it.say)}</p>${acts ? `<div class="ck-a">${acts}</div>` : ''}${it.cmds.length ? `<details class="cmd"><summary>직접 칠 명령 보기</summary>${it.cmds.map((c) => `<code>${esc(c)}</code>${copyBtn(c, '명령 복사')}`).join('')}</details>` : ''}`}</div>`;
 }
 
 function renderTodoCard() {
@@ -98,14 +99,16 @@ function renderTodoCard() {
   if (el.hidden) return;
   const items = Prep.itemsView(p.items, prepMarks());
   const reopen = Prep.reopenView(p.reopen, prepMarks());
-  const more = v.due.length - 3;
+  const rest = v.due.slice(1);
   // 문을 열기 전에는 할 일이 먼저, 문을 연 뒤에는 판매가 먼저다
   const sales = $('#salesCard');
   if (p.reopenAt && prepToday() >= p.reopenAt) sales.after(el); else sales.before(el);
   const next = v.next ? `${esc(v.next.name)} ${v.next.left}개${v.next.from ? ` · ${md(v.next.from)}부터` : v.next.when ? ` · ${esc(v.next.when)}` : ''}` : '';
-  el.innerHTML = `<div class="card-t"><h2>지금 할 일</h2><span class="hint">${v.total}개 중 ${v.done}개 끝</span></div>
-    ${v.due.length ? v.due.slice(0, 3).map((d, i) => todoRow(d.item, i > 0)).join('') : '<div class="empty">오늘 할 일은 끝났습니다.</div>'}
-    <button class="more" type="button" data-prep="todo">${more > 0 ? `${more}개 더 보기 ›` : '전체 순서 보기 ›'}</button>
+  el.innerHTML = `<div class="card-t"><h2>지금 할 일 하나</h2><span class="hint">${v.total}개 중 ${v.done}개 끝</span></div>
+    <div class="track"><i style="width:${v.total ? Math.round((v.done / v.total) * 100) : 0}%"></i></div>
+    ${v.due.length ? `<div class="now">${todoRow(v.due[0].item)}</div>` : '<div class="empty">오늘 할 일은 끝났습니다.</div>'}
+    ${rest.length ? `<details class="rest"${TODO_REST ? ' open' : ''}><summary>이어서 할 일 ${rest.length}개</summary>${rest.map((d) => todoRow(d.item, true)).join('')}</details>` : ''}
+    <button class="more" type="button" data-prep="todo">날짜별 순서 보기 ›</button>
     ${next ? `<p class="note"><b>다음</b> ${next}</p>` : ''}
     <div class="prep-go">
       <button type="button" data-prep="reopen"><i>다시 여는 상품</i><b>${reopen.done < reopen.total ? `${reopen.total - reopen.done}종` : '끝'}</b><span>${reopen.done < reopen.total ? '고칠 것이 남음' : '모두 고쳤습니다'}</span></button>
@@ -345,5 +348,6 @@ document.addEventListener('change', (ev) => {
 });
 document.addEventListener('toggle', (ev) => {
   const d = ev.target;
+  if (d && d.classList && d.classList.contains('rest') && d.isConnected) TODO_REST = d.open;
   if (d && d.dataset && d.dataset.rp && d.open) PREP_OPEN = d.dataset.rp;
 }, true);

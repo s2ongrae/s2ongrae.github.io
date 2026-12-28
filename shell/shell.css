@@ -1,0 +1,15 @@
+/* 통합 5탭 셸 — 초경량 공통 네비게이션 (2026-12-27 · 상단 고정 49px 밴드)
+   · 독립 파일: 기존 페이지가 이 파일을 넣기 전까지 전혀 영향 없다.
+   · 모든 폭에서 화면 맨 위 49px 고정. body.has-pnav 가 위 여백을 잡고,
+     페이지 자체의 고정 헤더(.header·.hdr·.appbar)와 전체높이 앱(.app)을 49px 아래로 내린다. */
+.pnav{position:fixed;left:0;right:0;top:0;z-index:90;display:flex;justify-content:center;box-sizing:border-box;height:49px;background:#fff;border-bottom:1px solid #dde3f0;font:600 11px/1 'Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif}
+.pnav a{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#64748b;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pnav a b{font-size:17px;line-height:1;font-weight:400}
+.pnav a[aria-current=page]{color:#2563eb}
+.pnav a:active{background:#eef3ff}
+.pnav a.ext::after{content:"\2197";font-size:9px;margin-left:1px;vertical-align:top;opacity:.7}
+body.has-pnav{padding-top:49px}
+body.has-pnav .header,body.has-pnav .hdr,body.has-pnav .appbar{top:49px}
+body.has-pnav .app{height:calc(100dvh - 49px);height:calc(100svh - 49px)}
+@media(min-width:720px){.pnav a{flex:0 0 120px;flex-direction:row;gap:6px}}
+@media(prefers-color-scheme:dark){.pnav{background:#111a2c;border-color:#25324a}.pnav a{color:#a8b3c8}.pnav a[aria-current=page]{color:#b8f36e}.pnav a:active{background:#1b2740}}

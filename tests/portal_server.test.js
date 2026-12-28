@@ -3020,20 +3020,20 @@ console.log('\n28) 🔑 비서 열새(kr-) GET 쓰기 폴백 — queue_enqueue �
     payload: { prompt: '엔진 이름으로 보내기 시도', kind: 'chat', target: 'portal' } });
   ok(g.ok === true && g.item.source === 'claude_duet', '열쇠 주인은 claude_duet 로 못박힌다(source=claude 로 위조 불가)');
 
-  // ⑩-5 2026-12-14 — 제미니(gemini_agent)도 같은 문으로: 열쇠 발급 → source 못박힘 → 받은편지함 → 접수
+  // ⑩-5 2026-12-14 — 안티(gemini_agent, 2026-12-16 표시명 제미니→안티)도 같은 문으로: 열쇠 발급 → source 못박힘 → 받은편지함 → 접수
   const TGM = post({ action: 'agent_key_mint', key: KG, as: 'gemini_agent' }).token;
-  ok(/^kr-/.test(TGM || ''), '제미니 전용 열쇠 발급(as:\'gemini_agent\')');
+  ok(/^kr-/.test(TGM || ''), '안티 전용 열쇠 발급(as:\'gemini_agent\')');
   const kl4 = post({ action: 'agent_key_list', key: KG });
-  ok(kl4.ok === true && kl4.agents.some(x => x.id === 'gemini_agent' && x.keys >= 1), '발급 현황에 제미니도 보인다');
+  ok(kl4.ok === true && kl4.agents.some(x => x.id === 'gemini_agent' && x.keys >= 1), '발급 현황에 안티도 보인다');
   g = post({ action: 'queue_enqueue', key: TGM, type: 'claude_prompt', workspace: 's2ongrae.github.io',
-    payload: { prompt: '제미니 첫 보안 리뷰 보고', kind: 'chat', target: 'portal' } });
-  ok(g.ok === true && g.item.source === 'gemini_agent', '제미니 열쇠로 올린 말의 source 가 gemini_agent 다');
+    payload: { prompt: '안티 첫 보안 리뷰 보고', kind: 'chat', target: 'portal' } });
+  ok(g.ok === true && g.item.source === 'gemini_agent', '안티 열쇠로 올린 말의 source 가 gemini_agent 다');
   const qGm = post({ action: 'queue_enqueue', key: KG, type: 'claude_prompt', workspace: 's2ongrae.github.io', source: 'portal',
-    payload: { prompt: '@제미니 UI 점검 부탁', kind: 'chat', target: 'gemini_agent' } }).item.id;
+    payload: { prompt: '@안티 UI 점검 부탁', kind: 'chat', target: 'gemini_agent' } }).item.id;
   g = post({ action: 'queue_inbox', key: TGM });
-  ok(g.ok === true && g.as === 'gemini_agent' && (g.items || []).some(x => x.id === qGm), '제미니 앞으로 온 말이 제미니 받은편지함에 온다');
+  ok(g.ok === true && g.as === 'gemini_agent' && (g.items || []).some(x => x.id === qGm), '안티 앞으로 온 말이 안티 받은편지함에 온다');
   g = post({ action: 'queue_react', key: TGM, id: qGm, emoji: '👀' });
-  ok(g.ok === true && g.as === 'gemini_agent', '제미니가 접수(👀)해도 as 는 열쇠가 정한 gemini_agent');
+  ok(g.ok === true && g.as === 'gemini_agent', '안티가 접수(👀)해도 as 는 열쇠가 정한 gemini_agent');
   g = post({ action: 'queue_enqueue', key: TGM, type: 'claude_prompt', workspace: 's2ongrae.github.io', source: 'gemini',
     payload: { prompt: '엔진 이름으로 보내기 시도', kind: 'chat', target: 'portal' } });
   ok(g.ok === true && g.item.source === 'gemini_agent', '열쇠 주인은 gemini_agent 로 못박힌다(source=gemini 로 위조 불가)');
@@ -3973,9 +3973,9 @@ console.log('36) 🎵 뮤원·뮤투 쌍둥이 — 한쪽이 멈추면 다른 �
   ok(a2('muse').stalled && a2('muse').stalled.reason === 'no_check' && a2('muse').stalled.id === 'Q-twin-m1' && /안 읽은 말 1/.test(a2('muse').stalled.text || ''), '뮤원 — 받은편지함 확인이 끊겨 멈춤(no_check) 판정');
   ok(a2('muse').backup === 'muse2', '멈춘 뮤원을 대신할 비서 = 쌍둥이 뮤투(같은 사람의 두 번째 계정)');
   ok(a2('muse2') && !a2('muse2').stalled && a2('muse2').backup === '', '뮤투는 멀쩡하니 대신할 비서를 따로 두지 않는다');
-  // 2026-12-14 — 클로드 듀엣·제미니는 쌍둥이가 없다: 멈춰도 backup 은 쌍둥이가 아니라 빈 값, 대신할 비서는 순서로만 고른다
+  // 2026-12-14 — 클로드 듀엣·안티는 쌍둥이가 없다: 멈춰도 backup 은 쌍둥이가 아니라 빈 값, 대신할 비서는 순서로만 고른다
   ok(a2('claude_duet') && a2('claude_duet').backup === '', '클로드(듀엣)는 쌍둥이가 없어 backup 을 따로 두지 않는다');
-  ok(a2('gemini_agent') && a2('gemini_agent').backup === '', '제미니(Antigravity)는 쌍둥이가 없어 backup 을 따로 두지 않는다');
+  ok(a2('gemini_agent') && a2('gemini_agent').backup === '', '안티(Antigravity)는 쌍둥이가 없어 backup 을 따로 두지 않는다');
 }
 
 console.log('38) 📮 클로드 듀엣 보낼 함 — 시트 한 줄 → 회의실 대화(source:claude_duet) (2026-12-14)');

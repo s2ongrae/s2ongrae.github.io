@@ -18,6 +18,8 @@
 | `Rewards_Log`·`reward_*`·파트너스 정산 대사 | `docs/rules/rewards.md` |
 | 사전진단툴 `prediag/` | `docs/rules/prediag.md` |
 | 매니페스트·아이콘·앱 설치 | `docs/rules/pwa.md` |
+| 통합 5탭 셸·PWA 단축어·위젯 스냅샷(`shell/`·`sw.js`) | `docs/rules/shell.md` |
+| 갤럭시 워치 대시보드(`watch/`) | `docs/rules/watch.md` |
 | 어사이드 버튼(집 노트북 자동화) | `docs/rules/aside.md` |
 | 가짜 서버·시험 추가 | `docs/rules/testing.md` |
 
@@ -36,12 +38,12 @@
 - `// <MEMO_CORE>`·`// <PREDIAG_CORE>` 구간 표시는 테스트가 떼어 쓰므로 그대로 둔다.
 - 서버 호출은 `serverCall()` 하나로. 세션으로 여는 액션은 `SESSION_SCOPE` 표에 있는 것만이고, 개인 데이터는 관리자 역할만 본다.
 - 오더함은 `hub-agent` 의 `CommandQueue.gs` 와 100% 호환이어야 한다. 바꾸면 양쪽을 같이 고친다.
-- 고객이 쓰는 `prediag/` 에는 다른 앱 링크를 넣지 않는다. 포털 뿌리에는 Service Worker 를 넣지 않는다(회의실 `/room/` 것은 별개).
+- 고객이 쓰는 `prediag/` 에는 다른 앱 링크를 넣지 않는다. 포털 뿌리 Service Worker(`sw.js`)는 **정적 셸만 캐싱**한다(데이터 API·가계부 인증·`/room/`·다른 origin 금지, 등록은 `/shell/` 페이지에서만 — `docs/rules/shell.md`). 회의실 `/room/` SW 는 별개.
 - 모르는 숫자나 상태는 지어내지 않고 '확인 안 됨'으로 보여준다.
 
 ## 💬 비서실(회의실)·오더함 요약 (상세는 `docs/ROOM_DETAILS.md` 목차에서 고른다)
 
-- **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 14명(피원·피투·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다).
+- **회의실** = 포털 `#order-card`(오더함이 카톡방이 됨) + 전용 앱 `room/`. 비서 14명(피원·피투·큐·큐투·부이·뷔투·키링·뮤원·뮤투·듀엣·안티·제미니·노트북·버드)과 `@전체`. 명단 정본은 **`agents.json`** → `npm run sync-agents` 로 `Code.gs`·`index.html`·`room/` 에 동기화(`npm test` 가 불일치를 막는다). **키≠표시명(2026-12-27)**: `gemini_agent` = **안티**(Antigravity · 설계·보안·UI/UX·QA · 한도 적어 직접 오더 자제) · `gemini2` = **제미니**(Gemini 앱 · 리서치·교차검증) · `@안티`·`@안티그래비티`→`gemini_agent`, `@제미니`→`gemini2`, 엔진 `@노트북제미나이`→`gemini`(agy).
 - **비서를 더하거나 역할을 바꾸면 지시문도 같이**: 명단·인계 순서·"누가 뭘 맡나" 줄은 `agents.json`(담당은 `duty`, 지시문에 더 자세히 쓸 때만 `guideDuty`)을 고치고 `npm run sync-agents` 를 돌리면 지시문까지 채워진다 — 그 줄은 손으로 고치지 않는다. 손으로 고칠 것은 운영 문서(ONBOARDING·PLAYBOOK) 표와 그 비서 지시문 본문이다. `tests/agent_docs.test.js` 가 정본과 대조해 빠진 곳을 잡는다.
 - **규칙은 세 곳이 같다**: 포털 `index.html` · 서버 `apps-script/Code.gs` · 전용 앱 `room/`. 한 곳만 고치면 화면이 갈라진다(`tests/room.test.js`·`portal_integration` 이 대조).
 - **서버 큐**: 오더·대화는 `Command_Queue` 시트(22칸, 노트북 `CommandQueue.gs` 와 100% 호환). 대화는 `kind:'chat'`+`target`, 승인은 `kind:'approval'`(🔔 승인함), 반응은 `Reactions` 탭. 비서는 개별 `kr-` 열쇠 또는 공용 `ag-` 열쇠, **듀엣(`claude_duet`)은 열쇠 없이 시트로**.

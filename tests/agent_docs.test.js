@@ -113,7 +113,20 @@ console.log('E) 🎨 색·인원 — 정본 색마다 화면 CSS 가 있고, 정
   ok(/ROOM_AGENTS\.length \+ '명이 기다리고/.test(read('room/app.js')), '회의실 빈 화면 인원도 ROOM_AGENTS.length 로 센다');
 }
 
-console.log('F) 📡 소식 남기기 안내 — 쓸 수 있는 비서 8명 지시문에 같은 문구, 종류·프로젝트 id 는 서버와 같다 (2026-12-27)');
+console.log('F) 🏷️ 키 ↔ 표시명 — gemini_agent=안티 · gemini2=제미니 (2026-12-27)');
+{
+  const byId = id => agents.find(a => a.id === id) || {};
+  ok(byId('gemini_agent').name === '안티' && byId('gemini2').name === '제미니', '정본 표시명: gemini_agent=안티 · gemini2=제미니');
+  ok(byId('gemini_agent').keyLabel === '안티 (gemini_agent)' && byId('gemini2').keyLabel === '제미니 (gemini2)', '열쇠 드롭다운 이름표: 안티 (gemini_agent) · 제미니 (gemini2)');
+  const ag = read('docs/rules/room/agents.md');
+  ok(/\| `gemini_agent` \| \*\*안티\*\* \|/.test(ag) && /\| `gemini2` \| \*\*제미니\*\* \|/.test(ag), 'docs/rules/room/agents.md 에 키 ↔ 표시명 매핑표(gemini_agent=안티 · gemini2=제미니)');
+  ok(!/`@제미니`·`@안티` 는 비서 `gemini_agent`/.test(read('docs/rules/room/screen.md')), 'screen.md 에 @제미니→gemini_agent 로 거꾸로 적은 안내가 없다');
+  const html = read('index.html'), rapp = read('room/app.js');
+  ok(/id: 'gemini_agent', name: '안티'/.test(html) && /id: 'gemini2', name: '제미니'/.test(html), '포털 화면 표시명: gemini_agent=안티 · gemini2=제미니');
+  ok(/id: 'gemini_agent', name: '안티'/.test(rapp) && /id: 'gemini2', name: '제미니'/.test(rapp), '회의실 화면 표시명: gemini_agent=안티 · gemini2=제미니');
+}
+
+console.log('G) 📡 소식 남기기 안내 — 쓸 수 있는 비서 8명 지시문에 같은 문구, 종류·프로젝트 id 는 서버와 같다 (2026-12-27)');
 {
   const gs = read('apps-script/Code.gs');
   const HEAD = '【프로젝트 소식 남기기 — 포털 현황판】';

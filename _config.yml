@@ -1,0 +1,19 @@
+# GitHub Pages(Jekyll 3) 공개 서빙 제외 목록 — 2026-12-27
+# docs/·tests/·tools/ 와 개발 문서·패키지 파일은 사이트로 서빙하지 않는다.
+# (루트 index.html·room/·smartstore/·shell/·content-hub/ 등 앱 화면은 그대로 서빙)
+exclude:
+  - docs
+  - tests
+  - tools
+  - AGENTS.md
+  - CLAUDE.md
+  - CHANGELOG.md
+  - README.md
+  - package.json
+  - package-lock.json
+  - node_modules
+  - vendor
+  - Gemfile
+  - Gemfile.lock
+  - apps-script
+  - room/README.md

@@ -20,6 +20,17 @@ ok(oneLine('가'.repeat(200)).endsWith('…'), '긴 줄은 … 로 자름');
 eq(firstSummaryLine('- [ ] 체크박스\n# 제목\n실제 첫 문장입니다.'), '실제 첫 문장입니다.', '체크리스트·헤딩 건너뛰기');
 eq(firstSummaryLine(''), '', '본문 없으면 빈 문자열');
 
+// 2-1) HTML 주석·'한 줄 요약:' 라벨 처리
+eq(firstSummaryLine('<!-- 메모만 있습니다 -->'), '', 'HTML 주석만 비운 본문은 빈 문자열');
+eq(firstSummaryLine('<!-- 여러 줄\n메모\n-->\n\n실제 요약입니다.'), '실제 요약입니다.', '여러 줄 HTML 주석 뒤 첫 줄을 요약으로');
+eq(firstSummaryLine('<!-- 메모 --> 실제 요약입니다.'), '실제 요약입니다.', '같은 줄의 HTML 주석은 떼고 요약');
+eq(firstSummaryLine('한 줄 요약: 실제 요약'), '실제 요약', "'한 줄 요약:' 라벨을 떼고 요약");
+eq(firstSummaryLine('**한 줄 요약:** 실제 요약'), '실제 요약', '굵은 라벨도 떼고 요약');
+eq(firstSummaryLine('한 줄 요약:\n- [ ] 체크\n실제 첫 줄'), '실제 첫 줄', "'한 줄 요약:'만 있고 비면 다음 유효 줄");
+eq(firstSummaryLine('한 줄 요약:   '), '', "'한 줄 요약:'만 있고 비면 빈 문자열");
+eq(firstSummaryLine('<!-- 닫히지 않은 주석\n숨겨진 줄'), '', '닫히지 않은 주석은 끝까지 무시');
+eq(firstSummaryLine('앞 요약\n<!-- 닫히지 않은 주석\n숨겨진 줄'), '앞 요약', '닫히지 않은 주석은 앞 줄 요약을 막지 않음');
+
 // 3) 한 줄 형식
 const line = prLine({ number: 78, title: 'fix(portal): 404 인 가계부(/gaegyebu/) 헤더 링크 제거', body: '헤더 링크가 404 였습니다.', mergedAt: '2026-12-19T02:38:22Z' });
 eq(line, '- 2026-12-19 · [#78](https://github.com/s2ongrae/s2ongrae.github.io/pull/78) fix(portal): 404 인 가계부(/gaegyebu/) 헤더 링크 제거 — 헤더 링크가 404 였습니다.', '한 줄 형식');

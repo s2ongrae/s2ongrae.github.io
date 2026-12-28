@@ -11,6 +11,14 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-28 · [#26](https://github.com/s2ongrae/s2ongrae.github.io/pull/26) fix(pages): 공개 서빙 차단 — _config.yml exclude 에 apps-script·room/README.md 추가 — 공개로 서빙되던 apps-script/ 와 room/README.md 를 GitHub Pages 서빙에서 빼도록 config.yml exclude 에 2줄 추가
+- 2026-12-28 · [#25](https://github.com/s2ongrae/s2ongrae.github.io/pull/25) feat(watch): 워치 대시보드 순정 타일 v2 리디자인 — 2페이지 타일·KPI·원형 새로고침 — 갤럭시 워치 대시보드(/watch/)를 Wear OS / One UI Watch 순정 타일 감성으로 전면 리디자인한 v2입니다.
+- 2026-12-27 · [#24](https://github.com/s2ongrae/s2ongrae.github.io/pull/24) feat(watch): 갤럭시 워치 전용 피원 대시보드(/watch/) — 원형 AMOLED 초경량 한 장 — 갤럭시 워치에서 바로 여는 피원 대시보드 /watch/ 추가 — 5탭 상태 핑·오늘 요약·빠른 이동, 공개 비민감 0건, 기존 화면 무수정
+- 2026-12-27 · [#23](https://github.com/s2ongrae/s2ongrae.github.io/pull/23) docs(편대): 안티(gemini_agent)·제미니(gemini2) 키↔표시명 매핑표 추가·거꾸로 적힌 문구 정리 — geminiagent(안티)·gemini2(제미니) 키↔표시명 매핑표를 규칙 문서에 넣고 거꾸로 적힌 문구·테스트 설명을 바로잡음 (키·라우팅 값은 그대로)
+- 2026-12-27 · [#22](https://github.com/s2ongrae/s2ongrae.github.io/pull/22) fix(shell): 셸을 모든 폭에서 상단 고정 49px 밴드로 통일 — 고정 헤더·입력바·하단 메뉴 겹침 수정 — 5탭 셸을 모든 폭에서 상단 고정 49px 밴드로 통일 — 페이지 고정 헤더·입력바·하단 메뉴 겹침 수정
+- 2026-12-27 · [#21](https://github.com/s2ongrae/s2ongrae.github.io/pull/21) feat(shell): 포털·비서실·스토어에 통합 5탭 셸 연결, docs/ 공개 차단(_config.yml) — 포털·비서실·스토어에 통합 5탭 셸 2줄 연결 + config.yml 로 docs/ 공개 서빙 차단
+- 2026-12-27 · [#18](https://github.com/s2ongrae/s2ongrae.github.io/pull/18) feat(shell): 통합 5탭 셸 프로토타입·PWA 5단축어·정적 셸 SW·위젯 스냅샷 스키마 (#1gcy) — 통합 5탭 셸 프로토타입(shell/ · CSS+JS 3,903B)과 루트 PWA 5단축어 · 정적 셸 전용 Service Worker · 위젯 요약 스냅샷 스키마를 추가합니다(포털 오더 Q-20261227-201…
+- 2026-12-27 · [#17](https://github.com/s2ongrae/s2ongrae.github.io/pull/17) fix(changelog): HTML 주석·'한 줄 요약:' 라벨을 요약에서 건너뛴다 — 피투(pi2) 서브에이전트 · 포털 오더 Q-20261227-172723-flct
 - 2026-12-27 · [#13](https://github.com/s2ongrae/s2ongrae.github.io/pull/13) fix(오더함): 콘텐츠 허브 AI 초안(content_draft)을 받는다 — Claude Code (노트북)
 - 2026-12-27 · [#12](https://github.com/s2ongrae/s2ongrae.github.io/pull/12) 현황판: 프로젝트별 끝난 일·하는 중 정리, 비서 소식과 아이디어 칸 추가 — 현황판 프로젝트 카드에서 하는 중·다음 할 일·끝난 일을 나눠 보고, 비서와 소식·아이디어를 한 줄씩 나눌 수 있다.
 - 2026-12-26 · [#2](https://github.com/s2ongrae/s2ongrae.github.io/pull/2) 작업 안내를 main 직접 푸시에서 PR 병합 방식으로 변경 — <!-- claude-projects-attribution: {"githublogin":"s2ongrae"} -->
