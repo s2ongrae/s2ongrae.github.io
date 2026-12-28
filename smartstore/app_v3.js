@@ -1282,9 +1282,9 @@ function calcMargin() {
     $('#oVerdict').className = 'verdict'; $('#oVerdict').textContent = '판매가와 공급가를 넣으면 판정이 나옵니다.';
     return;
   }
-  const profit = Math.round(sale - supply - ship - sale * (feePct / 100) - sale * (resPct / 100));
+  const profit = Math.round((sale - supply - ship - sale * (feePct / 100)) * 10 / 11 - sale * (resPct / 100)); // 일반과세 부가세
   const margin = Math.round((profit / sale) * 1000) / 10;
-  const div = 1 - feePct / 100 - resPct / 100 - 0.15;
+  const div = 1 - feePct / 100 - 1.1 * (resPct / 100 + 0.15);
   const be = div > 0 ? Math.ceil((supply + ship) / div) : null;
   const rt = ret ? ret * 2 : null;
   $('#oProfit').textContent = secret(profit, '원');

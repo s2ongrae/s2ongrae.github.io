@@ -15,6 +15,7 @@ if (!order.includes('seo')) order.push('seo');   // 검색 색인·안내 페이
 if (!order.includes('ai_office_tools')) order.push('ai_office_tools');   // 비서실 도구(stalled_guard.py·weekly_loop.py) 시험 — 같은 이유로 배열 줄 밖에서 더한다
 if (!order.includes('shell_ui')) order.push('shell_ui');   // 통합 5탭 셸 프로토타입 시험 — 같은 이유로 배열 줄 밖에서 더한다
 if (!order.includes('watch')) order.push('watch');   // 갤럭시 워치 대시보드(/watch/) 시험 — 같은 이유로 배열 줄 밖에서 더한다
+if (!order.includes('smartstore_vat')) order.push('smartstore_vat');   // 스마트스토어 화면 순익 계산(부가세)
 if (!order.includes('skills')) order.push('skills');   // AI 학습·스킬 공유함(/skills/) 시험 — 같은 이유로 배열 줄 밖에서 더한다
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
