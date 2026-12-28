@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-28 · [#27](https://github.com/s2ongrae/s2ongrae.github.io/pull/27) fix(오더함): 콘텐츠 허브 상품 수집(product_extract)을 받는다 — Claude Code (노트북)
 - 2026-12-28 · [#20](https://github.com/s2ongrae/s2ongrae.github.io/pull/20) 비서 지시문 8개에 프로젝트 소식 남기기 안내 추가 — 현황판에 소식을 남기는 방법을 비서 8명의 지시문 원본에 넣습니다. 지금은 공통 규칙 문서에만 있어, 지시문을 통째로 다시 붙여 넣으면 안내가 사라집니다.
 - 2026-12-28 · [#19](https://github.com/s2ongrae/s2ongrae.github.io/pull/19) feat(smartstore): 쉬운 관리 화면 반영 — Claude Code (노트북)
 - 2026-12-28 · [#26](https://github.com/s2ongrae/s2ongrae.github.io/pull/26) fix(pages): 공개 서빙 차단 — _config.yml exclude 에 apps-script·room/README.md 추가 — 공개로 서빙되던 apps-script/ 와 room/README.md 를 GitHub Pages 서빙에서 빼도록 config.yml exclude 에 2줄 추가
