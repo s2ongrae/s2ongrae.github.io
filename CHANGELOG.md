@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-28 · [#33](https://github.com/s2ongrae/s2ongrae.github.io/pull/33) feat(skills): AI 학습·스킬 공유함(/skills/) — 스킬 감사 현황·공유 로그·보안 주의보 — 포털에 AI 편대가 학습·스킬을 공유하고 외부 스킬의 감사·반영 현황을 한눈에 확인하는 /skills/ 정적 페이지를 추가합니다.
 - 2026-12-28 · [#30](https://github.com/s2ongrae/s2ongrae.github.io/pull/30) refactor(portal): 2차 다이어트 — hero 삭제 · 덮어쓰기 CSS 정리 · 비서 현황/회의실 기본 접힘 · 모바일 입력줄 넘침 수정 (eptx) — 포털 2차 다이어트 — 장식 hero 삭제 · 덮어쓰기 CSS 53규칙 정리 · 비서 현황/인라인 회의실 기본 접힘 + /room/ 링크 · 390px .add-btn 넘침 수정
 - 2026-12-28 · [#29](https://github.com/s2ongrae/s2ongrae.github.io/pull/29) fix(smartstore): 포털 미러에 레이필드 일정 반영 — 1/4 통신판매업 신고·일반과세 (허브 PR #31 동기화) — 피원(서브에이전트) — 레이 님 지시("나머지 할수잇는거 다하고 검토비교해서 가져와쥬ㅓ")에 따른 smartstore-hub PR 31(d713b81) 포털 smartstore/ 미러 동기화
 - 2026-12-28 · [#28](https://github.com/s2ongrae/s2ongrae.github.io/pull/28) feat(portal): 통합 프로젝트 허브 홈 1차 개편 — 첫 화면 5카드 · 헤더 링크 정리 · 셸 다크 대비 — 포털 첫 화면 맨 위에 통합 프로젝트 허브 5카드를 신설하고, 5탭 셸·허브와 겹치던 헤더 링크를 정리했다.

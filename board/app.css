@@ -78,3 +78,32 @@ summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .lnk.add{padding:0}
 .pj label:has(select){display:block;font-size:13px;font-weight:700;color:var(--sub);margin-top:8px}
 select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+/* 2026-12-28 — 프로젝트별 대시보드 */
+:root{--pc-line:var(--line);--pc-bg:var(--card);--pc-text:var(--text);--pc-sub:var(--sub);--pc-blue:var(--blue);--pc-warn:var(--warn);--pc-bad:var(--bad)}
+@media (prefers-color-scheme:dark){:root{--pc-bad-bg:#3A1F27;--pc-warn-bg:#3A2C17}}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-weight:600;text-decoration:none}
+.tabs a[aria-current]{background:var(--text);border-color:var(--text);color:var(--card)}
+.tabs i{width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.pj.wide{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);border:0;padding:0}
+@media (min-width:860px){.pj.wide{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.big{font-size:20px;margin-bottom:4px}
+.pj-h h2{margin:0}
+.go{display:flex;flex-wrap:wrap;gap:4px 16px}
+.go a{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);font-weight:600}
+.sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:12px;margin-top:6px}
+.st span{display:block;font-size:13px;color:var(--sub)}
+.st b{font-size:20px;font-variant-numeric:tabular-nums}
+.st b.t-na{font-size:14px}
+.al{margin-top:12px}
+.al li{font-weight:600}
+.ck .imp label>span{font-weight:700}
+.todo-s .ck li{align-items:center;gap:0}
+.ck input:checked+span{text-decoration:line-through;color:var(--sub)}
+.star{flex:none;width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:20px;line-height:1;cursor:pointer}
+.star.on{color:var(--warn)}
+.addr{display:flex;gap:8px;margin-top:8px}
+.addr input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.addr .btn{margin-top:0;flex:none}
+.pj .bl li{color:var(--bad)}

@@ -590,7 +590,7 @@ function coreTests() {
     ok(g.indexOf('class="rx grp"') >= 0 && g.indexOf('<i>5</i>') >= 0 && g.indexOf('<i>1</i>') >= 0 && (g.match(/class="rxc/g) || []).length === 2, '반응이 4명 넘으면 이모지별 인원수로 묶인다(✅5·✓1)');
     ok(g.indexOf('피원') >= 0, '묶어도 이름은 title 에 남는다');
     ok(js.indexOf('function longTxt(') >= 0 && js.indexOf('data-more=') >= 0 && js.indexOf('const EXP = {}') >= 0 && js.indexOf("closest('[data-more]')") >= 0, '더 보기 — 펼친 상태는 EXP 에 남아 다시 그려도 유지');
-    ok(js.indexOf('function renderAttn(') >= 0 && html.indexOf('id="attn"') >= 0 && js.indexOf('data-af=') >= 0 && js.indexOf('renderAttn();') >= 0, '챙길 것 한 줄 — 결정할 것·보고 누락·진행·대기');
+    ok(html.indexOf('id="attn"') < 0 && html.indexOf('id="prio-strip"') < 0 && html.indexOf('id="kpi-bar"') > html.indexOf('id="panel"'), '챙길 것은 📌 한눈에 한 곳에만 — 겹치던 줄은 없애고 숫자 판은 접힌 판 안으로(2026-12-28)');
     ok(js.indexOf("who.map(a => btn('who', a.id") < 0, '비서별 필터 줄은 방 탭으로 대체되어 빠졌다');
     ok(js.indexOf('class="sd ') >= 0 && css.indexOf('.rchip .sd.work') >= 0, '방 탭에 비서 상태등');
     ok(css.indexOf('.msg.tiny') >= 0 && js.indexOf("' tiny'") >= 0, '차례 대기 안내는 작은 한 줄');
@@ -621,12 +621,12 @@ function coreTests() {
     ok(C.roomIsAutoWarn({id: 'x', source: 'portal', summary: '[자동 경고] @큐 …', kind: 'chat'}) === true, '옛 배포 줄은 본문 머리로도 알아본다');
     // 화면 배선 — 탭 버튼 · 기본 내 것 · 감시·경고는 내 것 탭에서도 가린다
     ok(html.indexOf('id="mytabs"') >= 0 && html.indexOf('data-tab="mine"') >= 0 && html.indexOf('data-tab="team"') >= 0, '탭 버튼 두 개(내 것 · 비서끼리)');
-    ok(js.indexOf("let TAB = ['mine', 'board', 'team'].indexOf(lsGet('room_tab')) >= 0 ? lsGet('room_tab') : 'mine'") >= 0, '기본 탭은 내 것(mine·board·team 중 기억)');
+    ok(js.indexOf("let TAB = 'board'") >= 0 && !/room_tab/.test(js.replace(/\/\/.*$/gm, '')) && html.indexOf('data-tab="board"') < html.indexOf('data-tab="mine"'), '열면 늘 📌 한눈에부터(2026-12-28)');
     ok(js.indexOf("!roomIsWatch(it) && !roomIsAutoWarn(it) &&") >= 0, '감시·자동 경고는 어느 탭에도 타임라인에 안 온다(A-2)');
     ok(js.indexOf("function renderTabs(") >= 0 && js.indexOf("function setTab(") >= 0 && js.indexOf("closest('[data-tab]')") >= 0, '탭 그리기·바꾸기가 연결돼 있다');
     ok(js.indexOf("DM + '/' + (DM ? '' : TAB)") >= 0, '탭이 바뀌면 목록을 다시 그린다(서명에 TAB)');
     ok(css.indexOf('.mytabs{') >= 0 && css.indexOf('.mtb.on{') >= 0, '탭 스타일');
-    ok(js.indexOf('renderTabs();') >= 0 && js.indexOf('renderAttn();') >= 0, '머리말이 탭을 같이 그린다');
+    ok(/function renderHead\(\)\{[\s\S]{0,900}renderTabs\(\);/.test(js), '머리말이 탭을 같이 그린다');
   }
 
 
@@ -900,7 +900,7 @@ function coreTests() {
     ok(/\.rchip\.home\{position:sticky/.test(css), "'전체 회의실' 칩은 옆으로 밀어도 왼쪽에 붙어 있다(언제든 복귀)");
     ok(/최근 불러온 ' \+ S\.items\.length \+ '건 기준/.test(js), '작업 판이 몇 건 기준인지 밝힌다(큐 20건 한계)');
     // 2026-12-14 — 역할군 그룹핑 · 배지 추가하며 css v24
-    ok(/app\.js\?v=27/.test(html) && /app\.css\?v=26/.test(html), '화면 자산 app.js v27 · app.css v26');
+    ok(/app\.js\?v=28/.test(html) && /app\.css\?v=27/.test(html), '화면 자산 app.js v28 · app.css v27');
   }
 
   console.log('T) 🚀 낙관적 전송 — 바로 말풍선 · 실패는 다시 보내기 (2026-12-03)');
@@ -1025,7 +1025,12 @@ function coreTests() {
 
     // DOM / HTML / CSS 구조 검증
     ok(/id="kpi-bar"/.test(html), 'room/index.html 에 상단 3초 스캔 #kpi-bar 존재');
-    ok(/id="prio-strip"/.test(html), 'room/index.html 에 우선 승인·멈춤 카드 영역 #prio-strip 존재');
+    { const bd = js.slice(js.indexOf('function renderBoardHtml('), js.indexOf('function liveWho('));
+      ok(bd.indexOf('renderPriority()') >= 0 && bd.indexOf('하는 중 ') > bd.indexOf('renderPriority()') && bd.indexOf('최근 끝난 일') > bd.indexOf('하는 중 '), '한눈에 순서: 먼저 볼 것 → 하는 중 → 최근 끝난 일');
+      const pr = js.slice(js.indexOf('function nudge('), js.indexOf('function renderHead('));
+      ok(/승인하러 가기/.test(pr) && /답장하기/.test(pr) && /다시 부르기/.test(pr) && /자세히/.test(pr) && !/queue_decide|approval_decide/.test(js), '먼저 볼 것마다 다음 단추가 있고, 승인은 여전히 포털 승인함에서만');
+      ok(/data-fill="' \+ esc\(call\)/.test(pr), '다시 부르기는 입력칸에 채우기만 한다(저절로 보내지 않는다)');
+      ok(/!\(S\.apprN && p\.kind === 'approval'\)/.test(js), '승인함 배너와 같은 승인을 두 번 보여 주지 않는다'); }
     ok(/id="detail"[^>]*role="dialog"[^>]*aria-modal="true"/.test(html), 'room/index.html 에 상세 드로어/모달 #detail (aria-modal)');
     ok(/id="detail-body"/.test(html) && /id="detail-acts"/.test(html) && /id="detail-x"/.test(html), '상세 모달 본문·액션·닫기 버튼 존재');
     ok(/function openDetail\(/.test(js) && /function closeDetail\(/.test(js), 'app.js 에 openDetail·closeDetail 함수 존재');
@@ -1034,7 +1039,7 @@ function coreTests() {
     ok(/setReply[\s\S]{0,250}\$\('rep'\)/.test(js) && /clearReply[\s\S]{0,120}\$\('rep'\)/.test(js),
       'setReply·clearReply 가 #rep 배너를 올바르게 제어(#rpt 오타 수정)');
     ok(/window\.open\([^)]*noopener,noreferrer/.test(js), 'room/app.js window.open 에 noopener,noreferrer 지정');
-    ok(/\.kpi-bar\b/.test(css) && /\.prio-strip\b/.test(css) && /\.detail-card\b/.test(css), 'CSS 에 KPI 바 · 우선 카드 · 상세 모달 스타일 정의');
+    ok(/\.kpi-bar\b/.test(css) && /\.prio-card\b/.test(css) && /\.detail-card\b/.test(css), 'CSS 에 KPI 바 · 우선 카드 · 상세 모달 스타일 정의');
     ok(/-webkit-line-clamp:\s*2/.test(css), '압축 요약 카드 2줄 클램프(-webkit-line-clamp: 2) 적용');
     ok(/prefers-reduced-motion/.test(css), 'prefers-reduced-motion 접근성 규칙 포함');
     ok(/:focus-visible/.test(css), ':focus-visible 키보드 포커스 링 포함');

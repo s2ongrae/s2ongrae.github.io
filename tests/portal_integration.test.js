@@ -186,9 +186,12 @@ console.log('P) 헤더 링크 — 5탭·허브와 겹치는 링크는 헤더에�
   ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===1&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
   ok(/<div class="statusbar" id="statusbar"><\/div>/.test(html),'헤더 안에 상태등 자리(statusbar)'); }
 
-console.log('P2) 🏗️ 통합 프로젝트 허브 — 첫 화면 맨 위 5카드 (2026-12-28)');
+console.log('P2) 🏗️ 통합 프로젝트 허브 — 바로 가기 5카드 (2026-12-28)');
 { const hubStart=html.indexOf('id="project-hub"'), apprStart=html.indexOf('id="approval-card"');
-  ok(hubStart>0&&apprStart>0&&hubStart<apprStart,'통합 프로젝트 허브가 승인함보다 먼저(첫 화면 맨 위)');
+  const projStart=html.indexOf('id="proj-card"'), dayStart=html.indexOf('id="day-card"');
+  ok(apprStart>0&&apprStart<projStart&&projStart<dayStart&&dayStart<hubStart,'첫 화면 순서: 승인함 → 프로젝트별 할 일 → 오늘의 브리핑 → 허브(바로 가기)');
+  ok(/id="proj-list"/.test(html)&&/id="proj-sum"/.test(html)&&/href="\/board\/"/.test(html)&&/src="\/board\/app\.js\?v=\d+" defer/.test(html)&&/src="\/board\/home\.js\?v=\d+" defer/.test(html)&&/href="\/board\/cards\.css\?v=\d+"/.test(html),'프로젝트별 할 일 자리와 그리는 파일');
+  ok(/function bootData\(\)\{[^}]*projLoad\(\);/.test(html)&&/window\.PROJ_WANT = true; if\(window\.ProjHome\)/.test(html),'로그인 뒤에만 읽고, 그리는 파일이 늦게 와도 읽는다');
   const hub=(html.match(/<section class="hub" id="project-hub"[\s\S]*?<\/section>/)||[''])[0];
   ok(/🏗️ 통합 프로젝트 허브/.test(hub),'제목: 통합 프로젝트 허브');
   const cards=[...hub.matchAll(/<(?:a|article) class="hub-card ([a-z-]+)"/g)].map(m=>m[1]);
@@ -2320,7 +2323,7 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   ok(/day-sec" open><summary>▶️ 오늘/.test(b) && !/day-sec" open><summary>⏪/.test(b), '오늘 칸만 펼쳐서 시작');
   ok(/묘한살림 2건/.test(b) && /11:00/.test(b) && /오늘 마감/.test(b) && /12\/05/.test(b), '세 칸에 내용이 그려진다');
   ok(b.indexOf('<img') < 0 && /&lt;img src=x/.test(b), '밖에서 온 글은 esc 로 가린다');
-  ok(/먼저 볼 것/.test(D.el('day-hint').innerHTML) || /급한 것은 없어요/.test(D.el('day-hint').innerHTML), '비서 한마디 줄');
+  ok(/먼저 볼 것/.test(D.el('day-hint').innerHTML) || /결정할 것도, 오늘 잡힌 일도 없어요/.test(D.el('day-hint').innerHTML), '비서 한마디 줄');
 
   // 서버 설정 전에는 요청을 안 보낸다
   const D0 = makeDevice(mk());
@@ -2331,6 +2334,50 @@ console.log('AM) ☀️ 오늘의 브리핑 — 어제·오늘·앞으로 · 프
   ok(html.indexOf('id="approval-card"') > 0 && html.indexOf('id="approval-card"') < html.indexOf('id="day-card"') && html.indexOf('id="day-card"') < html.indexOf('id="brief-card"'), '순서: 결정할 것(승인함) → 오늘의 브리핑 → 비서 현황');
   ok(/dayLoad\(\); autoSweep\(\)/.test(html) && /DAY_TASKS=tasks/.test(html), 'bootData 와 할 일 그리기에 연결');
   ok(/\.day-card\{/.test(html) && /\.day-sec>summary\{[^}]*min-height:36px/.test(html) && /@media[^{]*\{[\s\S]*?\.day-card\{padding:16px\}/.test(html), '폰 CSS(터치 높이·여백)');
+}
+
+console.log('AT) 🗂️ 포털 탭 5개 — 메인 · 할 일·일정 · 프로젝트 · 비서 · 메모 (2026-12-28)');
+{
+  const page = html.split('<div class="page">')[1].split('<!-- 💬 스레드 모달')[0];
+  const nav = (html.match(/<nav class="ptabs" id="ptabs"[\s\S]*?<\/nav>/) || [''])[0];
+  const tabs = [...nav.matchAll(/<a href="#([a-z]+)" data-tab="([a-z]+)"[^>]*>([^<]+)/g)].map(m => [m[1], m[2], m[3].trim()]);
+  ok(JSON.stringify(tabs) === JSON.stringify([['home','home','메인'],['todo','todo','할 일·일정'],['projects','projects','프로젝트'],['agents','agents','비서'],['memo','memo','메모']]), '탭 5개와 순서: ' + JSON.stringify(tabs));
+  ok(html.indexOf('id="ptabs"') < html.indexOf('</header>'), '탭은 고정 헤더 안에 있어 내려가도 보인다');
+  // 카드가 어느 탭에 있는가 — 하나라도 빠지면 어느 탭에서도 안 보이거나 늘 보인다
+  const where = id => { const i = page.indexOf('id="' + id + '"'); if(i < 0) return '없음'; const all = [...page.slice(0, page.indexOf('>', i)).matchAll(/data-pt="([a-z]+)"/g)]; return all.length ? all[all.length - 1][1] : '없음'; };
+  const want = {'approval-card':'home','focus-card':'home','day-card':'home','task-list':'todo','cal-grid':'todo','proj-card':'projects','project-hub':'projects','brief-card':'agents','order-card':'agents','memo-list':'memo'};
+  Object.keys(want).forEach(id => ok(where(id) === want[id], id + ' → ' + want[id] + ' 탭 (지금 ' + where(id) + ')'));
+  ok(/\.page>\[hidden\]\{display:none!important\}/.test(html), '숨긴 묶음은 flex·grid 여도 안 보인다');
+  ok(!/<[^>]+ id="(home|todo|projects|agents|memo|main)"/.test(html), '탭 주소와 같은 id 가 없다(주소를 누를 때 엉뚱한 곳으로 안 튄다 · board/app.js 가 현황판으로 오해하지 않는다)');
+
+  // 실제로 바꿔 보기
+  const D = makeDevice(mk());
+  D.run(`
+    var PT_BOX = ['home','home','todo','projects','agents','memo'].map(function(t){ return {hidden:false, getAttribute:function(){ return t; }}; });
+    var PT_NAV = ['home','todo','projects','agents','memo'].map(function(t){ var o = {cur:null, getAttribute:function(){ return t; }, setAttribute:function(k,v){ if(k==='aria-current') o.cur = v; }, removeAttribute:function(){ o.cur = null; }}; return o; });
+    document.querySelectorAll = function(q){ return q.indexOf('data-pt') >= 0 ? PT_BOX : q.indexOf('#ptabs') >= 0 ? PT_NAV : []; };
+    var HIST = []; var location = {hash:''}; var history = {pushState:function(a,b,u){ HIST.push(u); location.hash = u; }};
+    document.getElementById('approval-card').closest = function(){ return PT_BOX[0]; };
+    document.getElementById('order-card').closest = function(){ return PT_BOX[4]; };
+  `);
+  const shown = () => D.run("PT_BOX.filter(function(x){ return !x.hidden; }).map(function(x){ return x.getAttribute(); }).join()");
+  const cur = () => D.run("PT_NAV.filter(function(x){ return x.cur === 'page'; }).map(function(x){ return x.getAttribute(); }).join()");
+  D.run('ptabRoute()'); ok(shown() === 'home,home' && cur() === 'home', '주소가 없으면 메인만 보인다');
+  D.run("location.hash = '#todo'; ptabRoute()"); ok(shown() === 'todo' && cur() === 'todo', '#todo → 할 일·일정만');
+  D.run("location.hash = '#approval-card'; ptabRoute()"); ok(shown() === 'home,home', '비서실의 승인하러 가기(#approval-card)는 메인 탭을 연다');
+  D.run("location.hash = '#order-card'; ptabRoute()"); ok(shown() === 'agents', '예전 주소 #order-card 는 비서 탭을 연다');
+  D.run("location.hash = '#<img src=x>'; ptabRoute()"); ok(shown() === 'home,home', '모르는 주소는 메인으로');
+  D.run("location.hash = '#constructor'; ptabRoute()"); ok(shown() === 'home,home', '물려받은 이름도 메인으로');
+  D.run("location.hash = '#home'; ptabRoute(); HIST = []; roomFoldOpen()");
+  ok(shown() === 'agents' && D.run('HIST.join()') === '#agents', '메인에서 회의실로 건너뛰면 비서 탭이 열리고 뒤로 가기로 돌아온다');
+  D.run('roomFoldOpen()'); ok(D.run('HIST.length') === 1, '이미 비서 탭이면 기록을 더 쌓지 않는다');
+  D.run("apprFocus('x')"); ok(shown() === 'home,home', '승인함으로 건너뛰면 메인 탭이 열린다');
+
+  // 탭 숫자
+  D.run("ptabCount('todo', 3)"); ok(D.el('ptn-todo').textContent === '3', '탭 숫자');
+  D.run("ptabCount('todo', 0)"); ok(D.el('ptn-todo').textContent === '', '0 이면 숫자를 지운다');
+  D.run("ptabCount('todo', 120)"); ok(D.el('ptn-todo').textContent === '99+', '세 자리는 99+');
+  D.run("renderTasks([{id:'a',title:'x',done:false},{id:'b',title:'y',done:true}])"); ok(D.el('ptn-todo').textContent === '1', '할 일 탭 숫자 = 남은 할 일');
 }
 
 console.log('AN) ♿ 접근성 — 키보드로 누르는 div · 포커스 링 · 상태 알림 (2026-12-08)');

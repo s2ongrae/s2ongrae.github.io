@@ -27,6 +27,7 @@ eq(firstSummaryLine('<!-- 메모 --> 실제 요약입니다.'), '실제 요약�
 eq(firstSummaryLine('한 줄 요약: 실제 요약'), '실제 요약', "'한 줄 요약:' 라벨을 떼고 요약");
 eq(firstSummaryLine('**한 줄 요약:** 실제 요약'), '실제 요약', '굵은 라벨도 떼고 요약');
 eq(firstSummaryLine('한 줄 요약:\n- [ ] 체크\n실제 첫 줄'), '실제 첫 줄', "'한 줄 요약:'만 있고 비면 다음 유효 줄");
+eq(firstSummaryLine('<!-- 표시 -->\n_Requested by **이름** · [project thread](https://example.com/a)_\n\n한 줄 요약: 실제 요약'), '실제 요약', '요청자 표시 줄은 요약으로 쓰지 않는다');
 eq(firstSummaryLine('한 줄 요약:   '), '', "'한 줄 요약:'만 있고 비면 빈 문자열");
 eq(firstSummaryLine('<!-- 닫히지 않은 주석\n숨겨진 줄'), '', '닫히지 않은 주석은 끝까지 무시');
 eq(firstSummaryLine('앞 요약\n<!-- 닫히지 않은 주석\n숨겨진 줄'), '앞 요약', '닫히지 않은 주석은 앞 줄 요약을 막지 않음');

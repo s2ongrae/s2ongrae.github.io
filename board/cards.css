@@ -1,0 +1,42 @@
+/* 프로젝트 요약 카드 — 포털 첫 화면과 현황판 '전체'가 같이 쓴다. 색은 --pc-* 로 받는다(기본은 밝은 화면). */
+.pcs{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:640px){.pcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1040px){.pcs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pc{min-width:0;padding:6px 14px 10px;border:1px solid var(--pc-line,#E3E8F1);border-radius:14px;background:var(--pc-bg,#fff);color:var(--pc-text,#182235);font-size:15px;line-height:1.45}
+.pc h3{margin:0;font-size:16px;font-weight:800}
+.pc h3 a{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:inherit;text-decoration:none}
+.pc h3 a span{color:var(--pc-sub,#56637A);font-size:20px}
+.pc a:focus-visible,.pc input:focus-visible{outline:2px solid var(--pc-blue,#3656D6);outline-offset:2px;border-radius:6px}
+.pc p{margin:0}
+.pc .pc-b{padding:7px 10px;border-radius:8px;background:var(--pc-bad-bg,#FDF0F0);color:var(--pc-bad,#B4232E);font-size:14px;overflow-wrap:anywhere}
+.pc-n,.pc-f{font-size:13px;color:var(--pc-sub,#56637A)}
+.pc-n{padding:9px 0}
+.pc-f{padding-top:4px}
+.pc-f a{display:inline-flex;align-items:center;min-height:32px;color:var(--pc-blue,#3656D6);font-weight:700;text-decoration:none}
+.pc-f .t-warn,.pc-n.t-warn{color:var(--pc-warn,#A85C00)}
+.pc-f.stale{opacity:.6}
+.pc ul{list-style:none;margin:0;padding:0}
+.pc li{display:block;margin:0;padding:0;border:0}
+.pc label{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 0;cursor:pointer}
+.pc input[type=checkbox]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--pc-blue,#3656D6)}
+.pc label>span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:400;text-align:left;max-width:none}
+.pc .imp label>span{font-weight:700}
+.pc input:checked+span{text-decoration:line-through;color:var(--pc-sub,#56637A)}
+.tag{display:inline-block;padding:0 7px;border-radius:6px;background:var(--pc-warn-bg,#FFF1DC);color:var(--pc-warn,#A85C00);font-size:12px;font-weight:800;line-height:20px}
+
+/* 포털 메인 탭 '지금 볼 것' — 한 줄에 하나: 종류 · 내용 · 프로젝트 */
+.fc{list-style:none;margin:0;padding:0}
+.fc-r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--pc-line,#E3E8F1);font-size:15px;line-height:1.45;color:var(--pc-text,#182235)}
+.fc-r:first-child{border-top:0}
+.fc-t{border-radius:6px;font-size:12px;font-weight:800;line-height:22px;text-align:center;background:var(--pc-warn-bg,#FFF1DC);color:var(--pc-warn,#A85C00)}
+.fc-bad .fc-t{background:var(--pc-bad-bg,#FDF0F0);color:var(--pc-bad,#B4232E)}
+.fc-b{min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.fc-star .fc-b{padding:0;font-weight:700}
+.fc-b label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.fc-b input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--pc-blue,#3656D6)}
+.fc-b input:checked+span{text-decoration:line-through;color:var(--pc-sub,#56637A)}
+.fc-p{display:inline-flex;align-items:center;min-height:44px;color:var(--pc-blue,#3656D6);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.fc-w{grid-template-columns:44px minmax(0,1fr)}
+.fc-w a{display:inline-flex;align-items:center;min-height:32px;margin-left:10px;color:var(--pc-blue,#3656D6);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.fc-w a:focus-visible,.fc-p:focus-visible,.fc-b input:focus-visible{outline:2px solid var(--pc-blue,#3656D6);outline-offset:2px;border-radius:6px}
+@media(max-width:480px){.fc-r{grid-template-columns:40px minmax(0,1fr);gap:0 10px;padding:4px 0}.fc-b{padding:6px 0 0}.fc-w .fc-b{padding:6px 0}.fc-w a{margin:0 12px 0 0}.fc-p{grid-column:2;min-height:32px}}
