@@ -284,7 +284,7 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   q = post({action: 'queue_list', key: K3});
   ok(q.ok === true && q.items.length === 0 && q.count === 0, '빈 큐는 빈 목록');
   ok(Array.isArray(q.workspaces) && q.workspaces.indexOf('gaegyebu') >= 0 && q.workspaces.indexOf('content-hub') >= 0, '고를 수 있는 작업 위치 목록을 준다');
-  ok(JSON.stringify(q.types) === JSON.stringify(['git_pull','toss_sync','claude_prompt','content_render','content_draft']), '접수 가능한 오더는 git_pull · toss_sync · claude_prompt · content_render(항상 승인) · content_draft(AI 초안)');
+  ok(JSON.stringify(q.types) === JSON.stringify(['git_pull','toss_sync','claude_prompt','content_render','content_draft','product_extract']), '접수 가능한 오더는 git_pull · toss_sync · claude_prompt · content_render(항상 승인) · content_draft(AI 초안) · product_extract(상품 수집)');
   ok(q.approval_ttl_min === 15, '승인 기한 15분');
   ok(!JSON.stringify(q).includes(SHEET) && !JSON.stringify(q).includes('SHEETid'), '목록 응답에 시트 ID 가 없다');
 
@@ -367,6 +367,19 @@ console.log('9) 🤖 오더함 (queue_list · queue_enqueue · queue_decide)');
   ok(/AI 초안 → CH-20261227-ab12 · 블로그 새로 쓰기/.test(JSON.stringify(dr.item)) && !JSON.stringify(dr.item).includes('첫 문단'), '목록에는 카드 번호만 보이고 원문은 안 나간다', dr.item);
   const badDraft = patch => post({action: 'queue_enqueue', key: K3, type: 'content_draft', payload: Object.assign({}, dp, patch)}).code === 'bad_request';
   ok(badDraft({content_id: '../x'}) && badDraft({brand: 'x'}) && badDraft({format: 'x'}) && badDraft({mode: 'x'}) && badDraft({memo_sha256: ''}) && badDraft({blocks: 'x'}) && badDraft({cwd: 'C:/'}), '초안 오더: 이상한 값·모르는 칸은 거절');
+
+  // ⑤-2a-2 상품 수집(product_extract) — 2026-12-28: 초안과 같은 이유로 허브 오더가 전부 거절되던 문제
+  const pp = {content_id: 'DY-20261228-001', brand: 'daejeon_youth', url: 'https://smartstore.naver.com/test/products/1', max_images: 6,
+    seconds: 20, auto_render: true, track: 'commerce', force: false, facts: {name: '시험 상품', price: 9900, key_points: ['가볍다']}, images: ['https://shop-phinf.pstatic.net/a.jpg?type=m510']};
+  const pr = post({action: 'queue_enqueue', key: K3, type: 'product_extract', workspace: 'content-hub', payload: pp});
+  ok(pr.ok === true && pr.item.status === 'PENDING' && pr.item.risk_level === 'LOW', '상품 수집은 승인 없이 바로 대기열에 들어간다(LOW)', pr);
+  ok(JSON.stringify(JSON.parse(String(col(qrows().find(x => x[0] === pr.item.id), 'payload')))) === JSON.stringify(pp), '허브가 만든 상품 payload 가 그대로 저장된다(사실·사진 주소 포함)');
+  ok(/상품 수집 → DY-20261228-001 · 사진 6장까지 · 이어서 영상 렌더/.test(JSON.stringify(pr.item)) && !JSON.stringify(pr.item).includes('smartstore.naver.com'), '목록에는 카드 번호만 보이고 링크는 안 나간다', pr.item);
+  const badProduct = patch => post({action: 'queue_enqueue', key: K3, type: 'product_extract', payload: Object.assign({}, pp, patch)}).code === 'bad_request';
+  ok(badProduct({content_id: '../x'}) && badProduct({brand: 'x'}) && badProduct({url: 'http://a.com/1'}) && badProduct({url: ''}) && badProduct({max_images: 7}) && badProduct({seconds: 5}) && badProduct({auto_render: 'yes'}) && badProduct({track: 'x'}) && badProduct({images: ['file:///c/a.jpg']}) && badProduct({cwd: 'C:/'}), '상품 오더: 이상한 값·모르는 칸은 거절');
+
+  const longP = n => post({action: 'queue_enqueue', key: K3, type: 'product_extract', payload: Object.assign({}, pp, {content_id: 'DY-L' + n, images: Array.from({length: n}, (_, i) => 'https://a.com/' + i + 'x'.repeat(450))})});
+  ok(longP(6).ok === true && longP(9).code === 'too_long', '상품 오더: 허브 한도(3,500자)까지는 받고 넘으면 거절');
 
   // ⑤-2b 컷(잘라낼 구간) — 2026-11-20: 큐가 payload 를 고정 키로 다시 만들어서 cuts 가 조용히 사라지던 문제
   const one = {content_id: 'C-002', brand: 'ppiyak_kimmary', inputs: ['a.mp4'], profile: 'captions'};
@@ -2709,6 +2722,7 @@ console.log('15) 🔑 비서 발신 키 — 브라우저만 있는 비서(키링
   // ③ 실행 오더는 사람 몫
   ok(chat(TK, { type: 'content_render' }).code === 'scope', '영상 렌더 오더 거절');
   ok(chat(TK, { type: 'content_draft' }).code === 'scope', 'AI 초안 오더도 비서 열쇠로는 거절');
+  ok(chat(TK, { type: 'product_extract' }).code === 'scope', '상품 수집 오더도 비서 열쇠로는 거절');
   ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
     payload: { prompt: '코드 고쳐줘', mode: 'edit' } }).code === 'scope', '실행(edit) 오더 거절');
   ok(post({ action: 'queue_enqueue', key: TK, type: 'claude_prompt', workspace: 's2ongrae.github.io',
