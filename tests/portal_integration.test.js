@@ -186,7 +186,7 @@ console.log('P) 헤더 링크 — 5탭·허브와 겹치는 링크는 헤더에�
   ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===1&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
   ok(/<div class="statusbar" id="statusbar"><\/div>/.test(html),'헤더 안에 상태등 자리(statusbar)'); }
 
-console.log('P2) 🏗️ 통합 프로젝트 허브 — 바로 가기 5카드 (2026-12-28)');
+console.log('P2) 🏗️ 통합 프로젝트 허브 — 바로 가기 6카드 (2026-12-28 + GCP)');
 { const hubStart=html.indexOf('id="project-hub"'), apprStart=html.indexOf('id="approval-card"');
   const projStart=html.indexOf('id="proj-card"'), dayStart=html.indexOf('id="day-card"');
   ok(apprStart>0&&apprStart<projStart&&projStart<dayStart&&dayStart<hubStart,'첫 화면 순서: 승인함 → 프로젝트별 할 일 → 오늘의 브리핑 → 허브(바로 가기)');
@@ -195,20 +195,26 @@ console.log('P2) 🏗️ 통합 프로젝트 허브 — 바로 가기 5카드 (2
   const hub=(html.match(/<section class="hub" id="project-hub"[\s\S]*?<\/section>/)||[''])[0];
   ok(/🏗️ 통합 프로젝트 허브/.test(hub),'제목: 통합 프로젝트 허브');
   const cards=[...hub.matchAll(/<(?:a|article) class="hub-card ([a-z-]+)"/g)].map(m=>m[1]);
-  ok(JSON.stringify(cards)===JSON.stringify(['hub-field','hub-room','hub-content','hub-store','hub-ledger']),'카드 5개 순서: 레이필드 · 비서실 · 콘텐츠 · 묘한살림 · 가계부 ('+cards.length+'개)');
+  ok(JSON.stringify(cards)===JSON.stringify(['hub-field','hub-room','hub-content','hub-store','hub-ledger','hub-gcp']),'카드 6개 순서: 레이필드 · 비서실 · 콘텐츠 · 묘한살림 · 가계부 · GCP ('+cards.length+'개)');
   ok(hub.includes('레이필드 (Rayfield)')&&hub.includes('2027-01-02')&&/<span class="hub-when">1\/4<\/span> 통신판매업/.test(hub)&&/<span class="hub-when">1\/20<\/span> 부가세/.test(hub),'레이필드: 상호·개업일 2027-01-02·1/4 통신판매업·1/20 부가세 확인');
   ok(/href="https:\/\/plannerbook\.kr\/"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(hub)&&/href="https:\/\/admin\.plannerbook\.kr\/"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(hub),'플래너북·어드민 링크는 새 탭 + noopener noreferrer');
   ok(/class="hub-card hub-room" href="\/room\/"/.test(hub)&&/AI 편대 관제/.test(hub),'비서실 카드 → /room/');
   ok(/class="hub-card hub-content" href="\/content-hub\/"/.test(hub)&&/4채널/.test(hub),'콘텐츠 허브 카드 → /content-hub/');
   ok(/판매중지 · 준비중/.test(hub)&&/1\/4/.test(hub)&&/통신판매업 신고 후 오픈/.test(hub)&&/href="\/smartstore\/"/.test(hub),'묘한살림: 판매중지(준비중) 배지·1/4 오픈 안내·/smartstore/');
   ok(/class="hub-card hub-ledger" href="https:\/\/gaegyebu\.s2ongrae\.workers\.dev\/" target="_blank" rel="noopener noreferrer"/.test(hub)&&/보안 분리 ↗/.test(hub),'가계부: 보안 분리 배지·외부 링크 새 탭 noopener noreferrer');
+  const gcp=(hub.match(/<article class="hub-card hub-gcp"[\s\S]*?<\/article>/)||[''])[0];
+  ok(gcp.length>0&&/<h3 class="hub-name">GCP · 클라우드<\/h3>/.test(gcp),'GCP 카드: article + 제목 GCP · 클라우드');
+  ok(/실시간 미연결 · 콘솔 확인/.test(gcp)&&/확인 대상 <b>plannerbook-prod<\/b>/.test(gcp)&&/미연결/.test(gcp),'GCP: 실시간 미연결 배지·확인 대상 plannerbook-prod만 표기');
+  ok(/<li>월 비용<\/li>/.test(gcp)&&/<li>예산 알림<\/li>/.test(gcp)&&/<li>Cloud Run · Cloud SQL<\/li>/.test(gcp)&&/<li>무료 한도<\/li>/.test(gcp),'GCP 체크 항목: 월 비용·예산 알림·Cloud Run·Cloud SQL·무료 한도');
+  ok(/href="https:\/\/console\.cloud\.google\.com\/billing\?project=plannerbook-prod" target="_blank" rel="noopener noreferrer"/.test(gcp)&&/href="https:\/\/console\.cloud\.google\.com\/run\?project=plannerbook-prod" target="_blank" rel="noopener noreferrer"/.test(gcp)&&/href="https:\/\/console\.cloud\.google\.com\/billing\/budgets\?project=plannerbook-prod" target="_blank" rel="noopener noreferrer"/.test(gcp),'GCP 콘솔 직결 링크 3개: 결제(billing)·Cloud Run·예산 알림(budgets), 새 탭 noopener noreferrer');
+  ok(!/(₩|\$)\s?\d|\d[\d,]*\s?(원|달러|USD|%)/.test(gcp),'GCP 카드에 실측 없는 비용·사용량 숫자 0건(지어낸 수치 금지)');
   ok(!/fetch\(|XMLHttpRequest|iframe/.test(hub),'허브는 외부 데이터를 가져오지 않는다(가계부 fetch·iframe 금지)');
   ok(/id="store-link"[^>]*hidden/.test(hub)&&/onclick="return storeClick\(event\)"/.test(hub),'판매자센터 링크는 주소 넣기 전 숨김(묘한살림 카드 안)');
   ok(/<h3 class="hub-name">/.test(hub)&&/aria-label="통합 프로젝트 허브"/.test(hub),'카드 제목 h3 + 섹션 접근성 이름');
   ok(/\.hub-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(html),'PC 3열 그리드');
   ok(/@media\(max-width:900px\)\{\.hub-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/.test(html),'좁은 화면 2열');
-  ok(/@media\(max-width:520px\)\{\.hub-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html)&&/\.hub-field\{grid-column:1\/-1\}/.test(html),'폰은 2열(레이필드 카드는 전체 폭)');
-  ok(/@media\(max-width:340px\)\{\.hub-grid\{grid-template-columns:minmax\(0,1fr\)\}/.test(html),'아주 좁은 폰(340px 이하)은 1열');
+  ok(/@media\(max-width:520px\)\{\.hub-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html)&&/\.hub-field\{grid-column:1\/-1\}/.test(html)&&/\.hub-gcp\{grid-column:1\/-1\}/.test(html),'폰은 2열(레이필드·GCP 카드는 전체 폭)');
+  ok(/@media\(max-width:340px\)\{\.hub-grid\{grid-template-columns:minmax\(0,1fr\)\}/.test(html)&&/\.hub-gcp\{grid-column:auto\}/.test(html),'아주 좁은 폰(340px 이하)은 1열');
   ok(/\.hub-act\{[^}]*min-height:44px/.test(html),'카드 버튼 터치 타깃 44px 이상');
   ok(/@media\(prefers-color-scheme:dark\)\{\s*\.hub\{background:#0b1220/.test(html)&&/\.hub-card\{background:#131d2f/.test(html),'다크 모드 자동 대응(content-hub 팔레트)');
   ok(/\.hub\{[^}]*min-width:0/.test(html)&&/\.hub-card\{[^}]*min-width:0/.test(html),'허브 그리드 가로 넘침 방지(min-width:0)'); }
