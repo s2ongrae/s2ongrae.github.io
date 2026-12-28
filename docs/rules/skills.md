@@ -33,7 +33,7 @@
 ```json
 {
   "schema": "portal.ai-skills/v1",
-  "updated_at": "2026-12-28T21:45:00+09:00",
+  "updated_at": "2026-12-28T21:25:00+09:00",
   "source": "AI 편대 스킬 강화 마스터 (2026-12-28)",
   "security_advisory": { "title": "...", "source": "JFrog", "date": "2026-12-21", "summary": "...", "rules": ["..."] },
   "skills": [
