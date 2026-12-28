@@ -126,4 +126,22 @@ console.log('F) 🏷️ 키 ↔ 표시명 — gemini_agent=안티 · gemini2=제
   ok(/id: 'gemini_agent', name: '안티'/.test(rapp) && /id: 'gemini2', name: '제미니'/.test(rapp), '회의실 화면 표시명: gemini_agent=안티 · gemini2=제미니');
 }
 
+console.log('G) 📡 소식 남기기 안내 — 쓸 수 있는 비서 8명 지시문에 같은 문구, 종류·프로젝트 id 는 서버와 같다 (2026-12-27)');
+{
+  const gs = read('apps-script/Code.gs');
+  const HEAD = '【프로젝트 소식 남기기 — 포털 현황판】';
+  const block = id => { const m = read('docs/agents/' + id + '.md').replace(/\r\n/g, '\n').match(new RegExp(HEAD + '[\\s\\S]*?(?=\\n```)')); return m ? m[0] : ''; };
+  // 키링(post.html)·듀엣·버드는 POST 를 못 쓰고, 뮤투·제미니는 주소 열쇠(?key=)일 수 있어 원본에 넣지 않는다
+  const can = ['pi1', 'pi2', 'cue', 'cue2', 'vooy', 'vooy2', 'muse', 'gemini_agent'];
+  const base = block(can[0]);
+  ok(!!base, 'pi1.md 의 붙여 넣을 지시문 안에 소식 남기기 안내가 있다');
+  can.slice(1).forEach(id => ok(block(id) === base, id + '.md 의 소식 남기기 안내가 pi1.md 와 글자까지 같다'));
+  const kinds = [...((gs.match(/const BD_NEWS_KINDS = \[([^\]]*)\]/) || [])[1] || '').matchAll(/'(\w+)'/g)].map(x => x[1]);
+  ok(kinds.length > 0 && kinds.join() === [...base.matchAll(/^   · (\w+) = /gm)].map(x => x[1]).join(), '안내의 종류가 서버 BD_NEWS_KINDS 와 같다');
+  const table = (gs.match(/const BD_PROJECT_RE = \{([\s\S]*?)\n\};/) || [])[1] || '';
+  const pids = [...table.matchAll(/(?:^|[\s,])'?([a-z][a-z-]*)'?: \//g)].map(x => x[1]);
+  const line = (base.match(/^- 대상 프로젝트: ([^\n]*)/m) || [])[1] || '';
+  ok(pids.length > 0 && pids.join() === [...line.matchAll(/([a-z][a-z-]*)\(/g)].map(x => x[1]).join(), '안내의 프로젝트 id 가 서버 BD_PROJECT_RE 와 같다');
+}
+
 console.log(`\n비서 지시문 정합 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(fail ? 1 : 0);
