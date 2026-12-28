@@ -25,6 +25,8 @@ console.log('A) 파일·초경량 예산 — 독립 파일이라 기존 페이�
   ok(!/fetch\(|XMLHttpRequest/.test(js), 'shell.js 는 네트워크 호출을 하지 않는다');
   ok(!/innerHTML/.test(js), 'shell.js 는 innerHTML 을 쓰지 않는다(고정 라벨만 textContent)');
   ok(!/serviceWorker/.test(js), 'shell.js 는 SW 를 등록하지 않는다(셸 페이지에서만)');
+  ok(/\.pnav\{[^}]*background:var\(--pnav-bg,#fff\)/.test(css) && /@media\(prefers-color-scheme:dark\)\{\.pnav\{background:var\(--pnav-bg,#0b1220\);border-color:var\(--pnav-line,#253349\)\}\.pnav a\{color:#a3b3c9\}\.pnav a\[aria-current=page\]\{color:#ffb066\}/.test(css), '다크 셸 밴드는 content-hub 팔레트(#0b1220·#253349·#a3b3c9·#ffb066)와 맞춘다');
+  ok(/\/shell\/shell\.css\?v=20261228a/.test(read('index.html')), '포털이 새 셸 CSS 버전(?v=20261228a)을 불러온다');
 }
 
 console.log('B) 5탭 — 포털 · 비서실 · 콘텐츠 · 스토어 · 가계부');

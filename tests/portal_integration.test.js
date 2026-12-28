@@ -176,15 +176,39 @@ console.log('O) 제목·브랜드');
 ok(/<title>KIM SEONGRAE · PORTAL<\/title>/.test(html)&&!/[^\x00-\x7F]/.test(html.match(/<title>(.*?)<\/title>/)[1].replace(/ · /,' ')),'제목은 ASCII + 가운뎃점만 (키릴 문자 없음)');
 ok(/class="brand">KIM SEONG<span>RAE<\/span> · PORTAL/.test(html),'헤더 브랜드 KIM SEONGRAE');
 
-console.log('P) 헤더 링크');
+console.log('P) 헤더 링크 — 5탭·허브와 겹치는 링크는 헤더에서 뺀다 (2026-12-28)');
 { const hdr=(html.match(/<div class="app-links">[\s\S]*?<\/div>/)||[''])[0];
   const hrefs=[...hdr.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
-  ok(JSON.stringify(hrefs)===JSON.stringify(['https://gaegyebu.s2ongrae.workers.dev','https://s2ongrae.github.io/prediag/','https://s2ongrae.github.io/content-hub/','#']),'헤더 링크: 가계부 · 사전진단툴 · 콘텐츠 허브 · 스마트스토어 순서 ('+hrefs.length+'개)');
-  ok(hdr.includes('href="https://gaegyebu.s2ongrae.workers.dev"')&&html.indexOf('s2ongrae.github.io/gaegyebu')<0,'가계부 링크는 새 주소(gaegyebu.s2ongrae.workers.dev) — 404 인 옛 주소(/gaegyebu/)는 헤더·화면에 없다');
-  ok((hdr.match(/target="_blank"/g)||[]).length===4&&(hdr.match(/rel="noopener"/g)||[]).length===4,'새 탭 링크는 모두 rel=noopener');
-  ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===4&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
-  ok(/class="app-link off"[^>]*id="store-link"/.test(hdr)&&/onclick="return storeClick\(event\)"/.test(hdr),'스마트스토어는 주소 넣기 전 기본 비활성(안내) — 클릭하면 해설');
+  ok(JSON.stringify(hrefs)===JSON.stringify(['https://s2ongrae.github.io/prediag/']),'헤더 링크는 5탭 밖 도구 사전진단툴 하나만 ('+hrefs.length+'개)');
+  ok(!/gaegyebu|content-hub|store-link/.test(hdr),'가계부·콘텐츠 허브·스마트스토어는 헤더에서 뺐다(셸 5탭·통합 프로젝트 허브 카드가 대신)');
+  ok(html.indexOf('s2ongrae.github.io/gaegyebu')<0,'404 인 옛 가계부 주소(/gaegyebu/)는 헤더·화면에 없다');
+  ok((hdr.match(/target="_blank"/g)||[]).length===1&&(hdr.match(/rel="noopener"/g)||[]).length===1,'새 탭 링크는 모두 rel=noopener');
+  ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===1&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
   ok(/<div class="statusbar" id="statusbar"><\/div>/.test(html),'헤더 안에 상태등 자리(statusbar)'); }
+
+console.log('P2) 🏗️ 통합 프로젝트 허브 — 첫 화면 맨 위 5카드 (2026-12-28)');
+{ const hubStart=html.indexOf('id="project-hub"'), apprStart=html.indexOf('id="approval-card"');
+  ok(hubStart>0&&apprStart>0&&hubStart<apprStart,'통합 프로젝트 허브가 승인함보다 먼저(첫 화면 맨 위)');
+  const hub=(html.match(/<section class="hub" id="project-hub"[\s\S]*?<\/section>/)||[''])[0];
+  ok(/🏗️ 통합 프로젝트 허브/.test(hub),'제목: 통합 프로젝트 허브');
+  const cards=[...hub.matchAll(/<(?:a|article) class="hub-card ([a-z-]+)"/g)].map(m=>m[1]);
+  ok(JSON.stringify(cards)===JSON.stringify(['hub-field','hub-room','hub-content','hub-store','hub-ledger']),'카드 5개 순서: 레이필드 · 비서실 · 콘텐츠 · 묘한살림 · 가계부 ('+cards.length+'개)');
+  ok(hub.includes('레이필드 (Rayfield)')&&hub.includes('2027-01-02')&&/<span class="hub-when">1\/4<\/span> 통신판매업/.test(hub)&&/<span class="hub-when">1\/20<\/span> 부가세/.test(hub),'레이필드: 상호·개업일 2027-01-02·1/4 통신판매업·1/20 부가세 확인');
+  ok(/href="https:\/\/plannerbook\.kr\/"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(hub)&&/href="https:\/\/admin\.plannerbook\.kr\/"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(hub),'플래너북·어드민 링크는 새 탭 + noopener noreferrer');
+  ok(/class="hub-card hub-room" href="\/room\/"/.test(hub)&&/AI 편대 관제/.test(hub),'비서실 카드 → /room/');
+  ok(/class="hub-card hub-content" href="\/content-hub\/"/.test(hub)&&/4채널/.test(hub),'콘텐츠 허브 카드 → /content-hub/');
+  ok(/판매중지 · 준비중/.test(hub)&&/1\/4/.test(hub)&&/통신판매업 신고 후 오픈/.test(hub)&&/href="\/smartstore\/"/.test(hub),'묘한살림: 판매중지(준비중) 배지·1/4 오픈 안내·/smartstore/');
+  ok(/class="hub-card hub-ledger" href="https:\/\/gaegyebu\.s2ongrae\.workers\.dev\/" target="_blank" rel="noopener noreferrer"/.test(hub)&&/보안 분리 ↗/.test(hub),'가계부: 보안 분리 배지·외부 링크 새 탭 noopener noreferrer');
+  ok(!/fetch\(|XMLHttpRequest|iframe/.test(hub),'허브는 외부 데이터를 가져오지 않는다(가계부 fetch·iframe 금지)');
+  ok(/id="store-link"[^>]*hidden/.test(hub)&&/onclick="return storeClick\(event\)"/.test(hub),'판매자센터 링크는 주소 넣기 전 숨김(묘한살림 카드 안)');
+  ok(/<h3 class="hub-name">/.test(hub)&&/aria-label="통합 프로젝트 허브"/.test(hub),'카드 제목 h3 + 섹션 접근성 이름');
+  ok(/\.hub-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(html),'PC 3열 그리드');
+  ok(/@media\(max-width:900px\)\{\.hub-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/.test(html),'좁은 화면 2열');
+  ok(/@media\(max-width:520px\)\{\.hub-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html)&&/\.hub-field\{grid-column:1\/-1\}/.test(html),'폰은 2열(레이필드 카드는 전체 폭)');
+  ok(/@media\(max-width:340px\)\{\.hub-grid\{grid-template-columns:minmax\(0,1fr\)\}/.test(html),'아주 좁은 폰(340px 이하)은 1열');
+  ok(/\.hub-act\{[^}]*min-height:44px/.test(html),'카드 버튼 터치 타깃 44px 이상');
+  ok(/@media\(prefers-color-scheme:dark\)\{\s*\.hub\{background:#0b1220/.test(html)&&/\.hub-card\{background:#131d2f/.test(html),'다크 모드 자동 대응(content-hub 팔레트)');
+  ok(/\.hub\{[^}]*min-width:0/.test(html)&&/\.hub-card\{[^}]*min-width:0/.test(html),'허브 그리드 가로 넘침 방지(min-width:0)'); }
 
 console.log('Q) 상단 링크·상태등');
 {
@@ -291,8 +315,8 @@ console.log('Q) 상단 링크·상태등');
   ok(D4.run('ordCopyText("") === false'), '빈 글자는 복사하지 않는다');
   ok(D4.run("(function(){ try{ ordMergeCopy('Q-20261118-120000-gate'); return 'ok'; }catch(e){ return 'err:'+e.message; } })()") === 'ok', '클립보드(VS 복사)가 없어도 오류 없이 안내로 끝난다');
 
-  // ⑥ 스마트스토어 링크 (기본 비활성 · 주소를 넣으면 켜짐)
-  ok(D4.el('store-link').href==='#', '기본은 주소 없음(#)');
+  // ⑥ 스마트스토어 판매자센터 링크 (묘한살림 카드 안 · 주소를 넣어야 보인다 — 2026-12-28 헤더의 죽은 링크를 카드로 옮김)
+  ok(D4.el('store-link').href==='#' && D4.el('store-link').hidden===true, '기본은 주소 없음(#) + 숨김');
   const r6 = D4.run(`(function(){ var e={p:false,preventDefault:function(){this.p=true;}}; var r=storeClick(e); return JSON.stringify({r:r,p:e.p}); })()`);
   ok(JSON.parse(r6).r===false && JSON.parse(r6).p===true, '주소가 없으면 이동을 막고 안내');
   ok(D4.el('sync-txt').textContent.includes('스마트스토어'), '안내 문구 표시');
@@ -301,9 +325,9 @@ console.log('Q) 상단 링크·상태등');
   const GOOD='https://sell.smartstore.naver.com/#/home';
   D4.el('store-url').value=GOOD; await D4.run('saveStoreUrl()');
   ok(D4.run('storeUrl()')===GOOD && D4.store.get('portal_store_url')===GOOD, 'https 주소는 이 기기에 저장');
-  ok(D4.el('store-link').href===GOOD, '헤더 링크가 저장한 주소로');
+  ok(D4.el('store-link').href===GOOD && D4.el('store-link').hidden===false, '주소를 넣으면 카드에 판매자센터 링크가 보인다');
   D4.el('store-url').value=''; await D4.run('saveStoreUrl()');
-  ok(D4.el('store-link').href==='#' && !D4.store.get('portal_store_url'), '비우면 다시 안내 상태');
+  ok(D4.el('store-link').href==='#' && D4.el('store-link').hidden===true && !D4.store.get('portal_store_url'), '비우면 다시 숨김');
   ok(/콘텐츠 허브|content-hub/.test(html), '콘텐츠 허브 링크는 고정');
 }
 
