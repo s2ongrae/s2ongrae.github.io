@@ -15,6 +15,7 @@ if (!order.includes('seo')) order.push('seo');   // 검색 색인·안내 페이
 if (!order.includes('ai_office_tools')) order.push('ai_office_tools');   // 비서실 도구(stalled_guard.py·weekly_loop.py) 시험 — 같은 이유로 배열 줄 밖에서 더한다
 if (!order.includes('shell_ui')) order.push('shell_ui');   // 통합 5탭 셸 프로토타입 시험 — 같은 이유로 배열 줄 밖에서 더한다
 if (!order.includes('watch')) order.push('watch');   // 갤럭시 워치 대시보드(/watch/) 시험 — 같은 이유로 배열 줄 밖에서 더한다
+if (!order.includes('skills')) order.push('skills');   // AI 학습·스킬 공유함(/skills/) 시험 — 같은 이유로 배열 줄 밖에서 더한다
 for (const name of order) {
   if (only && !name.endsWith(only)) continue;
   const r = spawnSync(process.execPath, [path.join(__dirname, name + '.test.js')], { env: { ...process.env, TZ: 'Asia/Seoul' }, encoding: 'utf8', timeout: 240000 });
