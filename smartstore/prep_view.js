@@ -85,7 +85,7 @@ function renderPrepSync() {
 function todoRow(it, brief) {
   const acts = [
     it.go ? `<button class="btn ghost tiny" type="button" data-prep="${esc(it.go)}">${{ reopen: '상품 목록 열기', items: '새 상품 열기', copy: '복사할 글 열기', review: '리뷰 금액 보기' }[it.go] || '열기'}</button>` : '',
-    it.cmds.length ? copyBtn(Prep.askText(it), '클로드에게 맡길 말 복사') : '',
+    it.cmds.length ? copyBtn(Prep.askText(it), '듀엣에게 맡길 말 복사') : '',
   ].join('');
   return `<div class="ck${it.on ? ' on' : ''}">${checkBtn(it.id, it.on, `<b>${esc(it.title)}</b>${it.place ? ` <em>${PREP_PLACES[it.place]}</em>` : ''}`)}
     ${it.on || brief ? '' : `<p>${esc(it.say)}</p>${acts ? `<div class="ck-a">${acts}</div>` : ''}${it.cmds.length ? `<details class="cmd"><summary>직접 칠 명령 보기</summary>${it.cmds.map((c) => `<code>${esc(c)}</code>${copyBtn(c, '명령 복사')}`).join('')}</details>` : ''}`}</div>`;
