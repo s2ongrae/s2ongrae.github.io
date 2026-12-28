@@ -19,7 +19,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="auth-client.js?v=1"></script>
 <!-- 통합 5탭 셸(2026-12-27) — 포털·비서실·콘텐츠·스토어·가계부. 셸은 독립 파일이라 이 페이지 로직·저장소와 무관 -->
-<link rel="stylesheet" href="/shell/shell.css?v=20261227b">
+<link rel="stylesheet" href="/shell/shell.css?v=20261228a">
 <script src="/shell/shell.js?v=20261227b" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1310,6 +1310,72 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .usr-st.admin{background:var(--blue-l);color:var(--blue-d)}
 .usr-btn{font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;color:var(--text2);white-space:nowrap}
 .usr-btn:hover{border-color:var(--blue);color:var(--blue-d)}
+
+/* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 첫 화면 맨 위, 프로젝트 5개를 바로 연다 ── */
+.hub{display:flex;flex-direction:column;gap:14px;min-width:0}
+.hub-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hub-title{font-size:17px;font-weight:800;letter-spacing:-.025em;color:#202B43}
+.hub-sub{font-size:12px;color:var(--muted)}
+.hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.hub-card{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:152px;padding:20px 18px 16px;
+  background:#fff;border:1px solid #E1E6EF;border-radius:20px;color:#17213A;text-decoration:none;overflow:hidden;
+  box-shadow:0 10px 26px rgba(24,37,64,.07);transition:transform .16s,border-color .16s,box-shadow .16s}
+.hub-card::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:var(--hub-c,#526DFF)}
+.hub-card:hover{transform:translateY(-2px);border-color:#CFD8E8;box-shadow:0 16px 34px rgba(24,37,64,.11)}
+.hub-card:active{transform:translateY(0)}
+.hub-card:focus-visible{outline:3px solid #8EA1FF;outline-offset:3px}
+.hub-top{display:flex;align-items:center;gap:8px}
+.hub-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;font-size:19px;line-height:1;background:#F1F4FA}
+.hub-badge{margin-left:auto;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;
+  background:#F1F3F7;color:#5B6780;border:1px solid #E1E6EF}
+.hub-badge.warn{background:#FFF7E8;color:#B45309;border-color:#FDE7B0}
+.hub-badge.sec{background:#EEF1FF;color:#3D56D8;border-color:#DFE4FF}
+.hub-arrow{margin-left:auto;font-size:15px;font-weight:700;color:#9AA6BC;line-height:1}
+.hub-name{font-size:15.5px;font-weight:800;letter-spacing:-.02em;line-height:1.3}
+.hub-desc{font-size:12.5px;line-height:1.55;color:#5B6780;overflow-wrap:anywhere}
+.hub-desc b{color:#202B43;font-weight:700}
+.hub-meta{list-style:none;display:flex;flex-wrap:wrap;gap:5px;padding:0;margin:0}
+.hub-meta li{display:flex;align-items:center;gap:5px;font-size:12px;color:#3B4A63;background:#F4F6FA;
+  border:1px solid #E6EAF2;border-radius:999px;padding:3px 9px 3px 4px;white-space:nowrap}
+.hub-when{font-weight:800;font-size:11px;color:#1A2540;background:#B8F36E;border-radius:999px;padding:1px 6px}
+.hub-path{margin-top:auto;font-size:11px;color:#8A96AB;overflow-wrap:anywhere}
+.hub-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.hub-act{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 14px;
+  border-radius:12px;border:1px solid #DDE3EF;background:#F7F8FC;color:#26334D;font-size:12.5px;font-weight:700;
+  text-decoration:none;transition:background .15s,border-color .15s,color .15s}
+.hub-act:hover{background:#EEF1FF;border-color:#C4CEFF;color:#3D56D8}
+.hub-act.pri{background:#1A2540;border-color:#1A2540;color:#fff}
+.hub-act.pri:hover{background:#2D3D62;border-color:#2D3D62;color:#fff}
+.hub-act[hidden]{display:none}
+.hub-field{--hub-c:#1A2540}.hub-room{--hub-c:#3656D8}.hub-content{--hub-c:#FF7A1A}
+.hub-store{--hub-c:#6F4F31}.hub-ledger{--hub-c:#1F4FA8}
+@media(max-width:900px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .hub-card{min-height:0;padding:16px 13px 14px;border-radius:18px}
+  .hub-field{grid-column:1/-1}.hub-sub{display:none}
+  .hub-top{flex-wrap:wrap;row-gap:5px}
+  .hub-badge{font-size:10px;padding:3px 7px}.hub-act{padding:0 12px;font-size:12px}
+  .hub-meta li{font-size:11px}.hub-path{font-size:10.5px}}
+@media(max-width:340px){.hub-grid{grid-template-columns:minmax(0,1fr)}.hub-field{grid-column:auto}}
+@media(prefers-color-scheme:dark){
+  .hub{background:#0b1220;border:1px solid #253349;border-radius:24px;padding:18px}
+  .hub-title{color:#e9eff9}.hub-sub{color:#a3b3c9}
+  .hub-card{background:#131d2f;border-color:#253349;color:#e9eff9;box-shadow:0 12px 28px rgba(0,0,0,.32)}
+  .hub-card:hover{border-color:#3a4c68}
+  .hub-desc{color:#a3b3c9}.hub-desc b{color:#e9eff9}
+  .hub-ico{background:#19253a}
+  .hub-badge{background:#19253a;color:#a3b3c9;border-color:#2c3b55}
+  .hub-badge.warn{background:#33280B;color:#FFD98A;border-color:#4A3A12}
+  .hub-badge.sec{background:#182a4a;color:#9cc0ff;border-color:#253c66}
+  .hub-meta li{background:#19253a;border-color:#2c3b55;color:#c6d2e3}
+  .hub-when{background:#b8f36e;color:#1a2540}
+  .hub-path{color:#8799b1}
+  .hub-act{background:#19253a;border-color:#2c3b55;color:#dbe4f1}
+  .hub-act:hover{background:#1f3050;border-color:#3d5a94;color:#fff}
+  .hub-act.pri{background:#e9eff9;border-color:#e9eff9;color:#0b1220}
+  .hub-act.pri:hover{background:#fff;border-color:#fff;color:#0b1220}
+  .hub-arrow{color:#8799b1}
+}
 </style>
 </head>
 <body>
@@ -1318,12 +1384,10 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
   <div class="header-row">
     <div class="header-left">
       <div class="brand">KIM SEONG<span>RAE</span> · PORTAL</div>
-      <!-- 2026-12-22: 가계부는 비공개 전환 후 Cloudflare Workers(gaegyebu.s2ongrae.workers.dev)로 이전 — 헤더 링크 복구. 오더 작업 위치 gaegyebu 는 유지 -->
+      <!-- 2026-12-28 헤더 정리: 가계부·콘텐츠 허브는 5탭 셸과 통합 프로젝트 허브 카드로, 죽은 스마트스토어 링크는 묘한살림 카드의 /smartstore/ 직결로 옮겼다.
+           헤더에는 5탭 밖 도구인 사전진단툴 하나만 남긴다. -->
       <div class="app-links">
-        <a class="app-link" href="https://gaegyebu.s2ongrae.workers.dev" target="_blank" rel="noopener" title="가계부로 가기">📒 <span>가계부</span></a>
         <a class="app-link" href="https://s2ongrae.github.io/prediag/" target="_blank" rel="noopener" title="사전진단툴로 가기">🩺 <span>사전진단툴</span></a>
-        <a class="app-link" href="https://s2ongrae.github.io/content-hub/" target="_blank" rel="noopener" title="콘텐츠 허브(시리즈 보드)로 가기">🎬 <span>콘텐츠 허브</span></a>
-        <a class="app-link off" id="store-link" href="#" target="_blank" rel="noopener" onclick="return storeClick(event)" title="주소를 넣으면 열려요 (⚙️ 서버 설정)">🛍️ <span>스마트스토어</span></a>
       </div>
     </div>
     <div class="header-right">
@@ -1338,6 +1402,60 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 </header>
 
 <div class="page">
+
+  <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부를 첫 화면 맨 위에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
+  <section class="hub" id="project-hub" aria-label="통합 프로젝트 허브">
+    <div class="hub-head">
+      <div class="hub-title">🏗️ 통합 프로젝트 허브</div>
+      <div class="hub-sub">사업 · 비서 · 콘텐츠 · 스토어 · 가계부 한눈에</div>
+    </div>
+    <div class="hub-grid">
+      <article class="hub-card hub-field" aria-label="레이필드 플래너북">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">🏢</span><span class="hub-badge">사업</span></div>
+        <h3 class="hub-name">레이필드 · 플래너북</h3>
+        <p class="hub-desc">상호 <b>레이필드 (Rayfield)</b> · 개업일 <b>2027-01-02</b></p>
+        <ul class="hub-meta">
+          <li><span class="hub-when">1/4</span> 통신판매업 신고</li>
+          <li><span class="hub-when">1/20</span> 부가세 확인</li>
+        </ul>
+        <div class="hub-acts">
+          <a class="hub-act pri" href="https://plannerbook.kr/" target="_blank" rel="noopener noreferrer">플래너북 ↗</a>
+          <a class="hub-act" href="https://admin.plannerbook.kr/" target="_blank" rel="noopener noreferrer">어드민 ↗</a>
+        </div>
+      </article>
+
+      <a class="hub-card hub-room" href="/room/">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">🤖</span><span class="hub-arrow" aria-hidden="true">→</span></div>
+        <h3 class="hub-name">비서실</h3>
+        <p class="hub-desc">AI 편대 관제 · 채팅 · 오더함 바로 열기</p>
+        <span class="hub-path">/room/</span>
+      </a>
+
+      <a class="hub-card hub-content" href="/content-hub/">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">🎬</span><span class="hub-arrow" aria-hidden="true">→</span></div>
+        <h3 class="hub-name">콘텐츠 허브</h3>
+        <p class="hub-desc">4채널 · 숏폼 · 블로그 발행 허브 바로 열기</p>
+        <span class="hub-path">/content-hub/</span>
+      </a>
+
+      <article class="hub-card hub-store" aria-label="묘한살림">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">🛒</span><span class="hub-badge warn">판매중지 · 준비중</span></div>
+        <h3 class="hub-name">묘한살림</h3>
+        <p class="hub-desc"><b>1/4</b> 통신판매업 신고 후 오픈 · 관리 화면 바로 열기</p>
+        <div class="hub-acts">
+          <a class="hub-act pri" href="/smartstore/">관리 화면 열기 →</a>
+          <a class="hub-act" id="store-link" href="#" target="_blank" rel="noopener noreferrer" onclick="return storeClick(event)" title="스마트스토어 판매자센터 (⚙️ 설정에 주소를 넣으면 열려요)" hidden>판매자센터 ↗</a>
+        </div>
+      </article>
+
+      <a class="hub-card hub-ledger" href="https://gaegyebu.s2ongrae.workers.dev/" target="_blank" rel="noopener noreferrer">
+        <div class="hub-top"><span class="hub-ico" aria-hidden="true">💰</span><span class="hub-badge sec">보안 분리 ↗</span></div>
+        <h3 class="hub-name">가계부</h3>
+        <p class="hub-desc">새 탭에서 열기 · 금융 데이터는 외부 앱에서</p>
+        <span class="hub-path">gaegyebu.s2ongrae.workers.dev</span>
+      </a>
+    </div>
+  </section>
 
   <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
   <section class="appr-card empty" id="approval-card" aria-label="승인함">
@@ -1667,7 +1785,7 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     <div id="srv-msg" style="font-size:12px;line-height:1.5;margin-top:4px"></div>
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
       <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px">🛍️ 스마트스토어 링크 <span style="font-weight:400">(선택 · 이 기기에만)</span></div>
-      <div class="ff"><label>스마트스토어·시트 주소</label><input id="store-url" placeholder="https://… (비워 두면 헤더는 안내만 해요)" autocomplete="off"></div>
+      <div class="ff"><label>스마트스토어·시트 주소</label><input id="store-url" placeholder="https://… (비워 두면 판매자센터 링크는 숨은 채로 있어요)" autocomplete="off"></div>
       <div style="display:flex;align-items:center;gap:8px">
         <button class="mbtn-cancel" style="padding:6px 12px" onclick="saveStoreUrl()">이 링크만 저장</button>
         <span id="store-msg" style="font-size:11px;color:var(--muted)"></span>
@@ -1807,7 +1925,8 @@ function applyStoreLink(){
   if(!el) return;
   const u = storeUrl();
   el.href = u || '#';
-  el.title = u ? '스마트스토어로 가기' : '주소를 넣으면 열려요 (⚙️ 서버 설정)';
+  el.hidden = !u;                 // 2026-12-28: 묘한살림 카드의 판매자센터 링크 — 주소를 넣었을 때만 보인다(죽은 링크 제거)
+  el.title = u ? '스마트스토어 판매자센터로 가기' : '주소를 넣으면 열려요 (⚙️ 서버 설정)';
   el.classList[u ? 'remove' : 'add']('off');
 }
 function storeClick(ev){
@@ -1824,7 +1943,7 @@ function saveStoreUrl(){
   STORE_URL = v;
   try { if(v) localStorage.setItem('portal_store_url', v); else localStorage.removeItem('portal_store_url'); } catch(e) {}
   applyStoreLink();
-  setMsg(v ? '저장했어요 ✓' : '지웠어요 — 헤더는 안내만', v ? 'var(--green)' : 'var(--muted)');
+  setMsg(v ? '저장했어요 ✓ — 묘한살림 카드에 판매자센터 링크가 보여요' : '지웠어요 — 판매자센터 링크 숨김', v ? 'var(--green)' : 'var(--muted)');
 }
 
 // ══════════════════════════════════════════
