@@ -27,6 +27,7 @@ const NOINDEX_PAGES = [
   ['/shell/', 'shell/index.html'],   // 2026-12-27 통합 5탭 셸 프로토타입(내부 화면 링크 모음)
   ['/watch/', 'watch/index.html'],   // 2026-12-27 갤럭시 워치 전용 대시보드(개인 화면)
   ['/skills/', 'skills/index.html'], // 2026-12-28 AI 학습·스킬 공유함(내부 화면)
+  ['/shop/', 'shop/index.html'], // 2026-12-29 @daejeon_daily 상품 링크 허브(채널 프로필 전용, 검색 비노출)
 ];
 // 공개 페이지만 sitemap 에 넣는다
 const PUBLIC_PAGES = [
