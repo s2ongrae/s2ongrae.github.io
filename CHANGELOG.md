@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-28 · [#32](https://github.com/s2ongrae/s2ongrae.github.io/pull/32) feat(portal): 통합 프로젝트 허브에 GCP · 클라우드 사용량·비용 점검 카드 추가 — 포털 프로젝트 탭의 통합 프로젝트 허브에 GCP · 클라우드 사용량/비용 점검 카드(콘솔 직결 링크·연동 준비 상태)를 추가한다.
 - 2026-12-28 · [#34](https://github.com/s2ongrae/s2ongrae.github.io/pull/34) fix(smartstore): 화면 순익 계산에 일반과세 부가세 반영 — 스마트스토어 화면의 순익·마진·손익분기 계산이 일반과세 부가세를 빼도록 고쳤다.
 - 2026-12-28 · [#31](https://github.com/s2ongrae/s2ongrae.github.io/pull/31) feat(portal): 포털 탭 5개와 급한 것만 모은 메인, 프로젝트별 할 일·대시보드, 비서실 한눈에 화면 — 포털을 탭 5개로 나눠 메인에는 급한 것만 모으고, 프로젝트마다 할 일과 대시보드가 생기고, 비서실은 중요한 것만 먼저 보인다.
 - 2026-12-28 · [#33](https://github.com/s2ongrae/s2ongrae.github.io/pull/33) feat(skills): AI 학습·스킬 공유함(/skills/) — 스킬 감사 현황·공유 로그·보안 주의보 — 포털에 AI 편대가 학습·스킬을 공유하고 외부 스킬의 감사·반영 현황을 한눈에 확인하는 /skills/ 정적 페이지를 추가합니다.
