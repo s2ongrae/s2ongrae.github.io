@@ -85,7 +85,7 @@ const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 //              통째로 다른 비서에게 넘어가던 것(브리지 반응을 접수로 안 셈) ② 버드 앞 [자동 경고]가 버드에게 가서 브리지 일감으로 되돌아오던 것
 //              → 경고는 제미니에게 ③ 버드 대신할 비서로 제미니가 뽑혀 브리지 표시가 사라지던 것 ④ 앞 비서가 모두 막히면
 //              열쇠도 도구도 없는 듀엣이 '지금 총괄'이 되던 것(agents.json relay:false) — 다음은 안티다.
-const SERVER_VERSION = '2026-12-27.board-content-draft';
+const SERVER_VERSION = '2026-12-28.product-extract';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -2154,7 +2154,10 @@ const QQ_TYPES = {
   content_render: { label: '영상 렌더', needsWorkspace: false, idempotent: true },
   // 2026-12-27 — 콘텐츠 허브의 AI 초안. 노트북·CommandQueue 는 11-21 부터 받았는데 이 표에만 없어서
   //  허브가 보낸 초안 오더가 전부 여기서 거절됐다. 카드에만 쓰고 파일은 안 고쳐 승인 없이 실행한다(LOW).
-  content_draft:  { label: 'AI 초안', needsWorkspace: false, idempotent: true }
+  content_draft:  { label: 'AI 초안', needsWorkspace: false, idempotent: true },
+  // 2026-12-28 — 콘텐츠 허브의 상품 수집(링크 → 사실·사진 → 카드). 초안과 같은 이유로 전부 거절되고 있었다(LOW).
+  //  '바로 숏츠'의 렌더는 노트북이 따로 거는 content_render 라서 여기서 승인을 건너뛰지 않는다.
+  product_extract: { label: '상품 수집', needsWorkspace: false, idempotent: true }
 };
 const QQ_PROP_WS = 'QUEUE_WORKSPACES';            // (선택) 허용 워크스페이스 덮어쓰기
 // AI 엔진 — 노트북 lib/engines.js 의 ENGINE_IDS 와 같아야 한다.
@@ -2853,6 +2856,8 @@ function qqSummary_(type, p) {
       (eng && eng !== 'auto' ? ' · 엔진 ' + eng : '');
   } else if (type === 'content_draft') {
     s = 'AI 초안 → ' + String(p.content_id || '(카드 없음)') + ' · ' + (p.format === 'video' ? '영상 대본' : (p.mode === 'rewrite' ? '블로그 새로 쓰기' : '블로그'));
+  } else if (type === 'product_extract') {
+    s = '상품 수집 → ' + String(p.content_id || '(카드 없음)') + ' · 사진 ' + (Number(p.max_images) || 6) + '장까지' + (p.auto_render === true ? ' · 이어서 영상 렌더' : '');
   } else if (type === 'git_push') s = '깃 푸시 → ' + String(p.branch || '(브랜치 없음)');
   else if (type === 'smartstore_api_relay') s = '스마트스토어 API ' + String(p.op || '');
   else s = Object.keys(p).length ? Object.keys(p).join(', ') : '(내용 없음)';
@@ -2960,6 +2965,7 @@ function qqCheckWorkspace_(name) {
 function qqPayloadOf_(type, p, queueId, srcHint) {
   if (type === 'content_render') return qqRenderPayloadOf_(p);
   if (type === 'content_draft') return qqDraftPayloadOf_(p);
+  if (type === 'product_extract') return qqProductPayloadOf_(p);
   if (type !== 'claude_prompt') return '{}';
   const raw = isObj(p) ? String(p.prompt == null ? '' : p.prompt) : String(p == null ? '' : p);
   const chatKind = isObj(p) && String(p.kind || '').toLowerCase() === 'chat' && String(p.mode || '').toLowerCase() !== 'edit';
@@ -3098,6 +3104,34 @@ function qqDraftPayloadOf_(p) {
   if (o.blocks !== undefined && (!Array.isArray(o.blocks) || o.blocks.length > 60)) throw qqErr_('bad_request', '원문은 60문단까지예요.');
   if (o.payload_source !== undefined && ['inline', 'drive'].indexOf(o.payload_source) < 0) throw qqErr_('bad_request', 'payload_source 가 올바르지 않아요.');
   return JSON.stringify(o);
+}
+/**
+ * 상품 수집(product_extract) payload — 허브 gas/Orders.gs hubProductExtractPayload_ 가 만든 모양을 그대로 통과시킨다(2026-12-28).
+ *  · 쇼핑몰 허용 목록은 허브(gas/Product.gs)와 노트북(lib/product_extract.js validate)이 본다. 여기서는 https 와 모양·크기만.
+ *  · 초안과 같이 모르는 칸은 버리지 않고 거절한다.
+ */
+const QQ_PRODUCT_KEYS = ['content_id', 'brand', 'url', 'max_images', 'seconds', 'auto_render', 'track', 'force', 'facts', 'images'];
+function qqProductPayloadOf_(p) {
+  const o = isObj(p) ? p : {};
+  Object.keys(o).forEach(function (k) {
+    if (QQ_PRODUCT_KEYS.indexOf(k) < 0) throw qqErr_('bad_request', '상품 오더에 모르는 칸이 있어요: ' + clip(k, 40));
+  });
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(String(o.content_id == null ? '' : o.content_id))) throw qqErr_('bad_request', 'content_id 는 영숫자·_·- 만, 40자 이내여야 해요.');
+  if (QQ_RENDER_BRANDS.indexOf(o.brand) < 0) throw qqErr_('bad_request', '트랙(brand)이 올바르지 않아요.');
+  if (typeof o.url !== 'string' || !/^https:\/\/[^\s\/]+\/?\S*$/i.test(o.url) || o.url.length > 2000) throw qqErr_('bad_request', '상품 링크는 https 주소여야 해요.');
+  if (o.max_images !== undefined && !(Number.isInteger(o.max_images) && o.max_images >= 1 && o.max_images <= 6)) throw qqErr_('bad_request', '사진은 1~6장이에요.');
+  if (o.seconds !== undefined && !(typeof o.seconds === 'number' && o.seconds >= 12 && o.seconds <= 45)) throw qqErr_('bad_request', '길이는 12~45초예요.');
+  ['auto_render', 'force'].forEach(function (k) {
+    if (o[k] !== undefined && typeof o[k] !== 'boolean') throw qqErr_('bad_request', k + ' 는 true·false 여야 해요.');
+  });
+  if (o.track !== undefined && ['challenge', 'commerce'].indexOf(o.track) < 0) throw qqErr_('bad_request', 'track 은 challenge·commerce 중 하나예요.');
+  if (o.facts !== undefined && !isObj(o.facts)) throw qqErr_('bad_request', 'facts 모양이 올바르지 않아요.');
+  if (o.images !== undefined && (!Array.isArray(o.images) || o.images.length > 12 || o.images.some(function (u) {
+    return typeof u !== 'string' || !/^https:\/\/\S+$/i.test(u) || u.length > 500;
+  }))) throw qqErr_('bad_request', '사진 주소는 https 로 12개까지예요.');
+  const text = JSON.stringify(o);
+  if (text.length > 3500) throw qqErr_('too_long', '상품 오더가 너무 길어요.');   // 허브 RENDER_MAX_PAYLOAD_CHARS 와 같은 값
+  return text;
 }
 /**
  * 영상 렌더(content_render) payload 검증 — 노트북 lib/render.js validate() 와 같은 규칙.
