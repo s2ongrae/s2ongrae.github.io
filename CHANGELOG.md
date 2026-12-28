@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-28 · [#29](https://github.com/s2ongrae/s2ongrae.github.io/pull/29) fix(smartstore): 포털 미러에 레이필드 일정 반영 — 1/4 통신판매업 신고·일반과세 (허브 PR #31 동기화) — 피원(서브에이전트) — 레이 님 지시("나머지 할수잇는거 다하고 검토비교해서 가져와쥬ㅓ")에 따른 smartstore-hub PR 31(d713b81) 포털 smartstore/ 미러 동기화
 - 2026-12-28 · [#28](https://github.com/s2ongrae/s2ongrae.github.io/pull/28) feat(portal): 통합 프로젝트 허브 홈 1차 개편 — 첫 화면 5카드 · 헤더 링크 정리 · 셸 다크 대비 — 포털 첫 화면 맨 위에 통합 프로젝트 허브 5카드를 신설하고, 5탭 셸·허브와 겹치던 헤더 링크를 정리했다.
 - 2026-12-28 · [#27](https://github.com/s2ongrae/s2ongrae.github.io/pull/27) fix(오더함): 콘텐츠 허브 상품 수집(product_extract)을 받는다 — Claude Code (노트북)
 - 2026-12-28 · [#20](https://github.com/s2ongrae/s2ongrae.github.io/pull/20) 비서 지시문 8개에 프로젝트 소식 남기기 안내 추가 — 현황판에 소식을 남기는 방법을 비서 8명의 지시문 원본에 넣습니다. 지금은 공통 규칙 문서에만 있어, 지시문을 통째로 다시 붙여 넣으면 안내가 사라집니다.
