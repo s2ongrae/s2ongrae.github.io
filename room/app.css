@@ -884,12 +884,6 @@ body{font-size:16px}
 .rchip .sd.out{background:var(--bad)}
 .rchip .sd.unknown{background:var(--line2)}
 
-.attn{
-  flex:0 0 auto; display:flex; align-items:center; gap:6px; flex-wrap:wrap;
-  padding:6px 10px; background:var(--bg); border-bottom:1px solid var(--line);
-}
-.attn[hidden]{display:none}
-
 /* 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1) — 전체 방에서만. 손가락 44px 닷 */
 .mytabs{
   flex:0 0 auto; display:flex; align-items:center; gap:8px;
@@ -917,16 +911,6 @@ body{font-size:16px}
 
 /* ═══ 📋 작업·완료 보드 (2026-12-14 UX 개선 — 진행 중 + 오늘 완료 한눈에) ═══ */
 .board{display:flex; flex-direction:column; gap:14px; padding:6px 2px 16px}
-.bd-kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
-.bd-kpi{
-  display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:14px;
-  background:var(--card); border:1px solid var(--line); box-shadow:0 1px 2px rgba(16,24,42,.04);
-}
-.bd-kpi span{font-size:11px; font-weight:800; color:var(--sub)}
-.bd-kpi b{font-size:20px; font-weight:900; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--txt)}
-.bd-kpi.run b{color:var(--run)}
-.bd-kpi.wait b{color:var(--warn)}
-.bd-kpi.done b{color:var(--ok)}
 .bd-sec{display:flex; flex-direction:column; gap:8px}
 .bd-hd{display:flex; align-items:center; justify-content:space-between; padding:0 2px}
 .bd-hd h3{margin:0; font-size:13px; font-weight:900; color:var(--txt); display:inline-flex; align-items:center; gap:6px}
@@ -978,19 +962,6 @@ body{font-size:16px}
 @media (prefers-color-scheme: dark){
   .opt-btn.on,.opt-btn.custom{background:rgba(47,111,237,.24); color:#BFD4FF}
 }
-.ac{
-  display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 11px; border-radius:999px;
-  font-size:12px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; text-decoration:none;
-  border:1px solid var(--line2); background:var(--card); color:var(--sub);
-}
-.ac b{font-variant-numeric:tabular-nums}
-.ac.bad{color:var(--bad); border-color:rgba(214,69,69,.4); background:rgba(214,69,69,.08)}
-.ac.run{color:var(--run); border-color:rgba(47,111,237,.38); background:rgba(47,111,237,.08)}
-.ac.wait{color:var(--warn); border-color:rgba(183,121,31,.4); background:rgba(183,121,31,.10)}
-.ac.ok{color:var(--ok); border-color:rgba(18,148,107,.35); background:rgba(18,148,107,.08)}
-.ac.out{color:var(--bad); border-color:rgba(214,69,69,.4); background:rgba(214,69,69,.08)}
-.ac.on{box-shadow:0 0 0 2px currentColor inset}
-button.ac:active{transform:scale(.97)}
 
 /* 긴 말 — 몇 줄만 보이고 아래로 흐려지며, 「더 보기」로 펼친다 */
 .txt.clamp{max-height:9.4em; overflow:hidden; position:relative;
@@ -1049,15 +1020,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 }
 
 /* 🚨 우선 확인 카드 (승인 대기 · 멈춤/검토) */
-.prio-strip{
-  flex:0 0 auto; display:flex; flex-direction:column; gap:6px;
-  padding:8px 10px 9px; background:rgba(183,121,31,.06); border-bottom:1px solid var(--line);
-}
-.prio-strip[hidden]{display:none}
-.prio-h{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px}
-.prio-t{font-size:12px; font-weight:900; color:var(--txt)}
-.prio-t b{color:var(--bad); font-variant-numeric:tabular-nums}
-.prio-sub{font-size:11px; font-weight:700; color:var(--hint)}
 .prio-list{display:flex; flex-direction:column; gap:6px}
 .prio-card{
   display:flex; flex-direction:column; gap:4px; width:100%; min-height:44px; text-align:left;
@@ -1066,7 +1028,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   box-shadow:0 1px 2px rgba(16,24,42,.04);
 }
 .prio-card.stall{border-left-color:var(--bad)}
-.prio-card:active{transform:scale(.99)}
 .prio-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:11.5px}
 .prio-b{font-size:11px; font-weight:900; padding:2px 7px; border-radius:999px; background:rgba(183,121,31,.16); color:#8A5A12}
 .prio-card.stall .prio-b{background:rgba(214,69,69,.14); color:#B02A2A}
@@ -1124,10 +1085,25 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .det-btn.primary{background:var(--run); border-color:var(--run); color:#fff}
 .det-btn.appr{background:var(--warn); border-color:var(--warn); color:#fff}
 @media (prefers-color-scheme: dark){
-  .prio-strip{background:rgba(183,121,31,.12)}
   .prio-b{background:rgba(183,121,31,.28); color:#F6D08A}
   .prio-card.stall .prio-b{background:rgba(214,69,69,.28); color:#FFB4B4}
 }
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important}
 }
+
+/* 📌 한눈에 (2026-12-28) — 먼저 볼 것·하는 중·끝난 일만. 방 고르기·멘션 줄은 대화 탭이나 글을 쓸 때만 나온다 */
+.app.at-board .rooms{display:none}
+.app:not(.at-board) .apprb{display:none}
+.app.at-board .cmp:not(:focus-within) .chips,.app.at-board .cmp:not(:focus-within) .cfoot{display:none}
+.mytabs .mtb{flex:1 1 0; justify-content:center; min-height:44px; font-size:14px; padding:5px 8px}
+.bd-hd h3{font-size:16px}
+.prio-list{gap:10px}
+.prio-card{padding:12px}
+.prio-sum{font-size:15px; font-weight:700; line-height:1.45}
+.prio-why{font-size:13px; color:var(--sub)}
+.prio-acts{display:flex; gap:8px; margin-top:4px}
+.prio-acts .det-btn{font-size:14px}
+.bd-ok{margin:0; padding:12px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--ok); font-size:15px; font-weight:700}
+.bd-more{min-height:44px; border-radius:12px; border:1px solid var(--line2); background:var(--card); color:var(--txt); font-size:14px; font-weight:700}
+@media (max-width:480px){ .hd-btn.fold .fl{display:none} }

@@ -18,8 +18,11 @@
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="auth-client.js?v=1"></script>
+<script src="/board/app.js?v=9" defer></script>
+<script src="/board/home.js?v=2" defer></script>
 <!-- 통합 5탭 셸(2026-12-27) — 포털·비서실·콘텐츠·스토어·가계부. 셸은 독립 파일이라 이 페이지 로직·저장소와 무관 -->
 <link rel="stylesheet" href="/shell/shell.css?v=20261228a">
+<link rel="stylesheet" href="/board/cards.css?v=2">
 <script src="/shell/shell.js?v=20261227b" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1193,7 +1196,43 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .usr-btn{font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;color:var(--text2);white-space:nowrap}
 .usr-btn:hover{border-color:var(--blue);color:var(--blue-d)}
 
-/* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 첫 화면 맨 위, 프로젝트 6개(사업·비서·콘텐츠·스토어·가계부·GCP)를 바로 연다 ── */
+/* 🗂️ 포털 탭 (2026-12-28) — 카드 묶음(data-pt)을 하나씩 보여 준다. 스크립트가 못 돌면 전부 보인다 */
+.page>[hidden]{display:none!important}
+.ptabs{display:flex;gap:4px;margin:10px -4px -12px;overflow-x:auto;scrollbar-width:none}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs a{position:relative;display:flex;align-items:center;gap:6px;flex:none;min-height:44px;padding:0 16px;color:#C5CEE0;font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+.ptabs a:hover{color:#fff}
+.ptabs a[aria-current=page]{color:#fff;border-bottom-color:#B8F36E}
+.ptabs a:focus-visible{outline-offset:-3px}
+.ptn{min-width:20px;padding:0 6px;border-radius:10px;background:#B8F36E;color:#151E34;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.ptn:empty{display:none}
+.todo-row{grid-template-columns:minmax(300px,.8fr) minmax(0,1.45fr)}
+.todo-row .task-grid{grid-template-columns:minmax(0,1fr)}
+.memo-panel .memo-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));align-items:start}
+.memo-panel .memo-empty{grid-column:1/-1}
+@media(min-width:1100px){   /* 넓은 화면의 메인: 승인함 아래 '지금 볼 것'과 브리핑을 나란히 */
+  body[data-tab=home] .page{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+  body[data-tab=home] #approval-card{grid-column:1/-1}
+}
+@media(max-width:980px){.todo-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+  .ptabs{gap:0;margin:4px -6px -8px}
+  .ptabs a{flex:1 1 auto;justify-content:center;gap:4px;padding:0 5px;font-size:14px}
+  .ptn{min-width:18px;padding:0 5px;font-size:11px;line-height:18px}
+  body[data-tab]:not([data-tab=home]) .statusbar{display:none}   /* 폰: 상태등은 메인에서만 — 다른 탭은 내용이 먼저 */
+}
+
+/* 📌 프로젝트별 할 일 (2026-12-28) — 카드 모양은 board/cards.css */
+.proj-card{min-width:0;padding:20px 22px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
+.proj-card .section-head{margin-bottom:10px}
+.proj-card .section-title{margin:0;flex:1 1 0;min-width:0;flex-wrap:wrap}
+.proj-card .ord-head-right{flex:none;margin-left:0}
+.proj-sum{font-size:13px;font-weight:700;color:#A85C00}
+.proj-all{display:inline-flex;white-space:nowrap;align-items:center;min-height:44px;padding:0 8px;color:#3656D6;font-size:14px;font-weight:700;text-decoration:none}
+.proj-msg{font-size:13px;color:var(--text2)}
+.proj-msg:not(:empty){margin-bottom:8px}
+@media(max-width:700px){.proj-card{padding:14px 12px}}
+/* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 프로젝트 탭, 6개(사업·비서·콘텐츠·스토어·가계부·GCP)를 바로 연다 ── */
 .hub{display:flex;flex-direction:column;gap:14px;min-width:0}
 .hub-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .hub-title{font-size:17px;font-weight:800;letter-spacing:-.025em;color:#202B43}
@@ -1301,12 +1340,73 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     </div>
   </div>
   <div class="statusbar" id="statusbar"></div>
+  <!-- 🗂️ 포털 탭 (2026-12-28) — 주소(#todo)가 곧 탭이라 뒤로 가기·즐겨찾기가 된다. 아래 묶음의 data-pt 와 짝 -->
+  <nav class="ptabs" id="ptabs" aria-label="포털 탭">
+    <a href="#home" data-tab="home" aria-current="page">메인<span class="ptn" id="ptn-home"></span></a>
+    <a href="#todo" data-tab="todo">할 일·일정<span class="ptn" id="ptn-todo"></span></a>
+    <a href="#projects" data-tab="projects">프로젝트<span class="ptn" id="ptn-projects"></span></a>
+    <a href="#agents" data-tab="agents">비서<span class="ptn" id="ptn-agents"></span></a>
+    <a href="#memo" data-tab="memo">메모</a>
+  </nav>
 </header>
 
 <div class="page">
 
-  <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부·GCP를 첫 화면 맨 위에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
-  <section class="hub" id="project-hub" aria-label="통합 프로젝트 허브">
+  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
+  <section class="appr-card empty" data-pt="home" id="approval-card" aria-label="승인함">
+    <div class="section-head">
+      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
+      <div class="ord-head-right">
+        <span class="ord-hint" id="appr-at"></span>
+        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
+    <div class="brief-note" id="appr-note"></div>
+  </section>
+
+  <!-- 👀 지금 볼 것 (2026-12-28) — 모든 프로젝트에서 막힌 것·중요한 일·병합 기다림만. board/home.js 가 그림 -->
+  <section class="proj-card" data-pt="home" id="focus-card" aria-labelledby="focus-title">
+    <div class="section-head">
+      <h2 class="section-title" id="focus-title">지금 볼 것</h2>
+      <div class="ord-head-right">
+        <a class="proj-all" href="#projects">프로젝트 전체</a>
+        <button class="ord-refresh" onclick="projLoad(true)" title="지금 볼 것 다시 읽기" aria-label="지금 볼 것 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="proj-msg" id="focus-msg" role="status"></div>
+    <div id="focus-list"><p class="pc-n">불러오는 중이에요. 서버가 쉬고 있었으면 10초쯤 걸려요.</p></div>
+  </section>
+
+  <!-- 📌 프로젝트별 할 일 (2026-12-28) — 들어오자마자 프로젝트마다 할 일·중요한 일·막힌 것이 보이고 바로 체크한다. board/home.js 가 그림 -->
+  <section class="proj-card" data-pt="projects" id="proj-card" aria-labelledby="proj-title">
+    <div class="section-head">
+      <h2 class="section-title" id="proj-title">프로젝트별 할 일 <span class="proj-sum" id="proj-sum"></span></h2>
+      <div class="ord-head-right">
+        <a class="proj-all" href="/board/">현황판</a>
+        <button class="ord-refresh" onclick="projLoad(true)" title="프로젝트별 할 일 다시 읽기" aria-label="프로젝트별 할 일 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="proj-msg" id="proj-msg" role="status"></div>
+    <div id="proj-list"><p class="pc-n">불러오는 중이에요. 서버가 쉬고 있었으면 10초쯤 걸려요.</p></div>
+  </section>
+
+  <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
+  <section class="day-card" data-pt="home" id="day-card" aria-label="오늘의 브리핑">
+    <div class="section-head">
+      <div class="section-title">☀️ 오늘의 브리핑 <span class="badge badge-blue" id="day-badge"></span></div>
+      <div class="ord-head-right">
+        <button class="ord-refresh" onclick="dayLoad(true)" title="어제·오늘·앞으로를 지금 다시 읽기" aria-label="오늘의 브리핑 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="day-hello" id="day-hello"></div>
+    <div class="day-hint" id="day-hint"></div>
+    <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
+    <div class="brief-note" id="day-note"></div>
+  </section>
+
+  <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부·GCP를 프로젝트 탭에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
+  <section class="hub" id="project-hub" data-pt="projects" aria-label="통합 프로젝트 허브">
     <div class="hub-head">
       <div class="hub-title">🏗️ 통합 프로젝트 허브</div>
       <div class="hub-sub">사업 · 비서 · 콘텐츠 · 스토어 · 가계부 · GCP 한눈에</div>
@@ -1377,35 +1477,8 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     </div>
   </section>
 
-  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
-  <section class="appr-card empty" id="approval-card" aria-label="승인함">
-    <div class="section-head">
-      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
-      <div class="ord-head-right">
-        <span class="ord-hint" id="appr-at"></span>
-        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
-      </div>
-    </div>
-    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
-    <div class="brief-note" id="appr-note"></div>
-  </section>
-
-  <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
-  <section class="day-card" id="day-card" aria-label="오늘의 브리핑">
-    <div class="section-head">
-      <div class="section-title">☀️ 오늘의 브리핑 <span class="badge badge-blue" id="day-badge"></span></div>
-      <div class="ord-head-right">
-        <button class="ord-refresh" onclick="dayLoad(true)" title="어제·오늘·앞으로를 지금 다시 읽기" aria-label="오늘의 브리핑 새로고침">⟳</button>
-      </div>
-    </div>
-    <div class="day-hello" id="day-hello"></div>
-    <div class="day-hint" id="day-hint"></div>
-    <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
-    <div class="brief-note" id="day-note"></div>
-  </section>
-
   <!-- 📋 오늘 브리핑 — 비서 전원이 오늘 뭘 했고, 뭐가 밀렸는지 맨 위 한 판 (2026-11-26) -->
-  <section class="brief-card" id="brief-card" aria-label="비서 현황">
+  <section class="brief-card" data-pt="agents" id="brief-card" aria-label="비서 현황">
     <div class="section-head">
       <div class="section-title">🤖 비서 현황 <span class="badge badge-blue" id="brief-badge"></span></div>
       <div class="ord-head-right">
@@ -1422,7 +1495,8 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     </details>
   </section>
 
-  <!-- ① 할 일 (상단 전체) -->
+  <!-- ① 할 일(좌) + 캘린더(우) -->
+  <div class="mid-row todo-row" data-pt="todo">
   <div class="tasks-section">
     <div class="section-head">
       <div class="section-title">✅ 할 일 <span class="badge badge-blue" id="task-count"></span></div>
@@ -1435,9 +1509,6 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
     </div>
     <div class="task-grid" id="task-list"><div class="spin">불러오는 중...</div></div>
   </div>
-
-  <!-- ② 캘린더(좌) + 메모(우) -->
-  <div class="mid-row">
 
     <!-- 캘린더 -->
     <div class="cal-card">
@@ -1455,9 +1526,10 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
         <div id="cal-agenda"></div>
       </details>
     </div>
+  </div>
 
-    <!-- 메모 패널 -->
-    <div class="memo-panel">
+    <!-- ② 메모 패널 -->
+    <div class="memo-panel" data-pt="memo">
       <div class="section-head">
         <div class="section-title">🗒️ 메모</div>
         <span id="memo-sync" style="font-size:10px;color:var(--muted)"></span>
@@ -1465,10 +1537,9 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
       <button class="memo-add-btn" onclick="openMemoModal()">＋ 새 메모</button>
       <div class="memo-list" id="memo-list"><div class="memo-empty">메모를 추가해보세요</div></div>
     </div>
-  </div>
 
   <!-- ④ 💬 비서 통합 회의실 — 오더(CommandQueue)를 카톡처럼 주고받는 한 창구 -->
-  <div class="order-card room-card" id="order-card">
+  <div class="order-card room-card" data-pt="agents" id="order-card">
     <div class="room-head">
       <div class="room-title-wrap">
         <div class="room-title">
@@ -2662,6 +2733,7 @@ function ordRecentRender(){
 }
 /** 📉 2026-12-28 2차 다이어트 — 회의실(#room-fold)이 기본 접힘이라, 안쪽 입력칸·말풍선으로 이동·포커스하기 전에 펼친다 */
 function roomFoldOpen(){
+  ptabOpen('agents');                                    // 다른 탭에서 왔으면 비서 탭부터 연다
   const rf = document.getElementById('room-fold');
   if(rf && !rf.open) rf.open = true;
 }
@@ -4619,6 +4691,7 @@ function renderBrief(){
   const t = d.totals || {};
   const badge = document.getElementById('brief-badge');
   if(badge) badge.textContent = t.unread ? '밀림 ' + numOf(t.unread) : '밀린 일 없음';
+  ptabCount('agents', numOf(t.unread));
   const at = document.getElementById('brief-at');
   if(at) at.textContent = clockText(d.at) ? clockText(d.at) + ' 기준' : '';
   const note = document.getElementById('brief-note');
@@ -4727,7 +4800,7 @@ function dayRender(){
   const hello = document.getElementById('day-hello');
   if(hello) hello.textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DAYS[now.getDay()] + '요일 · 일정 ' + m.today.events.length + ' · 할 일 ' + m.today.tasks.length + ' · 결정 ' + m.today.appr;
   const hint = document.getElementById('day-hint');
-  if(hint) hint.innerHTML = m.hint.length ? '🧑‍💼 먼저 볼 것: ' + m.hint.map(esc).join(' · ') : '🧑‍💼 급한 것은 없어요. 편하게 시작해요.';
+  if(hint) hint.innerHTML = m.hint.length ? '🧑‍💼 먼저 볼 것: ' + m.hint.map(esc).join(' · ') : '🧑‍💼 결정할 것도, 오늘 잡힌 일도 없어요.';
   const sec = function(open, title, n, inner){
     return '<details class="day-sec"' + (open ? ' open' : '') + '><summary>' + title + ' <span class="day-n">' + esc(n) + '</span></summary>' + inner + '</details>';
   };
@@ -4742,7 +4815,7 @@ function dayRender(){
   m.today.tasks.forEach(function(k){ t += row('☐', k.title); });
   if(m.today.running) t += row('▶', '지금 실행 중인 일 ' + m.today.running + '건');
   if(m.today.pending) t += row('⏳', '차례를 기다리는 일 ' + m.today.pending + '건');
-  if(m.today.appr) t += row('🔔', '결정할 승인 ' + m.today.appr + '건 — 아래 승인함에서');
+  if(m.today.appr) t += row('🔔', '결정할 승인 ' + m.today.appr + '건 — 위 승인함에서');
   if(m.today.undated) t += row('·', '기한 없는 할 일 ' + m.today.undated + '개');
   if(!t) t = none(m.tasksKnown ? '오늘 잡힌 일정·할 일이 없어요.' : '할 일·일정을 불러오는 중이에요.');
   let s2 = '';
@@ -4840,6 +4913,7 @@ function renderAppr(){
   if(card) card.className = 'appr-card' + (d.items.length ? '' : ' empty');
   const badge = document.getElementById('appr-badge');
   if(badge) badge.textContent = live ? '결정 ' + live : (c.held ? '보류 ' + c.held : '');
+  ptabCount('home', live);
   const at = document.getElementById('appr-at');
   if(at) at.textContent = clockText(d.at) ? clockText(d.at) + ' 기준' : '';
   box.innerHTML = d.items.length ? d.items.map(apprRow).join('')
@@ -4888,6 +4962,7 @@ async function apprDecide(id, decision){
 }
 /** 타임라인 → 승인함의 그 항목으로 */
 function apprFocus(id){
+  ptabOpen('home');
   const card = document.getElementById('approval-card');
   try { if(card && card.scrollIntoView) card.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(e) {}
   try { const m = document.getElementById('appr-memo-' + id); if(m && m.focus) m.focus(); } catch(e) {}
@@ -5725,6 +5800,7 @@ function renderTasks(tasks){
   const el=document.getElementById('task-list');
   const active=tasks.filter(t=>!t.done), done=tasks.filter(t=>t.done);
   document.getElementById('task-count').textContent=`${active.length}개 남음`;
+  ptabCount('todo',active.length);
   const all=[...active,...done];
   renderTasks._cache=all;
   DAY_TASKS=tasks; try{dayRender();}catch(e){}
@@ -6543,7 +6619,49 @@ async function restoreMemoCheckpoint(id){
   saveLocalMemos(); renderMemos(); closeSettings();
   await forcePushMemos('체크포인트 복원');
 }
-function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); dayLoad(); autoSweep(); }
+function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); projLoad(); dayLoad(); autoSweep(); }
+// ══════════════════════════════════════════
+// 🗂️ 포털 탭 (2026-12-28) — 주소 끝(#todo)이 탭이다. 카드 id(#approval-card)로 와도 그 카드가 있는 탭을 연다
+// ══════════════════════════════════════════
+const PTABS = ['home', 'todo', 'projects', 'agents', 'memo'];
+let PTAB = 'home';
+function ptabShow(id){
+  if(PTABS.indexOf(id) < 0) return;
+  PTAB = id;
+  document.querySelectorAll('.page>[data-pt]').forEach(el => { el.hidden = el.getAttribute('data-pt') !== id; });
+  document.querySelectorAll('#ptabs a').forEach(a => {
+    if(a.getAttribute('data-tab') === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if(document.body) document.body.setAttribute('data-tab', id);
+}
+/** 화면 안의 버튼이 다른 탭으로 건너뛸 때 — 뒤로 가기로 돌아올 수 있게 주소도 바꾼다 */
+function ptabOpen(id){
+  if(PTAB === id) return;
+  ptabShow(id);
+  try { history.pushState(null, '', '#' + id); } catch(e) {}
+}
+/** 주소를 보고 탭을 고른다 */
+function ptabRoute(){
+  let id = '';
+  try { id = String(location.hash || '').slice(1); } catch(e) {}
+  if(!id || PTABS.indexOf(id) >= 0){
+    ptabShow(id || 'home');
+    try { window.scrollTo({top: 0, behavior: 'instant'}); } catch(e) {}
+    return;
+  }
+  const el = /^[a-z][a-z-]*$/.test(id) ? document.getElementById(id) : null;
+  const box = el && el.closest ? el.closest('[data-pt]') : null;
+  ptabShow(box ? box.getAttribute('data-pt') : 'home');
+  if(box && el.scrollIntoView) el.scrollIntoView({block: 'start'});
+}
+function ptabCount(id, n){
+  const el = document.getElementById('ptn-' + id);
+  if(el) el.textContent = n > 99 ? '99+' : n > 0 ? String(n) : '';
+}
+window.addEventListener('hashchange', ptabRoute);
+
+/** 📌 프로젝트별 할 일 — 그리는 코드(board/home.js)가 늦게 도착해도 도착하는 대로 읽는다 */
+function projLoad(force){ window.PROJ_WANT = true; if(window.ProjHome) window.ProjHome.load(force); }
 /**
  * 🧹 자동 정리(2026-11-27) — 포털을 열면 6시간에 한 번 서버 queue_sweep {auto:true} 를 부른다.
  *  안전한 갈래만 닫는다: 답장 끝난 말 · 예전 @전체 공지·알림 · 접수(👀) 뒤 3일 방치 · 3일 넘은 보류 브랜치 기록.
@@ -6579,6 +6697,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // ── 초기 로드 ──
+ptabRoute();
 renderCal();
 applyStoreLink();
 fillOrderWs();
