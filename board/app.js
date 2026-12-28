@@ -176,6 +176,35 @@
     };
   }
 
+  /** 포털 메인 탭 '지금 볼 것' — 모든 프로젝트에서 급한 것만: 고장 → 막힘 → 중요 → 병합 기다림 → 주의. 보통 할 일은 프로젝트 탭에 둔다 */
+  function focusView(d, now, base) {
+    var MAX = 7, ps = (d.board && d.board.projects) || [], st = isStale(d.board, now), al = todo(d, now), n = 0, wn = 0;
+    var name = {}, bad = [], block = [], star = [], wait = [], warn = [];
+    ps.forEach(function (p) { name[p.id] = p.name; });
+    var row = function (id, cls, tag, body) {
+      var known = Object.prototype.hasOwnProperty.call(name, id);
+      return '<li class="fc-r ' + cls + '"' + (known ? ' data-id="' + esc(id) + '"' : '') + '><b class="fc-t">' + tag + '</b><div class="fc-b">' + body + '</div>' +
+        '<a class="fc-p" href="' + esc(base) + (known ? '#' + esc(id) : '') + '">' + esc(known ? name[id] : '현황판') + '</a></li>';
+    };
+    al.forEach(function (x) { (x[0] === 'bad' ? bad : warn).push(row(x[2], 'fc-' + (x[0] === 'bad' ? 'bad' : 'warn'), x[0] === 'bad' ? '고장' : '주의', esc(x[1]))); });
+    ps.forEach(function (p) {
+      var o = noteOf(p, d.notes), w = st ? 0 : waiting(p);
+      o.blocked.forEach(function (t) { n++; block.push(row(p.id, 'fc-bad', '막힘', esc(t))); });
+      openOf(o).filter(function (x) { return isStar(x.t); }).forEach(function (x) {
+        n++; star.push(row(p.id, 'fc-star', '중요', '<label><input type="checkbox" data-act="tick" data-t="' + esc(x.t) + '"><span>' + esc(bare(x.t)) + '</span></label>'));
+      });
+      if (w) { n += w; wn += w; wait.push('<a href="' + esc(base) + '#' + esc(p.id) + '">' + esc(p.name) + ' ' + w + '</a>'); }
+    });
+    if (wn) wait = ['<li class="fc-r fc-warn fc-w"><b class="fc-t">병합</b><div class="fc-b">병합 기다림 ' + wn + '개 ' + wait.join(' ') + '</div></li>'];
+    var all = bad.concat(block, star, wait, warn), more = all.length - MAX;
+    return {
+      n: n,
+      html: (all.length ? '<ul class="fc">' + all.slice(0, MAX).join('') + '</ul>' : '<p class="pc-n">급한 것은 없어요.</p>') +
+        (more > 0 ? '<p class="pc-n">' + more + '개 더 있어요. 프로젝트 탭에서 볼 수 있어요.</p>' : '') +
+        (ps.length && !star.length ? '<p class="pc-n">프로젝트 이름을 눌러 할 일에 별을 달면 여기에 먼저 보여요.</p>' : '')
+    };
+  }
+
   /** 프로젝트 하나의 대시보드 — 숫자 → 지금 볼 것 → 할 일 → 하는 중 → 그 프로젝트만의 정보 → 끝난 일 → 소식 */
   function projectHtml(p, d, now, editId, addId) {
     var n = noteOf(p, d.notes), ok = p.state === 'ok', open = openOf(n), stars = open.filter(function (x) { return isStar(x.t); }).length;
@@ -437,7 +466,7 @@
   function tickMut(t, on) { return change(t, !on, function (x) { return { t: x.t, done: on }; }); }
   function starMut(t) { return change(t, false, function (x) { return { t: isStar(x.t) ? bare(x.t) : '★ ' + x.t, done: false }; }); }
 
-  root.BoardView = { homeView: homeView, noteQueue: noteQueue, tickMut: tickMut, starMut: starMut, view: view, todo: todo, noteOf: noteOf, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
+  root.BoardView = { homeView: homeView, focusView: focusView, noteQueue: noteQueue, tickMut: tickMut, starMut: starMut, view: view, todo: todo, noteOf: noteOf, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
   if (!root.document || !root.document.getElementById('main')) return;
 
   var $ = function (id) { return root.document.getElementById(id); };
