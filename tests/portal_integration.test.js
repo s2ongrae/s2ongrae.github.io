@@ -1934,9 +1934,20 @@ console.log('AH) 📋 오늘 브리핑 — 비서 14명 한 판 · 예전 배포
   ok(DB.calls.filter(c => JSON.parse(c.opts.body).action === 'queue_brief').length === n0, '1분 안에는 캐시 — 서버를 다시 부르지 않는다');
 
   // ③ 줄을 누르면 회의실에서 그 비서의 말만
+  DB.el('room-fold').open = false;
   DB.run("briefPick({dataset:{k:'who', v:'cue'}})");
   ok(DB.run('ORD_WHO') === 'cue', '비서 줄 → 회의실 필터가 그 비서');
+  ok(DB.el('room-fold').open === true, '브리핑 줄(접힌 회의실 밖)을 누르면 회의실 접힘을 먼저 펼친다');
   DB.run("ordFilterSet({dataset:{k:'who', v:'all'}})");
+
+  // ③-b 2026-12-28 2차 다이어트 — 회의실이 기본 접힘이라 안쪽으로 이동·포커스하기 전에 펼친다
+  DB.el('room-fold').open = false;
+  DB.run("ordJumpTo('Q-u4')");
+  ok(DB.el('room-fold').open === true, '말풍선으로 점프(승인함·스레드)하면 회의실을 먼저 펼친다');
+  DB.el('room-fold').open = false;
+  DB.run("ordReply({id:'Q-u4'})");
+  ok(DB.el('room-fold').open === true, '답장 입력칸(포커스)으로 가기 전에 회의실을 먼저 펼친다');
+  DB.run('ordQuoteClear()');
 
   // ④ 예전 배포(queue_brief 모름) — 지금 목록으로 어림하고 그렇다고 밝힌다
   ok(DB.run(`(()=>{ const b = briefFromItems(ORD_ITEMS); const c = b.agents.find(a=>a.id==='cue'); return b.local === true && c.unread === 1 && c.oldest_unread.from === 'pi1'; })()`) === true,

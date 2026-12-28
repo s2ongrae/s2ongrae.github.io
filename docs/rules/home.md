@@ -4,9 +4,23 @@
 
 ## 구조
 
-- `index.html`: 헤더(사전진단툴 링크 1개 — 폰에서는 아이콘만, ⚙️ 서버, 상태등 3개) / 🏗️ 통합 프로젝트 허브(5카드 — 2026-12-28) / 승인함 / 오늘의 브리핑 / 비서 현황 / hero / 할 일 / 캘린더 / 메모 / 🤖 비서 통합 회의실.
+- `index.html`: 헤더(사전진단툴 링크 1개 — 폰에서는 아이콘만, ⚙️ 서버, 상태등 3개) / 🏗️ 통합 프로젝트 허브(5카드 — 2026-12-28) / 승인함 / 오늘의 브리핑 / 비서 현황(목록은 기본 접힘) / 할 일 / 캘린더 / 메모 / 🤖 비서 통합 회의실(본문은 기본 접힘 · 머리에 `/room/` 링크).
 - 서버 호출은 `serverCall(action, payload)` 하나로 통일 — **`key`(64자 키)가 있으면 키, 없으면 `session`(구글 로그인)** 하나만 싣는다. 할 일·캘린더용 `post()` 는 예외 대신 `{ok:false, code:'noconfig'|'unauthorized'|'trial_limited'|'session_scope'}` 를 돌려준다.
 - 서버 설정이 없으면 서버 요청을 보내지 않고 이 기기 메모만 보여준다(로그인 문을 띄운다).
+
+## 📉 2차 다이어트 (2026-12-28, eptx)
+
+레이 님 "그리고 필요없는것들도 좀 덜어내고 잘 만들어봐"(포털 2차 다이어트)로 한 것 — 동작·계약(id·localStorage 키·auth-client.js·49px 5탭 셸·status/agent.json·pi2.json·gaegyebu 보안 분리)은 그대로 두고 무엇이 화면을 먹는지만 덜었다. 설계 문서: `/workspace/work/2026-12-28_portal_diet_plan_eptx.md`.
+
+- **삭제 — `.portal-hero`**: "일하는 흐름을, 한곳에 모으다" 장식 블록 + hero-art(YOUR SPACE · SEONGRAE'S HUB). 통합 프로젝트 허브가 첫 화면을 맡으면서 필요 없어졌다. 본문 14줄 · CSS 40여 줄. 테스트·스크립트 참조 0.
+- **삭제 — 덮어쓰기된 CSS 53개 규칙(약 4.2KB)**: 같은 선택자·같은 @media 안에서 뒤 규칙이 모든 속성을 다시 선언하는 앞 규칙과, Hub 리디자인 `:root` 가 덮는 앞 테마 토큰(`--red`·`--gold`·`--purple` 계열만 남기고 `--bg`·`--blue`·--teal 등은 나중 값만)을 걷어냈다. **계산 스타일은 390·1440px 에서 0 diff**(computed-style 스냅숏으로 확인).
+- **삭제 — 고아 주석·죽은 변수**: 2026-11-27 에 지운 관제 카드(`#mon-card`)의 남은 doc 주석(~30줄)과 안 쓰는 상수 `USE_DEFS`·`ORD_FILE_BUSY`·`AGENT_STALE_MIN`.
+- **접기 — `#brief-card` 비서 전원 목록**: `<details class="brief-fold" id="brief-fold">` 로 기본 접힘. 요약 알약(`#brief-sum`)·배지(`#brief-badge`)·새로고침은 접힌 상태에서도 위에 남는다. 안쪽 id(`brief-list`·`brief-note`)는 그대로라 `briefLoad()`·AH) 테스트 변경 0.
+- **접기 + `/room/` 링크 — 인라인 회의실 `#order-card`**: `.room-body` 를 `<details class="room-fold" id="room-fold">` 로 기본 접힘. 머리말에 **`전용 회의실 ↗`**(`href="/room/"`) 링크를 붙여 같은 큐를 전용 앱에서도 연다. 안쪽 id(`room-live`·`room-use`·`room-roles`·`ord-inp`·`ord-send` …)는 그대로라 `portal_integration` 824건 전부 통과.
+- **보완 — 접힌 회의실 자동 펼침(2026-12-28, PR #30 보완·rzim)**: `roomFoldOpen()` 이 `#room-fold.open = true` 로 먼저 펼친 뒤 이동·포커스한다 — 브리핑 줄(`briefPick`→`ordFilterSet`) · 닫을까요(`briefPickClose`) · 승인함 `↗ 회의실`(`apprJump`→`ordJumpTo`) · 말풍선 점프(`ordJumpTo`) · 답장·오더로·예시·빠른 오더·최근 오더·보고 요청(`ordReply`·`ordPromote`·`ordExample`·`ordPreset`·`ordRecentFill`·`ordAskReport`) · 잔여 입력(`useAddStart`·`useEditStart`). `portal_integration` AH)③-b 가 확인한다.
+- **넘침 수정 — `.task-input{min-width:0}`**: 390px 에서 input 기본 최소폭(286px) 때문에 `.add-btn` 오른쪽이 398px 로 화면 밖(가로 넘침)으로 밀려나던 것 → 358px(카드 안)으로 들어왔다. 390px 가로 넘침 0.
+- **결과(측정, headless Chrome)**: 390px 문서 높이 **3,703px → 2,470px(−1,233px, −33%)** · 1440px **3,376px → 2,247px(−1,129px)** · `index.html` **424,942B → 416,627B(−8,315B, −2.0%)** · 6,702줄 → 6,563줄(−139줄).
+- **2차 후속 검토(이번 PR 제외)**: ① 인라인 회의실 `#order-card` 의 JS·CSS(~150KB 추정)를 `/room/` 으로 완전 이관 — `portal_integration` 회의실 테스트 ~600건 재작성 필요. ② `#brief-card` 와 `#day-card` 의 '오늘' 정보 통합. ③ 헤더 상태등을 페이지 안으로 옮기기(모바일 두 번째 줄 → 44px 터치 계약과 Q) 테스트 충돌).
 
 ## 폰 화면 (2026-11-15)
 
