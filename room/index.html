@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=26">
+<link rel="stylesheet" href="app.css?v=27">
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="../auth-client.js?v=1"></script>
@@ -53,14 +53,15 @@
     <button type="button" id="strip-b">설정</button>
   </div>
 
+  <!-- 보기 탭 (2026-12-28) — 📌 한눈에(기본: 먼저 볼 것·하는 중·끝난 일) · 💬 대화(내 것) · 👥 비서끼리. 숫자는 먼저 볼 것의 수 -->
+  <nav class="mytabs" id="mytabs" role="tablist" aria-label="보기 탭" hidden>
+    <button type="button" role="tab" class="mtb" id="tab-board" data-tab="board" aria-selected="true">📌 한눈에 <span class="mtb-n" id="tab-board-n" hidden></span></button>
+    <button type="button" role="tab" class="mtb" id="tab-mine" data-tab="mine" aria-selected="false">💬 대화</button>
+    <button type="button" role="tab" class="mtb" id="tab-team" data-tab="team" aria-selected="false">👥 비서끼리</button>
+  </nav>
+
   <!-- 🔔 승인 대기 — 레이 님이 결정할 것이 있으면만 보인다(결정은 포털 승인함에서) -->
   <a class="apprb" id="apprb" href="../#approval-card" target="_blank" rel="noopener" hidden></a>
-
-  <!-- 📊 3초 스캔 KPI 바 (2026-12-16) — 가동 비서 · 실행 · 대기 · 승인/주의를 한눈에 -->
-  <section class="kpi-bar" id="kpi-bar" aria-label="3초 핵심 현황" hidden></section>
-
-  <!-- 🚨 우선 확인 카드 (2026-12-16) — 승인 대기 · 멈춤/검토 필요 항목을 맨 앞에 노출 -->
-  <section class="prio-strip" id="prio-strip" aria-label="우선 확인 — 승인·멈춤" hidden></section>
 
   <!-- 🧭 방 전환 (2026-12-03) — '전체 회의실' + 비서 전원. 한 명을 누르면 그 비서와의 1:1 방으로.
        누르는 즉시 그 방의 말만 보이고, 보내기 대상도 그 비서로 고정된다. renderRooms() 가 그림 -->
@@ -69,19 +70,12 @@
   <!-- 📋 그 비서가 한 일 · 진행 중인 일 (1:1 방에서만) — 접이식 바. renderDmWork() 가 그림 -->
   <section class="dmwork" id="dmwork" aria-label="이 비서가 한 일과 진행 중인 일" hidden></section>
 
-  <!-- 🙋 내 것 / 📋 작업·완료 / 👥 비서끼리 탭 (2026-12-13 A-1 · 2026-12-14 작업보드 추가) -->
-  <nav class="mytabs" id="mytabs" role="tablist" aria-label="보기 탭" hidden>
-    <button type="button" role="tab" class="mtb" id="tab-mine" data-tab="mine" aria-selected="true">🙋 내 것</button>
-    <button type="button" role="tab" class="mtb" id="tab-board" data-tab="board" aria-selected="false">📋 작업·완료 <span class="mtb-n" id="tab-board-n" hidden></span></button>
-    <button type="button" role="tab" class="mtb" id="tab-team" data-tab="team" aria-selected="false">👥 비서끼리</button>
-  </nav>
-
-  <!-- 🎯 챙길 것 한 줄 (2026-12-03) — 전체 방에서만: 결정할 것 · 보고 누락 · 진행·대기. renderAttn() 이 그림 -->
-  <div class="attn" id="attn" role="status" aria-label="챙길 것" hidden></div>
-
   <!-- 현황·필터 판 — 기본은 접힘. 머리말의 ▾(현황·필터)를 누르면 펼쳐지고, 펼친 채로는 max-height 안에서만 스크롤한다(2026-11-28)
        → 접힌 기본 상태에서 타임라인이 화면 대부분을 쓴다 -->
   <div class="panel" id="panel">
+    <!-- 📊 비서·작업 숫자 (2026-12-28 부터 접힌 판 안) -->
+    <section class="kpi-bar" id="kpi-bar" aria-label="비서·작업 숫자" hidden></section>
+
     <!-- 🔴 지금 작업 중 — 누가 무슨 일을 하는지(작업 리스트 · 가동 상태). app.js renderLive() 가 그림 -->
     <section class="live" id="live" aria-label="지금 작업 중" hidden></section>
 
@@ -292,6 +286,6 @@
   </div>
 </div>
 
-<script src="app.js?v=27" defer></script>
+<script src="app.js?v=28" defer></script>
 </body>
 </html>

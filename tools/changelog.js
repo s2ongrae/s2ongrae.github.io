@@ -45,6 +45,7 @@ function firstSummaryLine(body) {
       .replace(/^한\s*줄\s*요약\s*:\s*/, '')          // '한 줄 요약:' 라벨은 떼어낸다
       .trim();
     if (!s) continue;
+    if (/^Requested by\s/.test(s)) continue;             // 요청자 표시 줄은 요약이 아니다
     if (s.startsWith('![') || s.startsWith('Resolves') || s.startsWith('Closes')) continue;
     return oneLine(s);
   }

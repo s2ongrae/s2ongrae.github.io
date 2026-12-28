@@ -387,7 +387,7 @@ function roomIsPlainReply(it){ return roomIsChat(it) && !roomIsMine(it) && !room
  *   · 비서끼리 지시·'편대 감시'(pi2 주기 보고) 같은 비서 간 말
  *   · 서버 자동 경고(payload.notice:true — '[자동 경고] 안 처리한 말이 쌓여 있어요')
  *   · 결과 없는 '✅ 완료' 확인 답장
- *  감시·자동 경고는 상단 챙길 것(#attn)·편대 현황(서랍)의 숫자로만 본다(2026-12-13 A-2). */
+ *  감시·자동 경고는 편대 현황(서랍)과 접힌 판의 숫자로만 본다(2026-12-13 A-2). */
 function roomIsNotice(it){
   if(!it) return false;
   if(String(it.notice != null ? it.notice : '') === 'true') return true;
@@ -1537,6 +1537,7 @@ function roomDetailModel(it, items){
     busy: false, sending: false, err: '', sig: '', painted: false,
     loaded: false,     // 첫 목록을 한 번이라도 받아 봤나 — 그 전엔 '빈 방'이 아니라 '불러오는 중'(첫 호출이 10초를 넘기도 한다)
     lastFetch: 0, statusAt: 0, usageAt: 0, sigAt: 0, chatOk: null,
+    apprN: 0,               // 승인함에서 결정할 것의 수(approval_list)
     reports: null,          // 📁 보고자료함 — report_list 결과(열 때 한 번, ⟳ 로 새로)
     wss: [], ws: lsGet('room_ws')
   };
@@ -1546,7 +1547,8 @@ function roomDetailModel(it, items){
   if(!roomDmValid(DM)) DM = '';
   let DMW = lsGet('room_dmw') === '1';
   /* 🙋 '내 것' / 📋 '작업·완료' / 👥 '비서끼리' 탭 (2026-12-13 A-1 · 2026-12-14 작업보드 추가) */
-  let TAB = ['mine', 'board', 'team'].indexOf(lsGet('room_tab')) >= 0 ? lsGet('room_tab') : 'mine';
+  let TAB = 'board';                             // 2026-12-28 — 열면 늘 📌 한눈에부터. 예전 기억값(room_tab)은 쓰지 않는다
+  let BD_MORE = false;                           // 한눈에 — 끝난 일을 다 펼쳤나
   let CMP_OPTS = false;                          // ⚙️ 입력바 보낸이·모드 패널 (기본 접힘)
   // 🔐 구글 로그인 권한(배지·잠금 화면용) — 마지막으로 서버가 준 판정. auth-client.js 가 계산한다.
   let ACC = (window.GisClient && window.GisClient.cached) ? window.GisClient.cached() : null;
@@ -1646,40 +1648,12 @@ function roomDetailModel(it, items){
     const n = foldCount(), el = $('fold-n');
     if(el){ el.hidden = !n; el.textContent = n ? String(n) : ''; }
   }
-  /** 🎯 챙길 것 한 줄(전체 방 맨 위) — 결정할 것 · 보고 누락 · 진행·대기. 누르면 그것만 걸러 보고, 다시 누르면 풀린다 */
-  function renderAttn(){
-    const box = $('attn');
-    if(!box) return;
-    if(!configured() || DM || !S.loaded){ box.hidden = true; box.innerHTML = ''; return; }
-    const miss = S.items.filter(it => roomReportState(it, S.items) === 'miss').length;
-    const live = roomLiveItems(S.items).length;
-    const appr = Number((S.sum || {}).waiting) || 0;
-    // 🙋 2026-12-13 A-2 — 감시·자동 경고는 회의실 글로 쌓지 않는다. 대신 상단에 '멈춤 N'(2시간 넘게
-    //    접수 없는 말을 가진 비서 수)으로 — 편대 현황 서랍의 상태등과 같은 근거(회의실 활동 기준).
-    const stall = (function(){
-      const now = Date.now();
-      const act = roomLastActivity(S.items, now);
-      let n = 0;
-      ROOM_AGENTS.forEach(a => {
-        const m = act[a.id];
-        if(m !== undefined && m >= 120) n++;               // 2시간 넘게 소식 없는 비서
-      });
-      return n;
-    })();
-    const on = k => F.st === k ? ' on' : '';
-    const bits = [];
-    if(appr) bits.push('<a class="ac wait" href="../#approval-card" target="_blank" rel="noopener" title="포털 승인함에서 결정해요">🔔 결정할 것 <b>' + appr + '</b></a>');
-    if(miss) bits.push('<button type="button" class="ac bad' + on('miss') + '" data-af="miss" title="끝났다고만 하고 결과 보고가 없는 말">⚠ 보고 누락 <b>' + miss + '</b></button>');
-    if(live) bits.push('<button type="button" class="ac run' + on('live') + '" data-af="live" title="실행 중이거나 차례를 기다리는 일">진행·대기 <b>' + live + '</b></button>');
-    if(stall) bits.push('<button type="button" class="ac out" data-af="live" title="2시간 넘게 소식 없는 비서 — 편대 현황(👥)에서 누구인지 봐요">멈춤 <b>' + stall + '</b></button>');
-    if(!bits.length) bits.push('<span class="ac ok">✅ 지금 챙길 것 없어요</span>');
-    box.hidden = false;
-    box.innerHTML = bits.join('');
-  }
   /* 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1) — 전체 방에서만 보인다. 기본 '내 것'. */
   function renderTabs(){
     const box = $('mytabs');
     if(!box) return;
+    const app = $('app');                        // 한눈에 탭에서는 방 고르기·멘션 줄을 접어 화면을 내용에 쓴다
+    if(app && app.classList) app.classList.toggle('at-board', configured() && !DM && TAB === 'board');
     if(!configured() || DM){ box.hidden = true; return; }
     box.hidden = false;
     const on = (id, sel) => {
@@ -1693,22 +1667,17 @@ function roomDetailModel(it, items){
     on('tab-team', TAB === 'team');
     const bn = $('tab-board-n');
     if(bn){
-      const liveN = roomLiveItems(S.items).length;
-      bn.textContent = liveN ? String(liveN) : '';
-      bn.hidden = !liveN;
+      const n = firstItems().length + (S.apprN || 0);      // 먼저 볼 것 + 승인함에서 결정할 것
+      bn.textContent = n ? String(n) : '';
+      bn.hidden = !n;
     }
   }
   function setTab(v){
     const next = ['mine', 'board', 'team'].indexOf(v) >= 0 ? v : 'mine';
     if(next === TAB) return;
     TAB = next;
-    lsSet('room_tab', TAB);
     S.sig = '';                       // 탭이 바뀌면 목록을 다시 그린다
     renderTabs(); renderFeed(true);
-    const msg = TAB === 'board' ? '작업 중과 최근 완료한 일을 한눈에 모아봐요'
-      : TAB === 'mine' ? '내 것만 보여요 — 내가 보낸 일·결정할 것·내 앞 보고'
-      : '비서들이 주고받는 말까지 전부 보여요';
-    toast(msg);
   }
   /** 📊 3초 스캔 KPI 바 — 가동 비서 · 실행 · 대기 · 승인/주의 */
   function renderKpiBar(){
@@ -1740,35 +1709,40 @@ function roomDetailModel(it, items){
         '<span class="kpi-s">' + (k.approval ? '승인 ' + k.approval : (k.stalled ? '주의 ' + k.stalled : '이상 없음')) + '</span>' +
       '</button>';
   }
-  /** 🚨 우선 확인 카드 — 승인 대기 · 멈춤/검토 항목을 맨 앞에 노출(탭하면 상세 드로어) */
+  /** 먼저 볼 것 — 승인함 배너가 떠 있으면 승인 줄은 거기서 보이므로 뺀다(같은 일을 두 번 보여 주지 않는다) */
+  function firstItems(){
+    return roomPriorityItems(S.items, Date.now()).filter(p => !(S.apprN && p.kind === 'approval'));
+  }
+  const FIRST_WHY = {approval: '승인하면 바로 실행돼요', review: '결과를 보고 이어 갈지 정해 주세요', stalled: '맡은 비서가 답이 없어요', miss: '끝났다고만 하고 결과를 안 적었어요'};
+  /** 답이 없거나 결과를 안 적은 비서를 다시 부르는 말 — 입력칸에 채우기만 하고, 보내는 것은 사람이 한다 */
+  function nudge(p){
+    const a = roomAgentById(roomTargetKey(p.it));
+    if(!a || (p.kind !== 'stalled' && p.kind !== 'miss')) return '';
+    return '@' + a.name + ' 「' + roomShort(p.summary.replace(/^@\S+\s*/, ''), 40) + '」 ' + (p.kind === 'miss' ? '결과를 적어 줘' : '어떻게 됐는지 알려 줘');
+  }
+  /** 먼저 볼 것 카드 — 이유와 다음에 누를 단추를 같이 둔다 */
   function renderPriority(){
-    const box = $('prio-strip');
-    if(!box) return;
-    if(!configured() || DM || !S.loaded){ box.hidden = true; box.innerHTML = ''; return; }
-    const list = roomPriorityItems(S.items, Date.now());
-    if(!list.length){ box.hidden = true; box.innerHTML = ''; return; }
-    box.hidden = false;
-    const shown = list.slice(0, 3);
-    box.innerHTML =
-      '<div class="prio-h"><span class="prio-t">🚨 우선 확인 <b>' + list.length + '</b></span>' +
-      '<span class="prio-sub">누르면 상세·원문·제어 열림</span></div>' +
-      '<div class="prio-list">' + shown.map(p => {
-        const who = liveWho(p.owner);
-        const cls = p.kind === 'approval' ? 'appr' : 'stall';
-        return '<button type="button" class="prio-card ' + cls + '" data-det="' + esc(p.it.id) + '">' +
-          '<div class="prio-top"><span class="prio-b">' + esc(p.badge) + '</span>' +
-          '<span class="prio-who">' + roomMark(p.owner || 'all', {mini: true}) + esc(who.name) + '</span>' +
-          '<span class="prio-tm">' + esc(roomWhen(p.when)) + '</span></div>' +
-          '<div class="prio-sum">' + esc(p.summary || '(내용 없음)') + '</div></button>';
-      }).join('') + '</div>';
+    const list = firstItems();
+    if(!list.length) return '';
+    return '<section class="bd-sec"><div class="bd-hd"><h3>먼저 볼 것 ' + list.length + '</h3></div><div class="prio-list">' + list.map(p => {
+      const id = esc(p.it.id), appr = p.kind === 'approval', call = nudge(p), who = p.kind === 'stalled' ? roomTargetKey(p.it) : p.owner;
+      return '<div class="prio-card ' + (appr ? 'appr' : 'stall') + '">' +
+        '<div class="prio-top"><span class="prio-b">' + esc(p.badge) + '</span>' +
+        '<span class="prio-who">' + roomMark(who || 'all', {mini: true}) + esc(who === 'all' ? '전체' : liveWho(who).name) + '</span>' +
+        '<span class="prio-tm">' + esc(roomWhen(p.when)) + '</span></div>' +
+        '<div class="prio-sum">' + esc(p.summary || '(내용 없음)') + '</div>' +
+        '<div class="prio-why">' + esc(FIRST_WHY[p.kind] || '') + '</div>' +
+        '<div class="prio-acts">' + (appr ? '<a class="det-btn appr" href="../#approval-card">승인하러 가기</a>'
+          : call ? '<button type="button" class="det-btn primary" data-fill="' + esc(call) + '">다시 부르기</button>'
+          : '<button type="button" class="det-btn primary" data-rep="' + id + '">답장하기</button>') +
+        '<button type="button" class="det-btn" data-det="' + id + '">자세히</button></div></div>';
+    }).join('') + '</div></section>';
   }
   function renderHead(){
     const sub = $('hd-s'), ppl = $('ppl'), pt = $('ppl-t'), tl = $('ttl');
     if(tl) tl.textContent = roomDmTitle(DM).title;   // 🧭 1:1 방이면 제목도 그 비서
     renderKpiBar();                                  // 📊 3초 스캔 KPI 바
-    renderPriority();                                // 🚨 우선 승인·멈춤 카드
     renderLive();                                    // 🔴 지금 작업 중도 같이 산다(설정 전엔 스스로 숨김)
-    renderAttn();                                    // 🎯 챙길 것 한 줄
     renderTabs();                                    // 🙋 내 것 / 비서끼리 탭
     const online = roomOnlineCount(S.items, S.hb, Date.now());
     pt.textContent = '👥 ' + ROOM_AGENTS.length + '명' + (online ? ' · 🟢 ' + online : '');
@@ -1994,11 +1968,14 @@ function roomDetailModel(it, items){
     if(!force && sig === S.sig) return;
     S.sig = sig;
     if(!DM && TAB === 'board'){
+      const y = box.getAttribute('data-tab') === 'board' ? box.scrollTop : 0;   // 새로 읽어도 보던 자리는 지킨다
       box.innerHTML = renderBoardHtml();
+      box.setAttribute('data-tab', 'board');
       bindFeedButtons();
-      box.scrollTop = 0; jumpOff();
+      box.scrollTop = y; S.painted = false; jumpOff();
       return;
     }
+    box.setAttribute('data-tab', TAB);
     const near = nearBottom(), keep = box.scrollTop;
     const all = OPT.concat(S.items);          // 🚀 보내는 중·실패한 내 말을 맨 끝(최신)에
     // 🙋 2026-12-13 A-1/A-2 — 전체 방에서는 '내 것' 탭이 기본. 비서끼리 지시·감시·자동 경고는 '비서끼리' 탭으로.
@@ -2255,18 +2232,20 @@ function roomDetailModel(it, items){
     box.querySelectorAll('button[data-fill]').forEach(b => {
       b.onclick = () => { const i = $('inp'); i.value = b.dataset.fill || ''; i.focus(); onInput(); };
     });
+    box.querySelectorAll('button[data-bd-more]').forEach(b => { b.onclick = () => { BD_MORE = !BD_MORE; renderFeed(true); }; });
     box.querySelectorAll('button[data-go]').forEach(b => {
       b.onclick = () => {
         const id = b.getAttribute('data-go');
-        if(TAB === 'board'){ TAB = 'team'; lsSet('room_tab', TAB); S.sig = ''; renderTabs(); renderFeed(true); }
+        if(TAB === 'board'){ TAB = 'team'; S.sig = ''; renderTabs(); renderFeed(true); }
         jumpToMsg(id);
       };
     });
   }
-  /** 📋 작업·완료 보드 HTML — 진행 중 / 대기·승인 / 최근 완료 한눈에 */
+  /** 📌 한눈에 — 먼저 볼 것 → 하는 중 → 최근 끝난 일(5건, 나머지는 펼치기) */
   function renderBoardHtml(){
     const m = roomBoardModel(S.items);
-    const active = m.running.concat(m.waiting);
+    const active = m.running.concat(m.waiting.filter(x => x.state !== 'WAITING_APPROVAL'));   // 승인은 위 '먼저 볼 것'이나 승인함 배너에
+    const done = BD_MORE ? m.done : m.done.slice(0, 5);
     const activeCards = active.length ? active.map(x => {
       const who = liveWho(x.owner);
       const cls = ROOM_LIVE_CLS[x.state] || 'pend';
@@ -2278,8 +2257,8 @@ function roomDetailModel(it, items){
         '<span class="bd-st">' + esc(ROOM_LIVE_ST[x.state] || '대기') + '</span>' +
         '<span class="bd-tm">' + dur + '</span></div>' +
         '<div class="bd-what">' + esc(roomLiveWhat(x.it)) + '</div></button>';
-    }).join('') : '<div class="bd-empty">지금 진행 중이거나 밀린 작업이 없어요 🎉</div>';
-    const doneCards = m.done.length ? m.done.map(d => {
+    }).join('') : '<div class="bd-empty">지금 하는 일이 없어요</div>';
+    const doneCards = done.length ? done.map(d => {
       const who = liveWho(d.owner);
       const id = String((d.it && d.it.id) || '');
       return '<button type="button" class="bd-card ' + (d.failed ? 'bad' : 'done') + '" data-det="' + esc(id) + '">' +
@@ -2289,15 +2268,13 @@ function roomDetailModel(it, items){
         '<div class="bd-what">' + esc(d.what) + '</div>' +
         (d.res ? '<div class="bd-res">' + esc(d.res) + '</div>' : '') +
         roomReportLinksHtml(d.it) + '</button>';
-    }).join('') : '<div class="bd-empty">최근 완료된 작업이 아직 없어요</div>';
+    }).join('') : '<div class="bd-empty">최근에 끝난 일이 없어요</div>';
+    const first = renderPriority();
     return '<div class="board">' +
-      '<div class="bd-kpis">' +
-        '<div class="bd-kpi run"><span>🔴 작업 중</span><b>' + m.running.length + '</b></div>' +
-        '<div class="bd-kpi wait"><span>⏳ 대기·승인</span><b>' + m.waiting.length + '</b></div>' +
-        '<div class="bd-kpi done"><span>✅ 최근 완료</span><b>' + m.done.length + '</b></div>' +
-      '</div>' +
-      '<section class="bd-sec"><div class="bd-hd"><h3>🔴 지금 작업 중 · 대기</h3><small>' + active.length + '건 · 누르면 상세·제어 열림</small></div><div class="bd-list">' + activeCards + '</div></section>' +
-      '<section class="bd-sec"><div class="bd-hd"><h3>✅ 최근 완료한 일 (뭐 했는지)</h3><small>최신 ' + m.done.length + '건</small></div><div class="bd-list">' + doneCards + '</div></section>' +
+      (first || (S.apprN ? '' : '<p class="bd-ok">지금 챙길 것이 없어요.</p>')) +
+      '<section class="bd-sec"><div class="bd-hd"><h3>하는 중 ' + active.length + '</h3></div><div class="bd-list">' + activeCards + '</div></section>' +
+      '<section class="bd-sec"><div class="bd-hd"><h3>최근 끝난 일</h3></div><div class="bd-list">' + doneCards + '</div>' +
+      (m.done.length > 5 ? '<button type="button" class="bd-more" data-bd-more="1">' + (BD_MORE ? '접기' : (m.done.length - 5) + '건 더 보기') + '</button>' : '') + '</section>' +
       '</div>';
   }
 
@@ -2657,6 +2634,7 @@ function roomDetailModel(it, items){
     const it = {id: 'opt-' + (++OPT_N) + '-' + Date.now(), opt: true, source: 'portal', target: target,
       kind: 'chat', status: 'SENDING', summary: text, created_at: now, files: files || [], payload: payload};
     OPT.push(it);
+    if(!DM && TAB === 'board'){ TAB = 'mine'; renderTabs(); }     // 한눈에서 보내도 내 말풍선이 바로 보이게
     S.sig = ''; renderFeed(true);
     const f = $('feed'); if(f){ f.scrollTop = f.scrollHeight; pinned = true; jumpOff(); }
     return it;
@@ -3230,6 +3208,8 @@ function roomDetailModel(it, items){
       const html = (d && d.ok === true) ? roomApprovalBanner(d) : '';
       el.innerHTML = html;
       el.hidden = !html;
+      const n = html ? Number(d.count) || 0 : 0;
+      if(n !== S.apprN){ S.apprN = n; S.sig = ''; renderTabs(); renderFeed(); }
     } catch(e){ el.hidden = true; }
     finally { S.apprBusy = false; }
   }
@@ -3419,16 +3399,6 @@ function roomDetailModel(it, items){
         if(b) jumpToMsg(b.getAttribute('data-go'));
       });
     }
-    const atBox = $('attn');
-    if(atBox && atBox.addEventListener){
-      atBox.addEventListener('click', e => {
-        const t = e && e.target;
-        const b = (t && t.closest) ? t.closest('[data-af]') : null;
-        if(!b) return;
-        const k = b.getAttribute('data-af');
-        setFilter('st', F.st === k ? 'all' : k);      // 같은 칩을 다시 누르면 풀린다
-      });
-    }
     // 🙋 내 것 / 비서끼리 탭 (2026-12-13 A-1)
     const tabs = $('mytabs');
     if(tabs && tabs.addEventListener){
@@ -3537,13 +3507,6 @@ function roomDetailModel(it, items){
         }
       });
     }
-    const prioBox = $('prio-strip');
-    if(prioBox && prioBox.addEventListener){
-      prioBox.addEventListener('click', e => {
-        const b = e && e.target && e.target.closest ? e.target.closest('[data-det]') : null;
-        if(b) openDetail(b.getAttribute('data-det'));
-      });
-    }
     if($('detail-bg')) $('detail-bg').onclick = closeDetail;
     if($('detail-x')) $('detail-x').onclick = closeDetail;
     const detActs = $('detail-acts');
@@ -3556,7 +3519,7 @@ function roomDetailModel(it, items){
         else if(act === 'thread'){ closeDetail(); openThread(id); }
         else if(act === 'jump'){
           closeDetail();
-          if(TAB === 'board'){ TAB = 'team'; lsSet('room_tab', TAB); S.sig = ''; renderTabs(); renderFeed(true); }
+          if(TAB === 'board'){ TAB = 'team'; S.sig = ''; renderTabs(); renderFeed(true); }
           jumpToMsg(id);
         } else if(act === 'copy'){
           const it = OPT.concat(S.items).filter(x => x && String(x.id || '') === String(id))[0];

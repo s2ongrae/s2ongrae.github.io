@@ -18,8 +18,11 @@
 <!-- 🔐 구글 원클릭 로그인(GIS) — 클라이언트 ID 는 코드에 없다(서버 auth_config 가 준다). 2026-12-01 -->
 <script src="https://accounts.google.com/gsi/client" async defer data-gis="1"></script>
 <script src="auth-client.js?v=1"></script>
+<script src="/board/app.js?v=8" defer></script>
+<script src="/board/home.js?v=1" defer></script>
 <!-- 통합 5탭 셸(2026-12-27) — 포털·비서실·콘텐츠·스토어·가계부. 셸은 독립 파일이라 이 페이지 로직·저장소와 무관 -->
 <link rel="stylesheet" href="/shell/shell.css?v=20261228a">
+<link rel="stylesheet" href="/board/cards.css?v=1">
 <script src="/shell/shell.js?v=20261227b" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1193,6 +1196,16 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 .usr-btn{font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;color:var(--text2);white-space:nowrap}
 .usr-btn:hover{border-color:var(--blue);color:var(--blue-d)}
 
+/* 📌 프로젝트별 할 일 (2026-12-28) — 카드 모양은 board/cards.css */
+.proj-card{min-width:0;padding:20px 22px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
+.proj-card .section-head{margin-bottom:10px}
+.proj-card .section-title{margin:0;flex:1 1 0;min-width:0;flex-wrap:wrap}
+.proj-card .ord-head-right{flex:none;margin-left:0}
+.proj-sum{font-size:13px;font-weight:700;color:#A85C00}
+.proj-all{display:inline-flex;white-space:nowrap;align-items:center;min-height:44px;padding:0 8px;color:#3656D6;font-size:14px;font-weight:700;text-decoration:none}
+.proj-msg{font-size:13px;color:var(--text2)}
+.proj-msg:not(:empty){margin-bottom:8px}
+@media(max-width:700px){.proj-card{padding:14px 12px}}
 /* ── 🏗️ 통합 프로젝트 허브 (2026-12-28) — 첫 화면 맨 위, 프로젝트 5개를 바로 연다 ── */
 .hub{display:flex;flex-direction:column;gap:14px;min-width:0}
 .hub-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -1304,6 +1317,46 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
 
 <div class="page">
 
+  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
+  <section class="appr-card empty" id="approval-card" aria-label="승인함">
+    <div class="section-head">
+      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
+      <div class="ord-head-right">
+        <span class="ord-hint" id="appr-at"></span>
+        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
+    <div class="brief-note" id="appr-note"></div>
+  </section>
+
+  <!-- 📌 프로젝트별 할 일 (2026-12-28) — 들어오자마자 프로젝트마다 할 일·중요한 일·막힌 것이 보이고 바로 체크한다. board/home.js 가 그림 -->
+  <section class="proj-card" id="proj-card" aria-labelledby="proj-title">
+    <div class="section-head">
+      <h2 class="section-title" id="proj-title">프로젝트별 할 일 <span class="proj-sum" id="proj-sum"></span></h2>
+      <div class="ord-head-right">
+        <a class="proj-all" href="/board/">현황판</a>
+        <button class="ord-refresh" onclick="projLoad(true)" title="프로젝트별 할 일 다시 읽기" aria-label="프로젝트별 할 일 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="proj-msg" id="proj-msg" role="status"></div>
+    <div id="proj-list"><p class="pc-n">불러오는 중이에요. 서버가 쉬고 있었으면 10초쯤 걸려요.</p></div>
+  </section>
+
+  <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
+  <section class="day-card" id="day-card" aria-label="오늘의 브리핑">
+    <div class="section-head">
+      <div class="section-title">☀️ 오늘의 브리핑 <span class="badge badge-blue" id="day-badge"></span></div>
+      <div class="ord-head-right">
+        <button class="ord-refresh" onclick="dayLoad(true)" title="어제·오늘·앞으로를 지금 다시 읽기" aria-label="오늘의 브리핑 새로고침">⟳</button>
+      </div>
+    </div>
+    <div class="day-hello" id="day-hello"></div>
+    <div class="day-hint" id="day-hint"></div>
+    <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
+    <div class="brief-note" id="day-note"></div>
+  </section>
+
   <!-- 🏗️ 통합 프로젝트 허브 (2026-12-28) — 사업·비서실·콘텐츠·스토어·가계부를 첫 화면 맨 위에서 바로. 공개 Pages 에는 링크·고정 문구만, 가계부는 외부 링크(새 탭)만 -->
   <section class="hub" id="project-hub" aria-label="통합 프로젝트 허브">
     <div class="hub-head">
@@ -1356,33 +1409,6 @@ body{background:#F1F3F7;color:#17213A;line-height:1.55;letter-spacing:-.01em}
         <span class="hub-path">gaegyebu.s2ongrae.workers.dev</span>
       </a>
     </div>
-  </section>
-
-  <!-- 🔔 승인함 — 레이 님이 결정할 것만 한곳에 (2026-11-27) -->
-  <section class="appr-card empty" id="approval-card" aria-label="승인함">
-    <div class="section-head">
-      <div class="section-title">🔔 승인함 <span class="badge badge-blue" id="appr-badge"></span></div>
-      <div class="ord-head-right">
-        <span class="ord-hint" id="appr-at"></span>
-        <button class="ord-refresh" onclick="apprLoad(true)" title="승인할 것을 지금 다시 읽기" aria-label="승인함 새로고침">⟳</button>
-      </div>
-    </div>
-    <div class="appr-list" id="appr-list"><div class="ord-empty">⚙️ 서버를 연결하면 비서들이 승인을 요청한 일이 여기 모여요</div></div>
-    <div class="brief-note" id="appr-note"></div>
-  </section>
-
-  <!-- ☀️ 오늘의 브리핑 — 어제 한 일 · 오늘 · 앞으로 (2026-12-03, 레이 님 "일일 브리핑처럼") -->
-  <section class="day-card" id="day-card" aria-label="오늘의 브리핑">
-    <div class="section-head">
-      <div class="section-title">☀️ 오늘의 브리핑 <span class="badge badge-blue" id="day-badge"></span></div>
-      <div class="ord-head-right">
-        <button class="ord-refresh" onclick="dayLoad(true)" title="어제·오늘·앞으로를 지금 다시 읽기" aria-label="오늘의 브리핑 새로고침">⟳</button>
-      </div>
-    </div>
-    <div class="day-hello" id="day-hello"></div>
-    <div class="day-hint" id="day-hint"></div>
-    <div class="day-body" id="day-body"><div class="ord-empty">⚙️ 서버를 연결하면 어제 한 일·오늘 할 일·앞으로 일정이 여기 모여요</div></div>
-    <div class="brief-note" id="day-note"></div>
   </section>
 
   <!-- 📋 오늘 브리핑 — 비서 전원이 오늘 뭘 했고, 뭐가 밀렸는지 맨 위 한 판 (2026-11-26) -->
@@ -6524,7 +6550,9 @@ async function restoreMemoCheckpoint(id){
   saveLocalMemos(); renderMemos(); closeSettings();
   await forcePushMemos('체크포인트 복원');
 }
-function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); dayLoad(); autoSweep(); }
+function bootData(){ loadCalEvents(); loadTaskLists(); loadMemos(); loadOrders(); briefLoad(); apprLoad(); projLoad(); dayLoad(); autoSweep(); }
+/** 📌 프로젝트별 할 일 — 그리는 코드(board/home.js)가 늦게 도착해도 도착하는 대로 읽는다 */
+function projLoad(force){ window.PROJ_WANT = true; if(window.ProjHome) window.ProjHome.load(force); }
 /**
  * 🧹 자동 정리(2026-11-27) — 포털을 열면 6시간에 한 번 서버 queue_sweep {auto:true} 를 부른다.
  *  안전한 갈래만 닫는다: 답장 끝난 말 · 예전 @전체 공지·알림 · 접수(👀) 뒤 3일 방치 · 3일 넘은 보류 브랜치 기록.

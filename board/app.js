@@ -57,22 +57,22 @@
   function todo(d, now) {
     var out = [], b = d.board;
     ((d.sites && d.sites.items) || []).forEach(function (s) {
-      if (s.db === 'down') out.push(['bad', '플래너북 DB가 응답하지 않아요']);
-      else if (!s.up) out.push(['bad', '플래너북 ' + s.name + '에 접속이 안 돼요' + (s.code ? ' (' + s.code + ')' : '')]);
+      if (s.db === 'down') out.push(['bad', '플래너북 DB가 응답하지 않아요', 'plannermate']);
+      else if (!s.up) out.push(['bad', '플래너북 ' + s.name + '에 접속이 안 돼요' + (s.code ? ' (' + s.code + ')' : ''), 'plannermate']);
     });
-    if (!b) { out.push(['warn', '노트북 보고가 아직 없어요']); return out; }
-    if (isStale(b, now)) { out.push(['bad', '노트북 보고가 ' + ago(b.at, now) + '에서 멈췄어요']); return out; }
+    if (!b) { out.push(['warn', '노트북 보고가 아직 없어요', 'hub-agent']); return out; }
+    if (isStale(b, now)) { out.push(['bad', '노트북 보고가 ' + ago(b.at, now) + '에서 멈췄어요', 'hub-agent']); return out; }
     (b.ai || []).forEach(function (a) {
       (a.windows || []).forEach(function (w) {
         if (w.used >= 80 && !wasReset(w, now)) out.push([tone(w.used), a.name + ' ' + w.label + ' 한도 ' + w.used + '% 사용']);
       });
     });
     var p = b.planner || {};
-    (p.runners || []).forEach(function (r) { if (!r.online && WATCH_RUNNERS.indexOf(r.name) >= 0) out.push(['bad', '러너 ' + r.name + '가 꺼져 있어요']); });
-    if (lastFailed(p.deploys)) out.push(['bad', '플래너북 마지막 배포가 실패했어요']);
-    if (lastFailed(p.ci)) out.push(['warn', '플래너북 마지막 코드 검사가 실패했어요']);
+    (p.runners || []).forEach(function (r) { if (!r.online && WATCH_RUNNERS.indexOf(r.name) >= 0) out.push(['bad', '러너 ' + r.name + '가 꺼져 있어요', 'plannermate']); });
+    if (lastFailed(p.deploys)) out.push(['bad', '플래너북 마지막 배포가 실패했어요', 'plannermate']);
+    if (lastFailed(p.ci)) out.push(['warn', '플래너북 마지막 코드 검사가 실패했어요', 'plannermate']);
     var g = b.laptop && b.laptop.disk_free_gb;
-    if (typeof g === 'number' && g < 10) out.push([g < 3 ? 'bad' : 'warn', '노트북 C드라이브가 ' + g + 'GB 남았어요']);
+    if (typeof g === 'number' && g < 10) out.push([g < 3 ? 'bad' : 'warn', '노트북 C드라이브가 ' + g + 'GB 남았어요', 'hub-agent']);
     return out;
   }
 
@@ -115,44 +115,129 @@
     return { next: (d.next || []).map(function (t) { return { t: t, done: false }; }), blocked: d.blocked || [], at: '', draft: true };
   }
   function link(url, text) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text) + '</a>' : esc(text); }
-  function projectHtml(p, notes, now, editId, news, addId) {
-    var n = noteOf(p, notes), h = '<article class="pj" data-id="' + esc(p.id) + '"><div class="pj-h"><h3>' + esc(p.name) + '</h3>';
+  /** ★ 로 시작하는 할 일 = 중요한 일. 글에 그대로 저장해서 서버를 바꾸지 않아도 되고, 비서도 같은 표시를 읽는다. */
+  function isStar(t) { return /^★/.test(String(t || '')); }
+  function bare(t) { return String(t == null ? '' : t).replace(/^★\s*/, ''); }
+  /** 남은 할 일 — 중요한 것 먼저, 나머지는 적은 순서대로 */
+  function openOf(n) {
+    var o = n.next.filter(function (x) { return !x.done; });
+    return o.filter(function (x) { return isStar(x.t); }).concat(o.filter(function (x) { return !isStar(x.t); }));
+  }
+  function waiting(p) { return p.state === 'ok' ? (p.prs || []).filter(function (x) { return x.draft === false; }).length : 0; }
+
+  /** 프로젝트마다 바로 갈 곳. 가계부는 링크만 둔다(금액·계좌는 이 화면에 싣지 않는다). */
+  var LINKS = {
+    plannermate: [['플래너북 열기', 'https://plannerbook.kr/'], ['판매자 관리', 'https://admin.plannerbook.kr/'], ['저장소', 'https://github.com/PlannerBook/plannermate-app']],
+    portal: [['포털', '../'], ['비서실', '../room/'], ['저장소', 'https://github.com/s2ongrae/s2ongrae.github.io']],
+    'hub-agent': [['비서실', '../room/'], ['저장소', 'https://github.com/s2ongrae/hub-agent']],
+    smartstore: [['관리 화면', '../smartstore/'], ['저장소', 'https://github.com/s2ongrae/smartstore-hub']],
+    'content-hub': [['콘텐츠 허브', '../content-hub/'], ['저장소', 'https://github.com/s2ongrae/content-hub']],
+    gaegyebu: [['가계부 열기', 'https://gaegyebu.s2ongrae.workers.dev/'], ['저장소', 'https://github.com/s2ongrae/gaegyebu']]
+  };
+  function linksHtml(id) {
+    var l = Object.prototype.hasOwnProperty.call(LINKS, id) ? LINKS[id] : [];
+    return l.length ? '<nav class="go" aria-label="바로 가기">' + l.map(function (x) {
+      return '<a href="' + esc(x[1]) + '"' + (/^https:/.test(x[1]) ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(x[0]) + '</a>';
+    }).join('') + '</nav>' : '';
+  }
+
+  /** 요약 카드 — 포털 첫 화면과 현황판 '전체'가 같은 것을 쓴다. 막힌 것과 할 일 3개까지만, 나머지는 대시보드에서. */
+  function cardHtml(p, notes, now, base, stale) {
+    var n = noteOf(p, notes), open = openOf(n), href = esc(base) + '#' + esc(p.id), bits = [];
+    var h = '<article class="pc" data-id="' + esc(p.id) + '"><h3><a href="' + href + '">' + esc(p.name) + '<span aria-hidden="true"> ›</span></a></h3>';
+    if (n.blocked.length) h += '<p class="pc-b"><b>막힘</b> ' + esc(n.blocked[0]) + (n.blocked.length > 1 ? ' 외 ' + (n.blocked.length - 1) + '개' : '') + '</p>';
+    h += open.length ? '<ul class="ck">' + open.slice(0, 3).map(tickHtml).join('') + '</ul>' : '<p class="pc-n">적어 둔 할 일이 없어요.</p>';
+    if (open.length > 3) bits.push('<a href="' + href + '">할 일 ' + (open.length - 3) + '개 더</a>');
+    if (p.state !== 'ok') bits.push('진행 상황 확인 안 됨');
+    else {
+      var w = waiting(p), d = (p.prs || []).filter(function (x) { return x.draft === true; }).length;
+      if (w) bits.push('<b class="t-warn">병합 기다림 ' + w + '</b>');
+      if (d) bits.push('작업 중 ' + d);
+      if (p.done && p.done_week) bits.push('7일간 끝낸 일 ' + num(p.done_week));
+    }
+    return h + (bits.length ? '<p class="pc-f' + (stale ? ' stale' : '') + '">' + bits.join(' · ') + '</p>' : '') + '</article>';
+  }
+  function cardsHtml(d, now, base) {
+    var st = isStale(d.board, now);
+    return '<div class="pcs">' + d.board.projects.map(function (p) { return cardHtml(p, d.notes, now, base, st); }).join('') + '</div>';
+  }
+  /** 포털 첫 화면 '프로젝트별 할 일' — 머리 숫자와 카드 */
+  function homeView(d, now, base) {
+    var ps = (d.board && d.board.projects) || [];
+    if (!ps.length) return { sum: '', html: '<p class="pc-n">노트북 보고가 아직 없어요.</p>' };
+    var star = 0, blocked = 0, wait = 0, st = isStale(d.board, now);
+    ps.forEach(function (p) {
+      var n = noteOf(p, d.notes);
+      star += openOf(n).filter(function (x) { return isStar(x.t); }).length; blocked += n.blocked.length; wait += waiting(p);
+    });
+    return {
+      sum: [star ? '중요 ' + star : '', blocked ? '막힘 ' + blocked : '', wait ? '병합 기다림 ' + wait : ''].filter(Boolean).join(' · '),
+      html: (st ? '<p class="pc-n t-warn">노트북 보고가 ' + esc(ago(d.board.at, now)) + '에서 멈춰 진행 상황은 옛 값이에요. 할 일은 그대로 맞아요.</p>' : '') + cardsHtml(d, now, base)
+    };
+  }
+
+  /** 프로젝트 하나의 대시보드 — 숫자 → 지금 볼 것 → 할 일 → 하는 중 → 그 프로젝트만의 정보 → 끝난 일 → 소식 */
+  function projectHtml(p, d, now, editId, addId) {
+    var n = noteOf(p, d.notes), ok = p.state === 'ok', open = openOf(n), stars = open.filter(function (x) { return isStar(x.t); }).length;
+    var st = isStale(d.board, now) ? ' stale' : '', news = (d.news && d.news[p.id]) || [];
+    var alerts = todo(d, now).filter(function (x) { return x[2] === p.id; });
+    var stat = function (label, v, cls) { return '<div class="st"><span>' + label + '</span><b class="' + (cls || '') + '">' + v + '</b></div>'; };
+    var h = '<article class="pj wide" data-id="' + esc(p.id) + '"><section class="wide top"><h2 class="big">' + esc(p.name) + '</h2>' + linksHtml(p.id) + '<div class="sts">' +
+      stat('할 일', open.length) + stat('중요', stars, stars ? 't-warn' : '') + stat('막힘', n.blocked.length, n.blocked.length ? 't-bad' : '') +
+      stat('병합 기다림', ok ? waiting(p) : '확인 안 됨', !ok ? 't-na' : waiting(p) ? 't-warn' : '') +
+      stat('7일간 끝낸 일', ok && p.done && p.done_week !== null && p.done_week !== undefined ? num(p.done_week) : '확인 안 됨', ok && p.done ? '' : 't-na') + '</div>' +
+      (alerts.length ? '<ul class="al">' + alerts.map(function (x) { return '<li class="t-' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '') + '</section>';
+
+    h += '<section class="todo-s"><div class="pj-h"><h2>할 일' + (n.draft && open.length ? ' (클로드 초안)' : '') + '</h2>';
     if (editId === p.id) {
-      var open = n.next.filter(function (x) { return !x.done; }).map(function (x) { return x.t; });
-      return h + '</div><label>다음 할 일 (한 줄에 하나)<textarea data-f="next" rows="5">' + esc(open.join('\n')) + '</textarea></label>' +
+      h += '</div><label>다음 할 일 (한 줄에 하나, 앞에 ★ 를 붙이면 중요)<textarea data-f="next" rows="6">' + esc(open.map(function (x) { return x.t; }).join('\n')) + '</textarea></label>' +
         '<label>막힌 것 (한 줄에 하나)<textarea data-f="blocked" rows="3">' + esc(n.blocked.join('\n')) + '</textarea></label>' +
-        '<p class="t-bad" data-f="msg" role="alert"></p><div class="acts"><button type="button" class="btn" data-act="save">저장</button><button type="button" class="lnk" data-act="cancel">취소</button></div></article>';
+        '<p class="t-bad" data-f="msg" role="alert"></p><div class="acts"><button type="button" class="btn" data-act="save">저장</button><button type="button" class="lnk" data-act="cancel">취소</button></div>';
+    } else {
+      h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
+      if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-bad">' + esc(t) + '</li>'; }).join('') + '</ul>';
+      h += open.length ? '<ul class="ck">' + open.map(function (x) {
+        var s = isStar(x.t);
+        return tickHtml(x).replace('</li>', '<button type="button" class="star' + (s ? ' on' : '') + '" data-act="star" data-t="' + esc(x.t) + '" aria-pressed="' + s + '" aria-label="중요 표시: ' + esc(bare(x.t)) + '">' + (s ? '★' : '☆') + '</button></li>');
+      }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
+      h += '<div class="addr"><input type="text" data-f="new" maxlength="150" placeholder="할 일 추가" aria-label="' + esc(p.name) + ' 할 일 추가"><button type="button" class="btn" data-act="todo-add">추가</button></div><p class="t-bad" data-f="addmsg" role="alert"></p>';
     }
-    h += '<button type="button" class="lnk" data-act="edit" aria-label="' + esc(p.name) + ' 할 일 고치기">고치기</button></div>';
-    var ok = p.state === 'ok', left = n.next.filter(function (x) { return !x.done; });
-    if (n.blocked.length) h += '<p class="sub">막힌 것</p><ul class="bl">' + n.blocked.map(function (t) { return '<li class="t-warn">' + esc(t) + '</li>'; }).join('') + '</ul>';
-    if (!ok) h += '<p class="sub">하는 중</p>' + na(p);
+    h += '</section><section><h2>하는 중</h2><div class="' + st + '">';
+    if (!ok) h += na(p);
     else if (p.prs && p.prs.length) {
-      h += '<p class="sub">하는 중</p><ul>' + p.prs.slice(0, 3).map(function (x) {
+      h += '<ul>' + p.prs.map(function (x) {
         return li(link(x.url, plain(x.title)), x.draft === true ? '작업 중' : x.draft === false ? '병합 기다림' : '', x.draft === false ? 't-warn' : '', esc(ago(x.at, now)) + ' 바뀜');
-      }).join('') + '</ul>' + (p.pr_count > 3 ? '<p class="note">외 ' + (p.pr_count - 3) + '개</p>' : '');
-    }
-    h += '<p class="sub">다음 할 일' + (n.draft && left.length ? ' (클로드 초안)' : '') + '</p>';
-    h += left.length ? '<ul class="ck">' + n.next.map(function (x, i) { return x.done ? '' : tickHtml(x, i); }).join('') + '</ul>' : '<p class="note">적어 둔 것이 없어요.</p>';
-    h += doneHtml(p, n, now) + newsHtml(p, (news && news[p.id]) || [], now, addId === p.id);
+      }).join('') + '</ul>' + (p.pr_count > p.prs.length ? '<p class="note">외 ' + (p.pr_count - p.prs.length) + '개</p>' : '');
+    } else h += '<p class="note">열린 작업이 없어요.</p>';
+    h += '</div></section>' + extraHtml(p.id, d, now);
+    h += '<section>' + doneHtml(p, n, now) + '</section><section><h2>소식과 아이디어</h2>' + newsHtml(p, news, now, addId === p.id) + '</section>';
     return h + '</article>';
+  }
+  /** 그 프로젝트에만 있는 숫자 — 플래너메이트는 사용자·서버·배포, hub-agent 는 노트북 */
+  function extraHtml(id, d, now) {
+    if (id === 'plannermate') return plannerHtml(d, now) + sitesHtml(d) + runnersHtml(d, now);
+    if (id === 'hub-agent') return laptopHtml(d, now) + freellmHtml(d, now);
+    return '';
   }
   /** 'feat(board): 제목' 의 앞머리는 개발자용이라 뗀다 */
   function plain(t) { return String(t == null ? '' : t).replace(/^(feat|fix|docs|chore|refactor|test|perf|ci|style|build)(\([^)]*\))?!?:\s*/i, ''); }
-  function tickHtml(x, i) {
-    return '<li><label><input type="checkbox" data-act="tick" data-i="' + i + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' + esc(x.t) + '</span></label></li>';
+  /** 체크 칸 — 번호가 아니라 글로 짚는다. 여러 개를 이어서 눌러 순서가 바뀌어도 엉뚱한 것이 체크되지 않는다. */
+  function tickHtml(x) {
+    var s = isStar(x.t);
+    return '<li' + (s && !x.done ? ' class="imp"' : '') + '><label><input type="checkbox" data-act="tick" data-t="' + esc(x.t) + '"' + (x.done ? ' checked' : '') + '><span' + (x.done ? ' class="done"' : '') + '>' +
+      (s && !x.done ? '<b class="tag">중요</b> ' : '') + esc(bare(x.t)) + '</span></label></li>';
   }
   /** 끝난 일 — 합쳐진 PR 과 체크한 할 일을 최근 것부터. 3개만 바로 보이고 나머지는 접는다. */
   function doneHtml(p, n, now) {
     var merged = p.state === 'ok' && p.done ? p.done : null;
     var rows = (merged || []).map(function (x) { return { at: ms(x.at) || 0, h: li(link(x.url, plain(x.title)), esc(ago(x.at, now)), 't-na') }; });
-    n.next.forEach(function (x, i) {
-      if (x.done) rows.push({ at: ms(x.done_at) || 0, h: tickHtml(x, i).replace('</label>', '</label>' + (x.done_at ? '<span class="t-na">' + esc(ago(x.done_at, now)) + '</span>' : '')) });
+    n.next.forEach(function (x) {
+      if (x.done) rows.push({ at: ms(x.done_at) || 0, h: tickHtml(x).replace('</label>', '</label>' + (x.done_at ? '<span class="t-na">' + esc(ago(x.done_at, now)) + '</span>' : '')) });
     });
     rows.sort(function (a, b) { return b.at - a.at; });
-    var h = '<p class="sub">끝난 일' + (merged && p.done_week ? ' · 최근 7일 ' + num(p.done_week) + '건' + (p.done_week >= 100 ? ' 이상' : '') : '') + '</p>';
-    if (rows.length) h += '<ul class="dn">' + rows.slice(0, 3).map(function (r) { return r.h; }).join('') + '</ul>';
-    if (rows.length > 3) h += '<details data-k="dn-' + esc(p.id) + '"><summary>끝난 일 ' + (rows.length - 3) + '개 더 보기</summary><ul class="dn">' + rows.slice(3).map(function (r) { return r.h; }).join('') + '</ul></details>';
+    var h = '<h2>끝난 일' + (merged && p.done_week ? ' · 최근 7일 ' + num(p.done_week) + '건' + (p.done_week >= 100 ? ' 이상' : '') : '') + '</h2>';
+    if (rows.length) h += '<ul class="dn">' + rows.slice(0, 5).map(function (r) { return r.h; }).join('') + '</ul>';
+    if (rows.length > 5) h += '<details data-k="dn-' + esc(p.id) + '"><summary>끝난 일 ' + (rows.length - 5) + '개 더 보기</summary><ul class="dn">' + rows.slice(5).map(function (r) { return r.h; }).join('') + '</ul></details>';
     if (!merged) h += '<p class="t-na">합쳐진 작업은 확인 안 됨</p>';
     else if (!rows.length) h += '<p class="note">최근 30일에 끝난 일이 없어요.</p>';
     return h;
@@ -168,7 +253,7 @@
       return '<li><span>' + (x.url ? link(x.url, x.t) : esc(x.t)) + '<small>' + esc(x.who || x.by) + ' · ' + esc(ago(x.at, now)) + '</small></span><span class="acts" data-n="' + esc(x.id) + '">' +
         '<button type="button" class="lnk" data-act="n-next">할 일로</button><button type="button" class="lnk" data-act="n-drop">지우기</button></span></li>';
     }).join('') + '</ul></details>';
-    if (news.length) h += '<details data-k="nw-' + esc(p.id) + '"><summary>소식 ' + news.length + '개</summary><ul>' + news.map(function (x) { return newsLi(x, now); }).join('') + '</ul></details>';
+    if (news.length) h = '<ul>' + news.slice(0, 5).map(function (x) { return newsLi(x, now); }).join('') + '</ul>' + (news.length > 5 ? '<details data-k="nw-' + esc(p.id) + '"><summary>소식 ' + (news.length - 5) + '개 더 보기</summary><ul>' + news.slice(5).map(function (x) { return newsLi(x, now); }).join('') + '</ul></details>' : '') + h;
     if (!adding) return h + '<button type="button" class="lnk add" data-act="add" aria-label="' + esc(p.name) + ' 소식이나 아이디어 적기">+ 소식·아이디어 적기</button>';
     return h + '<label>종류<select data-f="kind">' + ['idea', 'note', 'doing', 'done', 'blocked'].map(function (k) { return '<option value="' + k + '">' + KIND[k] + '</option>'; }).join('') + '</select></label>' +
       '<label>내용 (200자까지)<textarea data-f="text" rows="3" maxlength="200"></textarea></label><p class="t-bad" data-f="msg" role="alert"></p>' +
@@ -219,29 +304,20 @@
       li('이번 달 AI 사용', n(a.calls, '번'), '', '실패 ' + n(a.failed, '번') + ' · 어림 비용 ' + n(a.costUsd, '달러')) + '</ul>' + go;
   }
 
-  function view(d, now, editId, editM, addId) {
-    var b = d.board, st = isStale(b, now) ? ' stale' : '';
-    var t = todo(d, now);
-    var h = '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
-      ? '<ul>' + t.map(function (x) { return '<li class="t-' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>'
-      : '<p class="t-ok">지금 챙길 것이 없어요.</p>') + '</section>';
-    h += '<section class="wide"><h2>AI 한도</h2><div class="ai' + st + '">' + (b && b.ai && b.ai.length ? b.ai.map(function (a) { return aiHtml(a, now); }).join('') : na()) + '</div></section>';
-    var has = function (m) { return !!(d.manual && d.manual[m.id]); };
-    var filled = MANUAL.filter(has), empty = MANUAL.filter(function (m) { return !has(m); });
-    if (filled.length) h += '<section class="wide"><h2>직접 적은 한도와 요금</h2>' + manualHtml(filled, d.manual, now, editM) + '</section>';
-
-    var sites = (d.sites && d.sites.items) || [], okAll = sites.length && sites.every(function (s) { return s.up && s.db !== 'down'; });
-    h += '<section class="wide"><h2>플래너북</h2><ul>' + li('서버', !sites.length ? '확인 안 됨' : okAll ? '정상' : '문제 있음', !sites.length ? 't-na' : okAll ? 't-ok' : 't-bad', esc(ago(d.sites && d.sites.at, now)) + ' 확인') + '</ul>' +
+  function plannerHtml(d, now) {
+    var b = d.board, st = isStale(b, now) ? ' stale' : '', sites = (d.sites && d.sites.items) || [], okAll = sites.length && sites.every(function (s) { return s.up && s.db !== 'down'; });
+    return '<section><h2>플래너북 사용자</h2><ul>' + li('서버', !sites.length ? '확인 안 됨' : okAll ? '정상' : '문제 있음', !sites.length ? 't-na' : okAll ? 't-ok' : 't-bad', esc(ago(d.sites && d.sites.at, now)) + ' 확인') + '</ul>' +
       '<div class="' + st + '">' + usersHtml(b && b.users) + '</div></section>';
-    if (b && b.projects && b.projects.length) h += shareHtml(b.projects, d.news, now) + '<section class="wide"><h2>프로젝트</h2><div class="pjs">' + b.projects.map(function (p) { return projectHtml(p, d.notes, now, editId, d.news, addId); }).join('') + '</div></section>';
-
-    h += '<details class="wide more" data-k="more"><summary>자세히 보기</summary><div class="more-b">';
-    if (empty.length) h += '<section class="wide"><h2>직접 적을 수 있는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 숫자를 적으면 위 화면에 나와요.</p>' + manualHtml(empty, d.manual, now, editM) + '</section>';
-    h += '<section><h2>플래너북 서버</h2><ul>' + sites.map(function (s) {
+  }
+  function sitesHtml(d) {
+    return '<section><h2>플래너북 서버</h2><ul>' + ((d.sites && d.sites.items) || []).map(function (s) {
       return li(esc(s.name), s.up ? '정상' : (s.code ? '오류 ' + esc(s.code) : '접속 안 됨'), s.up ? 't-ok' : 't-bad',
         (s.db ? 'DB ' + (s.db === 'up' ? '정상' : s.db === 'down' ? '응답 없음' : '확인 안 됨') + ' · ' : '') + '응답 ' + num(s.ms) + 'ms');
     }).join('') + '</ul><p class="note">Cloud Run 사용량과 Cloud SQL 용량은 아직 연결 전이에요.</p></section>';
 
+  }
+  function runnersHtml(d, now) {
+    var b = d.board, st = isStale(b, now) ? ' stale' : '', h = '';
     var p = (b && b.planner) || null;
     h += '<section><h2>플래너북 배포와 러너</h2><div class="' + st + '">';
     if (!p || p.state !== 'ok') h += na(p);
@@ -250,8 +326,10 @@
         return li(esc(r.name), r.online ? (r.busy ? '일하는 중' : '켜짐') : '꺼짐', r.online ? 't-ok' : (WATCH_RUNNERS.indexOf(r.name) >= 0 ? 't-bad' : 't-na'));
       }).join('') + '</ul>' : na()) + '<p class="sub">최근 배포</p>' + runsHtml(p.deploys, now, 'deploy') + '<p class="sub">최근 코드 검사</p>' + runsHtml(p.ci, now, 'ci');
     }
-    h += '</div></section>';
-
+    return h + '</div></section>';
+  }
+  function freellmHtml(d, now) {
+    var b = d.board, st = isStale(b, now) ? ' stale' : '', h = '';
     var f = (b && b.freellm) || null;
     h += '<section><h2>FreeLLMAPI</h2><div class="' + st + '">';
     if (!f || f.state !== 'ok') h += na(f);
@@ -266,13 +344,42 @@
           return li(esc(q.platform) + ' ' + esc(unit), num(q.remaining) + ' / ' + num(q.limit), '', esc(ago(q.seen_at, now)) + ' 확인');
         }).join('') + '</ul>' : '') + '<p class="note">나머지 업체는 남은 양을 알려 주지 않아 확인 안 됨.</p>';
     }
-    h += '</div></section>';
-
+    return h + '</div></section>';
+  }
+  function laptopHtml(d, now) {
+    var b = d.board, st = isStale(b, now) ? ' stale' : '';
     var l = (b && b.laptop) || null;
-    h += '<section><h2>집 노트북</h2><div class="' + st + '">' + (l && l.state === 'ok'
+    return '<section><h2>집 노트북</h2><div class="' + st + '">' + (l && l.state === 'ok'
       ? '<ul>' + li('C드라이브 남은 공간', num(l.disk_free_gb) + 'GB', l.disk_free_gb < 3 ? 't-bad' : l.disk_free_gb < 10 ? 't-warn' : '', '전체 ' + num(l.disk_total_gb) + 'GB') +
         li('마지막 보고', esc(ago(b.at, now)), st ? 't-bad' : 't-ok') + '</ul>' : na(l)) + '</div></section>';
-    return h + '</div></details>';
+  }
+  function findProject(d, pid) { return pid ? ((d.board && d.board.projects) || []).filter(function (p) { return p.id === pid; })[0] || null : null; }
+  /** 위쪽 고르기 줄 — 전체와 프로젝트마다 하나씩. 막힌 것·중요한 일이 있으면 점을 찍는다. */
+  function tabsHtml(d, pid) {
+    var ps = (d.board && d.board.projects) || [];
+    if (!ps.length) return '';
+    var tab = function (id, name, dot) { return '<a href="#' + esc(id) + '"' + (id === (pid || 'all') ? ' aria-current="page"' : '') + '>' + esc(name) + (dot ? '<i role="img" aria-label="챙길 것 있음"></i>' : '') + '</a>'; };
+    return '<nav class="tabs wide" aria-label="프로젝트 고르기">' + tab('all', '전체') + ps.map(function (p) {
+      var n = noteOf(p, d.notes);
+      return tab(p.id, p.name, n.blocked.length || openOf(n).some(function (x) { return isStar(x.t); }));
+    }).join('') + '</nav>';
+  }
+
+  function view(d, now, editId, editM, addId, pid) {
+    var b = d.board, st = isStale(b, now) ? ' stale' : '', one = findProject(d, pid);
+    if (one) return tabsHtml(d, one.id) + projectHtml(one, d, now, editId, addId);
+    var t = todo(d, now);
+    var h = tabsHtml(d, '') + '<section class="wide todo"><h2>챙길 것</h2>' + (t.length
+      ? '<ul>' + t.map(function (x) { return '<li class="t-' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>'
+      : '<p class="t-ok">지금 챙길 것이 없어요.</p>') + '</section>';
+    if (b && b.projects && b.projects.length) h += '<section class="wide"><h2>프로젝트</h2>' + cardsHtml(d, now, '') + '</section>' + shareHtml(b.projects, d.news, now);
+    h += '<section class="wide"><h2>AI 한도</h2><div class="ai' + st + '">' + (b && b.ai && b.ai.length ? b.ai.map(function (a) { return aiHtml(a, now); }).join('') : na()) + '</div></section>';
+    var has = function (m) { return !!(d.manual && d.manual[m.id]); };
+    var filled = MANUAL.filter(has), empty = MANUAL.filter(function (m) { return !has(m); });
+    if (filled.length) h += '<section class="wide"><h2>직접 적은 한도와 요금</h2>' + manualHtml(filled, d.manual, now, editM) + '</section>';
+    h += '<details class="wide more" data-k="more"><summary>자세히 보기</summary><div class="more-b">';
+    if (empty.length) h += '<section class="wide"><h2>직접 적을 수 있는 한도와 요금</h2><p class="note">자동으로 읽지 못하는 항목이에요. 숫자를 적으면 위 화면에 나와요.</p>' + manualHtml(empty, d.manual, now, editM) + '</section>';
+    return h + plannerHtml(d, now) + sitesHtml(d) + runnersHtml(d, now) + freellmHtml(d, now) + laptopHtml(d, now) + '</div></details>';
   }
 
   var MSG = {
@@ -290,16 +397,61 @@
     return /알 수 없는 요청/.test(String(d.error || '')) ? 'old' : 'net';
   }
 
-  root.BoardView = { view: view, todo: todo, noteOf: noteOf, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
+  /** 할 일 저장 — 이어서 누르면 차례로 보낸다. mut 는 그때의 할 일을 받아 새 할 일을 돌려준다.
+      o: { data(), post(body), paint(), reload(), say(글) }. 실패하면 화면을 서버 값으로 되돌린다. */
+  function noteQueue(o) {
+    var wait = 0, chain = Promise.resolve(), clashed = '';
+    // 줄이 다 빈 뒤에 한 번만 다시 읽는다 — 저장 중에 읽으면 아직 안 보낸 체크가 되돌아가 보인다
+    function fresh() { var m = clashed; clashed = ''; return Promise.resolve(o.reload()).then(function () { o.say(m); }); }
+    var q = function (p, mut, after) {
+      wait++;
+      chain = chain.then(function () {
+        var cur = noteOf(p, o.data().notes), nx = mut(cur);
+        return o.post({ action: 'board_note', id: p.id, next: nx.next.map(function (x) { return { t: x.t, done: !!x.done }; }), blocked: nx.blocked, base: cur.at });
+      }).then(function (r) {
+        wait--; q.saved++;
+        if (r && r.ok) { var d = o.data(); d.notes = d.notes || {}; d.notes[p.id] = r.note; if (after) after(''); if (!wait) { if (clashed) return fresh(); o.paint(); } return; }
+        var clash = r && r.code === 'conflict', m = clash ? '다른 기기에서 먼저 고쳤어요. 새로 불러왔으니 다시 해 주세요.' : r && errKind(r) === 'auth' ? MSG.auth : '저장하지 못했어요. 다시 해 주세요.';
+        if (after) after(m);
+        if (clash) clashed = m;
+        if (clashed && !wait) return fresh();
+        if (!clash) { o.paint(); o.say(m); }
+      }, function () {
+        var m = '서버에 연결하지 못해 저장하지 않았어요.';
+        wait--; if (after) after(m);
+        if (clashed && !wait) return fresh();
+        o.paint(); o.say(m);
+      });
+      return chain;
+    };
+    q.saved = 0; q.busy = function () { return wait > 0; };
+    return q;
+  }
+  /** 글이 t 이고 체크 상태가 was 인 첫 할 일만 바꾼다 */
+  function change(t, was, fn) {
+    return function (n) {
+      var hit = false;
+      return { blocked: n.blocked, next: n.next.map(function (x) { if (hit || x.t !== t || !!x.done !== was) return x; hit = true; return fn(x); }) };
+    };
+  }
+  function tickMut(t, on) { return change(t, !on, function (x) { return { t: x.t, done: on }; }); }
+  function starMut(t) { return change(t, false, function (x) { return { t: isStar(x.t) ? bare(x.t) : '★ ' + x.t, done: false }; }); }
+
+  root.BoardView = { homeView: homeView, noteQueue: noteQueue, tickMut: tickMut, starMut: starMut, view: view, todo: todo, noteOf: noteOf, when: when, ago: ago, errKind: errKind, gate: gate, isStale: isStale };
   if (!root.document || !root.document.getElementById('main')) return;
 
   var $ = function (id) { return root.document.getElementById(id); };
-  var busy = false, data = null, lastAt = 0, editId = '', editM = '', addId = '';
+  var busy = false, data = null, lastAt = 0, editId = '', editM = '', addId = '', pid = '';
   function ls(k) { try { return String(root.localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
+  /** 주소 끝(#smartstore)이 고른 프로젝트 — 뒤로 가기와 즐겨찾기가 그대로 된다 */
+  function hashId() { var h = ''; try { h = decodeURIComponent(String(root.location.hash || '').slice(1)); } catch (e) { h = ''; } return h === 'all' ? '' : h; }
   function paint() {
     var now = Date.now(), open = [];
     root.document.querySelectorAll('#main details[open]').forEach(function (x) { open.push(x.dataset.k); });
-    $('main').innerHTML = view(data, now, editId, editM, addId);
+    $('main').innerHTML = view(data, now, editId, editM, addId, pid);
+    var one = findProject(data, pid), cur = root.document.querySelector('.tabs [aria-current]');
+    root.document.title = (one ? one.name + ' · ' : '') + '현황판';
+    if (cur) cur.parentNode.scrollLeft = cur.offsetLeft - 60;
     root.document.querySelectorAll('#main details').forEach(function (x) { x.open = open.indexOf(x.dataset.k) >= 0; });
     $('stamp').textContent = data.board ? '노트북 보고 ' + (clockKst(data.board.at) ? clockKst(data.board.at) + ' (' + ago(data.board.at, now) + ')' : ago(data.board.at, now)) : '노트북 보고 없음';
   }
@@ -308,19 +460,11 @@
     if (key) body.key = key; else body.session = root.GisClient.session();
     return body;
   }
-  function saveNote(p, next, blocked, fail) {
-    if (busy) { fail('잠시 뒤 다시 눌러 주세요.'); return; }
-    busy = true;
-    root.GisClient.post(root.GisClient.url(), auth({ action: 'board_note', id: p.id, next: next, blocked: blocked, base: noteOf(p, data.notes).at })).then(function (r) {
-      if (!r.ok) { fail(r.code === 'conflict' ? r.error : errKind(r) === 'auth' ? MSG.auth : '저장하지 못했어요. 다시 해 주세요.'); return; }
-      data.notes = data.notes || {}; data.notes[p.id] = r.note;
-      if (editId === p.id) editId = '';
-      paintKeep();
-    }).catch(function () { fail('서버에 연결하지 못해 저장하지 않았어요.'); }).then(function () { busy = false; });
-  }
+  function call(body) { return root.GisClient.post(root.GisClient.url(), auth(body)); }
+  var note = noteQueue({ data: function () { return data; }, post: call, paint: function () { paintKeep(); }, reload: function () { return load(false); }, say: function (m) { $('stamp').textContent = m; } });
   /** 다른 카드를 고치는 중이면 적던 글을 지키고 다시 그린다 */
   function paintKeep() {
-    var keep = {}, FIELDS = '.pj textarea, .pj select', idOf = function (t) { return t.closest('.pj').dataset.id + '/' + t.dataset.f; };
+    var keep = {}, FIELDS = '.pj textarea, .pj select, .pj input[type="text"]', idOf = function (t) { return t.closest('.pj').dataset.id + '/' + t.dataset.f; };
     var mi = editM && root.document.querySelector('[data-m="' + editM + '"] input'), mv = mi ? mi.value : null;
     root.document.querySelectorAll(FIELDS).forEach(function (t) { keep[idOf(t)] = t.value; });
     paint();
@@ -363,11 +507,12 @@
   $('main').addEventListener('keydown', function (e) {
     var row = e.key === 'Enter' && e.target.closest('[data-m]'), b = row && e.target.tagName === 'INPUT' && row.querySelector('[data-act="m-save"]');
     if (b) b.click();
+    if (e.key === 'Enter' && !e.isComposing && e.target.dataset.f === 'new') e.target.parentNode.querySelector('[data-act="todo-add"]').click();
   });
   $('main').addEventListener('click', function (e) {
     var mel = e.target.closest('[data-act^="m-"]');
     if (mel && data) { manualAct(mel, mel.closest('[data-m]').dataset.m); return; }
-    var el = e.target.closest('[data-act]'), card = el && el.closest('.pj');
+    var el = e.target.closest('[data-act]'), card = el && el.closest('.pj, .pc');
     if (!card || !data) return;
     var p = data.board.projects.filter(function (x) { return x.id === card.dataset.id; })[0], act = el.dataset.act;
     if (!p) return;
@@ -394,20 +539,30 @@
       var ta = root.document.querySelector('.pj[data-id="' + p.id + '"] textarea'); if (ta) ta.focus();
     } else if (act === 'cancel') { editId = ''; paintKeep(); }
     else if (act === 'save') {
-      var get = function (f) { return card.querySelector('[data-f="' + f + '"]'); };
-      saveNote(p, lines(get('next').value).map(function (t) { return { t: t, done: false }; }).concat(n.next.filter(function (x) { return x.done; })), lines(get('blocked').value), function (m) { get('msg').textContent = m; });
-    } else if (act === 'tick') {
-      var i = Number(el.dataset.i);
-      saveNote(p, n.next.map(function (x, k) { return { t: x.t, done: k === i ? el.checked : !!x.done }; }), n.blocked, function (m) { el.checked = !el.checked; stampMsg(m); });
-    }
+      var get = function (f) { return card.querySelector('[data-f="' + f + '"]'); }, nx = lines(get('next').value), bl = lines(get('blocked').value);
+      if (nx.length > 30) { get('msg').textContent = '할 일은 30개까지 적을 수 있어요.'; return; }
+      note(p, function (c) { return { next: nx.map(function (t) { return { t: t, done: false }; }).concat(c.next.filter(function (x) { return x.done; })), blocked: bl }; },
+        function (m) { if (!m) editId = ''; });
+    } else if (act === 'todo-add') {
+      var inp = card.querySelector('[data-f="new"]'), v = inp.value.trim(), say = function (m) { var e2 = card.querySelector('[data-f="addmsg"]'); if (e2) e2.textContent = m; };
+      if (!v) { inp.focus(); return; }
+      if (openOf(n).length >= 30) { say('할 일이 30개 찼어요. 끝난 것을 체크한 뒤 적어 주세요.'); return; }
+      el.disabled = true;
+      note(p, function (c) { return { next: c.next.concat([{ t: v, done: false }]), blocked: c.blocked }; }, function (m) {
+        el.disabled = false; if (!m && inp.value.trim() === v) { inp.value = ''; var again = root.document.querySelector('.pj [data-f="new"]'); if (again) again.value = ''; }
+      });
+    } else if (act === 'star') { el.disabled = true; note(p, starMut(el.dataset.t)); }
+    else if (act === 'tick') note(p, tickMut(el.dataset.t, el.checked));
   });
   function load(force) {
-    if (busy) return;
+    if (busy || note.busy()) return;
+    var saved = note.saved;
     var url = root.GisClient.url(), key = ls('portal_server_key'), session = root.GisClient.session();
     if (!url || (!key && !session)) { $('main').innerHTML = gate('noconfig'); $('stamp').textContent = '로그인 전'; return; }
     busy = true; $('refresh').disabled = true;
-    root.GisClient.post(url, auth({ action: 'board_get', force: !!force })).then(function (d) {
+    return root.GisClient.post(url, auth({ action: 'board_get', force: !!force })).then(function (d) {
       if (!d.ok) { data = null; $('main').innerHTML = gate(errKind(d)); $('stamp').textContent = '불러오지 못함'; return; }
+      if (data && (note.busy() || saved !== note.saved)) d.notes = data.notes;   // 읽는 사이에 저장한 할 일이 옛 값으로 돌아가지 않게
       data = d; lastAt = Date.now(); paintKeep();
     }).catch(function () {
       if (data) { paintKeep(); $('stamp').textContent = '새로고침 실패 · ' + $('stamp').textContent; }
@@ -418,5 +573,14 @@
   root.document.addEventListener('visibilitychange', function () {
     if (!root.document.hidden && Date.now() - lastAt > 5 * MIN) load(false);
   });
+  root.addEventListener('hashchange', function () {
+    var next = hashId();
+    if (next === pid) return;
+    var t = editId && root.document.querySelector('.pj textarea[data-f="next"]');
+    if (t && t.value !== t.defaultValue && !root.confirm('고치던 내용을 버릴까요?')) { root.history.replaceState(null, '', '#' + (pid || 'all')); return; }
+    pid = next; editId = ''; addId = '';
+    if (data) { paint(); root.scrollTo(0, 0); }
+  });
+  pid = hashId();
   load(false);
 })(typeof window !== 'undefined' ? window : this);

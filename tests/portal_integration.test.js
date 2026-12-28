@@ -186,9 +186,12 @@ console.log('P) 헤더 링크 — 5탭·허브와 겹치는 링크는 헤더에�
   ok((hdr.match(/<span>[^<]+<\/span>/g)||[]).length===1&&/\.app-links \.app-link span\{display:none\}/.test(html),'폰에서는 글자를 숨기고 아이콘만 (링크 이름이 span 으로 감싸져 있음)');
   ok(/<div class="statusbar" id="statusbar"><\/div>/.test(html),'헤더 안에 상태등 자리(statusbar)'); }
 
-console.log('P2) 🏗️ 통합 프로젝트 허브 — 첫 화면 맨 위 5카드 (2026-12-28)');
+console.log('P2) 🏗️ 통합 프로젝트 허브 — 바로 가기 5카드 (2026-12-28)');
 { const hubStart=html.indexOf('id="project-hub"'), apprStart=html.indexOf('id="approval-card"');
-  ok(hubStart>0&&apprStart>0&&hubStart<apprStart,'통합 프로젝트 허브가 승인함보다 먼저(첫 화면 맨 위)');
+  const projStart=html.indexOf('id="proj-card"'), dayStart=html.indexOf('id="day-card"');
+  ok(apprStart>0&&apprStart<projStart&&projStart<dayStart&&dayStart<hubStart,'첫 화면 순서: 승인함 → 프로젝트별 할 일 → 오늘의 브리핑 → 허브(바로 가기)');
+  ok(/id="proj-list"/.test(html)&&/id="proj-sum"/.test(html)&&/href="\/board\/"/.test(html)&&/src="\/board\/app\.js\?v=\d+" defer/.test(html)&&/src="\/board\/home\.js\?v=\d+" defer/.test(html)&&/href="\/board\/cards\.css\?v=\d+"/.test(html),'프로젝트별 할 일 자리와 그리는 파일');
+  ok(/function bootData\(\)\{[^}]*projLoad\(\);/.test(html)&&/window\.PROJ_WANT = true; if\(window\.ProjHome\)/.test(html),'로그인 뒤에만 읽고, 그리는 파일이 늦게 와도 읽는다');
   const hub=(html.match(/<section class="hub" id="project-hub"[\s\S]*?<\/section>/)||[''])[0];
   ok(/🏗️ 통합 프로젝트 허브/.test(hub),'제목: 통합 프로젝트 허브');
   const cards=[...hub.matchAll(/<(?:a|article) class="hub-card ([a-z-]+)"/g)].map(m=>m[1]);
