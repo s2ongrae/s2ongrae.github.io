@@ -15,3 +15,5 @@ exclude:
   - vendor
   - Gemfile
   - Gemfile.lock
+  - apps-script
+  - room/README.md
