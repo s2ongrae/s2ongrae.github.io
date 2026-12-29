@@ -1,0 +1,487 @@
+{
+  "schema": "myohan.product_link_contracts/v1",
+  "updatedAt": "2026-12-29",
+  "products": [
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-11-ym06",
+      "sourceType": "affiliate_coupang",
+      "title": "충전식 6중날 보풀제거기",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#ep11-lkouy-ym06",
+          "priceKrw": 14900,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "pending_link",
+          "checkedAt": "2026-12-28",
+          "note": "쿠팡 파트너스 단축 링크 미발급 — partnerUrl 빈 글자(pending_link). 발급 뒤 partnerUrl을 넣고 status를 live로 바꾼다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "ep11-lkouy-ym06",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#ep11-lkouy-ym06",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-12-jgd-c01",
+      "sourceType": "affiliate_coupang",
+      "title": "뒷좌석 멀티 수납함",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#ep12-coverone-jgd-c01",
+          "priceKrw": 7500,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "pending_link",
+          "checkedAt": "2026-12-28",
+          "note": "쿠팡 파트너스 단축 링크 미발급 — partnerUrl 빈 글자(pending_link). 발급 뒤 partnerUrl을 넣고 status를 live로 바꾼다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "ep12-coverone-jgd-c01",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#ep12-coverone-jgd-c01",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-plan1-ndq1302b",
+      "sourceType": "affiliate_coupang",
+      "title": "PTC 서큘레이터형 온풍기",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#plan-homplanet-ndq1302b",
+          "priceKrw": 24990,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "planned",
+          "checkedAt": "2026-12-28",
+          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "plan-homplanet-ndq1302b",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#plan-homplanet-ndq1302b",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-plan2-neckcushion",
+      "sourceType": "affiliate_coupang",
+      "title": "차량용 목쿠션 2개",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#plan-drivefit-neckcushion",
+          "priceKrw": 15900,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "planned",
+          "checkedAt": "2026-12-28",
+          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "plan-drivefit-neckcushion",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#plan-drivefit-neckcushion",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-plan3-lls-c10",
+      "sourceType": "affiliate_coupang",
+      "title": "클립형 무선 LED 스탠드",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#plan-reto-lls-c10",
+          "priceKrw": 11390,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "planned",
+          "checkedAt": "2026-12-28",
+          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "plan-reto-lls-c10",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#plan-reto-lls-c10",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-plan4-hl-sm610",
+      "sourceType": "affiliate_coupang",
+      "title": "듀얼스핀 회전 습식 물걸레 스팀청소기",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#plan-hanKyunghee-hl-sm610",
+          "priceKrw": 79000,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "planned",
+          "checkedAt": "2026-12-28",
+          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "plan-hanKyunghee-hl-sm610",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#plan-hanKyunghee-hl-sm610",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "aff-coupang-plan5-trashcan",
+      "sourceType": "affiliate_coupang",
+      "title": "차량용 접이식 방수 휴지통",
+      "updatedAt": "2026-12-29",
+      "channels": {
+        "shop_hub": {
+          "url": "https://s2ongrae.github.io/shop/#plan-katem-trashcan",
+          "priceKrw": 6520,
+          "status": "draft",
+          "disclosureRequired": true,
+          "partnerUrl": "",
+          "partnerStatus": "planned",
+          "checkedAt": "2026-12-28",
+          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "plan-katem-trashcan",
+        "shopAnchor": "https://s2ongrae.github.io/shop/#plan-katem-trashcan",
+        "utmCampaign": null,
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "compliance": {
+        "disclosure": "이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "positionByChannel": {
+          "shorts": "첫 고정댓글에 링크와 고지문, 제목 또는 영상 안에 [광고] 표시",
+          "reels": "캡션 첫 줄에 고지문과 프로필 링크, 유료 광고 라벨",
+          "clip": "설명란과 첫 고정댓글에 링크와 고지문(정보태그는 네이버 상품 전용)",
+          "feed": "캡션 첫 줄에 고지문과 프로필 링크",
+          "blog": "사용하지 않음 — 쿠팡 파트너스는 블로그 채널 불가",
+          "daangn": "사용하지 않음 — 쿠팡 파트너스는 당근 채널 불가"
+        }
+      },
+      "notes": [
+        "제휴 링크 카드에만 쓰는 대가성 고지 대상(disclosureRequired true)",
+        "coupangSubId는 쿠팡 파트너스 링크가 subId 파라미터를 받는지 확인 전에는 null — 붙이지 않는다",
+        "partnerUrl이 비어 있는 동안 shop.js는 카드를 그리지 않는다(가짜 링크 금지)"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "myohan-32293617",
+      "sourceType": "myohan_domestic",
+      "title": "자동차 성에방지커버 4개입",
+      "updatedAt": "2026-12-29",
+      "displayLabel": "곧 오픈 (1월 중순)",
+      "copy": {
+        "tone": "단점 먼저 말하는 살림.",
+        "sub": "조금 비싸도, 두 번 안 사게."
+      },
+      "channels": {
+        "smartstore": {
+          "url": "",
+          "priceKrw": 14900,
+          "status": "draft",
+          "disclosureRequired": false,
+          "productNo": null,
+          "checkedAt": "2026-12-29",
+          "note": "2027-01-02 개업·2027-01-04 통신판매업 신고 전 판매중지 — 스마트스토어 상품번호 미발급. 4개입 기준 검토가 — 오픈 전 확정"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "myohan-32293617",
+        "shopAnchor": null,
+        "utmCampaign": "myohan_32293617",
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "notes": [
+        "묘한살림이 직접 파는 상품(제휴 아님) — disclosureRequired false",
+        "개업·통신판매업 신고 전에는 status draft, 구매 URL 빈 글자 유지. 화면에는 곧 오픈 라벨로만 안내한다",
+        "다른 마켓 채널(에이블리·지그재그·쿠팡윙·오늘의집·G마켓·11번가)은 채널 정책 확정 뒤 추가한다"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "myohan-32296695",
+      "sourceType": "myohan_domestic",
+      "title": "차량용 그물포켓 2개입",
+      "updatedAt": "2026-12-29",
+      "displayLabel": "곧 오픈 (1월 중순)",
+      "copy": {
+        "tone": "단점 먼저 말하는 살림.",
+        "sub": "조금 비싸도, 두 번 안 사게."
+      },
+      "channels": {
+        "smartstore": {
+          "url": "",
+          "priceKrw": 15900,
+          "status": "draft",
+          "disclosureRequired": false,
+          "productNo": null,
+          "checkedAt": "2026-12-29",
+          "note": "2027-01-02 개업·2027-01-04 통신판매업 신고 전 판매중지 — 스마트스토어 상품번호 미발급. 가격 재검토 중 — 오픈 전 바뀔 수 있음"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "myohan-32296695",
+        "shopAnchor": null,
+        "utmCampaign": "myohan_32296695",
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "notes": [
+        "묘한살림이 직접 파는 상품(제휴 아님) — disclosureRequired false",
+        "개업·통신판매업 신고 전에는 status draft, 구매 URL 빈 글자 유지. 화면에는 곧 오픈 라벨로만 안내한다",
+        "다른 마켓 채널(에이블리·지그재그·쿠팡윙·오늘의집·G마켓·11번가)은 채널 정책 확정 뒤 추가한다"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "myohan-7863834",
+      "sourceType": "myohan_domestic",
+      "title": "퀼팅 가죽 트렁크 정리함",
+      "updatedAt": "2026-12-29",
+      "displayLabel": "곧 오픈 (1월 중순)",
+      "copy": {
+        "tone": "단점 먼저 말하는 살림.",
+        "sub": "조금 비싸도, 두 번 안 사게."
+      },
+      "channels": {
+        "smartstore": {
+          "url": "",
+          "priceKrw": 16900,
+          "status": "draft",
+          "disclosureRequired": false,
+          "productNo": null,
+          "checkedAt": "2026-12-29",
+          "note": "2027-01-02 개업·2027-01-04 통신판매업 신고 전 판매중지 — 스마트스토어 상품번호 미발급. 소 사이즈 기준 검토가 — 옵션별 가격은 오픈 전 확정"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "myohan-7863834",
+        "shopAnchor": null,
+        "utmCampaign": "myohan_7863834",
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "notes": [
+        "묘한살림이 직접 파는 상품(제휴 아님) — disclosureRequired false",
+        "개업·통신판매업 신고 전에는 status draft, 구매 URL 빈 글자 유지. 화면에는 곧 오픈 라벨로만 안내한다",
+        "다른 마켓 채널(에이블리·지그재그·쿠팡윙·오늘의집·G마켓·11번가)은 채널 정책 확정 뒤 추가한다"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "myohan-36299053",
+      "sourceType": "myohan_domestic",
+      "title": "초대형 방풍 골프우산",
+      "updatedAt": "2026-12-29",
+      "displayLabel": "곧 오픈 (1월 중순)",
+      "copy": {
+        "tone": "단점 먼저 말하는 살림.",
+        "sub": "조금 비싸도, 두 번 안 사게."
+      },
+      "channels": {
+        "smartstore": {
+          "url": "",
+          "priceKrw": 18900,
+          "status": "draft",
+          "disclosureRequired": false,
+          "productNo": null,
+          "checkedAt": "2026-12-29",
+          "note": "2027-01-02 개업·2027-01-04 통신판매업 신고 전 판매중지 — 스마트스토어 상품번호 미발급. 가격 조정 검토 중 — 오픈 전 바뀔 수 있음"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "myohan-36299053",
+        "shopAnchor": null,
+        "utmCampaign": "myohan_36299053",
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "notes": [
+        "묘한살림이 직접 파는 상품(제휴 아님) — disclosureRequired false",
+        "개업·통신판매업 신고 전에는 status draft, 구매 URL 빈 글자 유지. 화면에는 곧 오픈 라벨로만 안내한다",
+        "다른 마켓 채널(에이블리·지그재그·쿠팡윙·오늘의집·G마켓·11번가)은 채널 정책 확정 뒤 추가한다"
+      ]
+    },
+    {
+      "schema": "myohan.product_link_contract/v1",
+      "productId": "myohan-14996546",
+      "sourceType": "myohan_domestic",
+      "title": "고리형 3단 자동우산 10K",
+      "updatedAt": "2026-12-29",
+      "displayLabel": "곧 오픈 (1월 중순)",
+      "copy": {
+        "tone": "단점 먼저 말하는 살림.",
+        "sub": "조금 비싸도, 두 번 안 사게."
+      },
+      "channels": {
+        "smartstore": {
+          "url": "",
+          "priceKrw": 12900,
+          "status": "draft",
+          "disclosureRequired": false,
+          "productNo": null,
+          "checkedAt": "2026-12-29",
+          "note": "2027-01-02 개업·2027-01-04 통신판매업 신고 전 판매중지 — 스마트스토어 상품번호 미발급. 오픈 전 확정"
+        }
+      },
+      "contentRefs": [],
+      "tracking": {
+        "slug": "myohan-14996546",
+        "shopAnchor": null,
+        "utmCampaign": "myohan_14996546",
+        "coupangSubId": null,
+        "naverCampaignTag": null
+      },
+      "notes": [
+        "묘한살림이 직접 파는 상품(제휴 아님) — disclosureRequired false",
+        "개업·통신판매업 신고 전에는 status draft, 구매 URL 빈 글자 유지. 화면에는 곧 오픈 라벨로만 안내한다",
+        "다른 마켓 채널(에이블리·지그재그·쿠팡윙·오늘의집·G마켓·11번가)은 채널 정책 확정 뒤 추가한다"
+      ]
+    }
+  ]
+}
