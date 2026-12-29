@@ -4405,5 +4405,58 @@ console.log('46) 🌉 버드 브리지 뒷마무리 — 진행 중인 버드 일
   ok(S.run("qqRelayLead_(['pi1','pi2','cue','cue2','vooy','vooy2','keyring','muse','muse2'].map(function (id) { return { id: id, out: true }; }).concat([{ id: 'claude_duet' }, { id: 'gemini_agent' }, { id: 'gemini2' }]))") === 'gemini_agent', '앞 비서가 모두 소진이면 지금 총괄은 안티(듀엣 아님)');
 }
 
+console.log('47) ↩ 넘긴 일이 보낸 비서에게 되돌아가지 않는다 — 멈춤 재배분·한도 인계·손으로 넘기기 (2026-12-29)');
+{
+  const HEAD = ['id','created_at','source','type','workspace','payload','status','attempts','claimed_at','claimed_by','finished_at','duration_ms','exit_code','result','error','detail','risk_level','approval_expires_at','approval_by','approval_at','approval_note','approval_hash'];
+  const open = (name, rows, reacts) => {
+    const S = mk(), now = S.run('Date.now()'), iso = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 19) + '+09:00';
+    S.addSheet(name, { 'Command_Queue': [HEAD.slice(0)].concat(rows.map(([id, min, source, target, prompt]) => { const r = HEAD.map(() => ''); r[0] = id; r[1] = iso(now - min * 60000); r[2] = source;
+      r[3] = 'claude_prompt'; r[4] = 'gaegyebu'; r[5] = JSON.stringify({ kind: 'chat', target: target, prompt: prompt }); r[6] = 'PENDING'; r[7] = 0; return r; })),
+      'Reactions': [['at', 'order_id', 'agent', 'emoji']].concat((reacts || []).map(([min, id, who, e]) => [iso(now - min * 60000), id, who, e])) });
+    S.props.QUEUE_SHEET_ID = name;
+    S.key = a => S.post({ action: 'agent_key_mint', key: S.KEY, as: a }).token;
+    S.to = id => JSON.parse(S.books[name].Command_Queue.filter(r => r[0] === id)[0][5]).target;
+    S.sees = (a, id) => (S.post({ action: 'queue_inbox', key: S.key(a) }).items || []).some(x => x.id === id);
+    return S;
+  };
+  // ① 멈춤 재배분 — 큐가 큐투에게 부탁한 일. 큐투가 멈추면 쌍둥이가 큐라서, 예전엔 부탁한 큐에게 되돌아가 아무도 못 봤다
+  {
+    const S = open('SHEETidBack1', [['Q-s-cue', 200, 'cue', 'cue2', '@큐투 이 자료 확인해 줘'], ['Q-s-ray', 190, 'portal', 'cue2', '@큐투 표 정리']]);
+    S.post({ action: 'queue_inbox', key: S.key('muse') });
+    ok(S.to('Q-s-ray') === 'cue', '레이 님이 보낸 말은 전처럼 쌍둥이(큐)에게');
+    ok(['cue', 'cue2'].indexOf(S.to('Q-s-cue')) < 0, '큐가 부탁한 말은 큐가 아닌 다른 비서에게 — ' + S.to('Q-s-cue'));
+    ok(S.sees(S.to('Q-s-cue'), 'Q-s-cue'), '넘겨받은 비서의 받은편지함에 그 말이 보인다');
+  }
+  // ② 한도 인계 — 피투 다음 차례는 큐. 큐가 부탁한 일이면 큐를 건너뛰고 큐투에게
+  {
+    const S = open('SHEETidBack2', [['Q-r-cue', 10, 'cue', 'pi2', '@피투 초안 써 줘'], ['Q-r-ray', 10, 'portal', 'pi2', '@피투 초안 하나 더']]);
+    S.post({ action: 'usage_report', key: S.KEY, id: 'pi2', pct: 0, status: 'out', at: new Date(S.run('Date.now()')).toISOString() });
+    S.post({ action: 'queue_inbox', key: S.key('muse') });
+    ok(S.to('Q-r-ray') === 'cue', '레이 님이 보낸 말은 전처럼 다음 차례(큐)에게');
+    ok(S.to('Q-r-cue') === 'cue2', '큐가 부탁한 말은 큐를 건너뛰고 큐투에게 — ' + S.to('Q-r-cue'));
+  }
+  // ③ 받을 다른 비서가 없으면 억지로 되돌리지 않고 그대로 둔다
+  {
+    const S = mk();
+    ok(S.run("qqBackupOf_('cue2', [{ id: 'cue2', stalled: {}, load: 1 }, { id: 'cue', load: 0 }], 'cue')") === '', '멈춤 재배분: 남은 비서가 보낸 비서뿐이면 넘기지 않는다');
+    ok(S.run("qqRelayNext_('pi2', [{ id: 'pi2', out: true }, { id: 'cue' }], 'cue')") === '', '한도 인계: 남은 비서가 보낸 비서뿐이면 넘기지 않는다');
+  }
+  // ④ 손으로 넘길 때도 보낸 비서는 거절한다(조용히 사라지는 대신 이유를 알려 준다)
+  {
+    const S = open('SHEETidBack4', [['Q-m-cue', 10, 'cue', 'vooy', '@부이 후기 모아 줘']]);
+    const r = S.post({ action: 'queue_reassign', key: S.KEY, id: 'Q-m-cue', to: 'cue' });
+    ok(r.ok === false && r.code === 'sender' && S.to('Q-m-cue') === 'vooy', '보낸 비서에게 재배분은 거절(code sender) — 받는이는 그대로');
+    ok(S.post({ action: 'queue_reassign', key: S.KEY, id: 'Q-m-cue', to: 'vooy2' }).ok === true, '다른 비서에게는 전처럼 넘어간다');
+  }
+  // ⑤ 버드 한도가 끝나도 제미니가 🔧 로 진행 중인 버드 일은 넘기지 않는다(멈춤 재배분과 같은 규칙)
+  {
+    const S = open('SHEETidBack5', [['Q-o-work', 10, 'portal', 'bird', '@버드 최저가 조회'], ['Q-o-miss', 10, 'portal', 'bird', '@버드 예약 시간 조회']], [[5, 'Q-o-work', 'gemini2', '🔧']]);
+    S.post({ action: 'usage_report', key: S.KEY, id: 'bird', pct: 0, status: 'out', at: new Date(S.run('Date.now()')).toISOString() });
+    S.post({ action: 'queue_inbox', key: S.key('muse') });
+    ok(S.to('Q-o-miss') !== 'bird', '아무도 안 집은 버드 말은 한도 인계로 넘어간다 — ' + S.to('Q-o-miss'));
+    ok(S.to('Q-o-work') === 'bird', '제미니가 진행 중인 버드 말은 그대로 — ' + S.to('Q-o-work'));
+  }
+}
+
 console.log(`\n포털 서버 테스트: ${pass}건 통과, ${fail}건 실패`);
 process.exit(fail?1:0);

@@ -85,7 +85,10 @@ const GET_WRITE_AGENTS = ['keyring', 'muse2'];
 //              통째로 다른 비서에게 넘어가던 것(브리지 반응을 접수로 안 셈) ② 버드 앞 [자동 경고]가 버드에게 가서 브리지 일감으로 되돌아오던 것
 //              → 경고는 제미니에게 ③ 버드 대신할 비서로 제미니가 뽑혀 브리지 표시가 사라지던 것 ④ 앞 비서가 모두 막히면
 //              열쇠도 도구도 없는 듀엣이 '지금 총괄'이 되던 것(agents.json relay:false) — 다음은 안티다.
-const SERVER_VERSION = '2026-12-28.product-extract';
+// 2026-12-29 — ↩ 넘긴 일이 보낸 비서에게 되돌아가지 않는다: 큐가 큐투에게 부탁한 일을 큐투가 멈추거나 한도가 끝나면 큐에게 넘겼는데, 받은편지함은
+//              내가 보낸 말을 숨기고 자동 재배분은 한 번뿐이라 그 일이 아무에게도 안 보였다. 이제 보낸 비서를 건너뛰고, 손으로 넘길 때는 거절한다(code sender).
+//              버드 한도가 끝났을 때도 제미니가 🔧 로 진행 중인 버드 일은 넘기지 않는다.
+const SERVER_VERSION = '2026-12-29.no-return';
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || '').trim();
@@ -5605,6 +5608,8 @@ function queueReassign(body, trusted) {
     if (qqLow_(p.kind) !== 'chat') throw qqErr_('kind', '대화만 넘길 수 있어요 — 실행 오더·승인 요청은 안 돼요.');
     if (!qqIsAiId_(from)) throw qqErr_('target', '@전체·레이 님 앞 말은 넘기지 않아요.');
     if (from === to) throw qqErr_('same', '이미 ' + to + ' 앞 말이에요.');
+    //  ↩ 2026-12-29 — 보낸 비서에게는 못 넘긴다. 받은편지함(queueInbox)이 내가 보낸 말을 빼므로 넘기는 순간 아무에게도 안 보인다.
+    if (qqLow_(r.source) === to) throw qqErr_('sender', to + ' 가 보낸 말이에요 — 보낸 비서의 받은편지함에는 안 보여서 넘길 수 없어요. 다른 비서를 골라 주세요.');
     if (qqLow_(r.claimed_by)) throw qqErr_('state', '이미 누가 집은 말이에요.');
     const nowMs = Date.now();
     const trail = (Array.isArray(p.reassigned) ? p.reassigned : []).concat([{ from: from, to: to, by: by, at: qqIso_(nowMs), note: note }]).slice(-5);
@@ -5888,11 +5893,11 @@ function qqStallOf_(a, src, nowMs, stallMin, noCheckMin) {
   }
   return null;
 }
-function qqBackupOf_(id, agents) {
+function qqBackupOf_(id, agents, sender) {   // sender: 그 말을 보낸 비서 — 되돌려주지 않는다(2026-12-29)
   // 2026-12-14 지휘 구조 확정(레이 님 19:08) — 2-1절: 듀엣은 자동 재배분 후보에서 뺀다(레이 님이 부르기 전엔 아무 일도 안 받게).
   //  🌉 2026-12-23 — 브리지 비서(버드 → 제미니)도 뺀다: 제미니 앞으로 바뀌면 bridge 표시가 사라져 네이버 일을 제미니 본인 일로 받는다.
   const via = qqBridgeOf_(id);
-  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && x.id !== 'bird' && x.id !== via && qqIsAiId_(x.id); };
+  const ok = function (x) { return x && !x.stalled && !x.out && x.id !== id && x.id !== 'notebook' && x.id !== 'pi1' && x.id !== 'claude_duet' && x.id !== 'bird' && x.id !== via && x.id !== sender && qqIsAiId_(x.id); };
   const by = {};
   agents.forEach(function (x) { by[x.id] = x; });
   const twin = QQ_TWIN[id];
@@ -6047,15 +6052,15 @@ function qqRelayLead_(team) {
   }
   return QQ_RELAY[0];
 }
-/** id 다음 차례 — 순서대로 돌아 소진·멈춤이 아닌 첫 비서(자기 자신 제외). 없으면 ''. */
-function qqRelayNext_(id, team) {
+/** id 다음 차례 — 순서대로 돌아 소진·멈춤이 아닌 첫 비서(자기 자신과 그 말을 보낸 비서 제외). 없으면 ''. */
+function qqRelayNext_(id, team, sender) {
   const by = {};
   (team || []).forEach(function (a) { by[a.id] = a; });
   const at = QQ_RELAY.indexOf(id);
   for (let k = 1; k < QQ_RELAY.length; k++) {
     const nid = QQ_RELAY[((at < 0 ? -1 : at) + k) % QQ_RELAY.length];
     const a = by[nid];
-    if (nid !== id && a && !a.out && !a.stalled) return nid;
+    if (nid !== id && nid !== sender && a && !a.out && !a.stalled) return nid;
   }
   return '';
 }
@@ -6079,8 +6084,8 @@ function qqRelaySweep_(rows, snap, rmap) {
       if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_SWEEP_MIN_AGE) continue;
       if (!/"kind"\s*:\s*"chat"/.test(String(r.payload == null ? '' : r.payload))) continue;
       const seen = (rmap && rmap[String(r.id)]) || [];
-      if (seen.some(function (x) { return x.by === t && x.e !== QQ_DELIVERED; })) continue;   // 이미 접수(👀·🔧)한 말은 본인 몫
-      const to = qqRelayNext_(t, team);
+      if (seen.some(function (x) { return qqActsFor_(x.by, t) && x.e !== QQ_DELIVERED; })) continue;   // 이미 접수(👀·🔧)한 말은 본인 몫(버드 말은 브리지 제미니의 접수도)
+      const to = qqRelayNext_(t, team, qqLow_(r.source));
       if (!to) continue;
       try {
         queueReassign({ id: String(r.id), to: to, note: '한도 소진 자동 인계' }, true);
@@ -6167,7 +6172,9 @@ function qqStallSweep_(rows, snap, rmap) {
             if (nowMs - (Date.parse(String(r.created_at || '')) || nowMs) < QQ_STALL_MIN * 60000) continue;
             const seen = (rmap && rmap[String(r.id)]) || [];
             if (seen.some(function (x) { return qqActsFor_(x.by, a.id) && x.e !== QQ_DELIVERED; })) continue;   // 브리지(제미니)가 진행 중인 버드 일은 그대로 둔다
-            try { queueReassign({ id: String(r.id), to: to, note: '자동 재배분 — ' + a.id + ' 2시간 넘게 미접수' }, true); moved++; acts.push({ id: String(r.id), step: 'reassign', from: a.id, to: to }); } catch (e) { /* 이미 집힘 */ }
+            const dest = qqLow_(r.source) === to ? qqBackupOf_(a.id, team, to) : to;   // 대신할 비서가 그 말을 보낸 비서면 다음 후보
+            if (!dest) continue;
+            try { queueReassign({ id: String(r.id), to: dest, note: '자동 재배분 — ' + a.id + ' 2시간 넘게 미접수' }, true); moved++; acts.push({ id: String(r.id), step: 'reassign', from: a.id, to: dest }); } catch (e) { /* 이미 집힘 */ }
           }
           if (moved) rec.n++;
         }

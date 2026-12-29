@@ -14,6 +14,7 @@
   R1. stalled.min >= 60(기본, --min-minutes) 인 레인은 차단한다.
   R2. 차단 레인에 새 오더가 오면 활성 백업 풀(pi2·muse·keyring·gemini2) 중
       · stalled 아님 · out 아님 · server_blocked 0 인 비서에게만 넘긴다.
+      브리지 비서(버드)가 멈췄으면 그 다리(제미니)도 뺀다 — 버드 앞 말을 받는 쪽이 제미니라 같은 자리에 다시 쌓인다.
   R3. 풀 안에서 고를 때는 (스냅샷 load + 이번에 이미 넘긴 수)가 가장 작은 쪽.
       같으면 그 레인의 지정 백업(backup 필드)이 풀 안에 있을 때 그쪽 → 풀 순서.
   R4. 레인의 지정 백업이 풀 밖이면(예: muse→muse2) 쓰지 않는다(옵션 --allow-own-backup 로 허용).
@@ -47,6 +48,8 @@ SCAN_GLOB = str(WORKSPACE / "scratch" / "portal-queue" / "scan_*_brief.json")
 KST = timezone(timedelta(hours=9))
 
 DEFAULT_POOL = ["pi2", "muse", "keyring", "gemini2"]
+# 받은편지함 없이 다른 비서(다리)가 대신 받아 주는 비서. agents.json 의 bridge 와 같아야 한다(tests/ai_office_tools.test.js 가 대조).
+BRIDGES = {"bird": "gemini2"}
 DEFAULT_MIN_MINUTES = 60
 DEFAULT_SCAN_AGE_WARN_MIN = 180
 
@@ -122,11 +125,12 @@ def pick_backup(lane: dict, agents: list[dict], pool: list[str], eff: dict[str, 
     """(백업 agent, 근거, 참고)."""
     by_id = {a["id"]: a for a in agents}
     own_id = (lane.get("backup") or "").strip()
-    own = by_id.get(own_id) if own_id else None
+    via = BRIDGES.get(lane["id"])
+    own = by_id.get(own_id) if own_id and own_id != via else None
     own_healthy = bool(own) and own["id"] != lane["id"] and not unavailable(own, min_minutes)
 
     pool_healthy = [by_id[pid] for pid in pool
-                    if pid in by_id and pid != lane["id"] and not unavailable(by_id[pid], min_minutes)]
+                    if pid in by_id and pid not in (lane["id"], via) and not unavailable(by_id[pid], min_minutes)]
 
     note = ""
     if own_healthy and own_id not in pool and not allow_own_backup:

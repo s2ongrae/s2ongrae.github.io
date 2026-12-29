@@ -172,6 +172,26 @@ const HOLD_SCAN = writeTmp('scan_hold_brief.json', JSON.stringify({
   ok(r3.code === 1 && JSON.parse(r3.out).action === 'UNKNOWN', '명부에 없는 id → 종료 코드 1 · UNKNOWN');
 }
 
+// 브리지 비서(버드) — 버드 앞 말은 다리(제미니)가 대신 받는다. 버드가 멈췄다는 건 제미니가 못 받고 있다는 뜻이라
+//  제미니에게 새 오더를 넘기면 같은 자리에 다시 쌓인다(서버 qqBackupOf_ 와 같은 규칙)
+{
+  const lane = (id, load, stalled) => ({ id, name: id, load, stalled: stalled || null, backup: '', out: false, late_min: 0, server_blocked: 0 });
+  const stop = { reason: 'undelivered', min: 130, id: 'Q-1', text: 't' };
+  const scan = (name, agents) => writeTmp(name, JSON.stringify({ ok: true, at: '2026-12-26T17:07:00+09:00', agents }));
+  const BIRD = scan('scan_bird.json', [lane('bird', 2, stop), lane('cue', 0, stop), lane('pi2', 5), lane('gemini2', 0)]);
+  const route = (id, file) => { const r = run(GUARD, ['decide', id, '--scan', file, '--now', NOW, '--json']); return [r.code, JSON.parse(r.out).reroute_to || null]; };
+  eq(route('bird', BIRD), [2, 'pi2'], '버드가 멈추면 다리인 제미니가 한가해도 다른 비서에게 넘긴다');
+  eq(route('cue', BIRD), [2, 'gemini2'], '다른 비서가 멈추면 제미니도 그대로 후보');
+  const ONLY = scan('scan_bird_only.json', [lane('bird', 2, stop), lane('gemini2', 0)]);
+  eq(route('bird', ONLY), [3, null], '남은 후보가 다리뿐이면 보류(HOLD)');
+  const own = lane('bird', 2, stop); own.backup = 'gemini2';
+  eq(route('bird', scan('scan_bird_own.json', [own, lane('pi2', 5), lane('gemini2', 0)])), [2, 'pi2'], '지정 백업이 다리로 적혀 있어도 쓰지 않는다');
+  // 도구 안의 브리지 표가 명단 정본과 어긋나지 않게
+  const want = {}; JSON.parse(fs.readFileSync(path.join(ROOT, 'agents.json'), 'utf8')).agents.forEach(a => { if (a.bridge) want[a.id] = a.bridge; });
+  const m = fs.readFileSync(GUARD, 'utf8').match(/^BRIDGES = (\{.*\})/m);
+  eq(m ? JSON.parse(m[1]) : null, want, 'BRIDGES 가 agents.json 의 bridge 와 같다');
+}
+
 // ─────────────────────────────────────────────────────────────
 // 4) weekly_loop.py — 게이트 없음 · 주간 리포트 초안
 // ─────────────────────────────────────────────────────────────
