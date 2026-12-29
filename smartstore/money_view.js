@@ -114,6 +114,7 @@ function renderMoneyCard(v) {
     known ? ['매출', b.knownRevenue, 'in', `${b.count - b.unknown}건`] : null,
     known ? ['도매값과 배송비', b.supply, '', ''] : null,
     known ? ['네이버 수수료', b.fee, '', `${costRates().feePct}%로 셈`] : null,
+    known ? (b.vat < 0 ? ['돌려받을 부가세', -b.vat, 'plus', ''] : ['부가세', b.vat, '', '신고할 때 냄']) : null,
     ['반품에 드는 돈', b.returns, '', known ? `매출의 ${costRates().reservePct}%를 미리 뺌` : '적은 금액'],
     ['쓴 돈', b.expense, '', b.byKind.filter((k) => k.kind !== 'RETURN').map((k) => k.label).join(', ')],
   ].filter((r) => r && (r[1] || r[2] === 'in'));
@@ -122,7 +123,8 @@ function renderMoneyCard(v) {
     !known ? '주문을 읽지 못해 쓴 돈만 셌습니다. 시트를 연결하면 판매도 함께 계산합니다.' : '',
     b.unknown ? `도매값을 모르는 주문 ${b.unknown}건(${secret(b.revenue - b.knownRevenue, '원')})은 여기에 넣지 않았습니다.` : '',
     known && b.partial ? '시트가 최근 100건만 보내 줘서 이 달 앞부분 주문이 빠졌을 수 있습니다.' : '',
-    known && b.count ? '도매값과 수수료는 예상입니다. 실제로 들어온 돈은 정산 파일로 맞춰 보세요.' : '',
+    known && b.vat > 0 ? '부가세는 7월과 1월에 신고하면서 냅니다. 그때까지 통장에 있어도 쓰지 말고 남겨 두세요.' : '',
+    known && b.count ? '도매값, 수수료, 부가세는 예상입니다. 실제로 들어온 돈은 정산 파일로 맞춰 보세요.' : '',
   ].filter(Boolean);
   $('#moneyCard').innerHTML = `
     <div class="mo-h"><button class="icon-btn" type="button" data-money-month="-1" aria-label="앞 달 보기">‹</button><h2>${monthName(ym)}</h2><button class="icon-btn" type="button" data-money-month="1" aria-label="다음 달 보기"${ym >= thisMonth() ? ' disabled' : ''}>›</button></div>
