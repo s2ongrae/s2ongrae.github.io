@@ -1115,7 +1115,7 @@ const TYPE_LABEL = { CHANGE_OF_MIND: '단순변심', DEFECT: '파손·불량', C
 const FAULT_LABEL = { BUYER: '구매자', SELLER: '판매자', WHOLESALER: '도매처' };
 const GRADE_LABEL = { DOMESTIC_STD: '국내 일반', DOMESTIC_LARGE: '국내 대형', GLOBAL: '해외' };
 const MSG = {
-  MSG_RETURN_SIMPLE_DOM: '단순변심 반품 접수 안내드립니다. 상품 미개봉·구성품 완비 상태에 한해 수령 후 7일 이내 반품이 가능하며, 왕복 택배비 6,000원(대형 상품 10,000원)이 환불 금액에서 자동 차감됩니다. 지정 택배사 수거 접수를 진행해 드렸으니 문 앞에 포장해 두시면 기사님이 방문 수거합니다.',
+  MSG_RETURN_SIMPLE_DOM: '단순변심 반품 접수 안내드립니다. 사용하지 않은 상품은 수령 후 7일 이내 반품이 가능합니다(내용을 확인하려고 포장을 연 것은 괜찮습니다). 구성품을 모두 함께 넣어 주세요. 왕복 택배비 6,000원(대형 상품 10,000원)이 환불 금액에서 자동 차감됩니다. 지정 택배사 수거 접수를 진행해 드렸으니 문 앞에 포장해 두시면 기사님이 방문 수거합니다.',
   MSG_RETURN_DEFECT: '제품 수령 과정에서 불편을 드려 죄송합니다. 신속한 처리를 위해 ① 외부 택배 박스 송장 사진 1장 ② 불량·파손 부위 사진 1장을 톡톡으로 보내주시면, 확인 즉시 추가 비용 없이 전액 환불 또는 새 상품 재발송을 진행해 드리겠습니다.',
   MSG_CUSTOMS_HOLD: "주문하신 상품이 세관 통관 과정에서 '수취인 성함·연락처와 개인통관고유부호 불일치'로 보류되었습니다. 모바일 관세청 앱 또는 unipass.customs.go.kr에서 수취인 본인 명의 부호를 확인하신 후, 보세창고 보관료 발생 방지를 위해 [보류통보일+3영업일 15:00]까지 톡톡으로 [수취인명 / 연락처 / P로 시작하는 13자리 부호]를 회신해 주세요. 기한 내 미회신 시 관세청 규정에 따라 반송·폐기 실비가 청구될 수 있습니다.",
 };
@@ -1672,6 +1672,7 @@ function openTrackingSheet(productOrderId) {
     ${o ? `<p>${esc([o.option, `${o.qty}개`, o.domaesinOrderNo].filter(Boolean).join(' · '))}</p>
     <div class="sheet-acts" style="margin-bottom:10px"><a class="btn ghost" href="${DOMESIN_HOME}" target="_blank" rel="noopener">도매의신에서 송장 확인</a><button class="btn ghost" type="button" data-copytext="${id}">주문번호 복사 · ${id}</button>${UNDO[o.productOrderId] ? `<button class="btn danger" type="button" data-unorder="${id}">발주 완료 되돌리기</button>` : ''}</div>` : ''}
     <p><b>Orders</b> 탭에서 해당 행의 <code>tracking_no</code>(송장번호)와 <code>carrier</code>(택배사)를 채우면 상태가 자동으로 <b>TRACKED</b> 로 바뀝니다. 그러면 11:00·16:00 발송처리 잡이 집어 갑니다.</p>
+    <p class="note">여러 건이면 집 노트북 [묘한살림 관리] 메뉴 11번 「송장 가져오기」가 도매처 표를 검사해 한꺼번에 넣어 줍니다. 이상한 줄은 넣지 않고 보고서에 남깁니다.</p>
     <p class="note">취소·반품·HOLD·이미 발송(DISPATCHED) 상태는 건드리지 않습니다. 송장만 넣고 택배사를 비우면 전이되지 않습니다(반쪽 입력 방지).</p>
     ${url ? `<a class="btn primary block" href="${esc(url)}" target="_blank" rel="noopener">사업장부 시트 열기</a>` : '<p class="muted" style="font-size:13px">시트 주소를 알려면 GAS 를 먼저 연결해야 합니다.</p>'}`);
 }
@@ -1970,7 +1971,7 @@ function claimSheet(claimId) {
   if (!c) return;
   const steps = [
     '도매처에 이미 발주한 주문이면, 도매 취소완료부터 확인합니다.',
-    c.messageKey === 'MSG_RETURN_DEFECT' ? '송장 사진 1장과 파손 부위 사진 1장을 받습니다.' : '반품 사유와 상품 상태(미개봉·구성품)를 확인합니다.',
+    c.messageKey === 'MSG_RETURN_DEFECT' ? '송장 사진 1장과 파손 부위 사진 1장을 받습니다.' : '반품 사유와 상품 상태(사용 여부·구성품)를 확인합니다.',
     '아래 안내문구를 복사해 톡톡으로 보냅니다.',
     '판매자센터에서 직접 승인하거나 보류합니다.',
   ];
