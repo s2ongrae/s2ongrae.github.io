@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-29 · [#40](https://github.com/s2ongrae/s2ongrae.github.io/pull/40) feat(shop): /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크만 노출·미니멀 빈 화면 — /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크 상품만 노출·미니멀 빈 화면·대가성 배너 정리
 - 2026-12-29 · [#38](https://github.com/s2ongrae/s2ongrae.github.io/pull/38) 스마트스토어 관리툴의 단순변심 반품 안내 문구 수정 — 단순변심 반품 안내가 포장만 연 상품도 7일 안에 반품할 수 있다고 바르게 나옵니다.
 - 2026-12-29 · [#37](https://github.com/s2ongrae/s2ongrae.github.io/pull/37) 스마트스토어 관리툴 정산 탭의 남은 돈에 부가세 반영 — 정산 탭의 남은 돈과 상품 성적표가 부가세까지 뺀 금액으로 나옵니다.
 - 2026-12-29 · [#36](https://github.com/s2ongrae/s2ongrae.github.io/pull/36) 비서실: 넘긴 일이 부탁한 비서에게 되돌아가 사라지던 버그 수정 — 비서가 다른 비서에게 부탁한 일이 재배분 때 부탁한 비서에게 되돌아가 아무에게도 안 보이던 것을 고쳤다.
