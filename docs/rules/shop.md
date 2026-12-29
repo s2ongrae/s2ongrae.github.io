@@ -25,7 +25,7 @@
   - `shop.js` 의 `isCoupangLink()` 는 `https://link.coupang.com/…` · `https://www.coupang.com/…` · `https://m.coupang.com/…` 만 통과시킨다. `status: "live"` 여도 주소가 쿠팡이 아니면 열지 않는다(방어 2중).
   - 링크를 열 때만 `<a href target="_blank" rel="sponsored noopener noreferrer">` 를 만든다.
 - **단점 먼저**: 카드마다 `cons`(단점)를 `points`(체크포인트)보다 위에, 가장 눈에 띄는 색으로 보여 준다. "단점 먼저 말하는 살림" 톤.
-- **숫자는 확인일과 함께**: 가격·평점·리뷰 수는 `priceCheckedOn`(확인일)을 붙여 보여 주고, `최저가·판매 1위·100%·할인율` 같은 단정은 쓰지 않는다. 값이 없으면 지어내지 않고 칸을 뺀다(`rating: null` → 점수 없이 리뷰 수만).
+- **숫자는 확인일과 함께**: 가격·평점·리뷰 수는 `priceCheckedOn`(확인일)을 붙여 보여 주고, `최저가·판매 1위·100%·할인율` 같은 단정은 쓰지 않는다. 값이 없으면 지어내지 않고 칸을 뺀다(`rating: null` → 점수 없이 리뷰 수만). 푸터 '상품 정보 확인일'(`#checked-on`)도 카드 7장의 `priceCheckedOn` 과 같은 날짜로 맞춘다(2026-12-28).
 - **터치 44px 이상**: 버튼 `.cta` 48px, 유튜브 채널 링크 `.ch` 44px. 360px·390px 에서 가로 넘침 0px(`min-width:0`, `overflow-wrap:anywhere`).
 - **외부 스크립트·트래커 0**: 외부 요청은 `shop-links.json`(같은 origin) 하나뿐. 외부 주소는 유튜브 채널 링크와(링크가 열리면) 쿠팡 링크뿐이다. 서비스워커 등록 없음.
 - **noindex**: 검색 색인은 막는다(`robots noindex, nofollow`) — 유입은 채널 프로필 링크 하나로만 받는다. `sitemap.xml` 에 넣지 않는다.
