@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-29 · [#41](https://github.com/s2ongrae/s2ongrae.github.io/pull/41) feat(shop): /shop/ 쿠팡 제휴 + 묘한살림 직판 동시 노출 — product-contracts.json 원장 · [광고/제휴] 배지 · 곧 오픈(1월 중순) 라벨 · #slug 딥링크 (wmvm) — 포털 오더 Q-20261229-162901-wmvm 2번 항목 반영 — 레이 님 2026-12-29 16:29 승인("니 추천대로 싹다 진행해").
 - 2026-12-29 · [#40](https://github.com/s2ongrae/s2ongrae.github.io/pull/40) feat(shop): /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크만 노출·미니멀 빈 화면 — /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크 상품만 노출·미니멀 빈 화면·대가성 배너 정리
 - 2026-12-29 · [#38](https://github.com/s2ongrae/s2ongrae.github.io/pull/38) 스마트스토어 관리툴의 단순변심 반품 안내 문구 수정 — 단순변심 반품 안내가 포장만 연 상품도 7일 안에 반품할 수 있다고 바르게 나옵니다.
 - 2026-12-29 · [#37](https://github.com/s2ongrae/s2ongrae.github.io/pull/37) 스마트스토어 관리툴 정산 탭의 남은 돈에 부가세 반영 — 정산 탭의 남은 돈과 상품 성적표가 부가세까지 뺀 금액으로 나옵니다.
