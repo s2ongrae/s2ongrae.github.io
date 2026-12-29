@@ -86,11 +86,17 @@
   }
 
   /* ── 남은 돈 ── */
+  /** 홈의 예상 순익(V3Core.linkOrder)·agent/vat.js 와 같은 식: (매출 - 도매값 - 수수료) × 10/11 - 반품충당.
+   *  반올림도 똑같이 한 번만 하고, 그 차이를 부가세 줄에 담아 화면의 줄을 더하면 남은 돈이 나온다 */
   function orderMoney(o, rates) {
     const amount = val(o.amount) || 0;
     const supply = o.est ? val(o.est.supplyKrw) : val(o.supplyCost);
-    const fee = val(o.fee) != null ? val(o.fee) : Math.round(amount * rates.feePct / 100);
-    return { amount, supply, fee, reserve: Math.round(amount * rates.reservePct / 100) };
+    const rawFee = val(o.fee) != null ? val(o.fee) : amount * rates.feePct / 100;
+    const rawReserve = amount * rates.reservePct / 100;
+    const fee = Math.round(rawFee);
+    const reserve = Math.round(rawReserve);
+    const vat = supply == null ? null : amount - supply - fee - reserve - Math.round((amount - supply - rawFee) * 10 / 11 - rawReserve);
+    return { amount, supply, fee, reserve, vat };
   }
   /** 반품비는 매출의 몇 %를 미리 떼어 둔다. 실제로 적은 반품비가 더 크면 그 금액을 쓴다 — 두 번 빼지 않는다 */
   function tally(moneys, spent) {
@@ -98,11 +104,11 @@
     const t = {
       count: moneys.length, unknown: moneys.length - known.length,
       revenue: sum(moneys, (m) => m.amount), knownRevenue: sum(known, (m) => m.amount),
-      supply: sum(known, (m) => m.supply), fee: sum(known, (m) => m.fee),
+      supply: sum(known, (m) => m.supply), fee: sum(known, (m) => m.fee), vat: sum(known, (m) => m.vat),
       returns: Math.max(sum(known, (m) => m.reserve), sum(spent, (e) => (e.kind === 'RETURN' ? e.amount : 0))),
       expense: sum(spent, (e) => (e.kind === 'RETURN' ? 0 : e.amount)),
     };
-    t.left = t.knownRevenue - t.supply - t.fee - t.returns - t.expense;
+    t.left = t.knownRevenue - t.supply - t.fee - t.vat - t.returns - t.expense; // 쓴 돈에 든 부가세는 증빙이 있어야 돌려받으므로 빼 주지 않는다
     t.marginPct = t.knownRevenue > 0 ? Math.round((t.left / t.knownRevenue) * 1000) / 10 : null;
     return t;
   }
@@ -127,7 +133,7 @@
     if (r.count && r.unknown === r.count) return ['UNKNOWN', '도매값을 몰라 판단하지 않습니다'];
     if (r.left < 0) return ['STOP', '팔수록 손해입니다. 값이나 지출부터 고치세요'];
     if (r.returnCount >= 2 && (r.returnCount / r.sold) * 100 > 6) return ['FIX', `${r.sold}건 중 ${r.returnCount}건이 반품입니다. 이유부터 보세요`];
-    if (r.marginPct != null && r.marginPct < KEEP_MARGIN) return ['FIX', `남는 비율이 기준 ${KEEP_MARGIN}%보다 낮습니다`];
+    if (r.marginPct != null && r.marginPct < KEEP_MARGIN) return ['FIX', `부가세까지 빼고 남는 비율이 기준 ${KEEP_MARGIN}%보다 낮습니다`];
     if (r.count >= 3) return ['KEEP', '계속 팔아도 됩니다'];
     return ['EARLY', `아직 ${r.count}건이라 더 지켜보세요`];
   }
