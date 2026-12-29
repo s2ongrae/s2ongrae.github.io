@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2026-12-29 · [#38](https://github.com/s2ongrae/s2ongrae.github.io/pull/38) 스마트스토어 관리툴의 단순변심 반품 안내 문구 수정 — 단순변심 반품 안내가 포장만 연 상품도 7일 안에 반품할 수 있다고 바르게 나옵니다.
 - 2026-12-29 · [#37](https://github.com/s2ongrae/s2ongrae.github.io/pull/37) 스마트스토어 관리툴 정산 탭의 남은 돈에 부가세 반영 — 정산 탭의 남은 돈과 상품 성적표가 부가세까지 뺀 금액으로 나옵니다.
 - 2026-12-29 · [#36](https://github.com/s2ongrae/s2ongrae.github.io/pull/36) 비서실: 넘긴 일이 부탁한 비서에게 되돌아가 사라지던 버그 수정 — 비서가 다른 비서에게 부탁한 일이 재배분 때 부탁한 비서에게 되돌아가 아무에게도 안 보이던 것을 고쳤다.
 - 2026-12-29 · [#35](https://github.com/s2ongrae/s2ongrae.github.io/pull/35) feat(shop): @daejeon_daily 상품 링크 허브(/shop/) — 쿠팡 파트너스 대가성 문구·'링크 준비 중'·단점 먼저 카드 — @daejeondaily 쿠팡 파트너스 상품 링크 허브(/shop/) 초안 — 공정위 대가성 문구 맨 위 고정, 링크 미발급 상품은 '링크 준비 중'만, 단점 먼저 카드 7장(11·12탄 + 1월 예정 5선).
