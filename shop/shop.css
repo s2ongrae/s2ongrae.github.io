@@ -1,0 +1,64 @@
+/* @daejeon_daily 상품 링크 허브 — 폰 360/390 우선, 외부 폰트·이미지 없음 */
+:root{
+  --bg:#F5F6FA;--card:#FFFFFF;--line:#E3E7EF;--text:#16202E;--sub:#5A6679;
+  --accent:#1F5FE0;--accent-ink:#FFFFFF;--off-bg:#ECEFF5;--off-ink:#55627A;
+  --warn-bg:#FFF4DD;--warn-line:#E0A53A;--warn-ink:#6B4A05;
+  --chip-bg:#EEF3FF;--chip-ink:#1F4EB4;
+  --bad:#B4372F;--bad-bg:#FCEBE9;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0F141D;--card:#18202D;--line:#2A3547;--text:#E9EEF7;--sub:#A6B2C6;
+    --accent:#7EA2FF;--accent-ink:#0F141D;--off-bg:#232D3D;--off-ink:#A6B2C6;
+    --warn-bg:#33270F;--warn-line:#B98323;--warn-ink:#F4D08A;
+    --chip-bg:#1D2B49;--chip-ink:#A9C1FF;
+    --bad:#FF9A92;--bad-bg:#3A1E1E;
+  }
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;overflow-wrap:anywhere;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.top{max-width:600px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 6px;display:grid;gap:8px;min-width:0}
+.disc{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;font-weight:700}
+h1{font-size:22px;line-height:1.3;letter-spacing:-.3px}
+.sub{color:var(--sub);font-size:14px}
+main{max-width:600px;margin:0 auto;padding:10px 16px 0;display:grid;gap:16px;min-width:0}
+.groups{display:grid;gap:22px;min-width:0}
+.group{display:grid;gap:10px;min-width:0}
+.group h2{font-size:15px;line-height:1.4;color:var(--sub);letter-spacing:.01em}
+.cards{display:grid;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12.5px;line-height:1.4;font-weight:700;background:var(--chip-bg);color:var(--chip-ink);white-space:nowrap}
+.chip.ep{background:var(--text);color:var(--card)}
+.chip.plan{background:var(--warn-bg);color:var(--warn-ink)}
+.title{font-size:19px;line-height:1.35;letter-spacing:-.2px;font-weight:800}
+.title .brand{display:block;font-size:12.5px;line-height:1.5;font-weight:700;color:var(--sub);letter-spacing:0}
+.tagline{font-size:14px;line-height:1.5;color:var(--sub)}
+.price-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.price{font-size:24px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.checked{font-size:12.5px;color:var(--sub)}
+.note{font-size:12.5px;line-height:1.5;color:var(--sub)}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.meta span{font-size:12.5px;line-height:1.4;color:var(--sub);background:var(--bg);border-radius:8px;padding:2px 8px}
+.why{font-size:13.5px;line-height:1.5;color:var(--sub);font-weight:600}
+.block{display:grid;gap:6px;border-radius:12px;padding:10px 12px;min-width:0}
+.block h4{font-size:13px;line-height:1.4;font-weight:800}
+.cons{background:var(--bad-bg)}
+.cons h4{color:var(--bad)}
+.points{background:var(--bg)}
+.points h4{color:var(--sub)}
+.block ul{list-style:none;display:grid;gap:4px}
+.block li{position:relative;padding-left:14px;font-size:14px;line-height:1.5}
+.block li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.5}
+.cta-row{display:grid;gap:6px}
+.cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 16px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-size:16px;font-weight:800;text-decoration:none;text-align:center}
+.cta:active{filter:brightness(.94)}
+.cta.is-off{background:var(--off-bg);color:var(--off-ink);cursor:default}
+.cta-note{font-size:12.5px;line-height:1.4;color:var(--sub);text-align:center}
+.foot{max-width:600px;margin:0 auto;padding:20px 16px 0;display:grid;gap:8px;min-width:0}
+.hint{font-size:12.5px;line-height:1.55;color:var(--sub)}
+.ch{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:14px;font-weight:700;text-decoration:none;width:fit-content;max-width:100%}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:12px;padding:12px;font-size:14px;line-height:1.5}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
