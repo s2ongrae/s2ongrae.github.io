@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#FFFFFF">
 <meta name="color-scheme" content="light">
-<title>단점 먼저 말하는 살림 — @daejeon_daily 상품</title>
+<title>단점 먼저 말하는 살림 — 쿠팡 제휴 · 묘한살림</title>
 <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="shop.css">
@@ -14,18 +14,33 @@
 <body>
 <header class="top">
   <h1>단점 먼저 말하는 살림</h1>
-  <p class="sub">대전 청년이 직접 써 본 살림템</p>
+  <p class="sub">대전 청년이 고른 살림템을 단점부터 말합니다</p>
 </header>
-<p class="disc" role="note">이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+<p class="disc" role="note">이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다. [광고/제휴] 표시가 붙은 카드에만 해당하며, 묘한살림 상품은 묘한살림이 직접 파는 상품입니다.</p>
 <main class="wrap">
   <noscript><p class="note">상품을 보려면 자바스크립트를 켜 주세요.</p></noscript>
   <p id="loading" class="loading" role="status">불러오는 중…</p>
   <p id="error" class="err" role="alert" hidden></p>
-  <div id="cards" class="grid" hidden></div>
+  <div id="catalog" hidden>
+    <section id="sec-affiliate" class="sect" aria-labelledby="h-affiliate" hidden>
+      <div class="sect-head">
+        <h2 id="h-affiliate">쿠팡 제휴 추천</h2>
+        <p class="sect-note"><span class="badge-line">[광고/제휴]</span> 카드는 쿠팡 파트너스 활동의 일환으로 수수료를 받습니다.</p>
+      </div>
+      <div id="cards-affiliate" class="grid"></div>
+    </section>
+    <section id="sec-myohan" class="sect" aria-labelledby="h-myohan" hidden>
+      <div class="sect-head">
+        <h2 id="h-myohan">묘한살림 직접 고른 살림</h2>
+        <p class="sect-note">묘한살림이 직접 파는 상품입니다. 지금은 오픈 준비 중이에요.</p>
+      </div>
+      <div id="cards-myohan" class="grid"></div>
+    </section>
+  </div>
   <section id="empty" class="empty" aria-label="준비 중" hidden>
     <svg class="empty-art" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 11.5h-11L5.5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
     <p class="empty-title">곧 만나볼 수 있어요</p>
-    <p class="empty-sub">직접 써 보고 단점까지 확인한 살림템만 올립니다.</p>
+    <p class="empty-sub">단점까지 확인한 살림템만 올립니다.</p>
   </section>
 </main>
 <footer class="foot">
@@ -34,7 +49,7 @@
     <a class="ch" href="https://www.youtube.com/@daejeon_daily" target="_blank" rel="noopener">유튜브</a>
   </nav>
   <p id="price-notice" class="hint">가격과 평점은 확인일 기준이며 바뀔 수 있습니다. 링크에서 오늘 가격을 확인하세요.</p>
-  <p class="hint">상품 정보 확인일: <span id="checked-on">2026-12-28</span></p>
+  <p class="hint">쿠팡 제휴 상품 가격 확인일: <span id="checked-on">2026-12-28</span> · 묘한살림 상품은 오픈 전이라 가격을 표시하지 않습니다.</p>
 </footer>
 <script src="shop.js" defer></script>
 </body>

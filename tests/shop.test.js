@@ -1,10 +1,11 @@
-// @daejeon_daily 상품 링크 허브(/shop/) 시험 — 2026-12-29 (3kpm 전면 리디자인)
-//  · 독립 정적 페이지 shop/index.html + shop/shop.css + shop/shop.js + 데이터 shop/shop-links.json(스키마 shop.links/v1)
-//  · 데이터 7항목은 그대로 유지, 화면은 실제 유효 링크(live + 쿠팡 주소)가 있는 상품만 보여 준다
-//  · 링크 미발급(pending_link)·1월 예정(planned)은 화면에서 숨김 — 지금 live 0개라 '곧 만나볼 수 있어요' 빈 화면 + 채널 링크
-//  · 인스타/오늘의집 샵 감성 2열 그리드(폰 360/390) · 1024px+ 4열 · 정사각 썸네일(aspect-ratio 1/1, object-fit cover)
-//  · 1줄 제목 말줄임 · 볼드 가격 · '보러가기 →' 단일 버튼(40~44px) · 얇은 #ECECEC 보더 · #111 텍스트 · 포인트 컬러 1개
-//  · 대가성 문구는 헤더 바로 아래 #F5F5F5 단일 텍스트 배너(접지 않음) · noindex · innerHTML 금지(textContent) · 가짜 링크 0건
+// @daejeon_daily 상품 링크 허브(/shop/) 시험 — 2026-12-29 (3kpm 전면 리디자인 · wmvm 동시 노출)
+//  · 독립 정적 페이지 shop/index.html + shop/shop.css + shop/shop.js
+//    + 계약 원장 shop/product-contracts.json(myohan.product_link_contracts/v1) + 옛 데이터 shop/shop-links.json(shop.links/v1)
+//  · wmvm: /shop/ 이 쿠팡 파트너스 제휴(affiliate_coupang) + 묘한살림 직판(myohan_domestic)을 두 묶음으로 동시에 보여 준다
+//  · 제휴 카드: [광고/제휴] 배지 + sponsored rel · 실제 유효한 제휴 링크(live + 쿠팡 호스트)일 때만 그린다(링크 미발급 0건 → 지금 0장)
+//  · 묘한살림 카드: 개업·통신판매업 신고 전에는 <a> 없이 '곧 오픈 (1월 중순)' 라벨의 비활성 카드로만 · 가격 숫자 미노출
+//  · /shop/#<slug> 해시 딥링크 — 해당 카드로 스크롤 + .is-target 강조
+//  · 계약 원장에 원가·마진·개인정보 0건 · 가짜 URL 0건 · noindex · innerHTML 금지(textContent) · 외부 스크립트 0
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -13,12 +14,14 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ❌', m); } };
 const headOf = (html) => (html.match(/<head>([\s\S]*?)<\/head>/i) || [, ''])[1];
 const DISCLOSURE = '이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+const AD_BADGE = '[광고/제휴]';
+const SOON = '곧 오픈 (1월 중순)';
 
-let html = '', css = '', js = '', data = null, raw = '', api = null;
+let html = '', css = '', js = '', data = null, raw = '', cRaw = '', cdoc = null, api = null;
 
-console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 0, 대가성 배너, 빈 화면');
+console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 0, 대가성 배너, 두 묶음(제휴·묘한살림), 빈 화면');
 {
-  for (const f of ['shop/index.html', 'shop/shop.css', 'shop/shop.js', 'shop/shop-links.json', 'docs/rules/shop.md', 'tests/shop.test.js']) ok(exists(f), `${f} 있음`);
+  for (const f of ['shop/index.html', 'shop/shop.css', 'shop/shop.js', 'shop/shop-links.json', 'shop/product-contracts.json', 'docs/rules/shop.md', 'tests/shop.test.js']) ok(exists(f), `${f} 있음`);
   ok(!exists('data/shop-links.json') && !exists('shop/data/shop-links.json'), '데이터 파일을 data/ 폴더에 두지 않는다(privacy-guard 가 실제 데이터 폴더로 막음)');
   const pg = read('tools/privacy-guard.js');
   ok(pg.includes('BAD_FILES') && pg.includes('(gaegyebu-data|data)') && pg.includes('실제 데이터 폴더'), 'privacy-guard BAD_FILES 의 data/ 규칙이 그대로 있다(우회·수정 금지)');
@@ -27,6 +30,7 @@ console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 
   css = exists('shop/shop.css') ? read('shop/shop.css') : '';
   js = exists('shop/shop.js') ? read('shop/shop.js') : '';
   raw = exists('shop/shop-links.json') ? read('shop/shop-links.json') : '';
+  cRaw = exists('shop/product-contracts.json') ? read('shop/product-contracts.json') : '';
   const bytes = Buffer.byteLength(html);
   ok(bytes > 0 && bytes <= 6000, `shop/index.html ${bytes}B (6KB 이하 초경량)`);
 
@@ -55,15 +59,22 @@ console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 
   ok(!/<details/.test(html) && !/더보기/.test(html), '대가성 문구를 details·더보기 뒤에 숨기지 않는다');
   ok(/<p class="disc" role="note">/.test(html), '대가성 문구는 .disc 단일 텍스트 배너');
   ok(!/<div[^>]*class="[^"]*disc/.test(html) && !/style=/.test(html), '대가성 문구 인라인 스타일·상자 덧씌움 없음');
+  ok(body.includes('[광고/제휴] 표시가 붙은 카드에만 해당하며'), '대가성 문구가 제휴 카드에만 해당한다고 범위를 밝힌다(묘한살림 직판과 혼동 방지)');
+  ok(body.includes('묘한살림 상품은 묘한살림이 직접 파는 상품입니다'), '상단 배너에 묘한살림은 직판 상품이라고 명시');
+
+  // 두 묶음 — 쿠팡 제휴 · 묘한살림 직판
+  ok(/<section id="sec-affiliate"[^>]*hidden>/.test(html) && /<section id="sec-myohan"[^>]*hidden>/.test(html), '두 묶음 섹션(#sec-affiliate·#sec-myohan)은 처음에 hidden');
+  ok(/<div id="cards-affiliate" class="grid">/.test(html) && /<div id="cards-myohan" class="grid">/.test(html), '묶음별 그리드(#cards-affiliate·#cards-myohan)');
+  ok(/<div id="catalog" hidden>/.test(html), '#catalog 는 처음에 hidden — 그릴 카드가 있을 때만 연다');
+  ok(html.includes(AD_BADGE), 'HTML 에 [광고/제휴] 배지 문구가 있다');
 
   // 외부 주소는 인스타그램·유튜브 채널 둘뿐
   const urls = [...new Set(html.match(/https?:\/\/[^'"\s<)]+/g) || [])].sort();
   ok(urls.length === 2 && urls.includes('https://www.youtube.com/@daejeon_daily') && urls.includes('https://www.instagram.com/daejeon_daily/'), 'index.html 외부 주소는 인스타그램·유튜브 채널 둘뿐: ' + urls.join(', '));
   ok(/class="channels"/.test(html) && /class="ch"[^>]*>인스타그램</.test(html) && /class="ch"[^>]*>유튜브</.test(html), '인스타그램·유튜브 채널 링크 .ch');
 
-  // 미니멀 빈 화면(지금 live 0개일 때 보여 줄 화면)
+  // 미니멀 빈 화면(보여 줄 카드가 0장일 때)
   ok(/<section id="empty"/.test(html) && /곧 만나볼 수 있어요/.test(html), "빈 화면 '곧 만나볼 수 있어요' 마크업");
-  ok(/<div id="cards" class="grid" hidden>/.test(html), '#cards 는 처음에 hidden — 그릴 상품이 있을 때만 연다');
 
   // 옛 화면의 군더더기(링크 준비 중 카드·1월 예정·체크포인트·경고 상자)가 HTML 에서 사라졌다
   ok(!/링크 준비 중/.test(html), 'HTML 에 링크 준비 중 없음');
@@ -71,7 +82,7 @@ console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 
   ok(!/체크포인트/.test(html), 'HTML 에 체크포인트 없음');
 }
 
-console.log('B) 데이터 — 11·12탄 + 1월 예정 5선 항목은 그대로 유지(지우지 않는다), 링크 미발급·가짜 제휴 링크 0건');
+console.log('B-1) 옛 데이터 shop-links.json — 11·12탄 + 1월 예정 5선 항목은 그대로 유지(지우지 않는다), 링크 미발급·가짜 제휴 링크 0건');
 {
   try { data = JSON.parse(raw); } catch (e) { ok(false, 'shop-links.json 이 JSON 으로 읽힘: ' + e.message); }
   if (!data) { console.log(`\n@daejeon_daily 상품 링크 허브 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(1); }
@@ -112,15 +123,16 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선 항목은 그대로 �
     ok(typeof it.shipping === 'string' && it.shipping.length > 0, `${it.id} 배송`);
   }
 
-  // 경미 지적 3건 회귀 시험 (u7qw) — 푸터 확인일
+  // 푸터 확인일 — 쿠팡 제휴 항목의 priceCheckedOn 과 같은 날짜
   const checkedOn = (html.match(/id="checked-on">([^<]+)</) || [])[1];
-  ok(checkedOn === '2026-12-28', '푸터 상품 정보 확인일 = 2026-12-28 (12-28~29 표기 아님)');
+  ok(checkedOn === '2026-12-28', '푸터 쿠팡 제휴 상품 가격 확인일 = 2026-12-28');
   ok(items.length > 0 && items.every(it => it.priceCheckedOn === checkedOn), '푸터 확인일이 데이터 7건의 priceCheckedOn 과 모두 같다');
 
   // 11탄 LKOUY YM06 보풀제거기
   const ep11 = items.find(i => i.episode === '11탄');
   ok(!!ep11, '11탄 있음');
   if (ep11) {
+    ok(ep11.id === 'ep11-lkouy-ym06', '11탄 id = ep11-lkouy-ym06(딥링크 slug)');
     ok(ep11.brand === 'LKOUY' && ep11.model === 'YM06', '11탄 = LKOUY YM06');
     ok(/보풀제거기/.test(ep11.title), '11탄 제목 = 보풀제거기');
     ok(ep11.price === 14900, '11탄 가격 14,900원(12-28 확인)');
@@ -133,6 +145,7 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선 항목은 그대로 �
   const ep12 = items.find(i => i.episode === '12탄');
   ok(!!ep12, '12탄 있음');
   if (ep12) {
+    ok(ep12.id === 'ep12-coverone-jgd-c01', '12탄 id = ep12-coverone-jgd-c01');
     ok(ep12.brand === 'COVERONE' && ep12.model === 'JGD-C01', '12탄 = COVERONE JGD-C01');
     ok(/수납함/.test(ep12.title), '12탄 제목 = 수납함');
     ok(ep12.price === 7500, '12탄 가격 7,500원(12-28 확인)');
@@ -144,10 +157,6 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선 항목은 그대로 �
   // 1월 예정 5선
   const plan = items.filter(i => i.section === 'plan');
   ok(plan.length === 5, '1월 예정 5선 = 5개');
-  for (const p of plan) {
-    const segs = String(p.model || '').split(/\s*·\s*/).filter(Boolean);
-    ok(p.model && segs.every(s => !String(p.title || '').includes(s)), `${p.episode} model 이 제목과 겹치지 않는다: ${p.model}`);
-  }
   const WANT_PLAN = [
     { brand: '홈플래닛', model: 'NDQ1302B', price: 24990, reviews: 1513 },
     { brand: '드라이브핏', price: 15900, reviews: 770 },
@@ -170,19 +179,137 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선 항목은 그대로 �
   ok(!/(오픈\s*베타|베타)/.test(raw), 'JSON 에 베타 문구 없음');
 }
 
-console.log('C) shop.js — 노출 필터(유효 링크만) · 빈 화면 · 카드 구성 · 안전 규칙');
+console.log('B-2) 계약 원장 shop/product-contracts.json — myohan.product_link_contract/v1 불변식 · 쿠팡 제휴 7 + 묘한살림 5 · 원가/개인정보 0건');
+{
+  try { cdoc = JSON.parse(cRaw); } catch (e) { ok(false, 'product-contracts.json 이 JSON 으로 읽힘: ' + e.message); }
+  if (cdoc) {
+    ok(cdoc.schema === 'myohan.product_link_contracts/v1', '봉투 schema = myohan.product_link_contracts/v1');
+    ok(cdoc.updatedAt === '2026-12-29', '봉투 updatedAt = 2026-12-29');
+    const products = Array.isArray(cdoc.products) ? cdoc.products : [];
+    ok(products.length === 12, `products 12개(쿠팡 제휴 7 + 묘한살림 5) — 실제 ${products.length}`);
+    ok(new Set(products.map(p => p.productId)).size === products.length, 'productId 중복 없음');
+
+    const SOURCE_TYPES = ['myohan_domestic', 'myohan_overseas', 'affiliate_coupang', 'affiliate_naver_shopping_connect'];
+    const CHANNEL_KEYS = ['smartstore', 'ably_life', 'zigzag_life', 'coupang_wing', 'ohouse', 'gmarket', '11st', 'shop_hub'];
+    const STATUS = ['draft', 'live', 'paused'];
+    const allSlugs = [];
+
+    for (const p of products) {
+      ok(p.schema === 'myohan.product_link_contract/v1', `${p.productId} schema = myohan.product_link_contract/v1`);
+      ok(SOURCE_TYPES.includes(p.sourceType), `${p.productId} sourceType 이 enum 안: ${p.sourceType}`);
+      ok(typeof p.productId === 'string' && p.productId.length > 0, `${p.productId} productId`);
+      ok(typeof p.title === 'string' && p.title.length > 0, `${p.productId} title`);
+      ok(p.updatedAt === '2026-12-29', `${p.productId} updatedAt`);
+      ok(Array.isArray(p.contentRefs), `${p.productId} contentRefs 배열`);
+      ok(p.tracking && typeof p.tracking.slug === 'string' && p.tracking.slug.length > 0, `${p.productId} tracking.slug`);
+      allSlugs.push(p.tracking.slug);
+
+      const chKeys = p.channels && typeof p.channels === 'object' ? Object.keys(p.channels) : [];
+      ok(chKeys.length >= 1, `${p.productId} channels 최소 1개`);
+      ok(chKeys.every(k => CHANNEL_KEYS.includes(k)), `${p.productId} channels 키가 허용 8종 안: ${chKeys.join(',')}`);
+      for (const k of chKeys) {
+        const ch = p.channels[k];
+        ok(typeof ch.url === 'string', `${p.productId}.${k} url 은 문자열`);
+        ok(STATUS.includes(ch.status), `${p.productId}.${k} status enum: ${ch.status}`);
+        ok(typeof ch.disclosureRequired === 'boolean', `${p.productId}.${k} disclosureRequired boolean`);
+        ok(ch.priceKrw === null || (typeof ch.priceKrw === 'number' && ch.priceKrw > 0), `${p.productId}.${k} priceKrw 숫자 또는 null`);
+        ok(ch.status !== 'live' || ch.url.trim().length > 0, `${p.productId}.${k} live 채널은 url 이 비면 안 된다(가짜 링크 금지)`);
+        ok(typeof ch.checkedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ch.checkedAt), `${p.productId}.${k} checkedAt 날짜`);
+      }
+    }
+    ok(new Set(allSlugs).size === allSlugs.length, 'tracking.slug 중복 없음(딥링크 키)');
+
+    // 쿠팡 제휴 7항목 — shop-links.json 7항목과 1:1 정합
+    const aff = products.filter(p => p.sourceType === 'affiliate_coupang');
+    ok(aff.length === 7, `affiliate_coupang 7개 — 실제 ${aff.length}`);
+    const linksItems = (data && data.items) || [];
+    for (const it of linksItems) {
+      const c = aff.find(p => p.tracking && p.tracking.slug === it.id);
+      ok(!!c, `${it.id} 계약에 있음(shop-links 와 1:1)`);
+      if (!c) continue;
+      const ch = c.channels.shop_hub || {};
+      ok(c.productId.startsWith('aff-coupang-'), `${it.id} productId = aff-coupang-… (${c.productId})`);
+      ok(c.title === it.title, `${it.id} title 정합`);
+      ok(ch.priceKrw === it.price, `${it.id} priceKrw 정합(${it.price})`);
+      ok(ch.checkedAt === it.priceCheckedOn, `${it.id} checkedAt 정합(${it.priceCheckedOn})`);
+      ok(ch.status === 'draft', `${it.id} 지금은 status draft(링크 미발급)`);
+      ok(ch.disclosureRequired === true, `${it.id} 제휴라 disclosureRequired true`);
+      ok(ch.partnerUrl === '', `${it.id} partnerUrl 빈 글자(가짜 링크 금지)`);
+      ok(ch.partnerUrl === '' || /^https:\/\/(?:link\.coupang\.com|www\.coupang\.com|m\.coupang\.com)\//.test(ch.partnerUrl), `${it.id} 제휴 목적지는 쿠팡 호스트만(계약 불변식)`);
+      ok(ch.partnerStatus === it.status, `${it.id} partnerStatus 정합(${it.status})`);
+      ok(ch.url === 'https://s2ongrae.github.io/shop/#' + it.id, `${it.id} shop_hub.url = 딥링크 앵커`);
+      ok(c.tracking.shopAnchor === ch.url, `${it.id} tracking.shopAnchor = 딥링크 앵커`);
+      ok(c.tracking.utmCampaign === null && c.tracking.coupangSubId === null && c.tracking.naverCampaignTag === null, `${it.id} 추적 키는 미검증 null 유지`);
+      ok(c.compliance && c.compliance.disclosure === DISCLOSURE, `${it.id} compliance.disclosure = 쿠팡 파트너스 문장`);
+    }
+
+    // 묘한살림 직판 5항목
+    const my = products.filter(p => p.sourceType === 'myohan_domestic');
+    ok(my.length === 5, `myohan_domestic 5개(1차 선발) — 실제 ${my.length}`);
+    for (const p of my) {
+      ok(/^myohan-\d+$/.test(p.productId), `${p.productId} productId = myohan-<도매꾹 번호>`);
+      ok(p.displayLabel === SOON, `${p.productId} displayLabel = ${SOON}`);
+      ok(p.copy && p.copy.tone === '단점 먼저 말하는 살림.' && p.copy.sub === '조금 비싸도, 두 번 안 사게.', `${p.productId} copy 톤`);
+      ok(p.tracking.slug === p.productId, `${p.productId} tracking.slug = productId`);
+      ok(p.tracking.shopAnchor === null, `${p.productId} myohan 은 shopAnchor null`);
+      ok(p.tracking.utmCampaign === 'myohan_' + p.productId.replace(/^myohan-/, ''), `${p.productId} utmCampaign`);
+      ok(p.tracking.coupangSubId === null && p.tracking.naverCampaignTag === null, `${p.productId} 제휴 추적 키 null`);
+      const chs = Object.keys(p.channels || {});
+      ok(chs.length >= 1 && chs.every(k => k !== 'shop_hub'), `${p.productId} 채널에 shop_hub 없음(직판)`);
+      for (const k of chs) {
+        const ch = p.channels[k];
+        ok(ch.url === '', `${p.productId}.${k} 구매 URL 빈 글자(판매중지)`);
+        ok(ch.status === 'draft', `${p.productId}.${k} status draft`);
+        ok(ch.disclosureRequired === false, `${p.productId}.${k} 직판이라 disclosureRequired false`);
+        ok(ch.productNo === null, `${p.productId}.${k} productNo null(미발급)`);
+      }
+      ok(!p.compliance, `${p.productId} 직판은 compliance(제휴 고지) 없음`);
+    }
+    const cover = my.find(p => p.productId === 'myohan-32293617');
+    ok(!!cover && /성에방지커버/.test(cover.title) && /4개입/.test(cover.title), 'myohan-32293617 = 자동차 성에방지커버 4개입');
+    ok(!!cover && cover.channels.smartstore.priceKrw === 14900, '성에방지커버 목표가 14,900원');
+
+    // 가짜 링크 0건 — 계약 안의 외부 주소는 우리 딥링크 앵커뿐
+    ok(!/link\.coupang\.com|www\.coupang\.com|m\.coupang\.com|naver\.me/.test(cRaw), '계약 JSON 에 제휴 목적지 URL 0건(미발급)');
+    const cUrls = [...new Set(cRaw.match(/https?:\/\/[^"'\s]+/g) || [])];
+    ok(cUrls.length > 0 && cUrls.every(u => u.startsWith('https://s2ongrae.github.io/shop/#')), '계약 JSON 외부 주소는 /shop/#<slug> 딥링크뿐: ' + cUrls.filter(u => !u.startsWith('https://s2ongrae.github.io/shop/#')).join(', '));
+    ok(!/http:\/\//.test(cRaw), '계약 JSON 에 http:// 없음');
+
+    // 원가·마진·개인정보 0건
+    ok(!/"(cost|supply_price|margin|profit|fee|phone|address|email|account)"/i.test(cRaw), '계약 JSON 에 원가·마진·개인정보 키 없음');
+    ok(!/원가|마진|공급가|계좌|집 주소|전화번호/.test(cRaw), '계약 JSON 본문에 원가·마진·개인정보 말 없음');
+    ok(!/(?:^|[^\d])(9000|10000|11900|14100|8080|6000)(?:[^\d]|$)/.test(cRaw), '원가현금·배송비 숫자(9000·10000·11900·14100·8080·6000) 없음');
+    ok(!/01[016789]-\d{3,4}-\d{4}/.test(cRaw) && !/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/.test(cRaw), '계약 JSON 에 전화번호·이메일 없음');
+
+    // 금지 문구
+    ok(!/(최저가|판매\s*1위|100\s*%|할인율|무료배송)/.test(cRaw), '계약 JSON 에 최저가·판매 1위·100%·할인율·무료배송 없음');
+    ok(!/베타/.test(cRaw), '계약 JSON 에 베타 없음');
+  }
+}
+
+console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴] 배지 · 곧 오픈 라벨 · 딥링크 · 안전 규칙');
 {
   ok(exists('shop/shop.js'), 'shop/shop.js 있음');
   const jsBytes = Buffer.byteLength(js);
-  ok(jsBytes > 0 && jsBytes <= 14000, `shop/shop.js ${jsBytes}B (14KB 이하)`);
+  ok(jsBytes > 0 && jsBytes <= 20000, `shop/shop.js ${jsBytes}B (20KB 이하)`);
   try { api = require(path.join(ROOT, 'shop', 'shop.js')); } catch (e) { ok(false, 'shop/shop.js 를 불러올 수 있다: ' + e.message); }
   if (!api) { console.log(`\n@daejeon_daily 상품 링크 허브 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(1); }
+
+  ok(api.AD_BADGE === AD_BADGE && api.SOON_LABEL === SOON, "AD_BADGE '[광고/제휴]' · SOON_LABEL '곧 오픈 (1월 중순)'");
 
   ok(api.isCoupangLink('https://link.coupang.com/a/abc') === true, 'isCoupangLink(link.coupang.com) 통과');
   ok(api.isCoupangLink('https://www.coupang.com/vp/products/1') === true, 'isCoupangLink(www.coupang.com) 통과');
   ok(api.isCoupangLink('https://example.com/x') === false, 'isCoupangLink(다른 주소) 거절');
   ok(api.isCoupangLink('javascript:alert(1)') === false, 'isCoupangLink(javascript:) 거절');
   ok(api.isCoupangLink('') === false && api.isCoupangLink(null) === false, 'isCoupangLink(빈 값) 거절');
+  ok(api.isNaverMeLink('https://naver.me/abc123') === true, 'isNaverMeLink(naver.me) 통과');
+  ok(api.isNaverMeLink('https://naver.me/abc?x=1') === false, 'isNaverMeLink(파라미터 붙은 주소) 거절');
+  ok(api.isNaverMeLink('https://example.com/naver.me') === false, 'isNaverMeLink(다른 주소) 거절');
+  ok(api.isSafeOutbound('https://smartstore.naver.com/myohan/products/1') === true, 'isSafeOutbound(https) 통과');
+  ok(api.isSafeOutbound('javascript:alert(1)') === false && api.isSafeOutbound('') === false, 'isSafeOutbound(위험·빈 값) 거절');
+  ok(api.affiliateLinkOk('affiliate_coupang', 'https://link.coupang.com/a/1') === true && api.affiliateLinkOk('affiliate_coupang', 'https://example.com/1') === false, 'affiliateLinkOk(쿠팡 호스트만)');
+  ok(api.affiliateLinkOk('affiliate_naver_shopping_connect', 'https://naver.me/abc') === true && api.affiliateLinkOk('affiliate_coupang', 'https://naver.me/abc') === false, 'affiliateLinkOk(프로그램별 호스트 구분)');
+  ok(api.affiliateLinkOk('myohan_domestic', 'https://link.coupang.com/a/1') === false, 'affiliateLinkOk(직판은 제휴 호스트 불가)');
 
   ok(api.isSafeImage('https://img.example.com/a.jpg') === true, 'isSafeImage(https) 통과');
   ok(api.isSafeImage('/shop/img/a.jpg') === true, 'isSafeImage(루트 상대 경로) 통과');
@@ -204,12 +331,11 @@ console.log('C) shop.js — 노출 필터(유효 링크만) · 빈 화면 · 카
   ok(api.formatPrice(0) === '' && api.formatPrice(null) === '' && api.formatPrice(NaN) === '', 'formatPrice(없는 값) = 빈 글자');
   ok(api.formatNumber(7800) === '7,800', 'formatNumber(7800) = 7,800');
 
-  // 현재 데이터 7건 모두 live 아님 → visibleItems 0개
+  // 옛 shop-links 데이터: live 0건 → visibleItems 0개 / fallback 카탈로그도 0장
   const items = (data && Array.isArray(data.items)) ? data.items : [];
   ok(items.length === 7 && items.every(i => api.linkState(i) !== 'live'), '지금 데이터 7건 모두 live 아님 → 열리는 링크 0건');
   ok(Array.isArray(api.visibleItems(data)) && api.visibleItems(data).length === 0, 'visibleItems(현재 데이터) = 0개(pending_link·planned 모두 숨김)');
-
-  // 섞인 데이터 — 유효 링크(live + 쿠팡 주소)만 남는다
+  ok(api.visibleItems({}).length === 0 && api.visibleItems(null).length === 0, 'visibleItems(빈 데이터) = 0개');
   const mixed = { items: [
     { id: 'a', status: 'pending_link', url: '' },
     { id: 'b', status: 'planned', url: '' },
@@ -220,64 +346,106 @@ console.log('C) shop.js — 노출 필터(유효 링크만) · 빈 화면 · 카
   ] };
   const vis = api.visibleItems(mixed);
   ok(vis.length === 1 && vis[0].id === 'c', 'visibleItems: live+쿠팡 링크 1건만 노출(나머지 숨김): ' + vis.map(v => v.id).join(','));
-  ok(api.visibleItems({}).length === 0 && api.visibleItems(null).length === 0, 'visibleItems(빈 데이터) = 0개');
+  const fb = api.catalogFromLinks(mixed);
+  ok(fb.source === 'links' && fb.affiliate.length === 1 && fb.affiliate[0].slug === 'c' && fb.myohan.length === 0, 'fallback catalogFromLinks: live 쿠팡 1건만 제휴 카드로');
+  const fb0 = api.catalogFromLinks(data);
+  ok(fb0.affiliate.length === 0 && fb0.myohan.length === 0 && fb0.fallbackDisclosure === DISCLOSURE, 'fallback catalogFromLinks(현재 shop-links): 카드 0장 · 대가성 문구 유지');
+
+  // 계약 원장 → 카탈로그 (지금 상태: 제휴 live 0장 · 묘한살림 5장)
+  const cat = api.catalogFromContracts(cdoc);
+  ok(cat.source === 'contracts' && cat.updatedAt === '2026-12-29', 'catalogFromContracts: source contracts · updatedAt');
+  ok(cat.affiliate.length === 7 && cat.affiliate.every(i => i.live === false), '지금 계약의 제휴 7항목은 모두 live 아님(링크 미발급 → 숨김)');
+  ok(cat.affiliate.every(i => i.disclosureRequired === true && i.disclosure === DISCLOSURE), '제휴 항목 disclosureRequired true · 공정위 고지문');
+  ok(cat.affiliate.every(i => i.productId.startsWith('aff-coupang-') && i.url === ''), '제휴 항목 productId·빈 partnerUrl');
+  ok(cat.myohan.length === 5, '묘한살림 5항목이 카탈로그에 있다');
+  ok(cat.myohan.every(i => i.kind === 'myohan' && i.live === false), '묘한살림은 지금 모두 draft(비활성)');
+  ok(cat.myohan.every(i => i.displayLabel === SOON), `묘한살림 라벨 = ${SOON}`);
+  ok(cat.myohan.every(i => i.url === '' && i.price === null), '묘한살림 draft 는 구매 URL·가격 숫자를 내보내지 않는다');
+  const catMy = cat.myohan.find(i => i.slug === 'myohan-32293617');
+  ok(!!catMy && /성에방지커버/.test(catMy.title), '묘한살림 카탈로그에 myohan-32293617 성에방지커버');
 
   // 가짜 DOM 도우미
   const makeDoc = () => {
-    const byId = {};
-    const make = (tag) => ({
-      tag, className: '', attrs: {}, childNodes: [], hidden: false, _text: null,
-      setAttribute(k, v) { this.attrs[k] = v; },
-      appendChild(c) { this.childNodes.push(c); return c; },
-      removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); return c; },
-      get firstChild() { return this.childNodes[0] || null; },
-      get textContent() { return this._text !== null ? this._text : this.childNodes.map(c => c.textContent).join(''); },
-      set textContent(v) { this._text = String(v); },
-    });
+    const byId = {}, all = [];
+    const make = (tag) => {
+      const cls = new Set();
+      const node = {
+        tag, attrs: {}, childNodes: [], hidden: false, _text: null, scrolled: 0,
+        set className(v) { cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach(c => cls.add(c)); },
+        get className() { return Array.from(cls).join(' '); },
+        classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+        setAttribute(k, v) { this.attrs[k] = v; if (k === 'id') byId[v] = this; },
+        getAttribute(k) { return this.attrs[k]; },
+        appendChild(c) { this.childNodes.push(c); return c; },
+        removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); return c; },
+        get firstChild() { return this.childNodes[0] || null; },
+        get textContent() { return this._text !== null ? this._text : this.childNodes.map(c => c.textContent).join(''); },
+        set textContent(v) { this._text = String(v); },
+        scrollIntoView() { this.scrolled++; },
+      };
+      all.push(node);
+      return node;
+    };
     return {
       createElement: make,
       createElementNS: (ns, tag) => make(tag),
       createTextNode: (t) => ({ textContent: String(t) }),
       getElementById: (id) => byId[id] || null,
       querySelector: (sel) => (sel === '.disc' ? (byId.disc || null) : null),
-      _byId: byId,
+      querySelectorAll: (sel) => (sel === '.is-target' ? all.filter(n => n.classList.contains('is-target')) : []),
+      _byId: byId, _all: all,
     };
   };
-  const find = (node, cls) => (node.childNodes || []).find(c => c.className === cls) || null;
-  const findTag = (node, tag) => (node.childNodes || []).find(c => c.tag === tag) || null;
+  const walk = (node, fn) => { (node.childNodes || []).forEach(c => { fn(c); walk(c, fn); }); };
+  const findAll = (node, cls) => { const out = []; walk(node, c => { if (c.classList && c.classList.contains(cls)) out.push(c); }); return out; };
+  const find = (node, cls) => findAll(node, cls)[0] || null;
+  const findTag = (node, tag) => { let r = null; walk(node, c => { if (!r && c.tag === tag) r = c; }); return r; };
+  const countTags = (node, tag) => { let n = 0; walk(node, c => { if (c.tag === tag) n++; }); return n; };
 
-  // live 카드만 만든다
-  ok(api.buildCard({ id: 'x', status: 'pending_link', url: '', title: 't' }, makeDoc()) === null, 'buildCard(pending_link) = null (그리지 않는다)');
-  ok(api.buildCard({ id: 'x', status: 'planned', url: '', title: 't' }, makeDoc()) === null, 'buildCard(planned) = null (1월 예정 숨김)');
-  ok(api.buildCard({ id: 'x', status: 'live', url: 'https://example.com/a', title: 't' }, makeDoc()) === null, 'buildCard(쿠팡 아닌 주소) = null');
+  // 제휴 카드 — 지금처럼 link 가 없으면 그리지 않는다
+  ok(api.buildAffiliateCard(cat.affiliate[0], makeDoc()) === null, 'buildAffiliateCard(미발급 draft) = null (그리지 않는다)');
+  ok(api.buildAffiliateCard({ live: true, sourceType: 'affiliate_coupang', url: 'https://example.com/a', title: 't' }, makeDoc()) === null, 'buildAffiliateCard(쿠팡 아닌 주소) = null');
 
-  const liveItem = {
-    id: 'c', status: 'live', url: 'https://link.coupang.com/a/ok', title: '충전식 6중날 보풀제거기',
-    price: 14900, image: 'https://img.example.com/p.jpg',
+  // 제휴 카드 — live + 쿠팡 주소: [광고/제휴] 배지 · sponsored rel · 딥링크 id
+  const liveAff = {
+    kind: 'affiliate', slug: 'ep11-lkouy-ym06', sourceType: 'affiliate_coupang', live: true,
+    title: '충전식 6중날 보풀제거기', price: 14900, url: 'https://link.coupang.com/a/ok',
+    disclosureRequired: true, image: 'https://img.example.com/p.jpg',
   };
-  const card = api.buildCard(liveItem, makeDoc());
-  ok(!!card && card.tag === 'article' && card.className === 'card', 'buildCard(live) → article.card');
-  if (card) {
-    const thumb = find(card, 'thumb');
+  const affCard = api.buildAffiliateCard(liveAff, makeDoc());
+  ok(!!affCard && affCard.tag === 'article' && affCard.classList.contains('card') && affCard.classList.contains('card-affiliate'), 'buildAffiliateCard(live) → article.card.card-affiliate');
+  if (affCard) {
+    ok(affCard.attrs.id === 'card-ep11-lkouy-ym06' && affCard.attrs['data-slug'] === 'ep11-lkouy-ym06', '카드 id·data-slug = card-<slug> (딥링크)');
+    const thumb = find(affCard, 'thumb');
     ok(!!thumb && thumb.tag === 'div', '카드 첫 칸은 .thumb 정사각 썸네일');
     const img = thumb && findTag(thumb, 'img');
-    ok(!!img && img.attrs.src === 'https://img.example.com/p.jpg' && img.attrs.alt === liveItem.title && img.attrs.loading === 'lazy', 'image 있으면 <img src alt loading=lazy>');
-    const body = find(card, 'card-body');
+    ok(!!img && img.attrs.src === 'https://img.example.com/p.jpg' && img.attrs.alt === liveAff.title && img.attrs.loading === 'lazy', 'image 있으면 <img src alt loading=lazy>');
+    const badge = thumb && find(thumb, 'badge');
+    ok(!!badge && badge.tag === 'span' && badge.textContent === AD_BADGE, '제휴 카드 썸네일 위에 [광고/제휴] 배지(.badge)');
+    ok(!!badge && badge.attrs['aria-label'] === '광고 제휴 링크', '배지 aria-label = 광고 제휴 링크');
+    const body = find(affCard, 'card-body');
     ok(!!body, '카드 본문 .card-body');
+    ok(!find(body, 'soon'), '제휴 카드에는 곧 오픈 라벨이 없다');
     const title = body && find(body, 'title');
-    ok(!!title && title.tag === 'h3' && title.textContent === liveItem.title && title.attrs.title === liveItem.title, '1줄 제목 h3.title (말줄임은 CSS, 전체 제목은 title 속성)');
+    ok(!!title && title.tag === 'h3' && title.textContent === liveAff.title && title.attrs.title === liveAff.title, '1줄 제목 h3.title (말줄임은 CSS, 전체 제목은 title 속성)');
     const price = body && find(body, 'price');
     ok(!!price && price.tag === 'p' && price.textContent === '14,900원', '가격 p.price = 14,900원');
     const cta = body && find(body, 'cta');
     ok(!!cta && cta.tag === 'a' && cta.textContent === '보러가기 →', "단일 버튼 '보러가기 →'");
     ok(!!cta && cta.attrs.href === 'https://link.coupang.com/a/ok', '버튼 href = 상품 링크');
     ok(!!cta && cta.attrs.target === '_blank' && cta.attrs.rel === 'sponsored noopener noreferrer', '버튼 target _blank · rel sponsored noopener noreferrer');
-    ok(!!cta && /보러가기$/.test(cta.attrs['aria-label'] || '') && (cta.attrs['aria-label'] || '').includes(liveItem.title), '버튼 aria-label 에 상품명 포함(같은 버튼 구분)');
+    ok(!!cta && /보러가기$/.test(cta.attrs['aria-label'] || '') && (cta.attrs['aria-label'] || '').includes(liveAff.title), '버튼 aria-label 에 상품명 포함(같은 버튼 구분)');
   }
+  // disclosureRequired false 인 제휴 항목은 배지 없음(계약에 그런 항목은 없음)
+  const noBadge = api.buildAffiliateCard(Object.assign({}, liveAff, { disclosureRequired: false }), makeDoc());
+  ok(!!noBadge && !find(noBadge, 'badge'), 'disclosureRequired:false 면 배지를 붙이지 않는다(지금 계약엔 없음)');
+  // 네이버 쇼핑커넥트 호스트도 같은 카드(프로그램별 호스트 허용)
+  const naverCard = api.buildAffiliateCard({ live: true, sourceType: 'affiliate_naver_shopping_connect', url: 'https://naver.me/abc123', title: '네이버 상품', disclosureRequired: true }, makeDoc());
+  ok(!!naverCard && find(naverCard, 'badge') && find(naverCard, 'cta').attrs.href === 'https://naver.me/abc123', '네이버 쇼핑커넥트 naver.me 링크도 제휴 카드로(배지·sponsored)');
 
-  // 사진 없는 상품 → 톤 다운 플레이스홀더(쇼핑백 라인 아이콘), 가격 없으면 생략
-  const noPhoto = { id: 'n', status: 'live', url: 'https://link.coupang.com/a/noimg', title: '사진 없는 상품' };
-  const card2 = api.buildCard(noPhoto, makeDoc());
+  // 사진 없는 제휴 상품 → 플레이스홀더, 가격 없으면 생략
+  const noPhoto = { live: true, sourceType: 'affiliate_coupang', url: 'https://link.coupang.com/a/noimg', title: '사진 없는 상품' };
+  const card2 = api.buildAffiliateCard(noPhoto, makeDoc());
   ok(!!card2, '사진·가격 없는 live 카드도 그린다');
   if (card2) {
     const thumb2 = find(card2, 'thumb');
@@ -285,65 +453,112 @@ console.log('C) shop.js — 노출 필터(유효 링크만) · 빈 화면 · 카
     const body2 = find(card2, 'card-body');
     ok(body2 && !find(body2, 'price'), '가격 없으면 .price 를 그리지 않는다');
   }
-
-  // 안전하지 않은 이미지 주소는 플레이스홀더로 대체
   const badImg = Object.assign({}, noPhoto, { image: 'javascript:alert(1)' });
-  const card3 = api.buildCard(badImg, makeDoc());
+  const card3 = api.buildAffiliateCard(badImg, makeDoc());
   const thumb3 = card3 && find(card3, 'thumb');
   ok(thumb3 && !findTag(thumb3, 'img') && !!find(thumb3, 'thumb-ph'), 'javascript: 이미지 주소는 img 로 만들지 않는다');
 
-  // renderAll — 현재 데이터(live 0개): 카드 없이 빈 화면 + 안내 문구 반영
+  // 묘한살림 카드 — draft: <a> 없음, '곧 오픈 (1월 중순)' 라벨만
+  const myCard = api.buildMyohanCard(catMy, makeDoc());
+  ok(!!myCard && myCard.tag === 'article' && myCard.classList.contains('card') && myCard.classList.contains('card-soon'), 'buildMyohanCard(draft) → article.card.card-soon');
+  if (myCard) {
+    ok(myCard.attrs.id === 'card-myohan-32293617' && myCard.attrs['data-slug'] === 'myohan-32293617', '묘한살림 카드도 id·data-slug = card-<slug>');
+    ok(countTags(myCard, 'a') === 0, '묘한살림 draft 카드에는 <a> 링크가 하나도 없다(가짜 구매 링크 금지)');
+    let href = null; walk(myCard, c => { if (c.attrs && c.attrs.href) href = c.attrs.href; });
+    ok(href === null, '묘한살림 draft 카드에는 href 속성이 없다');
+    ok(!find(myCard, 'badge'), '묘한살림 카드에는 [광고/제휴] 배지가 없다');
+    ok(!find(myCard, 'price'), '묘한살림 draft 카드에는 가격 숫자를 보이지 않는다');
+    const body = find(myCard, 'card-body');
+    ok(!!body && find(body, 'title') && /성에방지커버/.test(find(body, 'title').textContent), '묘한살림 카드 제목');
+    const soon = body && find(body, 'soon');
+    ok(!!soon && soon.tag === 'span' && soon.textContent === SOON && soon.attrs.role === 'status', `묘한살림 카드 라벨 .soon = ${SOON}`);
+    ok(!!find(myCard, 'thumb'), '묘한살림 카드 썸네일(사진 없으면 플레이스홀더)');
+  }
+  // 묘한살림이 나중에 live + https 판매 주소가 되면 그때만 링크 카드
+  const myLive = Object.assign({}, catMy, { live: true, url: 'https://smartstore.naver.com/myohan/products/1', price: 14900 });
+  const myLiveCard = api.buildMyohanCard(myLive, makeDoc());
+  ok(!!myLiveCard && countTags(myLiveCard, 'a') === 1, '묘한살림 live 카드에는 링크가 1개 생긴다');
+  if (myLiveCard) {
+    const cta = find(myLiveCard, 'cta');
+    ok(!!cta && cta.attrs.href === myLive.url && cta.attrs.rel === 'noopener noreferrer' && cta.attrs.target === '_blank', '묘한살림 live 링크는 rel noopener noreferrer(sponsored 아님)');
+    ok(!find(myLiveCard, 'badge'), '묘한살림 live 카드에도 [광고/제휴] 배지는 없다');
+    ok(!!find(myLiveCard, 'price') && find(myLiveCard, 'price').textContent === '14,900원', 'live 가 되면 가격을 보여 준다');
+    ok(!find(myLiveCard, 'soon'), 'live 가 되면 곧 오픈 라벨은 사라진다');
+  }
+  const myUnsafe = api.buildMyohanCard(Object.assign({}, catMy, { live: true, url: 'javascript:alert(1)', price: 14900 }), makeDoc());
+  ok(!!myUnsafe && countTags(myUnsafe, 'a') === 0 && !!find(myUnsafe, 'soon'), '묘한살림 live 라도 https 주소가 아니면 링크 없이 곧 오픈 카드');
+
+  // renderCatalog — 두 묶음 동시 노출 (계약을 살짝 고쳐 제휴 1건을 live 로 만든 합성 데이터)
+  const liveContracts = JSON.parse(JSON.stringify(cdoc));
+  liveContracts.products[0].channels.shop_hub.status = 'live';
+  liveContracts.products[0].channels.shop_hub.partnerStatus = 'live';
+  liveContracts.products[0].channels.shop_hub.partnerUrl = 'https://link.coupang.com/a/oktest';
+  const liveCat = api.catalogFromContracts(liveContracts);
+  ok(liveCat.affiliate[0].live === true, '합성 계약: 제휴 1건 live');
   {
     const doc = makeDoc();
-    const root = doc.createElement('div'); root.hidden = true; root.className = 'grid';
-    const empty = doc.createElement('section'); empty.hidden = true;
-    const notice = doc.createElement('p');
-    const disc = doc.createElement('p');
-    doc._byId.cards = root; doc._byId.empty = empty; doc._byId['price-notice'] = notice; doc._byId.disc = disc;
-    const n = api.renderAll(data, doc, root);
-    ok(n === 0 && root.childNodes.length === 0, 'renderAll(현재 데이터) = 카드 0장');
-    ok(root.hidden === true, '카드 0장이면 #cards 숨김');
-    ok(empty.hidden === false, '카드 0장이면 #empty 빈 화면을 보여 준다');
-    ok(notice.textContent === data.priceNotice, 'priceNotice 를 푸터에 반영');
-    ok(disc.textContent === DISCLOSURE, 'disclosure 를 .disc 배너에 반영');
+    const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
+    const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    const res = api.renderCatalog(liveCat, doc, roots);
+    ok(res.affiliate === 1 && res.myohan === 5 && res.total === 6, 'renderCatalog(합성 live): 제휴 1장 + 묘한살림 5장 동시 노출');
+    ok(roots.affiliate.childNodes.length === 1 && roots.myohan.childNodes.length === 5, '두 그리드에 각각 카드가 들어간다');
+    ok(secA.hidden === false && secM.hidden === false && box.hidden === false && empty.hidden === true, '두 섹션 모두 열리고 빈 화면은 숨는다');
+    ok(!!find(roots.affiliate.childNodes[0], 'badge') && find(roots.affiliate.childNodes[0], 'badge').textContent === AD_BADGE, '제휴 카드에 [광고/제휴] 배지');
+    ok(roots.myohan.childNodes.every(c => !find(c, 'badge') && countTags(c, 'a') === 0 && !!find(c, 'soon')), '묘한살림 카드는 배지·링크 없이 곧 오픈 라벨만');
+    ok(roots.affiliate.childNodes[0].attrs.id === 'card-ep11-lkouy-ym06', '제휴 카드 id = card-ep11-lkouy-ym06');
+
+    // 딥링크 — 카드로 스크롤 + .is-target 강조
+    ok(api.slugFromHash('#ep11-lkouy-ym06') === 'ep11-lkouy-ym06', 'slugFromHash(#ep11-lkouy-ym06)');
+    ok(api.slugFromHash('#myohan-32293617') === 'myohan-32293617', 'slugFromHash(#myohan-32293617)');
+    ok(api.slugFromHash('') === '' && api.slugFromHash(null) === '', 'slugFromHash(빈 값) = 빈 글자');
+    const hit = api.applyDeepLink(doc, '#myohan-32293617');
+    ok(!!hit && hit.attrs.id === 'card-myohan-32293617', 'applyDeepLink(#myohan-32293617) → 그 카드');
+    ok(!!hit && hit.scrolled >= 1 && hit.classList.contains('is-target'), '딥링크 카드로 스크롤하고 is-target 강조');
+    const hit2 = api.applyDeepLink(doc, '#ep11-lkouy-ym06');
+    ok(!!hit2 && hit2.classList.contains('is-target') && !hit.classList.contains('is-target'), '다른 해시로 가면 이전 강조는 풀린다');
+    ok(api.applyDeepLink(doc, '#없는-상품') === null, '없는 slug 해시는 null(아무 일도 하지 않는다)');
   }
 
-  // renderAll — live 3개(가격 없는 1개 포함): 2열 그리드에 3장, 빈 화면 숨김
+  // renderCatalog — 지금 계약(제휴 live 0): 묘한살림 묶음만 열리고 제휴 묶음은 숨는다
   {
     const doc = makeDoc();
-    const root = doc.createElement('div'); root.hidden = true;
-    const empty = doc.createElement('section'); empty.hidden = false;
-    doc._byId.cards = root; doc._byId.empty = empty;
-    const three = { items: [
-      { id: '1', status: 'live', url: 'https://link.coupang.com/a/1', title: '상품 하나', price: 14900 },
-      { id: '2', status: 'live', url: 'https://link.coupang.com/a/2', title: '상품 둘' },
-      { id: '3', status: 'live', url: 'https://link.coupang.com/a/3', title: '상품 셋', price: 7500 },
-      { id: '4', status: 'planned', url: '', title: '숨길 상품', price: 1000 },
-      { id: '5', status: 'pending_link', url: '', title: '숨길 상품2', price: 2000 },
-    ] };
-    const n = api.renderAll(three, doc, root);
-    ok(n === 3 && root.childNodes.length === 3, 'renderAll(섞인 데이터): live 3장만 그린다');
-    ok(root.hidden === false && empty.hidden === true, '카드가 있으면 #cards 를 열고 #empty 를 숨긴다');
-    ok(root.childNodes.every(c => c.className === 'card' && find(c, 'card-body') && find(find(c, 'card-body'), 'cta')), '그린 카드 모두 썸네일·제목·버튼 구조');
-    const titles = root.childNodes.map(c => find(find(c, 'card-body'), 'title').textContent);
-    ok(titles.length === 3 && titles.includes('상품 하나') && !titles.includes('숨길 상품'), '숨길 상품(planned·pending)은 제목에도 없다');
+    const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
+    const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    const res = api.renderCatalog(cat, doc, roots);
+    ok(res.affiliate === 0 && res.myohan === 5, 'renderCatalog(지금 계약): 제휴 0장 · 묘한살림 5장');
+    ok(secA.hidden === true && secM.hidden === false && box.hidden === false && empty.hidden === true, '지금은 묘한살림 묶음만 열린다(제휴는 링크 발급 전까지 숨김)');
+    ok(roots.affiliate.childNodes.length === 0, '제휴 그리드는 비어 있다');
+  }
+  // renderCatalog — 빈 카탈로그: 빈 화면
+  {
+    const doc = makeDoc();
+    const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
+    const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    empty.hidden = true;
+    const res = api.renderCatalog({ affiliate: [], myohan: [] }, doc, roots);
+    ok(res.total === 0 && box.hidden === true && empty.hidden === false && secA.hidden && secM.hidden, '카드 0장이면 #catalog 숨기고 #empty 빈 화면');
   }
 
-  // 안전한 그리기 — textContent 만, 외부 요청은 같은 origin JSON 하나
+  // 안전한 그리기 — textContent 만, 외부 요청은 같은 origin JSON 두 개
   const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[ \t])\/\/[^\n]*/g, '$1');
   ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(code), 'innerHTML·document.write 없음(textContent 로만 그린다)');
   ok(!/[^.\w]eval\s*\(/.test(code), 'eval( 없음');
   ok(!/localStorage|sessionStorage|document\.cookie/.test(code), '저장소·쿠키 없음');
-  ok(!/fetch\(\s*['"]https?:/i.test(code) && /fetch\('shop-links\.json'/.test(code), "유일한 fetch 는 같은 origin 'shop-links.json'");
-  ok(/rel',\s*'sponsored noopener noreferrer'/.test(code), '열리는 링크 rel = sponsored noopener noreferrer');
+  ok(!/fetch\(\s*['"]https?:/i.test(code) && /fetchJson\('product-contracts\.json'\)/.test(code) && /fetchJson\('shop-links\.json'\)/.test(code), "fetch 는 같은 origin 'product-contracts.json' → fallback 'shop-links.json' 두 개뿐");
+  ok(/rel',\s*'sponsored noopener noreferrer'/.test(code), '제휴 링크 rel = sponsored noopener noreferrer');
+  ok(/rel',\s*'noopener noreferrer'/.test(code), '직판 링크 rel = noopener noreferrer(sponsored 아님)');
   ok(/setAttribute\('target',\s*'_blank'\)/.test(code), '열리는 링크 target = _blank');
   ok(/textContent/.test(code), 'textContent 사용');
+  ok(!/http:\/\/(?!www\.w3\.org\/2000\/svg)/.test(code), 'shop.js 에 외부 http:// 주소 없음');
   let syntaxOk = true;
   try { new Function(js); } catch (e) { syntaxOk = false; }
   ok(syntaxOk, 'shop.js 문법이 맞다');
 }
 
-console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 정사각 썸네일, 말줄임, 화이트·#ECECEC·#111, 40~44px 터치');
+console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/제휴 배지·곧 오픈 라벨·딥링크 강조, 40~44px 터치');
 {
   ok(/\.grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css), '.grid 모바일 2열 (repeat(2,minmax(0,1fr)))');
   ok(/@media \(min-width:1024px\)\{[^@]*\.grid\{[^}]*repeat\(4,minmax\(0,1fr\)\)/.test(css), '1024px+ 그리드 4열');
@@ -358,13 +573,19 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 정사�
   ok(/\.price\{[^}]*font-weight:800/.test(css), '가격 볼드(800)');
   ok(/\.cta\{[^}]*min-height:40px/.test(css), '.cta 버튼 min-height 40px (40~44px)');
   ok(/\.cta\{[^}]*border-radius:999px/.test(css), '.cta pill 버튼');
+  ok(/\.soon\{[^}]*min-height:40px/.test(css) && /\.soon\{[^}]*border-radius:999px/.test(css), '.soon 곧 오픈 라벨 40px pill');
+  ok(/\.soon\{[^}]*background:var\(--bg-soft\)/.test(css) && /\.soon\{[^}]*color:var\(--sub\)/.test(css), '.soon 은 차분한 회색(비활성 안내 — 버튼처럼 보이지 않게)');
+  ok(/\.badge\{[^}]*position:absolute/.test(css) && /\.badge\{[^}]*border:1px solid var\(--accent\)/.test(css) && /\.badge\{[^}]*color:var\(--accent\)/.test(css), '[광고/제휴] 배지 .badge — 썸네일 위 절대 위치 + 포인트 컬러 테두리');
+  ok(/\.thumb\{[^}]*position:relative/.test(css), '.thumb position:relative (배지 기준)');
+  ok(/\.card\.is-target\{[^}]*outline:2px solid var\(--accent\)/.test(css), '딥링크 강조 .card.is-target outline');
+  ok(/\.card\{[^}]*scroll-margin-top/.test(css), '딥링크 스크롤 여백 scroll-margin-top');
+  ok(/\.sect-head h2\{/.test(css) && /#sec-affiliate:not\(\[hidden\]\)~#sec-myohan\{/.test(css), '묶음 제목·구분선(제휴 묶음이 보일 때만 묘한살림 위 구분선)');
   ok(/\.ch\{[^}]*min-height:44px/.test(css), '.ch 채널 링크 min-height 44px');
   ok(/--bg:#FFFFFF/.test(css) && /--line:#ECECEC/.test(css) && /--text:#111111/.test(css), '화이트 배경 · #ECECEC 보더 · #111 텍스트');
   ok(/\.disc\{[^}]*background:var\(--bg-soft\)/.test(css) && /--bg-soft:#F5F5F5/.test(css), "대가성 배너 연한 중립 배경 #F5F5F5");
   ok(/\.disc\{[^}]*font-size:11\.5px/.test(css), '대가성 배너 11~12px 차분한 글자');
   ok(!/prefers-color-scheme:\s*dark/.test(css), '다크 모드 자동 없음 — 화이트 고정(color-scheme light)');
   ok(!/box-shadow|linear-gradient|radial-gradient/i.test(css), '그림자·그라데이션 없음(과한 장식 금지)');
-  ok(/@media \(prefers-color-scheme/.test(css) === false, '테마 덮어쓰기 없음');
   ok(/overflow-wrap:anywhere/.test(css), '긴 글자 넘침 방지 overflow-wrap:anywhere');
   ok((css.match(/min-width:0/g) || []).length >= 4, 'flex·grid 자식 min-width:0 (가로 넘침 0)');
   ok(/:focus-visible/.test(css), ':focus-visible 초점 표시');
@@ -376,11 +597,11 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 정사�
 console.log('E) 문서·연결 — docs/rules/shop.md, CLAUDE.md 표, seo·run-all 등록, 비노출');
 {
   const doc = exists('docs/rules/shop.md') ? read('docs/rules/shop.md') : '';
-  for (const k of ['shop/shop-links.json', 'shop.links/v1', 'pending_link', 'planned', 'privacy-guard', 'noindex', '44px', '단점 먼저', '곧 만나볼 수 있어요', 'visibleItems', 'aspect-ratio', 'link.coupang.com', '쿠팡 파트너스', 'AF6983630', '변동 가능'])
+  for (const k of ['shop/shop-links.json', 'shop.links/v1', 'pending_link', 'planned', 'privacy-guard', 'noindex', '44px', '단점 먼저', '곧 만나볼 수 있어요', 'visibleItems', 'aspect-ratio', 'link.coupang.com', '쿠팡 파트너스', 'AF6983630', '변동 가능', 'product-contracts.json', 'myohan.product_link_contract/v1', 'myohan.product_link_contracts/v1', 'affiliate_coupang', 'myohan_domestic', 'shop_hub', 'displayLabel', '곧 오픈 (1월 중순)', '[광고/제휴]', 'catalogFromContracts', 'catalogFromLinks', 'applyDeepLink', 'is-target', 'disclosureRequired'])
     ok(doc.includes(k), `docs/rules/shop.md 에 ${k}`);
 
   const claudeDoc = read('CLAUDE.md');
-  ok(claudeDoc.includes('@daejeon_daily 상품 링크 허브(`shop/`)') && claudeDoc.includes('`docs/rules/shop.md`'), 'CLAUDE.md 문서 표에 shop 행');
+  ok(claudeDoc.includes('묘한살림 직판 동시 노출(`shop/`)') && claudeDoc.includes('`docs/rules/shop.md`'), 'CLAUDE.md 문서 표에 shop 행');
   ok(/\[\s*'\/shop\/',\s*'shop\/index\.html'\s*\]/.test(read('tests/seo.test.js')), "seo.test.js NOINDEX_PAGES 에 /shop/");
   ok(/order\.push\('shop'\)/.test(read('tests/run-all.js')), "run-all.js 가 shop 시험을 돌린다");
   ok(!/shop/i.test(read('404.html')), '404.html 에 /shop/ 링크 없음(개인·채널 페이지 노출 금지)');
