@@ -99,6 +99,11 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선, 링크 미발급(pen
     ok(typeof it.shipping === 'string' && it.shipping.length > 0, `${it.id} 배송`);
   }
 
+  // 경미 지적 3건 회귀 시험 (u7qw)
+  const checkedOn = (html.match(/id="checked-on">([^<]+)</) || [])[1];
+  ok(checkedOn === '2026-12-28', '푸터 상품 정보 확인일 = 2026-12-28 (12-28~29 표기 아님)');
+  ok(items.length > 0 && items.every(it => it.priceCheckedOn === checkedOn), '푸터 확인일이 카드 7장의 priceCheckedOn 과 모두 같다');
+
   // 11탄 LKOUY YM06 보풀제거기
   const ep11 = items.find(i => i.episode === '11탄');
   ok(!!ep11, '11탄 있음');
@@ -126,6 +131,10 @@ console.log('B) 데이터 — 11·12탄 + 1월 예정 5선, 링크 미발급(pen
   // 1월 예정 5선
   const plan = items.filter(i => i.section === 'plan');
   ok(plan.length === 5, '1월 예정 5선 = 5개');
+  for (const p of plan) {
+    const segs = String(p.model || '').split(/\s*·\s*/).filter(Boolean);
+    ok(p.model && segs.every(s => !String(p.title || '').includes(s)), `${p.episode} model 이 제목과 겹치지 않는다: ${p.model}`);
+  }
   const WANT_PLAN = [
     { brand: '홈플래닛', model: 'NDQ1302B', price: 24990, reviews: 1513 },
     { brand: '드라이브핏', price: 15900, reviews: 770 },
@@ -186,8 +195,31 @@ console.log('C) shop.js — 링크 상태·표시 글자·숫자(링크 없으�
   ok(items.length > 0 && items.every(i => api.linkState(i) !== 'live'), '지금 데이터 7건 모두 live 아님 → 열리는 링크 0건');
   ok(items.every(i => /링크 준비 중/.test(api.linkText(i))), '지금 데이터 7건 모두 버튼 글자에 링크 준비 중');
 
+  // h3 안 brand 와 제목 사이 textContent 공백 — 화면은 .brand display:block 줄바꿈 그대로, 읽기만 분리
+  const fakeDoc = () => {
+    const make = (tag) => ({
+      tag, className: '', attrs: {}, childNodes: [], _text: null,
+      setAttribute(k, v) { this.attrs[k] = v; },
+      appendChild(c) { this.childNodes.push(c); return c; },
+      get textContent() { return this._text !== null ? this._text : this.childNodes.map(c => c.textContent).join(''); },
+      set textContent(v) { this._text = String(v); },
+    });
+    return { createElement: make, createTextNode: (t) => ({ textContent: String(t) }) };
+  };
+  if (api.buildCard && items[0]) {
+    try {
+      const card = api.buildCard(items[0], fakeDoc());
+      const h3 = card.childNodes.find(n => n.tag === 'h3');
+      const brandNode = h3 && h3.childNodes.find(n => n.tag === 'span');
+      ok(!!h3 && !!brandNode && brandNode.className === 'brand', 'buildCard 가 h3 > .brand 를 만든다');
+      ok(h3 && h3.textContent === `${items[0].brand} ${items[0].model} ${items[0].title}`, 'h3.textContent 에 brand·제목 사이 공백: ' + (h3 && h3.textContent));
+      ok(h3 && !/YM06충전/.test(h3.textContent), 'brand·제목이 붙여 읽히지 않는다(YM06충전 아님)');
+    } catch (e) { ok(false, 'buildCard 확인 중 오류: ' + e.message); }
+  } else { ok(false, 'shop.js 가 buildCard 를 내보낸다'); }
+
   // 안전한 그리기 — textContent 만, 외부 요청은 같은 origin JSON 하나
   const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[ \t])\/\/[^\n]*/g, '$1');
+  ok(/createTextNode\(' '\)/.test(code), "shop.js .brand 뒤 공백 텍스트 노드");
   ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(code), 'innerHTML·document.write 없음(textContent 로만 그린다)');
   ok(!/[^.\w]eval\s*\(/.test(code), 'eval( 없음');
   ok(!/localStorage|sessionStorage|document\.cookie/.test(code), '저장소·쿠키 없음');

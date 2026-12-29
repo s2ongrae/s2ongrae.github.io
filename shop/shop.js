@@ -90,7 +90,11 @@ function buildCard(item, doc) {
 
   var head = el(doc, 'h3', 'title');
   var brand = [item.brand, item.model].filter(Boolean).join(' ');
-  if (brand) head.appendChild(el(doc, 'span', 'brand', brand));
+  if (brand) {
+    head.appendChild(el(doc, 'span', 'brand', brand));
+    // .brand 는 display:block 이라 화면은 줄바꿈 그대로 — 읽기(textContent)에서만 제목과 한 칸 띄운다
+    head.appendChild(doc.createTextNode(' '));
+  }
   head.appendChild(doc.createTextNode(String(item.title || '')));
   card.appendChild(head);
 
@@ -191,6 +195,7 @@ if (typeof module === 'object' && module.exports) {
     formatPrice: formatPrice,
     formatCount: formatCount,
     reviewsText: reviewsText,
+    buildCard: buildCard,
   };
 }
 if (typeof document !== 'undefined') start();
