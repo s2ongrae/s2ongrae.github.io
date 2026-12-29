@@ -5,30 +5,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#FFFFFF">
-<meta name="color-scheme" content="light dark">
-<title>단점 먼저 말하는 살림 — @daejeon_daily 상품 링크</title>
+<meta name="color-scheme" content="light">
+<title>단점 먼저 말하는 살림 — @daejeon_daily 상품</title>
 <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="shop.css">
 </head>
 <body>
 <header class="top">
-  <p class="disc" role="note">이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
   <h1>단점 먼저 말하는 살림</h1>
-  <p class="sub">대전 청년이 직접 써 본 살림템. 단점부터 말합니다.</p>
+  <p class="sub">대전 청년이 직접 써 본 살림템</p>
 </header>
-<main>
-  <noscript>
-    <p class="err">상품 카드를 보려면 자바스크립트를 켜 주세요. 이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
-  </noscript>
-  <p id="loading" class="hint" role="status">상품 카드를 불러오는 중…</p>
+<p class="disc" role="note">이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+<main class="wrap">
+  <noscript><p class="note">상품을 보려면 자바스크립트를 켜 주세요.</p></noscript>
+  <p id="loading" class="loading" role="status">불러오는 중…</p>
   <p id="error" class="err" role="alert" hidden></p>
-  <div id="cards" class="groups"></div>
+  <div id="cards" class="grid" hidden></div>
+  <section id="empty" class="empty" aria-label="준비 중" hidden>
+    <svg class="empty-art" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 11.5h-11L5.5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+    <p class="empty-title">곧 만나볼 수 있어요</p>
+    <p class="empty-sub">직접 써 보고 단점까지 확인한 살림템만 올립니다.</p>
+  </section>
 </main>
 <footer class="foot">
+  <nav class="channels" aria-label="채널">
+    <a class="ch" href="https://www.instagram.com/daejeon_daily/" target="_blank" rel="noopener">인스타그램</a>
+    <a class="ch" href="https://www.youtube.com/@daejeon_daily" target="_blank" rel="noopener">유튜브</a>
+  </nav>
   <p id="price-notice" class="hint">가격과 평점은 확인일 기준이며 바뀔 수 있습니다. 링크에서 오늘 가격을 확인하세요.</p>
   <p class="hint">상품 정보 확인일: <span id="checked-on">2026-12-28</span></p>
-  <a class="ch" href="https://www.youtube.com/@daejeon_daily" rel="noopener" target="_blank">유튜브 @daejeon_daily 보기</a>
 </footer>
 <script src="shop.js" defer></script>
 </body>
