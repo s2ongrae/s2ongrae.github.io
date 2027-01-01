@@ -57,7 +57,7 @@ console.log('A) 파일·메타 — 독립 한 장, noindex, 외부 스크립트 
   ok(at >= 0 && at < body.indexOf('<main'), '대가성 문구가 <main>(상품 카드)보다 앞 — 첫 화면에 보인다');
   ok(at > body.indexOf('<header') && at < body.indexOf('<header') + body.slice(body.indexOf('<header')).indexOf('</header>') + 400, '대가성 문구는 헤더 바로 뒤 배너 위치');
   ok(!/<details/.test(html) && !/더보기/.test(html), '대가성 문구를 details·더보기 뒤에 숨기지 않는다');
-  ok(/<p class="disc" role="note">/.test(html), '대가성 문구는 .disc 단일 텍스트 배너');
+  ok(/<p class="disc" role="note" id="disc" hidden>/.test(html), '대가성 문구는 .disc 단일 텍스트 배너(#disc, 제휴 카드 0장이면 hidden 으로 시작)');
   ok(!/<div[^>]*class="[^"]*disc/.test(html) && !/style=/.test(html), '대가성 문구 인라인 스타일·상자 덧씌움 없음');
   ok(body.includes('[광고/제휴] 표시가 붙은 카드에만 해당하며'), '대가성 문구가 제휴 카드에만 해당한다고 범위를 밝힌다(묘한살림 직판과 혼동 방지)');
   ok(body.includes('묘한살림 상품은 묘한살림이 직접 파는 상품입니다'), '상단 배너에 묘한살림은 직판 상품이라고 명시');
@@ -427,7 +427,7 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
     ok(!!body, '카드 본문 .card-body');
     ok(!find(body, 'soon'), '제휴 카드에는 곧 오픈 라벨이 없다');
     const title = body && find(body, 'title');
-    ok(!!title && title.tag === 'h3' && title.textContent === liveAff.title && title.attrs.title === liveAff.title, '1줄 제목 h3.title (말줄임은 CSS, 전체 제목은 title 속성)');
+    ok(!!title && title.tag === 'h3' && title.textContent === liveAff.title && title.attrs.title === liveAff.title, '제목 h3.title (2줄 말줄임은 CSS, 전체 제목은 title 속성)');
     const price = body && find(body, 'price');
     ok(!!price && price.tag === 'p' && price.textContent === '14,900원', '가격 p.price = 14,900원');
     const cta = body && find(body, 'cta');
@@ -499,9 +499,11 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
     const doc = makeDoc();
     const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
     const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
-    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty'), disc = mk('disc');
+    disc.hidden = true;
     const res = api.renderCatalog(liveCat, doc, roots);
     ok(res.affiliate === 1 && res.myohan === 5 && res.total === 6, 'renderCatalog(합성 live): 제휴 1장 + 묘한살림 5장 동시 노출');
+    ok(disc.hidden === false, '제휴 카드가 1장 그려지면 .disc(#disc) 대가성 배너를 연다');
     ok(roots.affiliate.childNodes.length === 1 && roots.myohan.childNodes.length === 5, '두 그리드에 각각 카드가 들어간다');
     ok(secA.hidden === false && secM.hidden === false && box.hidden === false && empty.hidden === true, '두 섹션 모두 열리고 빈 화면은 숨는다');
     ok(!!find(roots.affiliate.childNodes[0], 'badge') && find(roots.affiliate.childNodes[0], 'badge').textContent === AD_BADGE, '제휴 카드에 [광고/제휴] 배지');
@@ -525,9 +527,11 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
     const doc = makeDoc();
     const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
     const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
-    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty'), disc = mk('disc');
+    disc.hidden = false;
     const res = api.renderCatalog(cat, doc, roots);
     ok(res.affiliate === 0 && res.myohan === 5, 'renderCatalog(지금 계약): 제휴 0장 · 묘한살림 5장');
+    ok(disc.hidden === true, '제휴 카드가 0장이면 .disc(#disc) 대가성 배너를 숨긴다');
     ok(secA.hidden === true && secM.hidden === false && box.hidden === false && empty.hidden === true, '지금은 묘한살림 묶음만 열린다(제휴는 링크 발급 전까지 숨김)');
     ok(roots.affiliate.childNodes.length === 0, '제휴 그리드는 비어 있다');
   }
@@ -536,10 +540,12 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
     const doc = makeDoc();
     const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
     const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
-    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty');
+    const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty'), disc = mk('disc');
     empty.hidden = true;
+    disc.hidden = false;
     const res = api.renderCatalog({ affiliate: [], myohan: [] }, doc, roots);
     ok(res.total === 0 && box.hidden === true && empty.hidden === false && secA.hidden && secM.hidden, '카드 0장이면 #catalog 숨기고 #empty 빈 화면');
+    ok(disc.hidden === true, '카드 0장이면 .disc 배너도 숨긴다');
   }
 
   // 안전한 그리기 — textContent 만, 외부 요청은 같은 origin JSON 두 개
@@ -558,7 +564,7 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
   ok(syntaxOk, 'shop.js 문법이 맞다');
 }
 
-console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/제휴 배지·곧 오픈 라벨·딥링크 강조, 40~44px 터치');
+console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/제휴 배지·곧 오픈 라벨·딥링크 강조, 44px 터치');
 {
   ok(/\.grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css), '.grid 모바일 2열 (repeat(2,minmax(0,1fr)))');
   ok(/@media \(min-width:1024px\)\{[^@]*\.grid\{[^}]*repeat\(4,minmax\(0,1fr\)\)/.test(css), '1024px+ 그리드 4열');
@@ -569,11 +575,20 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/�
   ok(/\.thumb\{[^}]*border:1px solid var\(--line\)/.test(css) && /\.thumb\{[^}]*border-radius:10px/.test(css), '썸네일 1px 보더 + 라운드 10px');
   ok(/\.thumb img\{[^}]*object-fit:cover/.test(css) && /\.thumb img\{[^}]*width:100%/.test(css) && /\.thumb img\{[^}]*height:100%/.test(css), 'img object-fit:cover + 100% 채움');
   ok(/\.title\{[^}]*font-size:13\.5px/.test(css), '제목 13~14px (13.5px)');
-  ok(/\.title\{[^}]*white-space:nowrap[^}]*overflow:hidden[^}]*text-overflow:ellipsis/.test(css), '제목 1줄 말줄임(nowrap·hidden·ellipsis)');
+  ok(/\.title\{[^}]*display:-webkit-box[^}]*-webkit-box-orient:vertical[^}]*-webkit-line-clamp:2[^}]*overflow:hidden[^}]*white-space:normal/.test(css), '제목 2줄 말줄임(display:-webkit-box · -webkit-line-clamp:2 · overflow:hidden · white-space:normal)');
+  ok(!/\.title\{[^}]*white-space:nowrap/.test(css), '제목에 1줄 nowrap 말줄임이 남아 있지 않다');
   ok(/\.price\{[^}]*font-weight:800/.test(css), '가격 볼드(800)');
-  ok(/\.cta\{[^}]*min-height:40px/.test(css), '.cta 버튼 min-height 40px (40~44px)');
+  ok(/\.cta\{[^}]*min-height:44px/.test(css), '.cta 버튼 min-height 44px');
+  {
+    const ctaHeights = [...css.matchAll(/\.cta\{[^}]*min-height:(\d+)px/g)].map(m => Number(m[1]));
+    ok(ctaHeights.length > 0 && ctaHeights.every(h => h >= 44), '.cta min-height 전부 44px 이상: ' + ctaHeights.join(', '));
+  }
   ok(/\.cta\{[^}]*border-radius:999px/.test(css), '.cta pill 버튼');
-  ok(/\.soon\{[^}]*min-height:40px/.test(css) && /\.soon\{[^}]*border-radius:999px/.test(css), '.soon 곧 오픈 라벨 40px pill');
+  ok(/\.soon\{[^}]*min-height:44px/.test(css) && /\.soon\{[^}]*border-radius:999px/.test(css), '.soon 곧 오픈 라벨 44px pill');
+  {
+    const soonHeights = [...css.matchAll(/\.soon\{[^}]*min-height:(\d+)px/g)].map(m => Number(m[1]));
+    ok(soonHeights.length > 0 && soonHeights.every(h => h >= 44), '.soon min-height 전부 44px 이상: ' + soonHeights.join(', '));
+  }
   ok(/\.soon\{[^}]*background:var\(--bg-soft\)/.test(css) && /\.soon\{[^}]*color:var\(--sub\)/.test(css), '.soon 은 차분한 회색(비활성 안내 — 버튼처럼 보이지 않게)');
   ok(/\.badge\{[^}]*position:absolute/.test(css) && /\.badge\{[^}]*border:1px solid var\(--accent\)/.test(css) && /\.badge\{[^}]*color:var\(--accent\)/.test(css), '[광고/제휴] 배지 .badge — 썸네일 위 절대 위치 + 포인트 컬러 테두리');
   ok(/\.thumb\{[^}]*position:relative/.test(css), '.thumb position:relative (배지 기준)');

@@ -27,11 +27,11 @@ h1::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px
 .thumb img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
 .thumb-ph{display:grid;place-items:center;width:100%;height:100%;color:var(--ph-ink)}
 .card-body{display:grid;gap:3px;min-width:0}
-.title{font-size:13.5px;line-height:1.4;font-weight:500;letter-spacing:-.1px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.title{font-size:13.5px;line-height:1.4;font-weight:500;letter-spacing:-.1px;color:var(--text);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;max-height:2.8em;min-width:0}
 .price{font-size:14.5px;line-height:1.35;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
-.cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:5px;padding:0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:700;text-decoration:none;text-align:center;letter-spacing:.01em}
+.cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:5px;padding:0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:700;text-decoration:none;text-align:center;letter-spacing:.01em}
 .cta:active{filter:brightness(.94)}
-.soon{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:5px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-soft);color:var(--sub);font-size:12.5px;font-weight:700;text-align:center;letter-spacing:.01em}
+.soon{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:5px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-soft);color:var(--sub);font-size:12.5px;font-weight:700;text-align:center;letter-spacing:.01em}
 .card-soon .thumb{background:#F8F8F6}
 .empty{display:grid;justify-items:center;gap:8px;padding:84px 16px 96px;text-align:center}
 .empty-art{color:var(--ph-ink);margin-bottom:6px}
@@ -55,7 +55,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .sect-head h2{font-size:15px}
   .title{font-size:14px}
   .price{font-size:15.5px}
-  .cta{min-height:42px;font-size:13.5px}
+  .cta{min-height:44px;font-size:13.5px}
   .foot{padding:40px 24px 0}
   .empty{padding:120px 16px 132px}
 }
