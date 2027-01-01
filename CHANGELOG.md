@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2027-01-01 · [#43](https://github.com/s2ongrae/s2ongrae.github.io/pull/43) test(portal): 한도 인계 테스트 고정 미래 날짜를 상대 시각으로 (날짜 경과로 깨지던 11건) — tests/portalserver.test.js 34-b) 한도 인계 릴레이 블록의 기준 시각이 고정 미래 날짜였다.
 - 2026-12-31 · [#10](https://github.com/s2ongrae/s2ongrae.github.io/pull/10) docs: 병합 주체 표현을 통일 (AGENT_COORDINATION.md) — 피클 비서실(피원 위임 서브에이전트) / 클라우드
 - 2026-12-29 · [#41](https://github.com/s2ongrae/s2ongrae.github.io/pull/41) feat(shop): /shop/ 쿠팡 제휴 + 묘한살림 직판 동시 노출 — product-contracts.json 원장 · [광고/제휴] 배지 · 곧 오픈(1월 중순) 라벨 · #slug 딥링크 (wmvm) — 포털 오더 Q-20261229-162901-wmvm 2번 항목 반영 — 레이 님 2026-12-29 16:29 승인("니 추천대로 싹다 진행해").
 - 2026-12-29 · [#40](https://github.com/s2ongrae/s2ongrae.github.io/pull/40) feat(shop): /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크만 노출·미니멀 빈 화면 — /shop/ 전면 리디자인 — 인스타·오늘의집 감성 2열 그리드, 유효 링크 상품만 노출·미니멀 빈 화면·대가성 배너 정리
