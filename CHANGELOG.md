@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2027-01-01 · [#44](https://github.com/s2ongrae/s2ongrae.github.io/pull/44) style(shop,shell): unslop P1~P5 — 4px 그리드·radius 8/12·SVG 아이콘·모션 곡선 — 포털 오더 Q-20270101-161740-5dz4 — /shop/·/shell/ unslop 감사 리포트(work/unslopauditportalshopshell2027-01-01.md, main @ d4ae12…
 - 2027-01-01 · [#42](https://github.com/s2ongrae/s2ongrae.github.io/pull/42) fix(shop): 경미 QA 3건 — 제목 2줄 말줄임 · .cta/.soon 44px 터치 · 제휴 0장일 때 .disc 숨김 (im6u) — /shop/ 경미 QA 3건 — 제목 2줄 말줄임, .cta/.soon 터치 높이 44px, 쿠팡 제휴 카드 0장이면 .disc 대가성 배너 숨김
 - 2027-01-01 · [#43](https://github.com/s2ongrae/s2ongrae.github.io/pull/43) test(portal): 한도 인계 테스트 고정 미래 날짜를 상대 시각으로 (날짜 경과로 깨지던 11건) — tests/portalserver.test.js 34-b) 한도 인계 릴레이 블록의 기준 시각이 고정 미래 날짜였다.
 - 2026-12-31 · [#10](https://github.com/s2ongrae/s2ongrae.github.io/pull/10) docs: 병합 주체 표현을 통일 (AGENT_COORDINATION.md) — 피클 비서실(피원 위임 서브에이전트) / 클라우드
