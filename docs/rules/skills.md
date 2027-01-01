@@ -18,7 +18,7 @@
 
 ## 화면 계약 (깨면 안 되는 것)
 
-- **5탭 셸**: `shell/shell.css?v=20261228a` + `shell/shell.js` 를 넣고, 헤더에 `.hdr` 클래스를 쓴다. `body.has-pnav` 가 본문을 49px 내리고 `body.has-pnav .hdr{top:49px}` 가 겹침 0px 를 보장한다(셸은 `shell/`·`index.html` 수정 없이 그대로).
+- **5탭 셸**: `shell/shell.css?v=20261228a` + `shell/shell.js` 를 넣고, 헤더에 `.hdr` 클래스를 쓴다. `body.has-pnav` 가 본문을 48px 내리고 `body.has-pnav .hdr{top:48px}` 가 겹침 0px 를 보장한다(셸은 `shell/`·`index.html` 수정 없이 그대로).
 - **셸 밴드 색**: 셸 CSS 는 `prefers-color-scheme:dark` 만 따르므로, 이 페이지는 `html[data-theme="light"|"dark"] .pnav` 로 밴드 색을 페이지 테마에 맞춰 고정한다.
 - **테마**: 자동 → 라이트 → 다크 를 버튼 하나로 순환한다. 처음에는 자동(OS 설정). 저장하는 값은 `localStorage['ai-skills-theme']` 의 테마 이름(`auto|light|dark`) 하나뿐이다.
 - **필터**: 상태 탭 `전체 / 반영 완료 / 조건부·허용 / 감사 대기 / 보류` 와 역할 선택(`전체 역할 / 공통 / 개발·UI / 콘텐츠·스토어 / 영상 / 조사·검증`). 두 필터는 함께 걸린다.

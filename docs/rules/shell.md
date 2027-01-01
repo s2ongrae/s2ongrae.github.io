@@ -9,8 +9,8 @@
 
 ## 5탭 (초경량 공통 셸)
 - 파일: `shell/shell.css` **1,442B** + `shell/shell.js` **2,461B** = **3,903B**(gzip 2,093B). **독립 파일이라 넣지 않은 페이지는 영향 0**(포털 `index.html`·`room/`·`smartstore/`·`prediag/` 는 이번 PR 에서 한 글자도 안 바꿨다).
-- 페이지에 두 줄만 넣으면 **모든 폭에서 상단 고정 49px 밴드**가 붙는다(2026-12-27 2차 보정): `<link rel="stylesheet" href="/shell/shell.css">` + `<script src="/shell/shell.js" defer></script>`.
-- **겹침 방지 계약(상단 밴드)**: `body.has-pnav{padding-top:49px}` 로 본문을 내리고, 페이지 자체 고정 헤더 `.header`(포털)·`.hdr`(스마트스토어)·`.appbar`(콘텐츠허브) 는 `top:49px`, 전체높이 앱 `.app`(회의실)은 `height:calc(100dvh - 49px)` 로 내린다. _초기 프로토타입의 모바일 하단 고정 탭은 회의실 입력바·스마트스토어 하단 메뉴·콘텐츠허브 하단 탭을 덮어서(2026-12-27 실측) 폐지._
+- 페이지에 두 줄만 넣으면 **모든 폭에서 상단 고정 48px 밴드**가 붙는다(2026-12-27 2차 보정 · 2027-01-01 4px 그리드 정합으로 49→48px): `<link rel="stylesheet" href="/shell/shell.css">` + `<script src="/shell/shell.js" defer></script>`.
+- **겹침 방지 계약(상단 밴드)**: `body.has-pnav{padding-top:48px}` 로 본문을 내리고, 페이지 자체 고정 헤더 `.header`(포털)·`.hdr`(스마트스토어)·`.appbar`(콘텐츠허브) 는 `top:48px`, 전체높이 앱 `.app`(회의실)은 `height:calc(100dvh - 48px)` 로 내린다. _초기 프로토타입의 모바일 하단 고정 탭은 회의실 입력바·스마트스토어 하단 메뉴·콘텐츠허브 하단 탭을 덮어서(2026-12-27 실측) 폐지._
 - 프로토타입 화면: `/shell/` (`shell/index.html`, noindex) — 5탭과 분리 링크를 직접 눌러 보는 셸 페이지. 여기서만 `/sw.js` 를 등록한다.
 
 | 탭 | 링크 | 비고 |
@@ -44,8 +44,9 @@
 - 실제 홈 화면 위젯은 안드로이드 네이티브(또는 추후 PWA 위젯 API) 몫이다 — 이 스키마는 위젯이 읽을 공개 스냅샷의 모양만 정한다.
 
 ## 다음에 할 일(결정 필요)
-- ~~셸 다크모드 대비 점검~~ → **2026-12-28 최소 수정**: `shell.css` 의 다크 밴드를 content-hub 팔레트로 맞췄다 — `background:var(--pnav-bg,#0b1220)` · `border-color:var(--pnav-line,#253349)` · 글자 `#a3b3c9` · 현재 탭 `#ffb066`(content-hub `--accent-2`, 10.4:1). 라이트에서도 `--pnav-bg`/`--pnav-line` 토큰으로 페이지가 자기 헤더 색을 넘길 수 있다(기본 `#fff`/`#dde3f0`). 상단 49px 밴드·겹침 0 계약은 그대로. 포털·room·smartstore 는 `shell.css?v=20261228a` 로 캐시만 올렸다(`content-hub` 는 자기 저장소에서 `?v=` 를 올릴 것).
+- ~~셸 다크모드 대비 점검~~ → **2026-12-28 최소 수정, 2027-01-01 강조색 블루 단일화**: `shell.css` 의 다크 밴드를 content-hub 팔레트로 맞췄다 — `background:var(--pnav-bg,#0b1220)` · `border-color:var(--pnav-line,#253349)` · 글자 `#a3b3c9` · 현재 탭 `#60a5fa`(라이트 `#2563eb` 와 같은 블루 계열, 2027-01-01 이전 `#ffb066`). 라이트에서도 `--pnav-bg`/`--pnav-line` 토큰으로 페이지가 자기 헤더 색을 넘길 수 있다(기본 `#fff`/`#dde3f0`). 상단 48px 밴드·겹침 0 계약은 그대로. 포털·room·smartstore 는 `shell.css?v=20261228a` 로 캐시만 올렸다(`content-hub` 는 자기 저장소에서 `?v=` 를 올릴 것).
 - ~~포털 `index.html`·`room/`·`smartstore/` 에 셸 두 줄을 실제로 넣어 배포할지~~ → **완료**(2026-12-27, 페이지마다 `?v=20261227` 포함 2줄 + 주석 1줄). `content-hub` 도 완료.
-- ~~페이지 자체 고정 메뉴·헤더와의 겹침 검토~~ → **보정 완료**(2026-12-27 2차): 셸을 모든 폭에서 상단 49px 고정 밴드로 통일하고 `shell.css` 에서 `.header`·`.hdr`·`.appbar` 의 `top:49px`, `.app` 높이 `calc(100dvh - 49px)` 를 잡았다. 페이지 4곳은 `?v=20261227b` 로 캐시만 올림(페이지 로직 무수정). 남은 검토: 셸 z-index 90 이 회의실 `.sheet`(z 50)·스마트스토어 `.sheet`(z 40) 같은 자체 모달 위에 떠 보이는지.
+- ~~페이지 자체 고정 메뉴·헤더와의 겹침 검토~~ → **보정 완료**(2026-12-27 2차 · 2027-01-01 48px 정합): 셸을 모든 폭에서 상단 48px 고정 밴드로 통일하고 `shell.css` 에서 `.header`·`.hdr`·`.appbar` 의 `top:48px`, `.app` 높이 `calc(100dvh - 48px)` 를 잡았다. 페이지 4곳은 `?v=20261227b` 로 캐시만 올림(페이지 로직 무수정). 남은 검토: 셸 z-index 90 이 회의실 `.sheet`(z 50)·스마트스토어 `.sheet`(z 40) 같은 자체 모달 위에 떠 보이는지.
+- **2027-01-01 unslop 정리**: 5탭 아이콘 이모지(🏠💬🎬🛍️📒)를 16px 인라인 SVG(`stroke:currentColor`, `aria-hidden="true"`)로 바꿨다 — `shell/index.html` 정적 5개 + `shell.js` `TABS[].icon` 경로 데이터. `shell/index.html` 은 Pretendard CDN 을 `<link>` 로 실제 로딩하고 `word-break:keep-all` 을 셸 페이지·`.pnav` 에 적용, 4px 그리드 밖 px(15·19·14·13·10·18·6·150px 등)를 정리, `.sep a` 에 `min-height:44px` 를 줬다. `shell.css` 는 48px 밴드·블루 강조색(`#60a5fa`)·`gap:4px`·`12/16px` 글자. 바이트 예산(CSS ≤2,000B · JS ≤2,600B · 합계 ≤4,500B)은 그대로 지킨다(현재 CSS 1,811B · JS 2,378B · 합계 4,189B).
 - 루트 SW 를 계속 둘지(오프라인 껍데기 범위를 `/shell/` 밖으로 넓힐지).
 - 공개 스토어(네이버 스마트스토어) 주소가 열리면 `스토어` 탭·shortcut 의 `./smartstore/` 를 실제 스토어로 바꿀지(지금은 운영 대시보드 링크).

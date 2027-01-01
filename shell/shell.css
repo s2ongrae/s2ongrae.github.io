@@ -1,15 +1,16 @@
-/* 통합 5탭 셸 — 초경량 공통 네비게이션 (2026-12-27 · 상단 고정 49px 밴드)
+/* 통합 5탭 셸 — 초경량 공통 네비게이션 (2026-12-27 · 상단 고정 48px 밴드)
    · 독립 파일: 기존 페이지가 이 파일을 넣기 전까지 전혀 영향 없다.
-   · 모든 폭에서 화면 맨 위 49px 고정. body.has-pnav 가 위 여백을 잡고,
-     페이지 자체의 고정 헤더(.header·.hdr·.appbar)와 전체높이 앱(.app)을 49px 아래로 내린다. */
-.pnav{position:fixed;left:0;right:0;top:0;z-index:90;display:flex;justify-content:center;box-sizing:border-box;height:49px;background:var(--pnav-bg,#fff);border-bottom:1px solid var(--pnav-line,#dde3f0);font:600 11px/1 'Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif}
-.pnav a{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#64748b;text-decoration:none;-webkit-tap-highlight-color:transparent}
-.pnav a b{font-size:17px;line-height:1;font-weight:400}
+   · 모든 폭에서 화면 맨 위 48px 고정. body.has-pnav 가 위 여백을 잡고,
+     페이지 자체의 고정 헤더(.header·.hdr·.appbar)와 전체높이 앱(.app)을 48px 아래로 내린다. */
+.pnav{position:fixed;left:0;right:0;top:0;z-index:90;display:flex;justify-content:center;box-sizing:border-box;height:48px;background:var(--pnav-bg,#fff);border-bottom:1px solid var(--pnav-line,#dde3f0);font:600 12px/1 'Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;word-break:keep-all}
+.pnav a{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#64748b;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pnav a b{display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;font-weight:400}
+.pnav a b svg{display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .pnav a[aria-current=page]{color:#2563eb}
 .pnav a:active{background:#eef3ff}
-.pnav a.ext::after{content:"\2197";font-size:9px;margin-left:1px;vertical-align:top;opacity:.7}
-body.has-pnav{padding-top:49px}
-body.has-pnav .header,body.has-pnav .hdr,body.has-pnav .appbar{top:49px}
-body.has-pnav .app{height:calc(100dvh - 49px);height:calc(100svh - 49px)}
-@media(min-width:720px){.pnav a{flex:0 0 120px;flex-direction:row;gap:6px}}
-@media(prefers-color-scheme:dark){.pnav{background:var(--pnav-bg,#0b1220);border-color:var(--pnav-line,#253349)}.pnav a{color:#a3b3c9}.pnav a[aria-current=page]{color:#ffb066}.pnav a:active{background:#19253a}}
+.pnav a.ext::after{content:"\2197";font-size:10px;margin-left:1px;vertical-align:top;opacity:.7}
+body.has-pnav{padding-top:48px}
+body.has-pnav .header,body.has-pnav .hdr,body.has-pnav .appbar{top:48px}
+body.has-pnav .app{height:calc(100dvh - 48px);height:calc(100svh - 48px)}
+@media(min-width:720px){.pnav a{flex:0 0 120px;flex-direction:row;gap:8px}}
+@media(prefers-color-scheme:dark){.pnav{background:var(--pnav-bg,#0b1220);border-color:var(--pnav-line,#253349)}.pnav a{color:#a3b3c9}.pnav a[aria-current=page]{color:#60a5fa}.pnav a:active{background:#19253a}}

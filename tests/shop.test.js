@@ -572,9 +572,9 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/�
   ok(maxW.some(w => w >= 960 && w <= 1040), 'PC 최대 너비 960~1040px 중앙 정렬: ' + maxW.join(', '));
   ok(/\.wrap\{[^}]*margin:0 auto/.test(css), '.wrap 중앙 정렬(margin:0 auto)');
   ok(/\.thumb\{[^}]*aspect-ratio:1\/1/.test(css), '썸네일 정사각 aspect-ratio:1/1');
-  ok(/\.thumb\{[^}]*border:1px solid var\(--line\)/.test(css) && /\.thumb\{[^}]*border-radius:10px/.test(css), '썸네일 1px 보더 + 라운드 10px');
+  ok(/\.thumb\{[^}]*border:1px solid var\(--line\)/.test(css) && /\.thumb\{[^}]*border-radius:12px/.test(css), '썸네일 1px 보더 + 라운드 12px(카드 기준)');
   ok(/\.thumb img\{[^}]*object-fit:cover/.test(css) && /\.thumb img\{[^}]*width:100%/.test(css) && /\.thumb img\{[^}]*height:100%/.test(css), 'img object-fit:cover + 100% 채움');
-  ok(/\.title\{[^}]*font-size:13\.5px/.test(css), '제목 13~14px (13.5px)');
+  ok(/\.title\{[^}]*font-size:14px/.test(css), '제목 14px (2px 스케일)');
   ok(/\.title\{[^}]*display:-webkit-box[^}]*-webkit-box-orient:vertical[^}]*-webkit-line-clamp:2[^}]*overflow:hidden[^}]*white-space:normal/.test(css), '제목 2줄 말줄임(display:-webkit-box · -webkit-line-clamp:2 · overflow:hidden · white-space:normal)');
   ok(!/\.title\{[^}]*white-space:nowrap/.test(css), '제목에 1줄 nowrap 말줄임이 남아 있지 않다');
   ok(/\.price\{[^}]*font-weight:800/.test(css), '가격 볼드(800)');
@@ -583,8 +583,8 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/�
     const ctaHeights = [...css.matchAll(/\.cta\{[^}]*min-height:(\d+)px/g)].map(m => Number(m[1]));
     ok(ctaHeights.length > 0 && ctaHeights.every(h => h >= 44), '.cta min-height 전부 44px 이상: ' + ctaHeights.join(', '));
   }
-  ok(/\.cta\{[^}]*border-radius:999px/.test(css), '.cta pill 버튼');
-  ok(/\.soon\{[^}]*min-height:44px/.test(css) && /\.soon\{[^}]*border-radius:999px/.test(css), '.soon 곧 오픈 라벨 44px pill');
+  ok(/\.cta\{[^}]*border-radius:8px/.test(css), '.cta 버튼 라운드 8px');
+  ok(/\.soon\{[^}]*min-height:44px/.test(css) && /\.soon\{[^}]*border-radius:8px/.test(css), '.soon 곧 오픈 라벨 44px · 라운드 8px');
   {
     const soonHeights = [...css.matchAll(/\.soon\{[^}]*min-height:(\d+)px/g)].map(m => Number(m[1]));
     ok(soonHeights.length > 0 && soonHeights.every(h => h >= 44), '.soon min-height 전부 44px 이상: ' + soonHeights.join(', '));
@@ -598,7 +598,7 @@ console.log('D) shop.css — 인스타/오늘의집 샵 2열 그리드, 광고/�
   ok(/\.ch\{[^}]*min-height:44px/.test(css), '.ch 채널 링크 min-height 44px');
   ok(/--bg:#FFFFFF/.test(css) && /--line:#ECECEC/.test(css) && /--text:#111111/.test(css), '화이트 배경 · #ECECEC 보더 · #111 텍스트');
   ok(/\.disc\{[^}]*background:var\(--bg-soft\)/.test(css) && /--bg-soft:#F5F5F5/.test(css), "대가성 배너 연한 중립 배경 #F5F5F5");
-  ok(/\.disc\{[^}]*font-size:11\.5px/.test(css), '대가성 배너 11~12px 차분한 글자');
+  ok(/\.disc\{[^}]*font-size:12px/.test(css), '대가성 배너 12px 차분한 글자');
   ok(!/prefers-color-scheme:\s*dark/.test(css), '다크 모드 자동 없음 — 화이트 고정(color-scheme light)');
   ok(!/box-shadow|linear-gradient|radial-gradient/i.test(css), '그림자·그라데이션 없음(과한 장식 금지)');
   ok(/overflow-wrap:anywhere/.test(css), '긴 글자 넘침 방지 overflow-wrap:anywhere');
