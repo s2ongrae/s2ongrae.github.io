@@ -270,11 +270,11 @@ console.log('E) 화면 계약 — 필터·테마·불러오기·44px·가로 넘
   ok(!/overflow-x:\s*(hidden|clip)/.test(css), 'overflow-x:hidden 으로 넘침을 숨기지 않는다(실측 가능하게)');
   ok(!/position:fixed/.test(css), '하단 고정 바 없음(5탭 상단 밴드와 겹칠 요소 0)');
 
-  // 5탭 셸 겹침 0px 계약 — shell.css 가 그대로 있어야 .hdr 이 49px 아래에 붙는다
+  // 5탭 셸 겹침 0px 계약 — shell.css 가 그대로 있어야 .hdr 이 48px 아래에 붙는다
   const shellCss = read('shell/shell.css');
-  ok(/body\.has-pnav\{padding-top:49px\}/.test(shellCss), 'shell.css: body.has-pnav { padding-top: 49px }');
-  ok(/body\.has-pnav \.hdr\{top:49px\}/.test(shellCss) || /body\.has-pnav \.header,body\.has-pnav \.hdr,body\.has-pnav \.appbar\{top:49px\}/.test(shellCss), 'shell.css: body.has-pnav .hdr { top: 49px }');
-  ok(/\.hdr\{position:sticky;top:0;/.test(css), '페이지 헤더 .hdr 은 sticky(셸이 49px 아래로 내림)');
+  ok(/body\.has-pnav\{padding-top:48px\}/.test(shellCss), 'shell.css: body.has-pnav { padding-top: 48px }');
+  ok(/body\.has-pnav \.hdr\{top:48px\}/.test(shellCss) || /body\.has-pnav \.header,body\.has-pnav \.hdr,body\.has-pnav \.appbar\{top:48px\}/.test(shellCss), 'shell.css: body.has-pnav .hdr { top: 48px }');
+  ok(/\.hdr\{position:sticky;top:0;/.test(css), '페이지 헤더 .hdr 은 sticky(셸이 48px 아래로 내림)');
   ok(/v=20261228a/.test(read('index.html')), '셸 CSS 버전이 포털 index.html 과 같다(20261228a)');
   ok(/<header class="hdr">/.test(html), '헤더에 .hdr 클래스');
 }

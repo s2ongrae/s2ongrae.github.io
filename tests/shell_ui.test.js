@@ -25,7 +25,7 @@ console.log('A) 파일·초경량 예산 — 독립 파일이라 기존 페이�
   ok(!/fetch\(|XMLHttpRequest/.test(js), 'shell.js 는 네트워크 호출을 하지 않는다');
   ok(!/innerHTML/.test(js), 'shell.js 는 innerHTML 을 쓰지 않는다(고정 라벨만 textContent)');
   ok(!/serviceWorker/.test(js), 'shell.js 는 SW 를 등록하지 않는다(셸 페이지에서만)');
-  ok(/\.pnav\{[^}]*background:var\(--pnav-bg,#fff\)/.test(css) && /@media\(prefers-color-scheme:dark\)\{\.pnav\{background:var\(--pnav-bg,#0b1220\);border-color:var\(--pnav-line,#253349\)\}\.pnav a\{color:#a3b3c9\}\.pnav a\[aria-current=page\]\{color:#ffb066\}/.test(css), '다크 셸 밴드는 content-hub 팔레트(#0b1220·#253349·#a3b3c9·#ffb066)와 맞춘다');
+  ok(/\.pnav\{[^}]*background:var\(--pnav-bg,#fff\)/.test(css) && /@media\(prefers-color-scheme:dark\)\{\.pnav\{background:var\(--pnav-bg,#0b1220\);border-color:var\(--pnav-line,#253349\)\}\.pnav a\{color:#a3b3c9\}\.pnav a\[aria-current=page\]\{color:#60a5fa\}/.test(css), '다크 셸 밴드는 content-hub 팔레트(#0b1220·#253349·#a3b3c9)에 블루 단일 강조색(#60a5fa)');
   ok(/\/shell\/shell\.css\?v=20261228a/.test(read('index.html')), '포털이 새 셸 CSS 버전(?v=20261228a)을 불러온다');
 }
 
@@ -45,8 +45,8 @@ console.log('B) 5탭 — 포털 · 비서실 · 콘텐츠 · 스토어 · 가계
   });
   ok(tabs.filter(t => t.ext).length === 1 && tabs[4] && tabs[4].ext === true, '가계부만 외부 탭(ext)');
   ok(/target\s*=\s*'_blank'/.test(js) && /rel\s*=\s*'noopener noreferrer'/.test(js), '외부 탭은 새 탭 + noopener noreferrer');
-  const urls = jsCode.match(/https?:\/\/[^'"]+/g) || [];
-  ok(urls.length === 1 && urls[0] === 'https://gaegyebu.s2ongrae.workers.dev/', 'shell.js 의 외부 주소는 가계부 하나뿐');
+  const urls = (jsCode.match(/https?:\/\/[^'"]+/g) || []).filter(u => u !== 'http://www.w3.org/2000/svg');
+  ok(urls.length === 1 && urls[0] === 'https://gaegyebu.s2ongrae.workers.dev/', 'shell.js 의 외부 주소는 가계부 하나뿐(SVG 네임스페이스 제외)');
   ok(!/plannerbook|admin/.test(jsCode), '판매자 어드민은 5탭에 넣지 않는다(셸 페이지의 분리 링크)');
   ok(/aria-current/.test(js) && /aria-label/.test(js), '현재 탭 표시(aria-current) + 접근성 이름(aria-label)');
   // 매니페스트 shortcuts 와 같은 5탭인지
@@ -78,7 +78,9 @@ console.log('C) 셸 페이지(/shell/) — noindex · 매니페스트 · 보안 
   // 공개 Pages 에 데이터·인증 코드 금지
   ok(!/fetch\(|XMLHttpRequest|localStorage|sessionStorage|document\.cookie/.test(html), '셸 페이지에 데이터 호출·저장소·쿠키 코드 없음');
   ok(!/script\.google|AKfycb|workers\.dev\/api|token|password/i.test(html.replace(/gaegyebu\.s2ongrae\.workers\.dev/g, '')), '서버 주소·키·토큰·비밀번호 없음');
-  ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(html), '이메일 없음');
+  // Pretendard CDN 주소의 @버전 표기는 이메일이 아니다(포털과 같은 글꼴 링크)
+  const htmlNoFont = html.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pretendard@[^"\s]+/g, '');
+  ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(htmlNoFont), '이메일 없음');
   ok(!/01[016789]-\d{3,4}-\d{4}/.test(html), '휴대전화 번호 없음');
   // 고객용 prediag 에는 다른 앱 링크를 넣지 않는다
   ok(!/shell\.js|shell\.css/.test(read('prediag/index.html')), 'prediag 에는 셸을 넣지 않는다(고객 화면)');
