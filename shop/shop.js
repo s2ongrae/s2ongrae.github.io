@@ -300,6 +300,9 @@ function renderCatalog(cat, doc, roots) {
   var total = shownAff + shownMy;
   if (catalogBox) catalogBox.hidden = total === 0;
   if (empty) empty.hidden = total > 0;
+  // 대가성 고지 배너(.disc)는 쿠팡 제휴 카드가 실제로 1장 이상 그려졌을 때만 보여 준다.
+  var disc = byId('disc') || (doc && typeof doc.querySelector === 'function' ? doc.querySelector('.disc') : null);
+  if (disc) disc.hidden = shownAff === 0;
   return { affiliate: shownAff, myohan: shownMy, total: total };
 }
 
@@ -344,6 +347,8 @@ function start() {
     if (loading) loading.hidden = true;
     if (empty) empty.hidden = true;
     if (catalogBox) catalogBox.hidden = true;
+    var disc = doc.getElementById('disc');
+    if (disc) disc.hidden = true;
     if (error) {
       error.textContent = '상품 정보를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.';
       error.hidden = false;
@@ -367,7 +372,7 @@ function start() {
       renderCatalog(cat, doc, { affiliate: cardsAff, myohan: cardsMy });
       if (loading) loading.hidden = true;
       if (cat.source === 'links' && cat.fallbackDisclosure) {
-        var disc = doc.querySelector ? doc.querySelector('.disc') : null;
+        var disc = doc.getElementById('disc') || (doc.querySelector ? doc.querySelector('.disc') : null);
         if (disc) disc.textContent = cat.fallbackDisclosure;
       }
       applyDeepLink(doc, typeof location !== 'undefined' ? location.hash : '');
