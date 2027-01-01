@@ -3440,7 +3440,9 @@ console.log('34-b) 🔁 한도 인계 릴레이 — 순서(피원→피투→큐
     'approval_by','approval_at','approval_note','approval_hash'];
   const now = S.sb.Date.now();
   const iso = ms => new Date(ms).toISOString();
-  const F = Date.parse('2027-01-01T00:00:00Z');   // 앞 절들이 남긴 사용량 보고보다 늘 최근(보고는 at 이 더 최근인 쪽이 이김)
+  // 앞 절들이 남긴 사용량 보고(실제 시계 기준 Date.now()+수 분)보다 늘 최근이도록 지금 기준 미래로 잡는다.
+  // (고정 날짜를 쓰면 그 날이 지나가는 순간 앞 절 보고가 더 최근이 돼 깨진다 — 보고는 at 이 더 최근인 쪽이 이김)
+  const F = Date.now() + 24 * 3600 * 1000;
   const mk = (id, ageMin, source, payload, status) => {
     const row = new Array(HEADT.length).fill('');
     row[HEADT.indexOf('id')] = id; row[HEADT.indexOf('created_at')] = iso(now - ageMin * 60000);
