@@ -3,7 +3,7 @@
  * 계산: v3_core.js 한 벌(노드 테스트와 같은 코드). 업로드: v3_upload.js(이 기기에서만).
  *
  * 원칙
- *  - 12월(매출 0원)에는 storeMode=PRE_OPEN_PREP 로 홈을 '오픈 준비도'로 바꾼다.
+ *  - 매출 0원 구간(재오픈 전)에는 storeMode=PRE_OPEN_PREP 로 홈을 '오픈 준비도'로 바꾼다.
  *    dataMode 기본값은 LIVE(2026-11-22 변경) — 실데이터가 없으면 0건 그대로 보여 준다.
  *    DEMO 는 합성 픽스처로 그래프·경보를 검증하는 스위치이고 [설정·시스템]에서 직접 켠다(상단 주황 배지).
  *  - 쓰기는 이 화면에서 스토어로 나가지 않는다(2027-01-04 통신판매업 신고 전 WRITE_ENABLED=false).
@@ -507,7 +507,7 @@ function renderNewOrders(v) {
       </button>`;
     }).join('')}
     <button class="btn ghost block" type="button" data-flow="ALL" style="margin-top:10px">주문 ${v.orders.length}건 전체 보기</button>`
-    : `<div class="empty">아직 들어온 주문이 없습니다.<br>${STORE_MODE === 'PRE_OPEN_PREP' ? '개업 전이라 0건이 정상입니다.' : '새 주문은 5분 안에 여기에 나타납니다.'}<br><button class="btn ghost tiny" type="button" data-example="1">주문이 들어오면 어떻게 보이나</button></div>`}`;
+    : `<div class="empty">아직 들어온 주문이 없습니다.<br>${STORE_MODE === 'PRE_OPEN_PREP' ? '재오픈 전이라 0건이 정상입니다.' : '새 주문은 5분 안에 여기에 나타납니다.'}<br><button class="btn ghost tiny" type="button" data-example="1">주문이 들어오면 어떻게 보이나</button></div>`}`;
 }
 
 /** 품절 기록·상품 연결 문제를 발주 전에 말한다 */
@@ -856,7 +856,7 @@ function render45(v) {
     <div class="gauge ${cls}">
       <div class="g-top"><b>결제완료 누적</b><span class="amt">상한 45건 · 35 유입중단 / 42 판매중지 / 44 긴급</span><span class="pct">${count}건</span></div>
       <div class="track ${cls}"><i style="width:${Math.min(100, (count / 45) * 100)}%"></i></div>
-      <div class="g-note">${suspended >= 45 ? '스토어 45종 전부 판매중지 — 재오픈(2027-01-04) 전까지 이 카운터는 쓸 일이 없습니다.' : label}</div>
+      <div class="g-note">${suspended >= 45 ? '스토어 45종 전부 판매중지 — 재오픈(2027-01-12 예정) 전까지 이 카운터는 쓸 일이 없습니다.' : label}</div>
     </div>
     <div style="display:${suspended >= 45 || (STORE_MODE === 'PRE_OPEN_PREP' && !count) ? 'none' : 'flex'};align-items:center;gap:8px;margin-top:9px">
       <button class="btn ghost tiny" data-g45="-1" aria-label="한 건 빼기">−</button>
@@ -988,11 +988,11 @@ function orderEmptyText() {
   if (LIVE) {
     if (errs.length) return `주문 0건 — 다만 시트 조회 일부가 실패했습니다(${esc(errs.map((e) => e.action).join(', '))}). 위 상태줄의 커머스API 줄을 먼저 보세요.`;
     return STORE_MODE === 'PRE_OPEN_PREP'
-      ? '12월 준비 모드 — 시트 Orders 0행. 주문이 들어오면 1분 폴링이 시트에 쓰고 이 화면이 5분 안에 읽습니다.'
+      ? '오픈 준비 모드 — 시트 Orders 0행. 주문이 들어오면 1분 폴링이 시트에 쓰고 이 화면이 5분 안에 읽습니다.'
       : '처리 대기 0건 — 시트 Orders 가 비어 있습니다.';
   }
   return STORE_MODE === 'PRE_OPEN_PREP'
-    ? '시트가 연결되지 않아 주문 수를 알 수 없습니다(0건이 아닙니다). 개업 전이라 급한 일은 아닙니다.'
+    ? '시트가 연결되지 않아 주문 수를 알 수 없습니다(0건이 아닙니다). 재오픈 전이라 급한 일은 아닙니다.'
     : '시트가 연결되지 않아 주문 수를 알 수 없습니다(0건이 아닙니다). 지금 연결하세요.';
 }
 
@@ -1305,7 +1305,7 @@ function renderSourcing(v) {
   const list = base.map((c) => Object.assign({}, c, saved[c.key] || {}));
   const verified = list.filter((c) => c.status === 'VERIFIED');
   const pending = list.filter((c) => c.status !== 'VERIFIED');
-  $('#sourcingBanner').innerHTML = `<div class="banner ${DATA_MODE === 'DEMO' ? 'demo' : 'prep'}"><span>🌱</span><div>실측 완료 후보 <b>${verified.length}종</b> · 실측 대기 <b>${pending.length}종</b>. 75점 이상 + 원가·배송비 실측(evidenceUrl)이 있어야 승격합니다. ${STORE_MODE === 'PRE_OPEN_PREP' ? '12월에는 등록하지 않고 DRAFT로만 쌓습니다.' : ''}</div></div>`;
+  $('#sourcingBanner').innerHTML = `<div class="banner ${DATA_MODE === 'DEMO' ? 'demo' : 'prep'}"><span>🌱</span><div>실측 완료 후보 <b>${verified.length}종</b> · 실측 대기 <b>${pending.length}종</b>. 75점 이상 + 원가·배송비 실측(evidenceUrl)이 있어야 승격합니다. ${STORE_MODE === 'PRE_OPEN_PREP' ? '신고(1/4) 전에는 등록하지 않고 DRAFT로만 쌓습니다.' : ''}</div></div>`;
   $('#candidateList').innerHTML = list.map((c) => `
     <div class="item">
       <div class="row1"><span class="nm">${esc(c.name)}</span>
@@ -1319,8 +1319,8 @@ function renderSourcing(v) {
   $('#gatePanel').innerHTML = `
     <div class="gauge"><div class="g-top"><b>1. 실측</b><span class="amt">단가·배송비·evidenceUrl</span><span class="pct">${verified.length}/${list.length}</span></div><div class="track ${verified.length === list.length ? '' : 'warn'}"><i style="width:${list.length ? (verified.length / list.length) * 100 : 0}%"></i></div></div>
     <div class="gauge"><div class="g-top"><b>2. QA·CS 게이트</b><span class="amt">표시광고·해외 고지 7종</span><span class="pct">자동</span></div><div class="track"><i style="width:100%"></i></div></div>
-    <div class="gauge"><div class="g-top"><b>3. 등록</b><span class="amt">2027-01-02 사업자등록 후</span><span class="pct">잠금</span></div><div class="track crit"><i style="width:0%"></i></div></div>
-    <p class="note">등록·판매상태 변경은 12월에 쓰지 않습니다(청년창업 감면 방어). 승격은 DRAFT 원장에만 쌓입니다.</p>`;
+    <div class="gauge"><div class="g-top"><b>3. 등록</b><span class="amt">2027-01-04 통신판매업 신고 후</span><span class="pct">잠금</span></div><div class="track crit"><i style="width:0%"></i></div></div>
+    <p class="note">등록·판매상태 변경은 통신판매업 신고(1/4) 전에는 쓰지 않습니다(청년창업 감면 방어). 승격은 DRAFT 원장에만 쌓입니다.</p>`;
 }
 
 /* ─────────────── 정산·세무 ─────────────── */
@@ -1332,7 +1332,7 @@ function renderSettle(v) {
       <div class="g-top"><b>${esc(g.label)}</b><span class="amt">${secret(v.annualKrw)} / ${fmt(g.baseKrw)}</span><span class="pct">${g.pct}%</span></div>
       <div class="track ${g.level.toLowerCase()}"><i style="width:${Math.min(100, Math.max(0, g.pct))}%"></i></div>
       <div class="g-note">${esc(g.note)} · 남은 여유 ${secret(g.remainKrw)}</div>
-    </div>`).join('') + `<p class="note">기준은 <b>연 순익</b>입니다. 12월은 매출 0원이라 게이지도 0이며, DEMO에서는 시뮬레이션 값(${secret(v.annualKrw)})으로 경보 색을 확인합니다.</p>`;
+    </div>`).join('') + `<p class="note">기준은 <b>연 순익</b>입니다. 재오픈 전에는 매출 0원이라 게이지도 0이며, DEMO에서는 시뮬레이션 값(${secret(v.annualKrw)})으로 경보 색을 확인합니다.</p>`;
 
   render45(v);
   renderResale(v);
@@ -1535,7 +1535,7 @@ function renderSettings(v) {
       <div class="track ${slot.level === 'RED' ? 'crit' : slot.level === 'YELLOW' ? 'warn' : ''}"><i style="width:${Math.min(100, ((slot.ratio_pct || 0) / 3.5) * 100)}%"></i></div>
       <div class="g-note">안전선 3.5% (3.49% 차단 / 3.50% 통과) · 활성 슬롯 ${slot.active_slots || 0} / 상한 ${slot.slot_cap || 40} · 여유 ${slot.headroom_slots || 0}개</div>
     </div>
-    <p class="note">${(slot.denominator_slots || 0) === 0 ? '등록·판매중 상품이 0 — 판매상품비중 판정 보류(재오픈 후 계산).' : (slot.block_new_listing ? '지금은 신규 등록이 잠깁니다(3.5% 미만).' : '신규 등록 여유가 있습니다.')} 12월에는 등록을 하지 않고 2027-01-02 이후 재개합니다.</p>`;
+    <p class="note">${(slot.denominator_slots || 0) === 0 ? '등록·판매중 상품이 0 — 판매상품비중 판정 보류(재오픈 후 계산).' : (slot.block_new_listing ? '지금은 신규 등록이 잠깁니다(3.5% 미만).' : '신규 등록 여유가 있습니다.')} 통신판매업 신고(1/4) 전에는 등록을 하지 않고, 2027-01-12 재오픈 이후 재개합니다.</p>`;
   // ── 정직 패널(P0-1): 홈과 같은 5줄 ──
   const lines = healthLinesNow();
   $('#healthHint').textContent = LIVE ? '시트 실값' : '시트 미연결';
