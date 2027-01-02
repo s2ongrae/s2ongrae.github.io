@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2027-01-02 · [#45](https://github.com/s2ongrae/s2ongrae.github.io/pull/45) feat(shop): 쿠팡 파트너스 단축 링크 7개 · 가격 변동 2건 반영 (2027-01-02) — /shop/ 쿠팡 파트너스 단축 링크 7개와 가격 변동 2건(COVERONE 7,800원 · 레토 10,320원)을 반영하고 제휴 카드 7장을 live 로 전환합니다.
 - 2027-01-01 · [#44](https://github.com/s2ongrae/s2ongrae.github.io/pull/44) style(shop,shell): unslop P1~P5 — 4px 그리드·radius 8/12·SVG 아이콘·모션 곡선 — 포털 오더 Q-20270101-161740-5dz4 — /shop/·/shell/ unslop 감사 리포트(work/unslopauditportalshopshell2027-01-01.md, main @ d4ae12…
 - 2027-01-01 · [#42](https://github.com/s2ongrae/s2ongrae.github.io/pull/42) fix(shop): 경미 QA 3건 — 제목 2줄 말줄임 · .cta/.soon 44px 터치 · 제휴 0장일 때 .disc 숨김 (im6u) — /shop/ 경미 QA 3건 — 제목 2줄 말줄임, .cta/.soon 터치 높이 44px, 쿠팡 제휴 카드 0장이면 .disc 대가성 배너 숨김
 - 2027-01-01 · [#43](https://github.com/s2ongrae/s2ongrae.github.io/pull/43) test(portal): 한도 인계 테스트 고정 미래 날짜를 상대 시각으로 (날짜 경과로 깨지던 11건) — tests/portalserver.test.js 34-b) 한도 인계 릴레이 블록의 기준 시각이 고정 미래 날짜였다.
