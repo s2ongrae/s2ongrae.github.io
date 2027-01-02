@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2027-01-02 · [#46](https://github.com/s2ongrae/s2ongrae.github.io/pull/46) chore(smartstore): 구버전 smartstore/app.js 제거 — 화면 미참조 레거시 정리 — 묘한살림 관리 화면이 더 이상 불러오지 않는 구버전 smartstore/app.js(41KB·875줄)를 지우고, 남아 있던 유일한 참조(부가세 테스트)를 실제 화면 스크립트 appv3.js 기준으로 정리했습니다.
 - 2027-01-02 · [#45](https://github.com/s2ongrae/s2ongrae.github.io/pull/45) feat(shop): 쿠팡 파트너스 단축 링크 7개 · 가격 변동 2건 반영 (2027-01-02) — /shop/ 쿠팡 파트너스 단축 링크 7개와 가격 변동 2건(COVERONE 7,800원 · 레토 10,320원)을 반영하고 제휴 카드 7장을 live 로 전환합니다.
 - 2027-01-01 · [#44](https://github.com/s2ongrae/s2ongrae.github.io/pull/44) style(shop,shell): unslop P1~P5 — 4px 그리드·radius 8/12·SVG 아이콘·모션 곡선 — 포털 오더 Q-20270101-161740-5dz4 — /shop/·/shell/ unslop 감사 리포트(work/unslopauditportalshopshell2027-01-01.md, main @ d4ae12…
 - 2027-01-01 · [#42](https://github.com/s2ongrae/s2ongrae.github.io/pull/42) fix(shop): 경미 QA 3건 — 제목 2줄 말줄임 · .cta/.soon 44px 터치 · 제휴 0장일 때 .disc 숨김 (im6u) — /shop/ 경미 QA 3건 — 제목 2줄 말줄임, .cta/.soon 터치 높이 44px, 쿠팡 제휴 카드 0장이면 .disc 대가성 배너 숨김
