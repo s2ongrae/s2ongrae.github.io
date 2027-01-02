@@ -11,7 +11,8 @@ t('주문 예상 순익은 부가세를 뺀다', o.est.profitKrw === 12055);
 const c = { supplyPrice: 4000, deliveryFee: 3000 };
 t('후보 판정 — 9,441원부터 기준 15%', Core.candidateVerdict(c, 9441).level === 'GOOD');
 t('후보 판정 — 9,205원은 부가세를 빼면 15% 미만', Core.candidateVerdict(c, 9205).level === 'WARN');
-['app.js', 'app_v3.js'].forEach((f) => {
+// 화면이 실제로 불러오는 스크립트(smartstore/index.html)는 app_v3.js 다 — 구버전 app.js 는 2027-01-02 삭제.
+['app_v3.js'].forEach((f) => {
   const s = fs.readFileSync(path.join(DIR, f), 'utf8');
   t(f + ' 계산기 순익식', s.includes('(sale - supply - ship - sale * (feePct / 100)) * 10 / 11'));
   t(f + ' 손익분기식', s.includes('1 - feePct / 100 - 1.1 * (resPct / 100 + 0.15)'));
