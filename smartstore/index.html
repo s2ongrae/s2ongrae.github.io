@@ -390,12 +390,14 @@ body.sheet-open{overflow:hidden}
 /* 폰 하단 메뉴 — 엄지로 닿는 자리, 5칸 고정 */
 .bnav{display:none}
 @media (max-width:879px){
+  /* 하단 탭바에 가려진 마지막 버튼 줄([이 기기에 연결] 등)이 스크롤·포커스 때 탭바 위로 온전히 드러나게(2027-01-02) */
+  html{scroll-padding-bottom:calc(60px + 44px + env(safe-area-inset-bottom))}
   body:not(.locked){--bnav-h:60px}
-  body:not(.locked) main{padding-bottom:calc(60px + 28px + env(safe-area-inset-bottom))}
+  body:not(.locked) main{padding-bottom:calc(var(--bnav-h) + 68px + env(safe-area-inset-bottom))}
   .hdr .tabs{display:none}
   .hdr-in{padding-bottom:9px}
-  body:not(.locked) .bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,253,249,.97);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-  .bnav button{position:relative;height:60px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--ink-3)}
+  body:not(.locked) .bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);height:calc(var(--bnav-h) + env(safe-area-inset-bottom));background:rgba(255,253,249,.97);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .bnav button{position:relative;height:var(--bnav-h,60px);display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--ink-3)}
   .bnav button[aria-current="page"]{color:var(--accent)}
   .bnav button[aria-current="page"]::before{content:"";position:absolute;top:0;left:26%;right:26%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
   .bnav .ico{width:23px;height:23px}
@@ -708,9 +710,9 @@ body.sheet-open{overflow:hidden}
 <script src="v3_upload.js?v=2026122701"></script>
 <script src="gas_client.js?v=2026122701"></script>
 <script src="prep_core.js?v=2026122701"></script>
-<script src="prep_view.js?v=2026122701"></script>
+<script src="prep_view.js?v=2027010201"></script>
 <script src="money_core.js?v=2026122901"></script>
 <script src="money_view.js?v=2026122901"></script>
-<script src="app_v3.js?v=2026122901"></script>
+<script src="app_v3.js?v=2027010201"></script>
 </body>
 </html>
