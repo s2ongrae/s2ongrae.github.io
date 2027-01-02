@@ -11,6 +11,7 @@
 ## 최근 변경
 
 <!-- changelog:begin -->
+- 2027-01-02 · [#47](https://github.com/s2ongrae/s2ongrae.github.io/pull/47) fix(smartstore): 모바일 하단 버튼 가림 여백 수정 · 옛 2027-01-02 문구 현행화(1/4 신고·1/12 재오픈) — 모바일 하단 탭바(.bnav)가 설정의 [이 기기에 연결] 버튼 줄을 덮지 않게 하단 여백을 넓히고, 옛 2027-01-02 문구를 1/4 통신판매업 신고·2027-01-12 재오픈 기준으로 고쳤다.
 - 2027-01-02 · [#46](https://github.com/s2ongrae/s2ongrae.github.io/pull/46) chore(smartstore): 구버전 smartstore/app.js 제거 — 화면 미참조 레거시 정리 — 묘한살림 관리 화면이 더 이상 불러오지 않는 구버전 smartstore/app.js(41KB·875줄)를 지우고, 남아 있던 유일한 참조(부가세 테스트)를 실제 화면 스크립트 appv3.js 기준으로 정리했습니다.
 - 2027-01-02 · [#45](https://github.com/s2ongrae/s2ongrae.github.io/pull/45) feat(shop): 쿠팡 파트너스 단축 링크 7개 · 가격 변동 2건 반영 (2027-01-02) — /shop/ 쿠팡 파트너스 단축 링크 7개와 가격 변동 2건(COVERONE 7,800원 · 레토 10,320원)을 반영하고 제휴 카드 7장을 live 로 전환합니다.
 - 2027-01-01 · [#44](https://github.com/s2ongrae/s2ongrae.github.io/pull/44) style(shop,shell): unslop P1~P5 — 4px 그리드·radius 8/12·SVG 아이콘·모션 곡선 — 포털 오더 Q-20270101-161740-5dz4 — /shop/·/shell/ unslop 감사 리포트(work/unslopauditportalshopshell2027-01-01.md, main @ d4ae12…
