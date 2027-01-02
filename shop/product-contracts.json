@@ -1,23 +1,23 @@
 {
   "schema": "myohan.product_link_contracts/v1",
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2027-01-02",
   "products": [
     {
       "schema": "myohan.product_link_contract/v1",
       "productId": "aff-coupang-11-ym06",
       "sourceType": "affiliate_coupang",
       "title": "충전식 6중날 보풀제거기",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#ep11-lkouy-ym06",
           "priceKrw": 14900,
-          "status": "draft",
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "pending_link",
-          "checkedAt": "2026-12-28",
-          "note": "쿠팡 파트너스 단축 링크 미발급 — partnerUrl 빈 글자(pending_link). 발급 뒤 partnerUrl을 넣고 status를 live로 바꾼다"
+          "partnerUrl": "https://link.coupang.com/a/jYvdAMs8Ie",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-02",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/9053329272?itemId=26573736126 확인 · 화이트·YM06 14,900원(2027-01-02 확인, 참고가 동일)"
         }
       },
       "contentRefs": [],
@@ -50,17 +50,17 @@
       "productId": "aff-coupang-12-jgd-c01",
       "sourceType": "affiliate_coupang",
       "title": "뒷좌석 멀티 수납함",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#ep12-coverone-jgd-c01",
-          "priceKrw": 7500,
-          "status": "draft",
+          "priceKrw": 7800,
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "pending_link",
-          "checkedAt": "2026-12-28",
-          "note": "쿠팡 파트너스 단축 링크 미발급 — partnerUrl 빈 글자(pending_link). 발급 뒤 partnerUrl을 넣고 status를 live로 바꾼다"
+          "partnerUrl": "https://link.coupang.com/a/jYvsfb9JGS",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-02",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/9726938663?itemId=29108038553 확인 · 딥 블랙 1개 7,800원(2027-01-02 확인, 12-28 7,500원 대비 +300원)"
         }
       },
       "contentRefs": [],
@@ -93,17 +93,17 @@
       "productId": "aff-coupang-plan1-ndq1302b",
       "sourceType": "affiliate_coupang",
       "title": "PTC 서큘레이터형 온풍기",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#plan-homplanet-ndq1302b",
           "priceKrw": 24990,
-          "status": "draft",
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "planned",
-          "checkedAt": "2026-12-28",
-          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+          "partnerUrl": "https://link.coupang.com/a/jYviPzaIgu",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-02",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/6795755235?itemId=16023547089 확인 · 단일 옵션 24,990원(2027-01-02 확인, 참고가 동일)"
         }
       },
       "contentRefs": [],
@@ -136,17 +136,17 @@
       "productId": "aff-coupang-plan2-neckcushion",
       "sourceType": "affiliate_coupang",
       "title": "차량용 목쿠션 2개",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#plan-drivefit-neckcushion",
           "priceKrw": 15900,
-          "status": "draft",
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "planned",
-          "checkedAt": "2026-12-28",
-          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+          "partnerUrl": "https://link.coupang.com/a/jYvkLi3CbQ",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-01",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/9136550406?itemId=26890234711 확인 · 2개·브라운 15,900원(2027-01-01 확인, 참고가 동일)"
         }
       },
       "contentRefs": [],
@@ -179,17 +179,17 @@
       "productId": "aff-coupang-plan3-lls-c10",
       "sourceType": "affiliate_coupang",
       "title": "클립형 무선 LED 스탠드",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#plan-reto-lls-c10",
-          "priceKrw": 11390,
-          "status": "draft",
+          "priceKrw": 10320,
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "planned",
-          "checkedAt": "2026-12-28",
-          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+          "partnerUrl": "https://link.coupang.com/a/jYvmHUe256",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-02",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/215157446?itemId=26155883024 확인 · 화이트 10,320원(2027-01-02 확인, 12-28 11,390원 대비 -1,070원)"
         }
       },
       "contentRefs": [],
@@ -222,17 +222,17 @@
       "productId": "aff-coupang-plan4-hl-sm610",
       "sourceType": "affiliate_coupang",
       "title": "듀얼스핀 회전 습식 물걸레 스팀청소기",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#plan-hanKyunghee-hl-sm610",
           "priceKrw": 79000,
-          "status": "draft",
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "planned",
-          "checkedAt": "2026-12-28",
-          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+          "partnerUrl": "https://link.coupang.com/a/jYvoA9uCBw",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-01",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/9699359659?itemId=29014077439 확인 · 그레이 HL-SM610GR 기본 연결 79,000원(2027-01-01 확인, 아이보리 HL-SM610IV 도 동일가)"
         }
       },
       "contentRefs": [],
@@ -265,17 +265,17 @@
       "productId": "aff-coupang-plan5-trashcan",
       "sourceType": "affiliate_coupang",
       "title": "차량용 접이식 방수 휴지통",
-      "updatedAt": "2026-12-29",
+      "updatedAt": "2027-01-02",
       "channels": {
         "shop_hub": {
           "url": "https://s2ongrae.github.io/shop/#plan-katem-trashcan",
           "priceKrw": 6520,
-          "status": "draft",
+          "status": "live",
           "disclosureRequired": true,
-          "partnerUrl": "",
-          "partnerStatus": "planned",
-          "checkedAt": "2026-12-28",
-          "note": "1월 예정 후보 — 쿠팡 파트너스 링크 미발급(planned). 발급 전에는 노출하지 않는다"
+          "partnerUrl": "https://link.coupang.com/a/jYvqrJtAWa",
+          "partnerStatus": "live",
+          "checkedAt": "2027-01-01",
+          "note": "쿠팡 파트너스 간편 링크로 2027-01-02 발급 · 302 목적지 vp/products/8904389594?itemId=15420316782 확인 · 블랙·1개 6,520원(2027-01-01 확인, 참고가 동일)"
         }
       },
       "contentRefs": [],

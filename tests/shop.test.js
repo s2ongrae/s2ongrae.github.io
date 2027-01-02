@@ -2,7 +2,7 @@
 //  · 독립 정적 페이지 shop/index.html + shop/shop.css + shop/shop.js
 //    + 계약 원장 shop/product-contracts.json(myohan.product_link_contracts/v1) + 옛 데이터 shop/shop-links.json(shop.links/v1)
 //  · wmvm: /shop/ 이 쿠팡 파트너스 제휴(affiliate_coupang) + 묘한살림 직판(myohan_domestic)을 두 묶음으로 동시에 보여 준다
-//  · 제휴 카드: [광고/제휴] 배지 + sponsored rel · 실제 유효한 제휴 링크(live + 쿠팡 호스트)일 때만 그린다(링크 미발급 0건 → 지금 0장)
+//  · 제휴 카드: [광고/제휴] 배지 + sponsored rel · 실제 유효한 제휴 링크(live + 쿠팡 호스트)일 때만 그린다(2027-01-02 단축 링크 7개 발급 → 제휴 7장)
 //  · 묘한살림 카드: 개업·통신판매업 신고 전에는 <a> 없이 '곧 오픈 (1월 중순)' 라벨의 비활성 카드로만 · 가격 숫자 미노출
 //  · /shop/#<slug> 해시 딥링크 — 해당 카드로 스크롤 + .is-target 강조
 //  · 계약 원장에 원가·마진·개인정보 0건 · 가짜 URL 0건 · noindex · innerHTML 금지(textContent) · 외부 스크립트 0
@@ -16,6 +16,26 @@ const headOf = (html) => (html.match(/<head>([\s\S]*?)<\/head>/i) || [, ''])[1];
 const DISCLOSURE = '이 페이지의 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
 const AD_BADGE = '[광고/제휴]';
 const SOON = '곧 오픈 (1월 중순)';
+// 2027-01-02 쿠팡 파트너스 간편 링크로 발급된 단축 링크 7개 (원본: 0-2027-01-02_coupang_partners_7_links.json)
+const COUPANG_SHORT = {
+  'ep11-lkouy-ym06': 'https://link.coupang.com/a/jYvdAMs8Ie',
+  'ep12-coverone-jgd-c01': 'https://link.coupang.com/a/jYvsfb9JGS',
+  'plan-homplanet-ndq1302b': 'https://link.coupang.com/a/jYviPzaIgu',
+  'plan-drivefit-neckcushion': 'https://link.coupang.com/a/jYvkLi3CbQ',
+  'plan-reto-lls-c10': 'https://link.coupang.com/a/jYvmHUe256',
+  'plan-hanKyunghee-hl-sm610': 'https://link.coupang.com/a/jYvoA9uCBw',
+  'plan-katem-trashcan': 'https://link.coupang.com/a/jYvqrJtAWa',
+};
+const CHECKED_RANGE = '2027-01-01~02';
+const PRICE_OBSERVED = {
+  'ep11-lkouy-ym06': '2027-01-02',
+  'ep12-coverone-jgd-c01': '2027-01-02',
+  'plan-homplanet-ndq1302b': '2027-01-02',
+  'plan-drivefit-neckcushion': '2027-01-01',
+  'plan-reto-lls-c10': '2027-01-02',
+  'plan-hanKyunghee-hl-sm610': '2027-01-01',
+  'plan-katem-trashcan': '2027-01-01',
+};
 
 let html = '', css = '', js = '', data = null, raw = '', cRaw = '', cdoc = null, api = null;
 
@@ -88,7 +108,7 @@ console.log('B-1) 옛 데이터 shop-links.json — 11·12탄 + 1월 예정 5선
   if (!data) { console.log(`\n@daejeon_daily 상품 링크 허브 테스트: ${pass}건 통과, ${fail}건 실패`); process.exit(1); }
 
   ok(data.schema === 'shop.links/v1', 'schema = shop.links/v1');
-  ok(data.updatedAt === '2026-12-29', 'updatedAt = 2026-12-29');
+  ok(data.updatedAt === '2027-01-02', 'updatedAt = 2027-01-02');
   ok(data.disclosure === DISCLOSURE, 'JSON disclosure = 공정위·쿠팡 파트너스 문장 그대로');
   ok(typeof data.priceNotice === 'string' && data.priceNotice.length > 0, 'priceNotice 있음');
   ok(data.channel && data.channel.url === 'https://www.youtube.com/@daejeon_daily', 'channel.url = 유튜브 @daejeon_daily');
@@ -101,32 +121,35 @@ console.log('B-1) 옛 데이터 shop-links.json — 11·12탄 + 1월 예정 5선
   ok(items.length === 7, `items 7개 (11·12탄 2 + 1월 예정 5) — 실제 ${items.length}`);
   ok(new Set(items.map(i => i.id)).size === items.length, 'id 중복 없음');
 
-  // 가짜·임의 제휴 URL 절대 금지 — 지금은 모든 url 이 빈 글자
-  ok(!/link\.coupang\.com|www\.coupang\.com|m\.coupang\.com/.test(raw), 'JSON 에 제휴 URL 이 하나도 없다(미발급 상태)');
-  const oddUrls = [...new Set(raw.match(/https?:\/\/[^'"\s]+/g) || [])].filter(u => u !== 'https://www.youtube.com/@daejeon_daily');
-  ok(oddUrls.length === 0, 'JSON 외부 주소는 유튜브 채널뿐: ' + oddUrls.join(', '));
+  // 제휴 URL 은 2027-01-02 발급된 쿠팡 단축 링크 7개뿐 (임의·가짜 URL 금지)
+  const rawUrls = [...new Set(raw.match(/https?:\/\/[^'"\s]+/g) || [])];
+  const allowedUrls = ['https://www.youtube.com/@daejeon_daily', ...Object.values(COUPANG_SHORT)];
+  const oddUrls = rawUrls.filter(u => !allowedUrls.includes(u));
+  ok(oddUrls.length === 0, 'JSON 외부 주소는 유튜브 채널 + 쿠팡 단축 링크 7개뿐: ' + oddUrls.join(', '));
+  ok(Object.values(COUPANG_SHORT).every(u => rawUrls.includes(u)), '발급된 쿠팡 단축 링크 7개가 모두 JSON 에 있다');
+  ok(Object.values(COUPANG_SHORT).every(u => /^https:\/\/link\.coupang\.com\/a\/[A-Za-z0-9]+$/.test(u)), '쿠팡 단축 링크 형식(link.coupang.com/a/…)');
 
   for (const it of items) {
     ok(typeof it.id === 'string' && it.id.length > 0, 'id 있음');
     ok(typeof it.episode === 'string' && it.episode.length > 0, `${it.id} episode`);
     ok(typeof it.brand === 'string' && it.brand.length > 0 && typeof it.title === 'string' && it.title.length > 0, `${it.id} 브랜드·제목`);
     ok(typeof it.category === 'string' && it.category.length > 0, `${it.id} 분류`);
-    ok(it.url === '', `${it.id} url 은 빈 글자(파트너스 링크 미발급)`);
-    ok(it.status === (it.section === 'plan' ? 'planned' : 'pending_link'), `${it.id} status = ${it.status} (section ${it.section})`);
+    ok(it.url === COUPANG_SHORT[it.id], `${it.id} url = 발급된 쿠팡 단축 링크`);
+    ok(it.status === 'live', `${it.id} status = live`);
     ok(it.section === 'now' || it.section === 'plan', `${it.id} section`);
     ok(typeof it.linkLabel === 'string' && it.linkLabel.length > 0, `${it.id} linkLabel`);
     ok(Array.isArray(it.cons) && it.cons.length >= 2, `${it.id} 단점 먼저 — cons 2줄 이상`);
     ok(Array.isArray(it.points) && it.points.length >= 1, `${it.id} 체크포인트 데이터 유지`);
     ok(typeof it.price === 'number' && it.price > 0, `${it.id} 가격 숫자`);
-    ok(it.priceCheckedOn === '2026-12-28', `${it.id} 가격 확인일 2026-12-28`);
+    ok(it.priceCheckedOn === PRICE_OBSERVED[it.id], `${it.id} 가격 확인일 ${PRICE_OBSERVED[it.id]}`);
     ok(typeof it.priceNote === 'string' && it.priceNote.length > 0, `${it.id} 가격 메모`);
     ok(typeof it.shipping === 'string' && it.shipping.length > 0, `${it.id} 배송`);
   }
 
   // 푸터 확인일 — 쿠팡 제휴 항목의 priceCheckedOn 과 같은 날짜
   const checkedOn = (html.match(/id="checked-on">([^<]+)</) || [])[1];
-  ok(checkedOn === '2026-12-28', '푸터 쿠팡 제휴 상품 가격 확인일 = 2026-12-28');
-  ok(items.length > 0 && items.every(it => it.priceCheckedOn === checkedOn), '푸터 확인일이 데이터 7건의 priceCheckedOn 과 모두 같다');
+  ok(checkedOn === CHECKED_RANGE, '푸터 쿠팡 제휴 상품 가격 확인일 = 2027-01-01~02');
+  ok(items.length > 0 && items.every(it => ['2027-01-01', '2027-01-02'].includes(it.priceCheckedOn)), '푸터 확인일 범위(2027-01-01~02)가 데이터 7건의 priceCheckedOn 을 모두 포함한다');
 
   // 11탄 LKOUY YM06 보풀제거기
   const ep11 = items.find(i => i.episode === '11탄');
@@ -148,7 +171,7 @@ console.log('B-1) 옛 데이터 shop-links.json — 11·12탄 + 1월 예정 5선
     ok(ep12.id === 'ep12-coverone-jgd-c01', '12탄 id = ep12-coverone-jgd-c01');
     ok(ep12.brand === 'COVERONE' && ep12.model === 'JGD-C01', '12탄 = COVERONE JGD-C01');
     ok(/수납함/.test(ep12.title), '12탄 제목 = 수납함');
-    ok(ep12.price === 7500, '12탄 가격 7,500원(12-28 확인)');
+    ok(ep12.price === 7800, '12탄 가격 7,800원(2027-01-02 확인 · 12-28 7,500원 대비 +300원)');
     ok(ep12.rating === 4.7 && ep12.reviews === 183, '12탄 평점 4.7 · 리뷰 183');
     ok(ep12.cons.some(c => /16cm/.test(c)), '12탄 단점에 헤드레스트 기둥 간격 16cm');
     ok(/6,800/.test(ep12.priceNote), '12탄 최근 최저 6,800원 메모');
@@ -160,7 +183,7 @@ console.log('B-1) 옛 데이터 shop-links.json — 11·12탄 + 1월 예정 5선
   const WANT_PLAN = [
     { brand: '홈플래닛', model: 'NDQ1302B', price: 24990, reviews: 1513 },
     { brand: '드라이브핏', price: 15900, reviews: 770 },
-    { brand: '레토', model: 'LLS-C10', price: 11390, reviews: 6384 },
+    { brand: '레토', model: 'LLS-C10', price: 10320, reviews: 6384 },
     { brand: '한경희', model: 'HL-SM610', price: 79000, reviews: 69 },
     { brand: '카템', price: 6520, reviews: 459 },
   ];
@@ -184,7 +207,7 @@ console.log('B-2) 계약 원장 shop/product-contracts.json — myohan.product_l
   try { cdoc = JSON.parse(cRaw); } catch (e) { ok(false, 'product-contracts.json 이 JSON 으로 읽힘: ' + e.message); }
   if (cdoc) {
     ok(cdoc.schema === 'myohan.product_link_contracts/v1', '봉투 schema = myohan.product_link_contracts/v1');
-    ok(cdoc.updatedAt === '2026-12-29', '봉투 updatedAt = 2026-12-29');
+    ok(cdoc.updatedAt === '2027-01-02', '봉투 updatedAt = 2027-01-02');
     const products = Array.isArray(cdoc.products) ? cdoc.products : [];
     ok(products.length === 12, `products 12개(쿠팡 제휴 7 + 묘한살림 5) — 실제 ${products.length}`);
     ok(new Set(products.map(p => p.productId)).size === products.length, 'productId 중복 없음');
@@ -199,7 +222,7 @@ console.log('B-2) 계약 원장 shop/product-contracts.json — myohan.product_l
       ok(SOURCE_TYPES.includes(p.sourceType), `${p.productId} sourceType 이 enum 안: ${p.sourceType}`);
       ok(typeof p.productId === 'string' && p.productId.length > 0, `${p.productId} productId`);
       ok(typeof p.title === 'string' && p.title.length > 0, `${p.productId} title`);
-      ok(p.updatedAt === '2026-12-29', `${p.productId} updatedAt`);
+      ok(p.updatedAt === (p.sourceType === 'affiliate_coupang' ? '2027-01-02' : '2026-12-29'), `${p.productId} updatedAt`);
       ok(Array.isArray(p.contentRefs), `${p.productId} contentRefs 배열`);
       ok(p.tracking && typeof p.tracking.slug === 'string' && p.tracking.slug.length > 0, `${p.productId} tracking.slug`);
       allSlugs.push(p.tracking.slug);
@@ -232,10 +255,10 @@ console.log('B-2) 계약 원장 shop/product-contracts.json — myohan.product_l
       ok(c.title === it.title, `${it.id} title 정합`);
       ok(ch.priceKrw === it.price, `${it.id} priceKrw 정합(${it.price})`);
       ok(ch.checkedAt === it.priceCheckedOn, `${it.id} checkedAt 정합(${it.priceCheckedOn})`);
-      ok(ch.status === 'draft', `${it.id} 지금은 status draft(링크 미발급)`);
+      ok(ch.status === 'live', `${it.id} status live(단축 링크 발급)`);
       ok(ch.disclosureRequired === true, `${it.id} 제휴라 disclosureRequired true`);
-      ok(ch.partnerUrl === '', `${it.id} partnerUrl 빈 글자(가짜 링크 금지)`);
-      ok(ch.partnerUrl === '' || /^https:\/\/(?:link\.coupang\.com|www\.coupang\.com|m\.coupang\.com)\//.test(ch.partnerUrl), `${it.id} 제휴 목적지는 쿠팡 호스트만(계약 불변식)`);
+      ok(ch.partnerUrl === it.url && ch.partnerUrl === COUPANG_SHORT[it.id], `${it.id} partnerUrl = shop-links url(발급 단축 링크)`);
+      ok(/^https:\/\/(?:link\.coupang\.com|www\.coupang\.com|m\.coupang\.com)\//.test(ch.partnerUrl), `${it.id} 제휴 목적지는 쿠팡 호스트만(계약 불변식)`);
       ok(ch.partnerStatus === it.status, `${it.id} partnerStatus 정합(${it.status})`);
       ok(ch.url === 'https://s2ongrae.github.io/shop/#' + it.id, `${it.id} shop_hub.url = 딥링크 앵커`);
       ok(c.tracking.shopAnchor === ch.url, `${it.id} tracking.shopAnchor = 딥링크 앵커`);
@@ -269,10 +292,11 @@ console.log('B-2) 계약 원장 shop/product-contracts.json — myohan.product_l
     ok(!!cover && /성에방지커버/.test(cover.title) && /4개입/.test(cover.title), 'myohan-32293617 = 자동차 성에방지커버 4개입');
     ok(!!cover && cover.channels.smartstore.priceKrw === 14900, '성에방지커버 목표가 14,900원');
 
-    // 가짜 링크 0건 — 계약 안의 외부 주소는 우리 딥링크 앵커뿐
-    ok(!/link\.coupang\.com|www\.coupang\.com|m\.coupang\.com|naver\.me/.test(cRaw), '계약 JSON 에 제휴 목적지 URL 0건(미발급)');
+    // 가짜 링크 0건 — 계약 안의 외부 주소는 우리 딥링크 앵커와 발급된 쿠팡 단축 링크 7개뿐
     const cUrls = [...new Set(cRaw.match(/https?:\/\/[^"'\s]+/g) || [])];
-    ok(cUrls.length > 0 && cUrls.every(u => u.startsWith('https://s2ongrae.github.io/shop/#')), '계약 JSON 외부 주소는 /shop/#<slug> 딥링크뿐: ' + cUrls.filter(u => !u.startsWith('https://s2ongrae.github.io/shop/#')).join(', '));
+    const cAllowed = (u) => u.startsWith('https://s2ongrae.github.io/shop/#') || Object.values(COUPANG_SHORT).includes(u);
+    ok(cUrls.every(cAllowed), '계약 JSON 외부 주소는 /shop/#<slug> 딥링크 + 발급 단축 링크 7개뿐: ' + cUrls.filter(u => !cAllowed(u)).join(', '));
+    ok(Object.values(COUPANG_SHORT).every(u => cUrls.includes(u)), '계약 JSON 에 발급 단축 링크 7개가 모두 있다');
     ok(!/http:\/\//.test(cRaw), '계약 JSON 에 http:// 없음');
 
     // 원가·마진·개인정보 0건
@@ -333,8 +357,8 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
 
   // 옛 shop-links 데이터: live 0건 → visibleItems 0개 / fallback 카탈로그도 0장
   const items = (data && Array.isArray(data.items)) ? data.items : [];
-  ok(items.length === 7 && items.every(i => api.linkState(i) !== 'live'), '지금 데이터 7건 모두 live 아님 → 열리는 링크 0건');
-  ok(Array.isArray(api.visibleItems(data)) && api.visibleItems(data).length === 0, 'visibleItems(현재 데이터) = 0개(pending_link·planned 모두 숨김)');
+  ok(items.length === 7 && items.every(i => api.linkState(i) === 'live'), '지금 데이터 7건 모두 live → 열리는 링크 7건');
+  ok(Array.isArray(api.visibleItems(data)) && api.visibleItems(data).length === 7, 'visibleItems(현재 데이터) = 7개(단축 링크 발급)');
   ok(api.visibleItems({}).length === 0 && api.visibleItems(null).length === 0, 'visibleItems(빈 데이터) = 0개');
   const mixed = { items: [
     { id: 'a', status: 'pending_link', url: '' },
@@ -349,14 +373,15 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
   const fb = api.catalogFromLinks(mixed);
   ok(fb.source === 'links' && fb.affiliate.length === 1 && fb.affiliate[0].slug === 'c' && fb.myohan.length === 0, 'fallback catalogFromLinks: live 쿠팡 1건만 제휴 카드로');
   const fb0 = api.catalogFromLinks(data);
-  ok(fb0.affiliate.length === 0 && fb0.myohan.length === 0 && fb0.fallbackDisclosure === DISCLOSURE, 'fallback catalogFromLinks(현재 shop-links): 카드 0장 · 대가성 문구 유지');
+  ok(fb0.affiliate.length === 7 && fb0.myohan.length === 0 && fb0.fallbackDisclosure === DISCLOSURE, 'fallback catalogFromLinks(현재 shop-links): 제휴 7장 · 대가성 문구 유지');
 
   // 계약 원장 → 카탈로그 (지금 상태: 제휴 live 0장 · 묘한살림 5장)
   const cat = api.catalogFromContracts(cdoc);
-  ok(cat.source === 'contracts' && cat.updatedAt === '2026-12-29', 'catalogFromContracts: source contracts · updatedAt');
-  ok(cat.affiliate.length === 7 && cat.affiliate.every(i => i.live === false), '지금 계약의 제휴 7항목은 모두 live 아님(링크 미발급 → 숨김)');
+  ok(cat.source === 'contracts' && cat.updatedAt === '2027-01-02', 'catalogFromContracts: source contracts · updatedAt');
+  ok(cat.affiliate.length === 7 && cat.affiliate.every(i => i.live === true), '지금 계약의 제휴 7항목은 모두 live(단축 링크 발급)');
   ok(cat.affiliate.every(i => i.disclosureRequired === true && i.disclosure === DISCLOSURE), '제휴 항목 disclosureRequired true · 공정위 고지문');
-  ok(cat.affiliate.every(i => i.productId.startsWith('aff-coupang-') && i.url === ''), '제휴 항목 productId·빈 partnerUrl');
+  ok(cat.affiliate.every(i => i.productId.startsWith('aff-coupang-') && i.url === COUPANG_SHORT[i.slug]), '제휴 항목 productId·발급 단축 partnerUrl');
+  ok(cat.affiliate.find(i => i.slug === 'ep12-coverone-jgd-c01').price === 7800 && cat.affiliate.find(i => i.slug === 'plan-reto-lls-c10').price === 10320, '제휴 카탈로그 가격 변동 2건(7,800 · 10,320)');
   ok(cat.myohan.length === 5, '묘한살림 5항목이 카탈로그에 있다');
   ok(cat.myohan.every(i => i.kind === 'myohan' && i.live === false), '묘한살림은 지금 모두 draft(비활성)');
   ok(cat.myohan.every(i => i.displayLabel === SOON), `묘한살림 라벨 = ${SOON}`);
@@ -402,8 +427,9 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
   const findTag = (node, tag) => { let r = null; walk(node, c => { if (!r && c.tag === tag) r = c; }); return r; };
   const countTags = (node, tag) => { let n = 0; walk(node, c => { if (c.tag === tag) n++; }); return n; };
 
-  // 제휴 카드 — 지금처럼 link 가 없으면 그리지 않는다
-  ok(api.buildAffiliateCard(cat.affiliate[0], makeDoc()) === null, 'buildAffiliateCard(미발급 draft) = null (그리지 않는다)');
+  // 제휴 카드 — link 가 없는(draft) 항목은 그리지 않는다
+  ok(api.buildAffiliateCard({ kind: 'affiliate', slug: 'draft-x', sourceType: 'affiliate_coupang', live: false, url: '', title: 't' }, makeDoc()) === null, 'buildAffiliateCard(미발급 draft) = null (그리지 않는다)');
+  ok(api.buildAffiliateCard(cat.affiliate[0], makeDoc()) !== null, 'buildAffiliateCard(지금 계약 제휴 1번) = live 카드');
   ok(api.buildAffiliateCard({ live: true, sourceType: 'affiliate_coupang', url: 'https://example.com/a', title: 't' }, makeDoc()) === null, 'buildAffiliateCard(쿠팡 아닌 주소) = null');
 
   // 제휴 카드 — live + 쿠팡 주소: [광고/제휴] 배지 · sponsored rel · 딥링크 id
@@ -490,6 +516,8 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
 
   // renderCatalog — 두 묶음 동시 노출 (계약을 살짝 고쳐 제휴 1건을 live 로 만든 합성 데이터)
   const liveContracts = JSON.parse(JSON.stringify(cdoc));
+  // 합성: 제휴 7개 중 1번만 live 로 두고 나머지 6개는 링크 미발급(draft)으로 되돌려 섞인 상태를 만든다
+  liveContracts.products.slice(1, 7).forEach(p => { p.channels.shop_hub.status = 'draft'; p.channels.shop_hub.partnerStatus = 'pending_link'; p.channels.shop_hub.partnerUrl = ''; });
   liveContracts.products[0].channels.shop_hub.status = 'live';
   liveContracts.products[0].channels.shop_hub.partnerStatus = 'live';
   liveContracts.products[0].channels.shop_hub.partnerUrl = 'https://link.coupang.com/a/oktest';
@@ -522,18 +550,20 @@ console.log('C) shop.js — 계약 읽기 · 두 묶음 렌더 · [광고/제휴
     ok(api.applyDeepLink(doc, '#없는-상품') === null, '없는 slug 해시는 null(아무 일도 하지 않는다)');
   }
 
-  // renderCatalog — 지금 계약(제휴 live 0): 묘한살림 묶음만 열리고 제휴 묶음은 숨는다
+  // renderCatalog — 지금 계약(제휴 7 live): 두 묶음 모두 열린다
   {
     const doc = makeDoc();
     const mk = (id) => { const n = doc.createElement('div'); n.setAttribute('id', id); return n; };
     const roots = { affiliate: mk('cards-affiliate'), myohan: mk('cards-myohan') };
     const box = mk('catalog'), secA = mk('sec-affiliate'), secM = mk('sec-myohan'), empty = mk('empty'), disc = mk('disc');
-    disc.hidden = false;
+    disc.hidden = true;
     const res = api.renderCatalog(cat, doc, roots);
-    ok(res.affiliate === 0 && res.myohan === 5, 'renderCatalog(지금 계약): 제휴 0장 · 묘한살림 5장');
-    ok(disc.hidden === true, '제휴 카드가 0장이면 .disc(#disc) 대가성 배너를 숨긴다');
-    ok(secA.hidden === true && secM.hidden === false && box.hidden === false && empty.hidden === true, '지금은 묘한살림 묶음만 열린다(제휴는 링크 발급 전까지 숨김)');
-    ok(roots.affiliate.childNodes.length === 0, '제휴 그리드는 비어 있다');
+    ok(res.affiliate === 7 && res.myohan === 5, 'renderCatalog(지금 계약): 제휴 7장 · 묘한살림 5장');
+    ok(disc.hidden === false, '제휴 카드가 1장 이상이면 .disc(#disc) 대가성 배너를 연다');
+    ok(secA.hidden === false && secM.hidden === false && box.hidden === false && empty.hidden === true, '지금은 제휴·묘한살림 두 묶음 모두 열린다');
+    ok(roots.affiliate.childNodes.length === 7, '제휴 그리드에 7장이 그려진다');
+    ok(roots.affiliate.childNodes.every(c => !!find(c, 'badge') && countTags(c, 'a') === 1 && /^https:\/\/link\.coupang\.com\/a\//.test(find(c, 'cta').attrs.href) && find(c, 'cta').attrs.rel === 'sponsored noopener noreferrer'), '제휴 카드 7장 모두 [광고/제휴] 배지 + sponsored 쿠팡 단축 링크 버튼');
+    ok(roots.affiliate.childNodes.every(c => c.attrs.id.startsWith('card-')), '제휴 카드 7장 모두 딥링크 id');
   }
   // renderCatalog — 빈 카탈로그: 빈 화면
   {
